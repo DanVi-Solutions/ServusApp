@@ -419,7 +419,10 @@ export function PrivateShell({ children }) {
   }, [recurringEvents]);
 
   const isAuthenticated = authStatus === "authenticated";
-  const notificationCenter = useNotificationCenter({ enabled: isAuthenticated });
+  const notificationCenter = useNotificationCenter({
+    enabled: isAuthenticated,
+    refreshKey: schedulesVersion + syncVersion,
+  });
 
   const rememberCredentialNumber = useCallback((id, code) => {
     if (!id || !code) return;
@@ -995,7 +998,10 @@ export function PrivateShell({ children }) {
     resolvedActiveMinistry?.isGlobal,
   ]);
 
+  const { refreshUrgent: refreshUrgentNotifications } = notificationCenter;
+
   const broadcastWorkspaceSync = useCallback(() => {
+    refreshUrgentNotifications();
     if (
       typeof window === "undefined" ||
       typeof BroadcastChannel === "undefined"
@@ -1014,7 +1020,7 @@ export function PrivateShell({ children }) {
     } catch {
       // Ignore BroadcastChannel errors
     }
-  }, []);
+  }, [refreshUrgentNotifications]);
 
   const syncWorkspaceData = useCallback(
     async ({ includeSchedules = false, force = false } = {}) => {

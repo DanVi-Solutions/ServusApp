@@ -26,7 +26,26 @@ const activeMemberOf = (departmentId) => ({
 
 const ids = async (query) => (await query).map((row) => row.id);
 
+const upcomingPublished = (now) => ({ published: true, scheduleAt: { gt: now } });
+
 export const notificationsRepository = {
+  countChangeRequestsReceived(credentialId, now) {
+    return prisma.credentialSchedule.count({
+      where: { credentialChangeId: credentialId, changeStatus: "REQUESTED", schedule: upcomingPublished(now) },
+    });
+  },
+
+  countPendingConfirmations(credentialId, now) {
+    return prisma.credentialSchedule.count({
+      where: {
+        credentialId,
+        confirmedAt: null,
+        changeStatus: { in: ["NONE", "REJECTED"] },
+        schedule: upcomingPublished(now),
+      },
+    });
+  },
+
   createMany(rows) {
     return prisma.notification.createManyAndReturn({ data: rows, select: { ...notificationSelect, credentialId: true } });
   },

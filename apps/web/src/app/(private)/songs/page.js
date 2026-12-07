@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { SongsSkeleton } from "@/features/songs/components/SongsSkeleton";
 import { SongsView } from "@/features/songs/components/SongsView";
 
 export const instant = false;
@@ -7,5 +9,9 @@ export const metadata = {
 };
 
 export default function SongsPage() {
-  return <SongsView />;
+  return (
+    <Suspense fallback={<SongsSkeleton />}>
+      <SongsView />
+    </Suspense>
+  );
 }

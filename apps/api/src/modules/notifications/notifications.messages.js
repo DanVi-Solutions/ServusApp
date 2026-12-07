@@ -134,6 +134,14 @@ export const messages = {
       `${substituteName} não pode assumir ${scheduleLabel(schedule)} — ${when(schedule)}. Escolha outra pessoa.`,
     ),
 
+  changeRequestClosedByLeaders: (requesterName, schedule) =>
+    aboutSchedule(
+      "CHANGE_REQUEST_CANCELLED",
+      schedule,
+      "Pedido de substituição encerrado",
+      `Os líderes escolheram outra pessoa para o lugar de ${requesterName} em ${scheduleLabel(schedule)} — ${when(schedule)}.`,
+    ),
+
   changeRequestCancelled: (requesterName, schedule) =>
     aboutSchedule(
       "CHANGE_REQUEST_CANCELLED",

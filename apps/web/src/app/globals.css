@@ -157,6 +157,9 @@
   --status-danger-solid-hover: #8b2f2f;
   --status-danger-solid-hover-alt: #932e2e;
 
+  --status-success-bg: #e3f5ea;
+  --status-success-ink: #1b6e42;
+  --status-success-border: #a7dec0;
   --status-worship-bg: #f1eafb;
   --status-worship-ink: #6b3fa8;
   --status-worship-accent: #7c4dbd;
@@ -358,6 +361,9 @@
   --status-danger-solid-hover: #b83232;
   --status-danger-solid-hover-alt: #b83232;
 
+  --status-success-bg: rgba(46, 190, 120, 0.16);
+  --status-success-ink: #7fdcaa;
+  --status-success-border: rgba(92, 214, 150, 0.4);
   --status-worship-bg: rgba(167, 139, 250, 0.18);
   --status-worship-ink: #c4a8ff;
   --status-worship-accent: #c4a8ff;

@@ -66,6 +66,32 @@ function validateTimes(slots, dateIso, todayIso) {
   return { error: "", slotId: null };
 }
 
+const SCHEDULE_LEAD_MS = 60 * 60 * 1000;
+const NOW_TICK_MS = 30 * 1000;
+
+function earliestAdvancedSlotOf(dateIso, times) {
+  const starts = times
+    .filter((time) => WALL_TIME_REGEX.test(time))
+    .map((time) => ({
+      time,
+      startsAt: new Date(
+        buildIsoDateTimeInZone(dateIso, time, APP_TIME_ZONE),
+      ).getTime(),
+    }))
+    .filter(({ startsAt }) => !Number.isNaN(startsAt))
+    .sort((a, b) => a.startsAt - b.startsAt);
+  if (!dateIso || starts.length === 0) return null;
+  const [first] = starts;
+  return { time: first.time, scheduleAt: first.startsAt - SCHEDULE_LEAD_MS };
+}
+
+const clockOf = (ms) =>
+  new Date(ms).toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: APP_TIME_ZONE,
+  });
+
 const sameIds = (a, b) =>
   a.length === b.length && a.every((id) => b.includes(id));
 
@@ -151,6 +177,7 @@ export function AgendaEventFormDrawer({
     isEditing ? event.departmentIds : [],
   );
 
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [nameError, setNameError] = useState("");
   const [dateError, setDateError] = useState("");
   const [timesError, setTimesError] = useState("");
@@ -194,8 +221,22 @@ export function AgendaEventFormDrawer({
     onClose?.();
   };
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), NOW_TICK_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const isRescheduling = isEditing && dateIso !== event.dateIso;
   const currentTimes = timeSlots.map((slot) => slot.value);
+  const wasAdvanced = isEditing && Boolean(event.advanceSchedulesByOneHour);
+  const advancedSlot = earliestAdvancedSlotOf(
+    dateIso,
+    wasAdvanced && !isRescheduling
+      ? currentTimes.filter((time) => !event.times.includes(time))
+      : currentTimes,
+  );
+  const advanceBlocked = Boolean(advancedSlot) && advancedSlot.scheduleAt <= nowMs;
+  const effectiveAdvance = advanceBlocked && !wasAdvanced ? false : advanceOneHour;
   const removedTimes = isEditing ? event.times.filter((value) => !currentTimes.includes(value)) : [];
   const scheduledDepartments = isEditing
     ? event.departments.filter((department) => department.scheduled)
@@ -276,8 +317,8 @@ export function AgendaEventFormDrawer({
         patch.description = trimmed.description || null;
       if (!dateUnchanged) patch.date = dateIso;
       if (!timesUnchanged) patch.times = nextTimes;
-      if (advanceOneHour !== Boolean(event.advanceSchedulesByOneHour))
-        patch.advanceSchedulesByOneHour = advanceOneHour;
+      if (effectiveAdvance !== wasAdvanced)
+        patch.advanceSchedulesByOneHour = effectiveAdvance;
       if (!sameIds(selectedIds, event.departmentIds))
         patch.departmentIds = selectedIds;
 
@@ -295,7 +336,7 @@ export function AgendaEventFormDrawer({
         ...(trimmed.description && { description: trimmed.description }),
         date: dateIso,
         times: nextTimes,
-        advanceSchedulesByOneHour: advanceOneHour,
+        advanceSchedulesByOneHour: effectiveAdvance,
         departmentIds: selectedIds,
       });
     }
@@ -339,6 +380,15 @@ export function AgendaEventFormDrawer({
           <h2 id={drawerTitleId} className={styles.drawerTitle}>
             {isEditing ? "Editar evento" : "Novo evento"}
           </h2>
+          {!isEditing && lastEditableDay && (
+            <p className={styles.drawerWindowNote}>
+              (Eventos podem ser marcados até{" "}
+              {formatIsoDatePtBr(lastEditableDay)}
+              {agendaWindow.cycles?.length === 1 &&
+                `. O próximo ano será liberado em ${formatIsoDatePtBr(agendaWindow.nextReleaseOn)}`}
+              )
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -483,8 +533,8 @@ export function AgendaEventFormDrawer({
 
           <div
             className={`${styles.switchCard} ${
-              advanceOneHour ? styles.switchCardActive : ""
-            }`}
+              effectiveAdvance ? styles.switchCardActive : ""
+            } ${advanceBlocked ? styles.switchCardDisabled : ""}`}
           >
             <div className={styles.switchHeaderRow}>
               <div className={styles.switchLead}>
@@ -495,7 +545,9 @@ export function AgendaEventFormDrawer({
                   Anteceder 1 hora nas escalas dos ministérios?
                 </label>
                 <p className={styles.switchHint}>
-                  {advanceOneHour
+                  {advanceBlocked
+                    ? `Indisponível: com 1 hora de antecedência, a escala das ${advancedSlot.time} começaria às ${clockOf(advancedSlot.scheduleAt)}, que já passou.`
+                    : effectiveAdvance
                     ? "Ativado: as escalas geradas a partir deste evento iniciarão 1 hora antes do horário da agenda."
                     : "Desativado: as escalas geradas iniciarão no mesmo horário cadastrado na agenda."}
                 </p>
@@ -505,8 +557,8 @@ export function AgendaEventFormDrawer({
                 type="checkbox"
                 role="switch"
                 name="advanceSchedulesByOneHour"
-                checked={advanceOneHour}
-                disabled={isSaving}
+                checked={effectiveAdvance}
+                disabled={isSaving || advanceBlocked}
                 className={styles.switchInput}
                 onChange={(changeEvent) => {
                   setAdvanceOneHour(changeEvent.currentTarget.checked);

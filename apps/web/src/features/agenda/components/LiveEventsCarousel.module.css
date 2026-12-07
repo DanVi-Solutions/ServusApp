@@ -1,0 +1,223 @@
+.carousel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-block-end: 1rem;
+}
+
+.track {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: 16px;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.track[data-carousel] {
+  cursor: grab;
+}
+
+.track[data-animating],
+.track[data-dragging] {
+  scroll-snap-type: none;
+}
+
+.track[data-dragging] {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  user-select: none;
+}
+
+.slide {
+  composes: heroCard from "../../schedules/components/MonthlyScheduleView.module.css";
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.datePanel {
+  composes: heroDatePanel from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.liveLabel {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  text-align: center;
+  color: #ff8a8a;
+}
+
+.glow {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: 136px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 96, 96, 0.3) 0%,
+    rgba(255, 96, 96, 0.14) 38%,
+    rgba(255, 96, 96, 0.04) 58%,
+    transparent 70%
+  );
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .glow {
+    animation: breathe 4.8s ease-in-out infinite;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(0.82);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.18);
+  }
+}
+
+.day {
+  composes: heroDay from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.month {
+  composes: heroMonth from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.weekday {
+  composes: heroWeekday from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.body {
+  composes: heroBody from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.title {
+  composes: heroTitle from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1.25rem;
+}
+
+.fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.83rem;
+  color: var(--ink-secondary);
+}
+
+.fact svg {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  color: var(--ink-muted);
+}
+
+.description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.ministries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+}
+
+.ministryChip {
+  composes: ministryChip from "./AgendaView.module.css";
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.actions {
+  composes: heroActions from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.detailsButton {
+  composes: cardActionButton cardEditButton from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.detailsButton svg {
+  width: 16px;
+  height: 16px;
+}
+
+.detailsButton:focus-visible,
+.dot:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.dot {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dot::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: var(--border-subtle);
+  transform: translate(-50%, -50%);
+  transition:
+    width 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.dot[aria-current="true"]::before {
+  width: 18px;
+  background-color: var(--status-danger-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot::before {
+    transition: none;
+  }
+}

@@ -6,6 +6,10 @@ export function listNotifications({ cursor, limit = 20 } = {}) {
   return apiRequest(`/notifications?${params}`);
 }
 
+export function getUrgentNotifications() {
+  return apiRequest("/notifications/urgent");
+}
+
 export function getUnreadNotificationCount() {
   return apiRequest("/notifications/unread-count");
 }

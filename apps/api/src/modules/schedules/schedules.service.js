@@ -7,7 +7,7 @@ import {
 import { ROLES, isAdmin, isAtLeast } from "../../shared/auth/roles.js";
 import { AppError } from "../../shared/errors/AppError.js";
 import { isPrismaError, isUniqueViolationOn } from "../../shared/errors/prismaErrors.js";
-import { assertInsideWindow, scheduleWindow } from "../../shared/time/scheduleWindow.js";
+import { assertInsideWindow, isInsideWindow, scheduleWindow } from "../../shared/time/scheduleWindow.js";
 import { formatMoment } from "../../shared/time/formatting.js";
 import { conflictsWithWorship } from "../../shared/time/worshipServices.js";
 import { localDateOf, weekdayAndPeriodOf } from "../../shared/time/zonedTime.js";
@@ -65,10 +65,12 @@ function assertCanAddToSchedule(auth, member) {
   }
 }
 
+const REPLACEABLE_STATUSES = new Set(["DECLINED", "REQUESTED"]);
+
 function assertCanResolveDeclinesOf(auth, departmentId) {
-  const isLeader = [ROLES.DEPARTMENT_MANAGER, ROLES.GENERAL_MANAGER].includes(auth.role) && participatesIn(auth, departmentId);
+  const isLeader = isAtLeast(auth.role, ROLES.SCHEDULER_MANAGER) && participatesIn(auth, departmentId);
   if (!isAdmin(auth) && !isLeader) {
-    throw AppError.forbidden("Apenas o gerente do ministério ou o líder geral pode substituir quem não vai participar");
+    throw AppError.forbidden("Apenas os responsáveis pelas escalas do ministério podem substituir quem não vai participar");
   }
 }
 
@@ -107,6 +109,9 @@ const ASSIGNMENT_NOT_FOUND = "Participação na escala não encontrada";
 const comesFromAgenda = (schedule) => Boolean(schedule.agendaEventId);
 
 function assertCanDeleteSchedule(auth, schedule) {
+  if (!isInsideWindow(schedule.scheduleAt) && !isAtLeast(auth.role, ROLES.DEPARTMENT_MANAGER)) {
+    throw AppError.forbidden("Escalas fora do período editável só podem ser apagadas pelo gerente de ministério ou acima");
+  }
   if (comesFromAgenda(schedule) && !isAtLeast(auth.role, ROLES.GENERAL_MANAGER)) {
     throw AppError.forbidden("Escalas da Agenda Anual só podem ser apagadas pelo líder geral ou acima");
   }
@@ -488,11 +493,11 @@ export function createSchedulesService({
     },
 
     async delete(auth, id) {
-      const schedule = await findEditableSchedule(auth, id);
+      const schedule = await findManageableSchedule(auth, id);
       assertCanDeleteSchedule(auth, schedule);
       await googleCalendar.removeScheduleEventsSafely(id);
       await repository.delete(id);
-      if (schedule.published) {
+      if (schedule.published && schedule.scheduleAt > new Date()) {
         await notifier.to(assigneeIdsOf(schedule), messages.scheduleCancelled(schedule), { except: auth.id });
       }
     },
@@ -534,9 +539,10 @@ export function createSchedulesService({
 
       const declined = schedule.assignments.find((assignment) => assignment.credential.id === credentialId);
       if (!declined) throw AppError.notFound("A pessoa não está nesta escala");
-      if (declined.changeStatus !== "DECLINED") {
+      if (!REPLACEABLE_STATUSES.has(declined.changeStatus)) {
         throw AppError.conflict("Só é possível substituir quem avisou que não vai participar");
       }
+      const indicatedId = declined.changeStatus === "REQUESTED" ? declined.credentialChange?.id : null;
 
       const substitute = await repository.findMember(schedule.department.id, substituteId);
       if (!substitute) throw AppError.unprocessable("O substituto precisa participar do ministério desta escala");
@@ -555,6 +561,12 @@ export function createSchedulesService({
       await notifier.discardAboutSchedule(credentialId, id, OUTDATED_AFTER_LEAVING);
       await notifier.to([credentialId], messages.scheduleReplaced(updated), { except: auth.id });
       if (updated.published) await notifier.to([substituteId], messages.scheduleAssigned(updated), { except: auth.id });
+      if (indicatedId && indicatedId !== substituteId) {
+        await notifier.discardAboutSchedule(indicatedId, id, ["CHANGE_REQUEST_RECEIVED"]);
+        await notifier.to([indicatedId], messages.changeRequestClosedByLeaders(declined.credential.name, updated), {
+          except: auth.id,
+        });
+      }
       await resolveDeclinedNotice(id);
       return updated;
     },

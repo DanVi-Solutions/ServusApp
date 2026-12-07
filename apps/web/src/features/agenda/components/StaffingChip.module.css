@@ -1,0 +1,87 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.26rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: currentColor;
+}
+
+.draft {
+  border-style: dashed;
+  border-color: var(--ink-muted);
+  background-color: var(--surface-subtle);
+  color: var(--ink-muted);
+}
+
+.draft .dot {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+.empty {
+  border-color: var(--accent-border-soft);
+  background-color: var(--accent-tint);
+  color: var(--accent-ink);
+}
+
+.awaiting {
+  border-color: var(--status-amber-border);
+  background-color: var(--status-amber-badge);
+  color: var(--status-amber-ink);
+}
+
+.confirmed {
+  border-color: var(--status-success-border);
+  background-color: var(--status-success-bg);
+  color: var(--status-success-ink);
+}
+
+.swapWrap {
+  display: inline-flex;
+}
+
+.swap {
+  min-height: 0;
+  padding: 0.26rem 0.65rem 0.26rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+}
+
+.legendTitle {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.legendList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+}
+
+.legendList .chip,
+.legendList .swap {
+  font-size: 0.7rem;
+}

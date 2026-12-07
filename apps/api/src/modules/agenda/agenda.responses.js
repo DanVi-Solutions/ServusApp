@@ -14,6 +14,49 @@ export const window = z.object({
   canEdit: z.boolean().meta({ description: "`true` se a pessoa pode criar, editar e cancelar eventos." }),
 });
 
+const songSummary = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  artist: z.string().nullable(),
+  album: z.string().nullable(),
+  coverUrl: z.string().nullable(),
+  durationSeconds: z.number().int().nullable(),
+  musicalKey: z.string().nullable(),
+  deezerLink: z.string().nullable(),
+});
+
+const songSet = z.object({
+  scheduleId: z.uuid(),
+  time: z.string().meta({ example: "18:00" }),
+  department: z.object({ id: z.uuid(), name: z.string() }),
+  songs: z.array(songSummary),
+});
+
+const staffingStatus = z.enum(["draft", "empty", "awaiting_substitution", "awaiting_confirmation", "confirmed"]).meta({
+  description:
+    "`draft` (escala em rascunho ou não gerada), `empty` (publicada sem ninguém), `awaiting_substitution`, " +
+    "`awaiting_confirmation` ou `confirmed`. No ministério, vale o estado mais urgente entre os horários.",
+});
+
+const staffing = z.object({
+  status: staffingStatus,
+  slots: z.array(
+    z.object({
+      time: z.string(),
+      scheduleId: z.uuid().nullable(),
+      status: staffingStatus,
+      people: z.array(
+        z.object({
+          id: z.uuid(),
+          name: z.string(),
+          status: staffingStatus,
+          indicated: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+        }),
+      ),
+    }),
+  ),
+});
+
 export const agendaEvent = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -32,6 +75,9 @@ export const agendaEvent = z.object({
       id: z.uuid(),
       name: z.string(),
       scheduled: z.boolean().meta({ description: "`true` quando a escala deste ministério já foi criada." }),
+      staffing: staffing.optional().meta({
+        description: "Estado das escalas do ministério. Só para quem edita a agenda, nos ministérios que gerencia.",
+      }),
     }),
   ),
   createdAt: z.iso.datetime(),
@@ -39,6 +85,10 @@ export const agendaEvent = z.object({
 });
 
 export const agendaEventList = z.array(agendaEvent);
+
+export const agendaEventDetail = agendaEvent.extend({
+  songSets: z.array(songSet).meta({ description: "Músicas escolhidas pelo louvor, por horário." }),
+});
 
 export const publicAgenda = z.object({
   cycleYear: z.number().int(),

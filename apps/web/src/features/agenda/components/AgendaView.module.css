@@ -412,6 +412,14 @@
   composes: switchCardActive from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
+.switchCardDisabled {
+  opacity: 0.55;
+}
+
+.switchCardDisabled .switchTitle {
+  cursor: not-allowed;
+}
+
 .switchHeaderRow {
   composes: switchHeaderRow from "../../schedules/components/MonthlyScheduleView.module.css";
 }
@@ -599,9 +607,10 @@
   outline-offset: 2px;
 }
 
-.windowHint {
-  margin-block-end: 1.25rem;
+.drawerWindowNote {
+  margin-block-start: 0.3rem;
   font-size: 0.8rem;
+  font-style: italic;
   color: var(--ink-muted);
 }
 
@@ -670,6 +679,61 @@
   opacity: 0.62;
 }
 
+.liveTag,
+.soonTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.liveTag {
+  background-color: var(--status-danger-bg-pill);
+  color: var(--status-danger-ink);
+}
+
+.soonTag {
+  background-color: var(--accent-tint);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px var(--accent-border-soft);
+}
+
+.liveDot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .liveDot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: currentColor;
+    animation: livePulse 1.6s ease-out infinite;
+  }
+}
+
+@keyframes livePulse {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
 .cardBadges {
   display: flex;
   flex-wrap: wrap;
@@ -723,19 +787,6 @@
   color: var(--ink-primary);
   font-size: 0.75rem;
   font-weight: 600;
-}
-
-.ministryChipScheduled {
-  composes: ministryChip;
-  border-color: var(--accent-border-soft);
-  background-color: var(--accent-tint);
-  color: var(--accent-ink);
-}
-
-.ministryChip svg,
-.ministryChipScheduled svg {
-  width: 13px;
-  height: 13px;
 }
 
 .publishButton:disabled {

@@ -9,6 +9,7 @@ import {
   clearNotifications,
   deleteNotification,
   getUnreadNotificationCount,
+  getUrgentNotifications,
   listNotifications,
   markAllNotificationsAsRead,
   markNotificationAsRead,
@@ -23,8 +24,9 @@ const isUnreadIn = (items, id) =>
 const markedRead = (item) =>
   item.readAt ? item : { ...item, readAt: new Date().toISOString() };
 
-export function useNotificationCenter({ enabled }) {
+export function useNotificationCenter({ enabled, refreshKey = 0 }) {
   const [items, setItems] = useState([]);
+  const [urgent, setUrgent] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [nextCursor, setNextCursor] = useState(null);
   const [status, setStatus] = useState("idle");
@@ -53,6 +55,11 @@ export function useNotificationCenter({ enabled }) {
     applyUnread(result.data.unreadCount);
     setStatus("ready");
   }, [applyItems, applyUnread]);
+
+  const refreshUrgent = useCallback(async () => {
+    const result = await getUrgentNotifications();
+    if (result.ok && Array.isArray(result.data?.items)) setUrgent(result.data.items);
+  }, []);
 
   const loadMore = useCallback(async () => {
     if (!nextCursor) return;
@@ -107,10 +114,14 @@ export function useNotificationCenter({ enabled }) {
   useEffect(() => {
     if (!enabled) return undefined;
 
-    const initialLoad = window.setTimeout(refresh, 0);
+    const initialLoad = window.setTimeout(() => {
+      refresh();
+      refreshUrgent();
+    }, 0);
 
     const checkForNews = async () => {
       if (document.visibilityState !== "visible") return;
+      refreshUrgent();
       const result = await getUnreadNotificationCount();
       if (result.ok && result.data?.unreadCount !== unreadRef.current) {
         refresh();
@@ -118,11 +129,16 @@ export function useNotificationCenter({ enabled }) {
     };
 
     const handleVisibility = () => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState !== "visible") return;
+      refresh();
+      refreshUrgent();
     };
 
     const handleWorkerMessage = (event) => {
-      if (event.data?.type === NOTIFICATION_RECEIVED_MESSAGE) refresh();
+      if (event.data?.type === NOTIFICATION_RECEIVED_MESSAGE) {
+        refresh();
+        refreshUrgent();
+      }
       if (event.data?.type === NOTIFICATION_OPENED_MESSAGE && event.data.id) {
         markRead(event.data.id);
       }
@@ -141,10 +157,18 @@ export function useNotificationCenter({ enabled }) {
         handleWorkerMessage
       );
     };
-  }, [enabled, markRead, refresh]);
+  }, [enabled, markRead, refresh, refreshUrgent]);
+
+  useEffect(() => {
+    if (!enabled || refreshKey === 0) return undefined;
+    const timer = window.setTimeout(refreshUrgent, 0);
+    return () => window.clearTimeout(timer);
+  }, [enabled, refreshKey, refreshUrgent]);
 
   return {
     items,
+    urgent,
+    refreshUrgent,
     unreadCount,
     hasMore: Boolean(nextCursor),
     status,

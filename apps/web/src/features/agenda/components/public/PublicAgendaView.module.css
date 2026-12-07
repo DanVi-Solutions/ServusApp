@@ -576,9 +576,6 @@
   color: var(--linen);
 }
 
-.pastNote {
-  color: var(--mist-dim);
-}
 
 .eventDescription {
   max-width: 60ch;

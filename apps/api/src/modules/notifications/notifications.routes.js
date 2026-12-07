@@ -59,6 +59,24 @@ r.get(
 );
 
 r.get(
+  "/urgent",
+  {
+    summary: "Urgências",
+    description: markdown(
+      "Pendências que a pessoa precisa resolver, calculadas na hora (não são notificações gravadas):",
+      "- `CHANGE_REQUESTS_RECEIVED`: pedidos de substituição em que ela foi indicada e ainda não respondeu;",
+      "- `PENDING_CONFIRMATIONS`: escalas publicadas, ainda por acontecer, em que ela não confirmou presença.",
+      "",
+      "Somem sozinhas quando resolvidas. `link` leva à página onde dá para resolver.",
+      "",
+      ownOnly,
+    ),
+    responses: { 200: res.urgent },
+  },
+  controller.urgent,
+);
+
+r.get(
   "/unread-count",
   {
     summary: "Contar notificações não lidas",

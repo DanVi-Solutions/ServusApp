@@ -6,6 +6,16 @@
   composes: bellBadge from "../../../components/layout/PrivateShell.module.css";
 }
 
+.bellBadge.bellBadgeUrgent,
+.bellBadge.bellBadgeUrgent::before,
+.bellBadge.bellBadgeUrgent::after {
+  background-color: var(--status-danger-ink);
+}
+
+.bellBadge.bellBadgeUrgent {
+  color: #fff;
+}
+
 .popoverPanel {
   composes: popoverPanel from "../../../components/layout/PrivateShell.module.css";
   width: min(360px, calc(100vw - 2rem));
@@ -38,6 +48,101 @@
   outline: 2px solid var(--ink-primary);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+.urgentSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-block-start: 0.65rem;
+  padding-block-end: 0.65rem;
+  border-block-end: 1px solid var(--border-divider);
+}
+
+.urgentHeading {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--status-danger-ink);
+}
+
+.urgentList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.urgentItem {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.6rem 0.55rem 0.6rem 0.65rem;
+  border: 1px solid var(--status-danger-border-strong);
+  border-radius: 10px;
+  background-color: var(--status-danger-bg-pill);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.urgentItem:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+
+.urgentIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background-color: var(--status-danger-ink);
+  color: #fff;
+}
+
+.urgentIcon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.urgentText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.urgentTitle {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.urgentDesc {
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--ink-secondary);
+}
+
+.urgentChevron {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--status-danger-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .urgentItem:hover .urgentTitle {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 }
 
 .notificationList {

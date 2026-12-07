@@ -555,8 +555,8 @@
 }
 
 .statusPillLime {
-  background-color: var(--accent-soft);
-  color: var(--accent-ink);
+  background-color: var(--status-success-bg);
+  color: var(--status-success-ink);
 }
 
 .statusPillDraft {
@@ -845,6 +845,31 @@
   background-color: var(--surface-elevated-alt);
 }
 
+.eventCardPast {
+  opacity: 0.62;
+}
+
+.pastDivider {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-block: 0.6rem 0.1rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+.pastDivider::before,
+.pastDivider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: var(--border-divider);
+}
+
 .eventCardAssigned .eventDateColumn {
   background-color: var(--card-date-bg-assigned);
 }
@@ -1079,8 +1104,8 @@
 }
 
 .attendancePresent {
-  background-color: var(--accent-soft);
-  color: var(--accent-ink);
+  background-color: var(--status-success-bg);
+  color: var(--status-success-ink);
 }
 
 .attendanceConfirmed {
@@ -1692,6 +1717,13 @@
   font-weight: 700;
   letter-spacing: -0.025em;
   color: var(--ink-primary);
+}
+
+.scheduleDrawerWindowNote {
+  margin-block-start: 0.3rem;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--ink-muted);
 }
 
 .scheduleDrawerForm {
@@ -2543,17 +2575,6 @@
   font-size: 0.71rem;
   font-weight: 650;
   white-space: nowrap;
-}
-
-.lockedWindowBadge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.28rem 0.68rem;
-  border-radius: 8px;
-  background-color: var(--surface-hover);
-  color: var(--ink-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
 }
 
 .fieldLabelRow,

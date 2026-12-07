@@ -32,3 +32,5 @@ export function occurrencesInMonth(yearMonth, weekday, times) {
   }
   return occurrences;
 }
+
+export const localTimeOf = (date) => toZoned(date).toPlainTime().toString({ smallestUnit: "minute" });

@@ -78,7 +78,7 @@ r.get(
     summary: "Detalhar evento da agenda",
     description: "**Quem pode:** qualquer pessoa com a conta ativa.",
     params: idParams,
-    responses: { 200: res.agendaEvent },
+    responses: { 200: res.agendaEventDetail },
   },
   controller.getById,
 );

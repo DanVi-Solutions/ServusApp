@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
@@ -36,6 +37,8 @@ function normalizeText(value) {
     .trim();
 }
 
+const SCHEDULE_QUERY_PARAM = "schedule";
+
 export function SongsView() {
   const {
     currentUser,
@@ -55,7 +58,16 @@ export function SongsView() {
 
   const [musicDepartment, setMusicDepartment] = useState(null);
   const [upcomingSchedules, setUpcomingSchedules] = useState([]);
-  const [selectedScheduleId, setSelectedScheduleId] = useState("");
+  const requestedScheduleId =
+    useSearchParams().get(SCHEDULE_QUERY_PARAM) || "";
+  const [selectedScheduleId, setSelectedScheduleId] =
+    useState(requestedScheduleId);
+  const [appliedRequestId, setAppliedRequestId] =
+    useState(requestedScheduleId);
+  if (requestedScheduleId !== appliedRequestId) {
+    setAppliedRequestId(requestedScheduleId);
+    if (requestedScheduleId) setSelectedScheduleId(requestedScheduleId);
+  }
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -71,6 +83,13 @@ export function SongsView() {
   }, []);
 
   useEffect(() => stopPreview, [stopPreview]);
+
+  useEffect(() => {
+    if (!requestedScheduleId) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete(SCHEDULE_QUERY_PARAM);
+    window.history.replaceState(null, "", url);
+  }, [requestedScheduleId]);
 
   const loadUpcoming = useCallback(async ({ silent = false } = {}) => {
     const reqId = ++fetchSeqRef.current;

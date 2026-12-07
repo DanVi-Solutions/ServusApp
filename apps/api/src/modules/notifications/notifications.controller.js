@@ -6,6 +6,10 @@ export function createNotificationsController(service = notificationsService) {
       res.json(await service.list(req.auth, req.validated.query));
     },
 
+    async urgent(req, res) {
+      res.json(await service.urgent(req.auth));
+    },
+
     async unreadCount(req, res) {
       res.json(await service.unreadCount(req.auth));
     },

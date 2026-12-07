@@ -143,7 +143,7 @@ r.post(
     summary: "Avisar que não vou participar (sem substituto)",
     description: markdown(
       "A pessoa escalada avisa que não vai participar, sem indicar substituto. Ela **continua na escala** " +
-        "(`changeStatus: DECLINED`) até um **gerente do ministério** ou **líder geral** colocar outra pessoa no " +
+        "(`changeStatus: DECLINED`) até um responsável pelas escalas do ministério colocar outra pessoa no " +
         "lugar (`POST /schedules/{id}/credentials/{credentialId}/replacement`). Os dois são avisados.",
       "",
       "Se mudar de ideia antes disso, a pessoa pode confirmar presença de novo ou indicar um substituto.",
@@ -376,17 +376,18 @@ r.post(
   {
     summary: "Substituir quem avisou que não vai",
     description: markdown(
-      "Coloca outra pessoa no lugar de quem avisou que não vai participar sem indicar substituto " +
-        "(`changeStatus: DECLINED`). Quem saiu é avisado; quem entra recebe o aviso de escala (se publicada) e " +
-        "precisa confirmar presença.",
+      "Coloca outra pessoa no lugar de quem avisou que não vai participar (`changeStatus: DECLINED`) ou pediu troca " +
+        "indicando alguém (`REQUESTED`). A substituição manual pode ser por qualquer membro do ministério, não só " +
+        "pela pessoa indicada; nesse caso o pedido de troca é encerrado e a pessoa indicada é avisada. Quem saiu é " +
+        "avisado; quem entra recebe o aviso de escala (se publicada) e precisa confirmar presença.",
       "",
-      "**Quem pode:** o administrador, ou o gerente do ministério ou líder geral que participam do ministério.",
+      "**Quem pode:** o administrador, ou quem é responsável das escalas ou acima e participa do ministério.",
     ),
     params: assignmentParams,
     body: replacementBody,
     responses: {
       200: res.schedule,
-      409: { description: "A pessoa não avisou que não vai, a escala já começou ou o substituto já está nela" },
+      409: { description: "A pessoa não avisou que não vai nem pediu troca, a escala já começou ou o substituto já está nela" },
       422: { description: "O substituto não participa do ministério ou está com a conta desativada" },
     },
   },
@@ -421,6 +422,8 @@ r.delete(
       manageRule,
       "",
       "Escalas geradas pela Agenda Anual (`agendaEventId`) só podem ser apagadas pelo líder geral ou acima.",
+      "Escalas fora do período editável (inclusive as que já passaram) só podem ser apagadas pelo gerente de " +
+        "ministério ou acima.",
     ),
     params: idParams,
     responses: { 204: null },

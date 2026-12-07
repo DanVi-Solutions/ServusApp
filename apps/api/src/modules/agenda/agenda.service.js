@@ -1,3 +1,5 @@
+import { participatesIn } from "../../shared/auth/departmentAccess.js";
+import { isAdmin } from "../../shared/auth/roles.js";
 import { AppError } from "../../shared/errors/AppError.js";
 import { scheduleAtForSlot, slotInstant } from "../../shared/time/agendaSlots.js";
 import { agendaCycleRange, agendaWindow, assertInsideAgendaWindow } from "../../shared/time/agendaWindow.js";
@@ -9,13 +11,18 @@ import { notifier as defaultNotifier } from "../notifications/notifications.noti
 import { scheduleAgendaEvents } from "./agenda.jobs.js";
 import { assertCanEditAgenda, assertCanIndicateDepartments, assertUpcoming, canEditAgenda } from "./agenda.policy.js";
 import { agendaRepository } from "./agenda.repository.js";
+import { staffingOf } from "./agenda.staffing.js";
+import { songSetsOf } from "../songs/songs.summary.js";
 
 const difference = (list, other) => list.filter((item) => !other.includes(item));
 const sameList = (a, b) => a.length === b.length && a.every((item, index) => item === b[index]);
 const eventDateOf = (event) => localDateOf(event.startsAt);
 const lastSlotOf = (event) => slotInstant(eventDateOf(event), event.times.at(-1));
 
-function present(event) {
+const canSeeStaffingOf = (auth, departmentId) =>
+  Boolean(auth) && canEditAgenda(auth) && (isAdmin(auth) || participatesIn(auth, departmentId));
+
+function present(event, auth) {
   const scheduledDepartmentIds = new Set(event.schedules.map((schedule) => schedule.department.id));
   return {
     id: event.id,
@@ -28,7 +35,12 @@ function present(event) {
     published: event.published,
     advanceSchedulesByOneHour: Boolean(event.advanceSchedulesByOneHour),
     createdBy: event.createdBy,
-    departments: event.departments.map(({ id, name }) => ({ id, name, scheduled: scheduledDepartmentIds.has(id) })),
+    departments: event.departments.map(({ id, name }) => ({
+      id,
+      name,
+      scheduled: scheduledDepartmentIds.has(id),
+      ...(canSeeStaffingOf(auth, id) && { staffing: staffingOf(event, id) }),
+    })),
     createdAt: event.createdAt,
     updatedAt: event.updatedAt,
   };
@@ -54,6 +66,15 @@ export function createAgendaService({
 
   function assertSlotsInsideWindow(date, times) {
     for (const time of times) assertInsideAgendaWindow(slotInstant(date, time));
+  }
+
+  function assertAdvanceFits(date, times, now = new Date()) {
+    const earliest = Math.min(...times.map((time) => scheduleAtForSlot(date, time, { advanceOneHour: true }).getTime()));
+    if (earliest <= now.getTime()) {
+      throw AppError.unprocessable(
+        "Com 1 hora de antecedência, a primeira escala começaria antes do horário atual. Desative a antecedência ou escolha um horário mais tarde.",
+      );
+    }
   }
 
   async function warnAssignees(schedules, buildMessage, except) {
@@ -109,18 +130,23 @@ export function createAgendaService({
     async list(auth, { year } = {}) {
       const window = agendaWindow();
       const range = year ? agendaCycleRange(year) : { from: window.visibleFrom, until: window.editableUntil };
-      return (await repository.list({ ...range, publishedOnly: !canEditAgenda(auth) })).map(present);
+      return (await repository.list({ ...range, publishedOnly: !canEditAgenda(auth) })).map((event) =>
+        present(event, auth),
+      );
     },
 
     async getById(auth, id) {
-      const event = await findEvent(id);
-      if (!event.published && !canEditAgenda(auth)) throw AppError.notFound("Evento não encontrado na agenda");
-      return present(event);
+      const event = await repository.findDetailById(id);
+      if (!event || (!event.published && !canEditAgenda(auth))) {
+        throw AppError.notFound("Evento não encontrado na agenda");
+      }
+      return { ...present(event, auth), songSets: songSetsOf(event.schedules) };
     },
 
     async create(auth, { departmentIds, date, times, ...data }) {
       assertCanEditAgenda(auth);
       assertSlotsInsideWindow(date, times);
+      if (data.advanceSchedulesByOneHour) assertAdvanceFits(date, times);
       assertCanIndicateDepartments(auth, departmentIds);
       await assertDepartmentsExist(departmentIds);
 
@@ -132,7 +158,7 @@ export function createAgendaService({
         createdById: auth.id,
       });
       await scheduleAgendaEvents({ repository });
-      return present(await findEvent(id));
+      return present(await findEvent(id), auth);
     },
 
     async update(auth, id, { departmentIds, date, times, ...data }) {
@@ -152,6 +178,8 @@ export function createAgendaService({
       const nextAdvance = data.advanceSchedulesByOneHour ?? currentAdvance;
       const advanceChanged = nextAdvance !== currentAdvance;
       assertSlotsInsideWindow(nextDate, dateChanged ? nextTimes : difference(nextTimes, current.times));
+      const advancedTimes = advanceChanged || dateChanged ? nextTimes : difference(nextTimes, current.times);
+      if (nextAdvance && advancedTimes.length > 0) assertAdvanceFits(nextDate, advancedTimes);
 
       const { added, removed } = planDepartments(auth, current, departmentIds);
       await assertDepartmentsExist(added);
@@ -226,7 +254,7 @@ export function createAgendaService({
         );
       }
       await scheduleAgendaEvents({ repository });
-      return present(await findEvent(id));
+      return present(await findEvent(id), auth);
     },
 
     async delete(auth, id) {

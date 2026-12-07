@@ -1,5 +1,6 @@
 "use client";
 
+import { AgendaEventDetailDrawer } from "@/features/agenda/components/AgendaEventDetailDrawer";
 import { AgendaEventFormDrawer } from "@/features/agenda/components/AgendaEventFormDrawer";
 import { AgendaExportDrawer } from "@/features/agenda/components/AgendaExportDrawer";
 import { DemandDetailDrawer } from "@/features/demands/components/DemandDetailDrawer";
@@ -31,6 +32,15 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
           events={payload.events}
           monthOptions={payload.monthOptions}
           defaultMonth={payload.defaultMonth}
+          onClose={handleClose}
+        />
+      );
+    case "agenda-event-detail":
+      return (
+        <AgendaEventDetailDrawer
+          key={key}
+          event={payload.event}
+          onEdit={payload.onEdit}
           onClose={handleClose}
         />
       );

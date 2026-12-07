@@ -109,9 +109,6 @@ function EventRow({ event }) {
         <p className={styles.eventWhen}>
           <span>{event.timesLabel}</span>
           {event.location && <span>{event.location}</span>}
-          {event.isPast && (
-            <span className={styles.pastNote}>Já aconteceu</span>
-          )}
         </p>
         {event.description && (
           <p className={styles.eventDescription}>{event.description}</p>

@@ -14,11 +14,11 @@ import {
   AlertCircleIcon,
   AlertTriangleIcon,
   CalendarDaysIcon,
-  CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClockIcon,
   DownloadIcon,
+  EyeIcon,
   ListIcon,
   MapPinIcon,
   PencilIcon,
@@ -51,10 +51,20 @@ import {
   normalizeSearch,
   shortMonthLabelOf,
 } from "@/features/agenda/utils/agendaDates";
+import {
+  EVENT_STATUS,
+  eventStatusesOf,
+  withTiming,
+} from "@/features/agenda/utils/eventStatus";
+import { EventStatusTag } from "./EventStatusTag";
+import { LiveEventsCarousel } from "./LiveEventsCarousel";
+import { hasStaffing } from "@/features/agenda/utils/staffing";
 import { AgendaSkeleton } from "./AgendaSkeleton";
+import { StaffingChip, StaffingLegend } from "./StaffingChip";
 import styles from "./AgendaView.module.css";
 
 const ALL_MONTHS = "all";
+const STATUS_CLOCK_INTERVAL_MS = 30 * 1000;
 const PUBLIC_AGENDA_PATH = "/agenda-anual";
 const PUBLIC_HINT_STORAGE_KEY = "servus_public_agenda_hint_v1";
 const PUBLIC_HINT_DURATION_MS = 9000;
@@ -180,11 +190,13 @@ function MinistryMultiSelect({ options, selectedIds, onChange }) {
 
 function AgendaEventCard({
   event,
+  status,
   canEdit,
   isPublishing,
   onPublish,
   onEdit,
   onCancel,
+  onOpenDetail,
 }) {
   const isDraft = !event.published;
   const canChange = canEdit && !event.isPast;
@@ -205,6 +217,7 @@ function AgendaEventCard({
         <div className={styles.cardTopRow}>
           <h3 className={styles.cardTitle}>{event.name}</h3>
           <div className={styles.cardBadges}>
+            <EventStatusTag status={status} />
             {event.isPast && <span className={styles.pastTag}>Realizado</span>}
             {isDraft && (
               <span className={styles.draftPill}>
@@ -237,65 +250,67 @@ function AgendaEventCard({
             className={styles.ministryList}
             aria-label={`Ministérios de ${event.name}`}
           >
-            {event.departments.map((department) => (
-              <li
-                key={department.id}
-                className={
-                  canEdit && department.scheduled
-                    ? styles.ministryChipScheduled
-                    : styles.ministryChip
-                }
-                title={
-                  canEdit
-                    ? department.scheduled
-                      ? "Escala criada"
-                      : isDraft
-                        ? "A escala será criada depois que o evento for publicado"
-                        : "A escala será criada quando a data entrar no período das escalas"
-                    : undefined
-                }
-              >
-                {canEdit && department.scheduled && <CheckIcon />}
-                {department.name}
-              </li>
-            ))}
+            {event.departments.map((department) =>
+              department.staffing ? (
+                <li key={department.id}>
+                  <StaffingChip status={department.staffing.status}>
+                    {department.name}
+                  </StaffingChip>
+                </li>
+              ) : (
+                <li key={department.id} className={styles.ministryChip}>
+                  {department.name}
+                </li>
+              ),
+            )}
           </ul>
         )}
 
-        {canChange && (
-          <div className={styles.actionsBar}>
-            {isDraft && (
+        <div className={styles.actionsBar}>
+          <button
+            type="button"
+            aria-label={`Ver detalhes de ${event.name}`}
+            className={styles.editButton}
+            onClick={() => onOpenDetail(event)}
+          >
+            <EyeIcon />
+            <span>Ver detalhes</span>
+          </button>
+          {canChange && (
+            <>
+              {isDraft && (
+                <button
+                  type="button"
+                  className={styles.publishButton}
+                  disabled={isPublishing}
+                  aria-busy={isPublishing}
+                  onClick={() => onPublish(event)}
+                >
+                  <SendIcon />
+                  <span>{isPublishing ? "Publicando..." : "Publicar"}</span>
+                </button>
+              )}
               <button
                 type="button"
-                className={styles.publishButton}
-                disabled={isPublishing}
-                aria-busy={isPublishing}
-                onClick={() => onPublish(event)}
+                aria-label={`Editar ${event.name}`}
+                className={styles.editButton}
+                onClick={() => onEdit(event)}
               >
-                <SendIcon />
-                <span>{isPublishing ? "Publicando..." : "Publicar"}</span>
+                <PencilIcon />
+                <span>Editar</span>
               </button>
-            )}
-            <button
-              type="button"
-              aria-label={`Editar ${event.name}`}
-              className={styles.editButton}
-              onClick={() => onEdit(event)}
-            >
-              <PencilIcon />
-              <span>Editar</span>
-            </button>
-            <button
-              type="button"
-              aria-label={`Excluir ${event.name}`}
-              className={styles.deleteButton}
-              onClick={() => onCancel(event)}
-            >
-              <TrashIcon />
-              <span>Excluir</span>
-            </button>
-          </div>
-        )}
+              <button
+                type="button"
+                aria-label={`Excluir ${event.name}`}
+                className={styles.deleteButton}
+                onClick={() => onCancel(event)}
+              >
+                <TrashIcon />
+                <span>Excluir</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </article>
   );
@@ -319,7 +334,8 @@ export function AgendaView() {
   const currentMonthKey = todayIso.slice(0, 7);
 
   const [agendaWindow, setAgendaWindow] = useState(null);
-  const [events, setEvents] = useState([]);
+  const [loadedEvents, setLoadedEvents] = useState([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -353,7 +369,7 @@ export function AgendaView() {
     setLoadError("");
     setAgendaWindow(windowResult.data);
     const now = new Date();
-    setEvents(
+    setLoadedEvents(
       (eventsResult.data || []).map((item) =>
         formatAgendaEventForUi(item, now),
       ),
@@ -365,7 +381,33 @@ export function AgendaView() {
     return () => window.clearTimeout(timer);
   }, [loadAgenda, syncVersion]);
 
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setNowMs(Date.now()),
+      STATUS_CLOCK_INTERVAL_MS,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const events = useMemo(
+    () => loadedEvents.map((event) => withTiming(event, nowMs)),
+    [loadedEvents, nowMs],
+  );
+  const statusById = useMemo(
+    () => eventStatusesOf(events, nowMs),
+    [events, nowMs],
+  );
+
+  const liveEvents = useMemo(
+    () =>
+      events
+        .filter((event) => statusById.get(event.id) === EVENT_STATUS.LIVE)
+        .sort((a, b) => Date.parse(a.firstSlotAt) - Date.parse(b.firstSlotAt)),
+    [events, statusById],
+  );
+
   const canEdit = Boolean(agendaWindow?.canEdit);
+  const showStaffingLegend = useMemo(() => events.some(hasStaffing), [events]);
 
   const monthOptions = useMemo(() => {
     if (!agendaWindow) return [];
@@ -475,6 +517,13 @@ export function AgendaView() {
     });
   };
 
+  const openDetail = (event) => {
+    openWorkspaceDrawer("agenda-event-detail", {
+      event,
+      onEdit: canEdit ? openEdit : undefined,
+    });
+  };
+
   const handlePublish = async (event) => {
     if (publishingId) return;
     setPublishingId(event.id);
@@ -526,11 +575,13 @@ export function AgendaView() {
     <AgendaEventCard
       key={event.id}
       event={event}
+      status={statusById.get(event.id)}
       canEdit={canEdit}
       isPublishing={publishingId === event.id}
       onPublish={handlePublish}
       onEdit={openEdit}
       onCancel={openCancel}
+      onOpenDetail={openDetail}
     />
   );
 
@@ -642,6 +693,10 @@ export function AgendaView() {
         </div>
       ) : (
         <>
+          {liveEvents.length > 0 && (
+            <LiveEventsCarousel events={liveEvents} onOpenDetail={openDetail} />
+          )}
+
           <div className={styles.toolbar}>
             <search aria-label="Buscar eventos" className={styles.searchWrap}>
               <label htmlFor={searchInputId} className="visually-hidden">
@@ -693,14 +748,7 @@ export function AgendaView() {
             </div>
           </div>
 
-          {canEdit && agendaWindow?.lastEditableDay && (
-            <p className={styles.windowHint}>
-              Eventos podem ser marcados até{" "}
-              {formatIsoDatePtBr(agendaWindow.lastEditableDay)}.
-              {agendaWindow.cycles?.length === 1 &&
-                ` O próximo ano será liberado em ${formatIsoDatePtBr(agendaWindow.nextReleaseOn)}.`}
-            </p>
-          )}
+          {showStaffingLegend && <StaffingLegend />}
 
           {view === VIEW_CALENDAR ? (
             <div className={styles.viewSection}>

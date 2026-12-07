@@ -1,4 +1,5 @@
 import { prisma } from "../../config/database.js";
+import { songSetSelect } from "../songs/songs.summary.js";
 
 const eventSelect = {
   id: true,
@@ -23,10 +24,24 @@ const eventSelect = {
       scheduleAt: true,
       agendaSlot: true,
       published: true,
-      department: { select: { id: true, name: true } },
-      credentials: { select: { credentialId: true } },
+      department: { select: { id: true, name: true, hasSongs: true } },
+      credentials: {
+        select: {
+          credentialId: true,
+          changeStatus: true,
+          confirmedAt: true,
+          credential: { select: { id: true, name: true } },
+          credentialChange: { select: { id: true, name: true } },
+        },
+        orderBy: { credential: { name: "asc" } },
+      },
     },
   },
+};
+
+const eventDetailSelect = {
+  ...eventSelect,
+  schedules: { select: { ...eventSelect.schedules.select, songs: songSetSelect } },
 };
 
 function toAgendaEvent(row) {
@@ -37,6 +52,8 @@ function toAgendaEvent(row) {
     departments: departments.map(({ department, syncedSlots }) => ({ ...department, syncedSlots })),
     schedules: schedules.map(({ credentials, ...schedule }) => ({
       ...schedule,
+      songs: schedule.songs ?? [],
+      assignments: credentials,
       assigneeIds: credentials.map((assignment) => assignment.credentialId),
     })),
   };
@@ -62,6 +79,10 @@ export const agendaRepository = {
 
   async findById(id) {
     return toAgendaEvent(await prisma.agendaEvent.findUnique({ where: { id }, select: eventSelect }));
+  },
+
+  async findDetailById(id) {
+    return toAgendaEvent(await prisma.agendaEvent.findUnique({ where: { id }, select: eventDetailSelect }));
   },
 
   async create({ departmentIds, ...data }) {

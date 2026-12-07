@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/apiClient";
+import { hasEnded } from "@/lib/eventTiming";
 import {
   buildIsoDateTimeInZone,
   extractDateAndTimeInZone,
@@ -22,6 +23,10 @@ export function listAgendaEvents({ year } = {}) {
   return apiRequest(year ? `/agenda?year=${year}` : "/agenda");
 }
 
+export function getAgendaEvent(id) {
+  return apiRequest(`/agenda/${id}`);
+}
+
 export function createAgendaEvent(body) {
   return apiRequest("/agenda", { method: "POST", body });
 }
@@ -40,7 +45,8 @@ export function formatAgendaEventForUi(apiEvent, now = new Date()) {
   const dateIso = apiEvent.date || startsAtLocal.dateIso;
   const times = Array.isArray(apiEvent.times) && apiEvent.times.length > 0 ? apiEvent.times : [startsAtLocal.time];
   const display = formatScheduleDateDisplay(dateIso);
-  const lastSlotAt = new Date(buildIsoDateTimeInZone(dateIso, times.at(-1)));
+  const firstSlotAt = buildIsoDateTimeInZone(dateIso, times[0]);
+  const lastSlotAt = buildIsoDateTimeInZone(dateIso, times.at(-1));
   const departments = Array.isArray(apiEvent.departments) ? apiEvent.departments : [];
 
   return {
@@ -63,7 +69,9 @@ export function formatAgendaEventForUi(apiEvent, now = new Date()) {
     departmentIds: departments.map((department) => department.id),
     published: Boolean(apiEvent.published),
     advanceSchedulesByOneHour: Boolean(apiEvent.advanceSchedulesByOneHour),
-    isPast: lastSlotAt <= now,
+    firstSlotAt,
+    lastSlotAt,
+    isPast: hasEnded(lastSlotAt, now.getTime()),
     createdBy: apiEvent.createdBy ?? null,
   };
 }

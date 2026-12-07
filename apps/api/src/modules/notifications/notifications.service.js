@@ -8,6 +8,13 @@ import { pushSubscriptionsRepository } from "./push-subscriptions.repository.js"
 
 const NOT_FOUND = "Notificação não encontrada";
 
+export const URGENT = Object.freeze({
+  CHANGE_REQUESTS: "CHANGE_REQUESTS_RECEIVED",
+  PENDING_CONFIRMATIONS: "PENDING_CONFIRMATIONS",
+});
+
+const URGENT_LINK = "/schedule?scope=my-scales";
+
 function assertCanReceivePush(auth) {
   if (isAdmin(auth)) {
     throw AppError.forbidden("O administrador recebe as notificações apenas pelo sino do sistema");
@@ -36,6 +43,20 @@ export function createNotificationsService({
       const hasMore = items.length > limit;
       const page = hasMore ? items.slice(0, limit) : items;
       return { items: page, nextCursor: hasMore ? page.at(-1).id : null, unreadCount };
+    },
+
+    async urgent(auth) {
+      const now = new Date();
+      const [changeRequests, pendingConfirmations] = await Promise.all([
+        repository.countChangeRequestsReceived(auth.id, now),
+        repository.countPendingConfirmations(auth.id, now),
+      ]);
+      return {
+        items: [
+          { type: URGENT.CHANGE_REQUESTS, count: changeRequests, link: URGENT_LINK },
+          { type: URGENT.PENDING_CONFIRMATIONS, count: pendingConfirmations, link: URGENT_LINK },
+        ].filter((item) => item.count > 0),
+      };
     },
 
     async unreadCount(auth) {

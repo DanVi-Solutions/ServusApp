@@ -69,3 +69,13 @@ export const pushRegistration = z.object({
 export const pushTestResult = z.object({
   delivered: z.number().int().meta({ description: "Quantos dispositivos desta sessão receberam o teste." }),
 });
+
+export const urgent = z.object({
+  items: z.array(
+    z.object({
+      type: z.enum(["CHANGE_REQUESTS_RECEIVED", "PENDING_CONFIRMATIONS"]),
+      count: z.number().int().positive(),
+      link: z.string().meta({ example: "/schedule?scope=my-scales" }),
+    }),
+  ),
+});

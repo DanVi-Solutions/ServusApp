@@ -1851,6 +1851,12 @@ export function ScheduleFormDrawer({
                 ? "Adicionar escalas"
                 : "Adicionar à escala"}
           </h2>
+          {!isEditing && scheduleWindow?.lastEditableDay && (
+            <p className={styles.scheduleDrawerWindowNote}>
+              (Escalas podem ser criadas até{" "}
+              {formatIsoDatePtBr(scheduleWindow.lastEditableDay)})
+            </p>
+          )}
         </div>
 
         <button
