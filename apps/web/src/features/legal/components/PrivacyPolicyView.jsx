@@ -157,8 +157,8 @@ export function PrivacyPolicyView() {
           </li>
           <li>
             <strong>Agenda anual pública:</strong> a página pública da agenda
-            mostra apenas os eventos publicados (nome, data, horários, local,
-            descrição e ministérios envolvidos), sem nomes de voluntários.
+            mostra apenas os eventos publicados (nome, data, horários, local e
+            descrição), sem nomes de voluntários.
           </li>
           <li>
             <strong>Venda de dados:</strong> o Servus não vende nem aluga dados
