@@ -22,6 +22,12 @@ export const routes = Router();
 
 routes.get("/health", (req, res) => res.json({ status: "ok" }));
 
+// Verificação pública de propriedade do domínio no Google Search Console (mantida ativa para revalidações periódicas)
+const GOOGLE_SITE_VERIFICATION_FILE = "google20ae820572ff5d78.html";
+routes.get(`/${GOOGLE_SITE_VERIFICATION_FILE}`, (req, res) => {
+  res.type("text/html").send(`google-site-verification: ${GOOGLE_SITE_VERIFICATION_FILE}`);
+});
+
 const modules = [
   authRouter,
   sessionsRouter,
