@@ -148,12 +148,29 @@ export const credentialsRepository = {
     return toCredential(await updateCredential(id, data));
   },
 
+  async listOpenUpcomingSchedulesOf(credentialId, now) {
+    const rows = await prisma.credentialSchedule.findMany({
+      where: {
+        credentialId,
+        changeStatus: { not: "DECLINED" },
+        schedule: { published: true, scheduleAt: { gt: now } },
+      },
+      select: {
+        schedule: {
+          select: { id: true, name: true, scheduleAt: true, department: { select: { id: true, name: true } } },
+        },
+      },
+    });
+    return rows.map((row) => row.schedule);
+  },
+
   async delete(id) {
     await prisma.$transaction([
       prisma.credentialSchedule.updateMany({
         where: { credentialChangeId: id },
         data: { changeStatus: "NONE", credentialChangeId: null },
       }),
+      prisma.credentialSchedule.deleteMany({ where: { credentialId: id } }),
       prisma.credential.delete({ where: { id } }),
     ]);
   },

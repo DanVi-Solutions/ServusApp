@@ -393,10 +393,10 @@ r.delete(
   {
     summary: "Excluir uma conta",
     description: markdown(
-      "Remove a conta definitivamente, com seus ministérios, sessões e disponibilidades.",
+      "Remove a conta definitivamente, com seus ministérios, sessões, disponibilidades e participações em escalas.",
       "",
-      "Se a pessoa já participou de alguma escala, a exclusão é recusada (409) para preservar o histórico: " +
-        "desative a conta em `PATCH /credentials/{id}/status`.",
+      "Os eventos futuros que a pessoa tinha no Google Agenda são removidos e o acesso ao Google é revogado. " +
+        "Os líderes de cada escala futura publicada em que ela estava são avisados de que a vaga precisa de outra pessoa.",
       "",
       "**Quem pode:**",
       "- a própria pessoa, exceto o administrador;",
@@ -404,10 +404,7 @@ r.delete(
       "- o administrador, sobre qualquer pessoa.",
     ),
     params: idParams,
-    responses: {
-      204: null,
-      409: { description: "A pessoa participa de escalas; desative a conta em vez de excluir" },
-    },
+    responses: { 204: null },
   },
   controller.delete,
 );

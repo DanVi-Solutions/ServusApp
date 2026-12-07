@@ -19,6 +19,7 @@ import {
   logoutSession,
   prepareActivationCode,
 } from "@/features/auth/services/authService";
+import { LEGAL_DOCUMENTS } from "@/features/legal/legalDocuments";
 import { rememberWelcomeOnboarding } from "@/features/onboarding/lib/welcomeOnboarding";
 import { fetchSystemStatus } from "@/features/settings/services/systemService";
 import { guardAgainstAutofillUiEvents } from "@/lib/autofillEventGuard";
@@ -450,9 +451,17 @@ export function LoginForm() {
 
       <footer className={styles.footer}>
         <p className={styles.copyright}>© 2026 Servus</p>
-        <Link href="/privacidade" className={styles.privacyLink}>
-          Política de Privacidade
-        </Link>
+        <nav aria-label="Documentos legais" className={styles.legalLinks}>
+          {LEGAL_DOCUMENTS.map((document) => (
+            <Link
+              key={document.href}
+              href={document.href}
+              className={styles.privacyLink}
+            >
+              {document.label}
+            </Link>
+          ))}
+        </nav>
       </footer>
 
       <div className="visually-hidden" aria-live="polite" role="status">

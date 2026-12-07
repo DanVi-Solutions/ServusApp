@@ -304,6 +304,12 @@
   gap: 0.5rem 1rem;
 }
 
+.legalLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
 .copyright,
 .privacyLink {
   font-size: 0.75rem;

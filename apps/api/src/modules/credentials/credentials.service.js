@@ -7,7 +7,8 @@ import {
   verifyActivationToken,
 } from "../../shared/auth/tokens.js";
 import { AppError } from "../../shared/errors/AppError.js";
-import { isPrismaError, isUniqueViolationOn } from "../../shared/errors/prismaErrors.js";
+import { isUniqueViolationOn } from "../../shared/errors/prismaErrors.js";
+import { googleCalendarService } from "../google-calendar/google-calendar.service.js";
 import { messages } from "../notifications/notifications.messages.js";
 import { notifier as defaultNotifier } from "../notifications/notifications.notifier.js";
 import { notificationsRepository } from "../notifications/notifications.repository.js";
@@ -30,6 +31,7 @@ export function createCredentialsService({
   generateNumber = generateCredentialNumber,
   notifier = defaultNotifier,
   recipients = notificationsRepository,
+  googleCalendar = googleCalendarService,
 } = {}) {
   async function findTarget(id) {
     const target = await repository.findById(id);
@@ -240,16 +242,16 @@ export function createCredentialsService({
       const target = await findTarget(id);
       policy.assertCanDelete(auth, target);
 
-      try {
-        await repository.delete(id);
-      } catch (error) {
-        if (isPrismaError(error, "P2003")) {
-          throw AppError.conflict(
-            "A credencial participa de escalas e não pode ser excluída. Desative-a (status INACTIVE).",
-          );
+      const openSchedules = await repository.listOpenUpcomingSchedulesOf(id, new Date());
+      await googleCalendar.forgetCredentialSafely(id);
+      await repository.delete(id);
+
+      await notifier.safely(async () => {
+        for (const schedule of openSchedules) {
+          const leaders = await recipients.departmentLeadersOf(schedule.department.id);
+          await notifier.to(leaders, messages.memberAccountDeleted(target.name, schedule), { except: auth.id });
         }
-        throw error;
-      }
+      });
     },
 
     async changeStatus(auth, id, { status }) {

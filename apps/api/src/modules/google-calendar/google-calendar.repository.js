@@ -79,6 +79,17 @@ export const googleCalendarRepository = {
     });
   },
 
+  findUpcomingSyncedAssignmentsOfCredential(credentialId, from) {
+    return prisma.credentialSchedule.findMany({
+      where: {
+        credentialId,
+        googleCalendarEventId: { not: null },
+        schedule: { scheduleAt: { gte: from } },
+      },
+      select: assignmentSyncSelect,
+    });
+  },
+
   listUpcomingConfirmedUnsynced(credentialId, from) {
     return prisma.credentialSchedule.findMany({
       where: {

@@ -215,6 +215,22 @@ export function createGoogleCalendarService({
     });
   }
 
+  async function forgetCredentialSafely(credentialId) {
+    await safely("forget-credential", async () => {
+      const connection = await repository.findConnection(credentialId);
+      if (!connection) return;
+
+      const assignments = await repository.findUpcomingSyncedAssignmentsOfCredential(credentialId, new Date());
+      for (const assignment of assignments) {
+        await removeLoadedAssignmentEvent(assignment);
+      }
+
+      if (connection.refreshTokenEncrypted && client.isConfigured()) {
+        await client.revokeToken(decryptSecret(connection.refreshTokenEncrypted));
+      }
+    });
+  }
+
   async function updateScheduleEventsSafely(scheduleId) {
     await safely("update-schedule-events", async () => {
       const assignments = await repository.findSyncedAssignmentsOfSchedule(scheduleId);
@@ -371,6 +387,7 @@ export function createGoogleCalendarService({
     removeScheduleAssignmentEventSafely,
     removeScheduleEventsSafely,
     updateScheduleEventsSafely,
+    forgetCredentialSafely,
   };
 }
 

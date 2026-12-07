@@ -201,6 +201,14 @@ export const messages = {
       `${personName} não poderá participar de ${scheduleLabel(schedule)} — ${when(schedule)} e não indicou substituto. Escolha alguém para a vaga.`,
     ),
 
+  memberAccountDeleted: (personName, schedule) =>
+    aboutSchedule(
+      "ASSIGNMENT_DECLINED",
+      schedule,
+      "Escala precisa de outra pessoa",
+      `A conta de ${personName} foi excluída e a vaga em ${scheduleLabel(schedule)} — ${when(schedule)} ficou aberta. Escolha alguém para a vaga.`,
+    ),
+
   presenceNotConfirmed: (names, schedule) =>
     aboutSchedule(
       "PRESENCE_NOT_CONFIRMED",
