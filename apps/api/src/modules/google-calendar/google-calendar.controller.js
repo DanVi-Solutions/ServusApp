@@ -15,6 +15,10 @@ export function createGoogleCalendarController(service = googleCalendarService) 
       res.redirect(302, redirectUrl);
     },
 
+    async complete(req, res) {
+      res.json(await service.completeConnection(req.auth, req.validated.body));
+    },
+
     async updateSync(req, res) {
       res.json(await service.setSyncEnabled(req.auth, req.validated.body.enabled));
     },

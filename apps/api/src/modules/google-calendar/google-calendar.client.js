@@ -75,7 +75,7 @@ export function createGoogleCalendarClient({
 } = {}) {
   const isConfigured = () => Boolean(config.clientId && config.clientSecret && config.redirectUri);
 
-  function buildAuthUrl({ state }) {
+  function buildAuthUrl({ state, codeChallenge }) {
     const params = new URLSearchParams({
       client_id: config.clientId,
       redirect_uri: config.redirectUri,
@@ -85,17 +85,19 @@ export function createGoogleCalendarClient({
       prompt: "consent",
       include_granted_scopes: "true",
       state,
+      ...(codeChallenge ? { code_challenge: codeChallenge, code_challenge_method: "S256" } : {}),
     });
     return `${GOOGLE_AUTH_URL}?${params.toString()}`;
   }
 
-  async function exchangeCode(code) {
+  async function exchangeCode(code, { codeVerifier } = {}) {
     const body = new URLSearchParams({
       code: String(code),
       client_id: config.clientId,
       client_secret: config.clientSecret,
       redirect_uri: config.redirectUri,
       grant_type: "authorization_code",
+      ...(codeVerifier ? { code_verifier: String(codeVerifier) } : {}),
     });
 
     const response = await fetchFn(GOOGLE_TOKEN_URL, {

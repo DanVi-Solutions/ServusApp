@@ -8,7 +8,22 @@ const CIPHER_PREFIX = "v1";
 const deriveEncryptionKey = (secret = env.GOOGLE_CALENDAR_TOKEN_SECRET || env.JWT_SECRET) =>
   createHash("sha256").update(String(secret)).digest();
 
-const signHmac = (input) => createHmac("sha256", String(env.JWT_SECRET)).update(input).digest("base64url");
+const deriveStateHmacKey = () =>
+  createHash("sha256")
+    .update(`servus:google-calendar-oauth-state:${String(env.GOOGLE_CALENDAR_TOKEN_SECRET || env.JWT_SECRET)}`)
+    .digest();
+
+const signHmac = (input) => createHmac("sha256", deriveStateHmacKey()).update(input).digest("base64url");
+
+export function generateOpaqueToken(bytes = 24) {
+  return randomBytes(bytes).toString("base64url");
+}
+
+export function generatePkcePair() {
+  const codeVerifier = randomBytes(32).toString("base64url");
+  const codeChallenge = createHash("sha256").update(codeVerifier).digest("base64url");
+  return { codeVerifier, codeChallenge };
+}
 
 export function encryptSecret(plaintext, secret) {
   const value = String(plaintext ?? "");
@@ -28,13 +43,7 @@ export function encryptSecret(plaintext, secret) {
   ].join(":");
 }
 
-export function decryptSecret(payload, secret) {
-  const parts = String(payload ?? "").split(":");
-  if (parts.length !== 4 || parts[0] !== CIPHER_PREFIX) {
-    throw new Error("Token criptografado inválido");
-  }
-
-  const key = deriveEncryptionKey(secret);
+function decryptWithKey(parts, key) {
   const iv = Buffer.from(parts[1], "base64url");
   const tag = Buffer.from(parts[2], "base64url");
   const ciphertext = Buffer.from(parts[3], "base64url");
@@ -44,12 +53,33 @@ export function decryptSecret(payload, secret) {
   return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
 }
 
-export function signOAuthState({ credentialId, returnTo }) {
+export function decryptSecret(payload, secret) {
+  const parts = String(payload ?? "").split(":");
+  if (parts.length !== 4 || parts[0] !== CIPHER_PREFIX) {
+    throw new Error("Token criptografado inválido");
+  }
+
+  try {
+    return decryptWithKey(parts, deriveEncryptionKey(secret));
+  } catch (error) {
+    const canFallbackToJwtSecret =
+      secret === undefined &&
+      Boolean(env.GOOGLE_CALENDAR_TOKEN_SECRET) &&
+      env.GOOGLE_CALENDAR_TOKEN_SECRET !== env.JWT_SECRET;
+    if (canFallbackToJwtSecret) {
+      return decryptWithKey(parts, deriveEncryptionKey(env.JWT_SECRET));
+    }
+    throw error;
+  }
+}
+
+export function signOAuthState({ credentialId, returnTo, nonce = generateOpaqueToken(16) }) {
   const now = Math.floor(Date.now() / 1000);
   const body = Buffer.from(
     JSON.stringify({
       purpose: OAUTH_STATE_PURPOSE,
       sub: credentialId,
+      nonce,
       iat: now,
       exp: now + OAUTH_STATE_TTL_SECONDS,
       ...(returnTo ? { returnTo } : {}),
@@ -78,6 +108,8 @@ export async function verifyOAuthState(token) {
   if (
     payload?.purpose !== OAUTH_STATE_PURPOSE ||
     typeof payload.sub !== "string" ||
+    typeof payload.nonce !== "string" ||
+    payload.nonce.length === 0 ||
     typeof payload.exp !== "number" ||
     payload.exp < now
   ) {
@@ -86,6 +118,7 @@ export async function verifyOAuthState(token) {
 
   return {
     credentialId: payload.sub,
+    nonce: payload.nonce,
     returnTo: typeof payload.returnTo === "string" ? payload.returnTo : "",
   };
 }

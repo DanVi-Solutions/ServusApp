@@ -29,6 +29,16 @@ if (!googleCalendarClient.isConfigured()) {
   console.warn(
     "Sincronização com Google Agenda desativada: defina GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e GOOGLE_CALENDAR_REDIRECT_URI",
   );
+} else if (!env.GOOGLE_CALENDAR_TOKEN_SECRET) {
+  console.warn(
+    "GOOGLE_CALENDAR_TOKEN_SECRET não definida: usando JWT_SECRET como fallback. Defina uma chave dedicada em produção.",
+  );
+}
+
+if (env.NODE_ENV === "production" && env.TRUST_PROXY === 0) {
+  console.warn(
+    "TRUST_PROXY=0 em produção: atrás de proxy reverso (ex.: Render), defina TRUST_PROXY=1 para que o rate limit identifique o IP real dos clientes.",
+  );
 }
 
 async function shutdown(signal) {

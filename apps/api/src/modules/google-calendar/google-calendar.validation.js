@@ -20,3 +20,7 @@ export const callbackQuery = z.object({
   state: z.string().optional(),
   error: z.string().optional(),
 });
+
+export const completeBody = z.object({
+  completionToken: z.string().min(16, "Token de conclusão inválido").max(256),
+});

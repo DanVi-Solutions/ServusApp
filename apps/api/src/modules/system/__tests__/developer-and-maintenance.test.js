@@ -26,7 +26,7 @@ jest.mock("jose", () => ({
   },
   jwtVerify: async (token) => {
     const [, sub] = String(token).split(":");
-    return { payload: { sub, sid: "session-1" } };
+    return { payload: { purpose: "access", sub, sid: "session-1" } };
   },
 }));
 

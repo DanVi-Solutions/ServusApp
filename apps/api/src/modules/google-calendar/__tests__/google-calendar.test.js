@@ -9,16 +9,22 @@ process.env.CORS_ORIGIN ??= "http://localhost:3000";
 const { ROLES } = require("../../../shared/auth/roles.js");
 const { createSchedulesService } = require("../../schedules/schedules.service.js");
 const { createGoogleCalendarClient } = require("../google-calendar.client.js");
-const { decryptSecret, encryptSecret, signOAuthState, verifyOAuthState } = require("../google-calendar.crypto.js");
+const {
+  decryptSecret,
+  encryptSecret,
+  signOAuthState,
+  verifyOAuthState,
+} = require("../google-calendar.crypto.js");
 const { createGoogleCalendarService } = require("../google-calendar.service.js");
 
-const makeActor = (role, id, departmentIds = ["dept-1"]) => ({
+const makeActor = (role, id, departmentIds = ["dept-1"], sessionId = "sess-1") => ({
   id,
   name: id,
   username: id,
   role,
   status: "ACTIVE",
   departmentIds,
+  sessionId,
 });
 
 function setupGoogleCalendarHarness({
@@ -155,26 +161,41 @@ function setupGoogleCalendarHarness({
 }
 
 describe("Google Calendar sync integration", () => {
-  test("encrypts/decrypts secrets with AES-256-GCM and signs/verifies OAuth state JWTs", async () => {
+  test("encrypts/decrypts secrets with AES-256-GCM (including dedicated key and legacy JWT_SECRET fallback) and signs/verifies OAuth state with nonce", async () => {
     const encrypted = encryptSecret("my-secret-refresh-token");
     expect(encrypted.startsWith("v1:")).toBe(true);
     expect(encrypted).not.toContain("my-secret-refresh-token");
     expect(decryptSecret(encrypted)).toBe("my-secret-refresh-token");
 
-    const state = await signOAuthState({
+    // Dedicated GOOGLE_CALENDAR_TOKEN_SECRET works and remains compatible with legacy JWT_SECRET ciphertexts
+    const legacyCipher = encryptSecret("legacy-refresh-token", process.env.JWT_SECRET);
+    const { env } = require("../../../config/env.js");
+    const prevSecret = env.GOOGLE_CALENDAR_TOKEN_SECRET;
+    env.GOOGLE_CALENDAR_TOKEN_SECRET = "dedicated-google-calendar-secret-with-more-than-32-chars";
+    try {
+      const dedicatedCipher = encryptSecret("dedicated-refresh-token");
+      expect(decryptSecret(dedicatedCipher)).toBe("dedicated-refresh-token");
+      expect(decryptSecret(legacyCipher)).toBe("legacy-refresh-token");
+    } finally {
+      env.GOOGLE_CALENDAR_TOKEN_SECRET = prevSecret;
+    }
+
+    const state = signOAuthState({
       credentialId: "vol-1",
+      nonce: "nonce-123",
       returnTo: "http://localhost:3000/profile",
     });
     const decoded = await verifyOAuthState(state);
     expect(decoded).toEqual({
       credentialId: "vol-1",
+      nonce: "nonce-123",
       returnTo: "http://localhost:3000/profile",
     });
   });
 
-  test("handleCallback stores encrypted tokens, enables sync, redirects safely, and syncs existing confirmed schedules", async () => {
+  test("PKCE + single-use state + authenticated completeConnection stores encrypted tokens, rejects cross-user/session completion and replays, and syncs confirmed schedules", async () => {
     const futureScheduleAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
-    const { service, connections, assignments } = setupGoogleCalendarHarness({
+    const { service, connections, assignments, apiCalls } = setupGoogleCalendarHarness({
       initialAssignments: {
         "asg-confirmed": {
           credentialId: "vol-1",
@@ -207,14 +228,73 @@ describe("Google Calendar sync integration", () => {
       },
     });
 
-    const state = await signOAuthState({
-      credentialId: "vol-1",
+    const vol1 = makeActor(ROLES.VOLUNTEER, "vol-1", ["dept-1"], "sess-1");
+    const vol1OtherSession = makeActor(ROLES.VOLUNTEER, "vol-1", ["dept-1"], "sess-2");
+    const vol2 = makeActor(ROLES.VOLUNTEER, "vol-2", ["dept-1"], "sess-3");
+
+    const { url: authUrl } = await service.createAuthUrl(vol1, {
       returnTo: "http://localhost:3000/profile",
     });
+    const parsedAuth = new URL(authUrl);
+    const state = parsedAuth.searchParams.get("state");
+    expect(parsedAuth.searchParams.get("code_challenge")).toBeTruthy();
+    expect(parsedAuth.searchParams.get("code_challenge_method")).toBe("S256");
+
     const { redirectUrl } = await service.handleCallback({ code: "auth-code-123", state });
+    const parsedRedirect = new URL(redirectUrl);
+    const completionToken = parsedRedirect.searchParams.get("googleCalendarCompletion");
+    expect(parsedRedirect.origin + parsedRedirect.pathname).toBe("http://localhost:3000/profile");
+    expect(completionToken).toBeTruthy();
+    expect(connections.has("vol-1")).toBe(false);
+
+    // State replay must be rejected
+    const replayCallback = await service.handleCallback({ code: "auth-code-123", state });
+    expect(replayCallback.redirectUrl).toBe("http://localhost:3000/profile?googleCalendar=error");
+
+    // Cross-user and cross-session completion must fail with 403 (and consume the token)
+    const { url: authUrl2 } = await service.createAuthUrl(vol1, {
+      returnTo: "http://localhost:3000/profile",
+    });
+    const state2 = new URL(authUrl2).searchParams.get("state");
+    const cb2 = await service.handleCallback({ code: "auth-code-456", state: state2 });
+    const tokenForVol2Test = new URL(cb2.redirectUrl).searchParams.get("googleCalendarCompletion");
+    await expect(service.completeConnection(vol2, { completionToken: tokenForVol2Test })).rejects.toMatchObject({
+      statusCode: 403,
+    });
+
+    const { url: authUrl3 } = await service.createAuthUrl(vol1, {
+      returnTo: "http://localhost:3000/profile",
+    });
+    const state3 = new URL(authUrl3).searchParams.get("state");
+    const cb3 = await service.handleCallback({ code: "auth-code-789", state: state3 });
+    const tokenForSessionTest = new URL(cb3.redirectUrl).searchParams.get("googleCalendarCompletion");
+    await expect(
+      service.completeConnection(vol1OtherSession, { completionToken: tokenForSessionTest }),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+    });
+
+    // Legitimate owner & session completes the connection with PKCE code_verifier
+    const result = await service.completeConnection(vol1, { completionToken });
     await new Promise((resolve) => setImmediate(resolve));
 
-    expect(redirectUrl).toBe("http://localhost:3000/profile?googleCalendar=connected");
+    expect(result).toEqual({
+      outcome: "connected",
+      status: {
+        configured: true,
+        connected: true,
+        enabled: true,
+        googleEmail: "user@gmail.com",
+      },
+    });
+
+    const tokenExchange = apiCalls.find((c) => c.url.includes("oauth2.googleapis.com/token"));
+    expect(String(tokenExchange?.body || "")).toContain("code_verifier=");
+
+    // Completion token replay must fail with 422
+    await expect(service.completeConnection(vol1, { completionToken })).rejects.toMatchObject({
+      statusCode: 422,
+    });
 
     const savedConn = connections.get("vol-1");
     expect(savedConn).toBeDefined();
@@ -227,7 +307,7 @@ describe("Google Calendar sync integration", () => {
     expect(assignments.get("asg-unconfirmed").googleCalendarEventId).toBeNull();
   });
 
-  test("handleCallback rejects tokens missing calendar.events scope without saving connection", async () => {
+  test("completeConnection rejects tokens missing calendar.events scope without saving connection", async () => {
     const { service, connections, apiCalls } = setupGoogleCalendarHarness({
       fetchResponses: {
         exchange: new Response(
@@ -242,13 +322,25 @@ describe("Google Calendar sync integration", () => {
       },
     });
 
-    const state = await signOAuthState({
-      credentialId: "vol-1",
+    const vol1 = makeActor(ROLES.VOLUNTEER, "vol-1", ["dept-1"], "sess-1");
+    const { url } = await service.createAuthUrl(vol1, {
       returnTo: "http://localhost:3000/profile",
     });
+    const state = new URL(url).searchParams.get("state");
     const { redirectUrl } = await service.handleCallback({ code: "auth-code-partial", state });
+    const completionToken = new URL(redirectUrl).searchParams.get("googleCalendarCompletion");
 
-    expect(redirectUrl).toBe("http://localhost:3000/profile?googleCalendar=missing_scope");
+    const result = await service.completeConnection(vol1, { completionToken });
+
+    expect(result).toEqual({
+      outcome: "missing_scope",
+      status: {
+        configured: true,
+        connected: false,
+        enabled: false,
+        googleEmail: null,
+      },
+    });
     expect(connections.has("vol-1")).toBe(false);
     expect(apiCalls.some((c) => c.url.includes("oauth2.googleapis.com/revoke"))).toBe(true);
   });

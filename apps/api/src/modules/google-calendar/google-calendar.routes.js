@@ -1,8 +1,13 @@
 import { createDocumentedRouter } from "../../shared/docs/documentedRouter.js";
 import { markdown } from "../../shared/docs/markdown.js";
+import {
+  oauthAuthUrlRateLimit,
+  oauthCallbackRateLimit,
+  tooManyAttemptsResponse,
+} from "../../shared/middlewares/rateLimit.js";
 import { createGoogleCalendarController } from "./google-calendar.controller.js";
 import * as res from "./google-calendar.responses.js";
-import { authUrlBody, callbackQuery, syncBody } from "./google-calendar.validation.js";
+import { authUrlBody, callbackQuery, completeBody, syncBody } from "./google-calendar.validation.js";
 
 const controller = createGoogleCalendarController();
 
@@ -30,9 +35,11 @@ r.post(
   {
     summary: "Gerar URL de autorização do Google Agenda",
     description: markdown("Retorna a URL OAuth2 do Google para conectar a agenda da pessoa logada."),
+    before: [oauthAuthUrlRateLimit],
     body: authUrlBody,
     responses: {
       200: res.authUrl,
+      429: tooManyAttemptsResponse,
       503: { description: "Integração com Google Agenda não configurada no servidor" },
     },
   },
@@ -44,11 +51,37 @@ r.get(
   {
     auth: false,
     summary: "Callback OAuth2 do Google Agenda",
-    description: markdown("Recebe o código de autorização do Google, salva os tokens e redireciona para o app."),
+    description: markdown(
+      "Recebe a resposta de autorização do Google, valida o state de uso único e redireciona de volta ao app com um token temporário.",
+    ),
+    before: [oauthCallbackRateLimit],
     query: callbackQuery,
-    responses: { 302: { description: "Redireciona para a página de perfil do frontend" } },
+    responses: {
+      302: { description: "Redireciona para a página de perfil do frontend" },
+      429: tooManyAttemptsResponse,
+    },
   },
   controller.callback,
+);
+
+r.post(
+  "/complete",
+  {
+    summary: "Concluir conexão com Google Agenda",
+    description: markdown(
+      "Troca o token temporário do callback autenticado pelos tokens do Google e vincula a conta à sessão atual.",
+    ),
+    before: [oauthAuthUrlRateLimit],
+    body: completeBody,
+    responses: {
+      200: res.completeResult,
+      403: { description: "A autorização pertence a outra conta ou sessão" },
+      422: { description: "Token de conclusão expirado ou inválido" },
+      429: tooManyAttemptsResponse,
+      503: { description: "Integração com Google Agenda não configurada no servidor" },
+    },
+  },
+  controller.complete,
 );
 
 r.patch(

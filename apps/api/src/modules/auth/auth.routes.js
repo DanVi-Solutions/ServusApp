@@ -1,6 +1,11 @@
 import { createDocumentedRouter } from "../../shared/docs/documentedRouter.js";
 import { markdown } from "../../shared/docs/markdown.js";
-import { loginRateLimit, tooManyAttemptsResponse } from "../../shared/middlewares/rateLimit.js";
+import {
+  authLogoutRateLimit,
+  authRefreshRateLimit,
+  loginRateLimit,
+  tooManyAttemptsResponse,
+} from "../../shared/middlewares/rateLimit.js";
 import { createAuthController } from "./auth.controller.js";
 import * as res from "./auth.responses.js";
 import { loginBody, refreshTokenBody } from "./auth.validation.js";
@@ -63,11 +68,13 @@ r.post(
       "**Quem pode:** quem tiver um refresh token válido (não precisa do `accessToken`).",
     ),
     auth: false,
+    before: [authRefreshRateLimit],
     body: refreshTokenBody,
     responses: {
       200: res.session,
       401: { description: "Refresh token inválido, já usado, expirado ou sessão encerrada" },
       403: { description: "Conta desativada (INACTIVE)" },
+      429: tooManyAttemptsResponse,
       503: { description: "Sistema em modo de manutenção" },
     },
   },
@@ -87,8 +94,9 @@ r.post(
       "Para encerrar outros dispositivos, use `DELETE /sessions` ou `DELETE /sessions/{sessionId}`.",
     ),
     auth: false,
+    before: [authLogoutRateLimit],
     body: refreshTokenBody,
-    responses: { 204: null },
+    responses: { 204: null, 429: tooManyAttemptsResponse },
   },
   controller.logout,
 );

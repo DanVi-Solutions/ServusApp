@@ -40,8 +40,19 @@ self.addEventListener("push", (event) => {
   );
 });
 
+function resolveSameOriginUrl(url) {
+  const fallback = new URL(DEFAULT_URL, self.location.origin).href;
+  try {
+    const parsed = new URL(url, self.location.origin);
+    if (parsed.origin !== self.location.origin) return fallback;
+    return parsed.href;
+  } catch {
+    return fallback;
+  }
+}
+
 async function focusOrOpen(url) {
-  const target = new URL(url, self.location.origin).href;
+  const target = resolveSameOriginUrl(url);
   const tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const sameOrigin = tabs.filter((tab) => new URL(tab.url).origin === self.location.origin);
 

@@ -1,5 +1,10 @@
 import { createDocumentedRouter } from "../../shared/docs/documentedRouter.js";
 import { markdown } from "../../shared/docs/markdown.js";
+import {
+  pushSubscriptionRateLimit,
+  pushTestRateLimit,
+  tooManyAttemptsResponse,
+} from "../../shared/middlewares/rateLimit.js";
 import { createNotificationsController } from "./notifications.controller.js";
 import * as res from "./notifications.responses.js";
 import { endpointBody, endpointQuery, idParams, listQuery, subscriptionBody } from "./notifications.validation.js";
@@ -132,9 +137,11 @@ r.post(
       "",
       devicesRule,
     ),
+    before: [pushTestRateLimit],
     responses: {
       200: res.pushTestResult,
       422: { description: "Este dispositivo ainda não ativou as notificações" },
+      429: tooManyAttemptsResponse,
       503: { description: "O servidor não tem as chaves VAPID configuradas" },
     },
   },
@@ -164,9 +171,11 @@ r.put(
       "",
       devicesRule,
     ),
+    before: [pushSubscriptionRateLimit],
     body: subscriptionBody,
     responses: {
       200: res.pushRegistration,
+      429: tooManyAttemptsResponse,
       503: { description: "O servidor não tem as chaves VAPID configuradas" },
     },
   },

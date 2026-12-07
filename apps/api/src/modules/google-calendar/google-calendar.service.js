@@ -5,13 +5,55 @@ import { CALENDAR_EVENTS_SCOPE, buildCalendarEvent, googleCalendarClient } from 
 import {
   decryptSecret,
   encryptSecret,
+  generateOpaqueToken,
+  generatePkcePair,
   signOAuthState,
   verifyOAuthState,
 } from "./google-calendar.crypto.js";
 import { googleCalendarRepository } from "./google-calendar.repository.js";
 
 const TOKEN_REFRESH_BUFFER_MS = 60 * 1000;
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+const COMPLETION_TOKEN_TTL_MS = 2 * 60 * 1000;
 const NOT_CONFIGURED_MESSAGE = "A integração com o Google Agenda ainda não está configurada no servidor";
+
+export function createOAuthFlowStore({ maxEntries = 5000, now = () => Date.now() } = {}) {
+  const entries = new Map();
+
+  function pruneExpired(currentTime) {
+    for (const [key, entry] of entries) {
+      if (entry.expiresAt <= currentTime) {
+        entries.delete(key);
+      }
+    }
+  }
+
+  return {
+    set(key, value, ttlMs) {
+      const currentTime = now();
+      pruneExpired(currentTime);
+      while (entries.size >= maxEntries) {
+        const oldestKey = entries.keys().next().value;
+        if (oldestKey === undefined) break;
+        entries.delete(oldestKey);
+      }
+      entries.set(key, { value, expiresAt: currentTime + ttlMs });
+    },
+
+    consume(key) {
+      if (!key) return null;
+      const entry = entries.get(key);
+      if (!entry) return null;
+      entries.delete(key);
+      if (entry.expiresAt <= now()) return null;
+      return entry.value;
+    },
+
+    delete(key) {
+      if (key) entries.delete(key);
+    },
+  };
+}
 
 function allowedOrigins() {
   return String(env.CORS_ORIGIN || "")
@@ -44,11 +86,13 @@ function resolveSafeReturnUrl(returnTo) {
   return fallback;
 }
 
-function withQueryStatus(baseUrl, status) {
+function withQueryParam(baseUrl, key, value) {
   const url = new URL(baseUrl);
-  url.searchParams.set("googleCalendar", status);
+  url.searchParams.set(key, value);
   return url.toString();
 }
+
+const withQueryStatus = (baseUrl, status) => withQueryParam(baseUrl, "googleCalendar", status);
 
 function assertNonAdmin(auth) {
   if (isAdmin(auth)) {
@@ -59,6 +103,8 @@ function assertNonAdmin(auth) {
 export function createGoogleCalendarService({
   repository = googleCalendarRepository,
   client = googleCalendarClient,
+  oauthStore = createOAuthFlowStore(),
+  completionStore = createOAuthFlowStore(),
 } = {}) {
   async function safely(label, task) {
     if (!client.isConfigured()) return;
@@ -216,19 +262,28 @@ export function createGoogleCalendarService({
   }
 
   async function forgetCredentialSafely(credentialId) {
-    await safely("forget-credential", async () => {
+    try {
       const connection = await repository.findConnection(credentialId);
-      if (!connection) return;
+      if (connection && client.isConfigured()) {
+        try {
+          const assignments = await repository.findUpcomingSyncedAssignmentsOfCredential(credentialId, new Date());
+          for (const assignment of assignments) {
+            await removeLoadedAssignmentEvent(assignment);
+          }
 
-      const assignments = await repository.findUpcomingSyncedAssignmentsOfCredential(credentialId, new Date());
-      for (const assignment of assignments) {
-        await removeLoadedAssignmentEvent(assignment);
+          if (connection.refreshTokenEncrypted) {
+            await client.revokeToken(decryptSecret(connection.refreshTokenEncrypted));
+          }
+        } catch (error) {
+          console.error("Falha na sincronização com Google Agenda (forget-credential-remote)", error);
+        }
       }
 
-      if (connection.refreshTokenEncrypted && client.isConfigured()) {
-        await client.revokeToken(decryptSecret(connection.refreshTokenEncrypted));
-      }
-    });
+      await repository.clearUpcomingEventIdsOfCredential(credentialId, new Date());
+      await repository.deleteConnection(credentialId);
+    } catch (error) {
+      console.error("Falha na sincronização com Google Agenda (forget-credential)", error);
+    }
   }
 
   async function updateScheduleEventsSafely(scheduleId) {
@@ -241,34 +296,36 @@ export function createGoogleCalendarService({
     });
   }
 
-  return {
-    async getStatus(auth) {
-      if (isAdmin(auth) || !client.isConfigured()) {
-        return {
-          configured: false,
-          connected: false,
-          enabled: false,
-          googleEmail: null,
-        };
-      }
+  async function readStatus(auth) {
+    if (isAdmin(auth) || !client.isConfigured()) {
+      return {
+        configured: false,
+        connected: false,
+        enabled: false,
+        googleEmail: null,
+      };
+    }
 
-      const connection = await repository.findConnection(auth.id);
-      if (!connection) {
-        return {
-          configured: true,
-          connected: false,
-          enabled: false,
-          googleEmail: null,
-        };
-      }
-
+    const connection = await repository.findConnection(auth.id);
+    if (!connection) {
       return {
         configured: true,
-        connected: true,
-        enabled: connection.enabled,
-        googleEmail: connection.googleEmail ?? null,
+        connected: false,
+        enabled: false,
+        googleEmail: null,
       };
-    },
+    }
+
+    return {
+      configured: true,
+      connected: true,
+      enabled: connection.enabled,
+      googleEmail: connection.googleEmail ?? null,
+    };
+  }
+
+  return {
+    getStatus: readStatus,
 
     async createAuthUrl(auth, { returnTo } = {}) {
       assertNonAdmin(auth);
@@ -277,12 +334,27 @@ export function createGoogleCalendarService({
       }
 
       const safeReturnTo = resolveSafeReturnUrl(returnTo);
-      const state = await signOAuthState({
+      const nonce = generateOpaqueToken(16);
+      const { codeVerifier, codeChallenge } = generatePkcePair();
+
+      oauthStore.set(
+        nonce,
+        {
+          credentialId: auth.id,
+          sessionId: auth.sessionId ?? null,
+          codeVerifier,
+          returnTo: safeReturnTo,
+        },
+        OAUTH_STATE_TTL_MS,
+      );
+
+      const state = signOAuthState({
         credentialId: auth.id,
+        nonce,
         returnTo: safeReturnTo,
       });
 
-      return { url: client.buildAuthUrl({ state }) };
+      return { url: client.buildAuthUrl({ state, codeChallenge }) };
     },
 
     async handleCallback({ code, state, error }) {
@@ -294,49 +366,90 @@ export function createGoogleCalendarService({
       }
 
       const returnUrl = resolveSafeReturnUrl(verified.returnTo);
+      const pending = oauthStore.consume(verified.nonce);
 
       if (error || !code) {
         return { redirectUrl: withQueryStatus(returnUrl, error ? "cancelled" : "error") };
       }
 
+      if (!pending || pending.credentialId !== verified.credentialId || !client.isConfigured()) {
+        return { redirectUrl: withQueryStatus(returnUrl, "error") };
+      }
+
+      const completionToken = generateOpaqueToken(32);
+      completionStore.set(
+        completionToken,
+        {
+          credentialId: pending.credentialId,
+          sessionId: pending.sessionId,
+          code,
+          codeVerifier: pending.codeVerifier,
+        },
+        COMPLETION_TOKEN_TTL_MS,
+      );
+
+      return { redirectUrl: withQueryParam(returnUrl, "googleCalendarCompletion", completionToken) };
+    },
+
+    async completeConnection(auth, { completionToken }) {
+      assertNonAdmin(auth);
       if (!client.isConfigured()) {
-        return { redirectUrl: withQueryStatus(returnUrl, "error") };
+        throw AppError.serviceUnavailable(NOT_CONFIGURED_MESSAGE);
       }
 
-      try {
-        const tokens = await client.exchangeCode(code);
-        if (
-          Array.isArray(tokens.grantedScopes) &&
-          tokens.grantedScopes.length > 0 &&
-          !tokens.grantedScopes.includes(CALENDAR_EVENTS_SCOPE)
-        ) {
-          await client.revokeToken(tokens.refreshToken || tokens.accessToken);
-          return { redirectUrl: withQueryStatus(returnUrl, "missing_scope") };
-        }
+      const pending = completionStore.consume(completionToken);
+      if (!pending) {
+        throw AppError.unprocessable("Autorização expirada ou inválida. Tente conectar novamente.");
+      }
 
-        const existing = await repository.findConnection(verified.credentialId);
-        const refreshTokenEncrypted = tokens.refreshToken
-          ? encryptSecret(tokens.refreshToken)
-          : existing?.refreshTokenEncrypted;
+      if (
+        pending.credentialId !== auth.id ||
+        (pending.sessionId && auth.sessionId && pending.sessionId !== auth.sessionId)
+      ) {
+        throw AppError.forbidden("Esta autorização pertence a outra conta ou sessão.");
+      }
 
-        if (!refreshTokenEncrypted) {
-          return { redirectUrl: withQueryStatus(returnUrl, "error") };
-        }
+      const tokens = await client.exchangeCode(pending.code, { codeVerifier: pending.codeVerifier });
+      if (
+        Array.isArray(tokens.grantedScopes) &&
+        tokens.grantedScopes.length > 0 &&
+        !tokens.grantedScopes.includes(CALENDAR_EVENTS_SCOPE)
+      ) {
+        await client.revokeToken(tokens.refreshToken || tokens.accessToken);
+        return {
+          outcome: "missing_scope",
+          status: await readStatus(auth),
+        };
+      }
 
-        await repository.upsertConnection(verified.credentialId, {
-          googleEmail: tokens.googleEmail ?? existing?.googleEmail ?? null,
+      const existing = await repository.findConnection(auth.id);
+      const refreshTokenEncrypted = tokens.refreshToken
+        ? encryptSecret(tokens.refreshToken)
+        : existing?.refreshTokenEncrypted;
+
+      if (!refreshTokenEncrypted) {
+        throw AppError.unprocessable("Não foi possível concluir a conexão com o Google Agenda. Tente novamente.");
+      }
+
+      const googleEmail = tokens.googleEmail ?? existing?.googleEmail ?? null;
+      await repository.upsertConnection(auth.id, {
+        googleEmail,
+        enabled: true,
+        accessTokenEncrypted: encryptSecret(tokens.accessToken),
+        refreshTokenEncrypted,
+        tokenExpiresAt: tokens.expiresAt,
+      });
+
+      void syncUpcomingConfirmedSafely(auth.id);
+      return {
+        outcome: "connected",
+        status: {
+          configured: true,
+          connected: true,
           enabled: true,
-          accessTokenEncrypted: encryptSecret(tokens.accessToken),
-          refreshTokenEncrypted,
-          tokenExpiresAt: tokens.expiresAt,
-        });
-
-        void syncUpcomingConfirmedSafely(verified.credentialId);
-        return { redirectUrl: withQueryStatus(returnUrl, "connected") };
-      } catch (err) {
-        console.error("Falha ao concluir conexão com Google Agenda", err);
-        return { redirectUrl: withQueryStatus(returnUrl, "error") };
-      }
+          googleEmail,
+        },
+      };
     },
 
     async setSyncEnabled(auth, enabled) {

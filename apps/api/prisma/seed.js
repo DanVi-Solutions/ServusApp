@@ -1,5 +1,9 @@
 import { prisma } from "../src/config/database.js";
 import { generateCredentialNumber } from "../src/modules/credentials/credential-number.js";
+import {
+  encryptTemporaryCredentialNumber,
+  hashCredentialNumber,
+} from "../src/shared/auth/credentialNumberHash.js";
 
 async function ensureDeveloper() {
   const existing = await prisma.credential.findFirst({ where: { role: "DEVELOPER" } });
@@ -8,17 +12,21 @@ async function ensureDeveloper() {
     return;
   }
 
-  const developer = await prisma.credential.create({
+  const credentialNumber = generateCredentialNumber("DEVELOPER");
+  await prisma.credential.create({
     data: {
       name: process.env.SEED_DEVELOPER_NAME ?? "Desenvolvedor",
       role: "DEVELOPER",
       status: "PENDING",
-      credentialNumber: generateCredentialNumber("DEVELOPER"),
+      credentialNumber: null,
+      credentialNumberHash: hashCredentialNumber(credentialNumber),
+      credentialNumberEncrypted: encryptTemporaryCredentialNumber(credentialNumber),
+      credentialNumberExpiresAt: null,
     },
   });
 
   console.log("Desenvolvedor criado. Guarde o código de credencial:");
-  console.log(`  ${developer.credentialNumber}`);
+  console.log(`  ${credentialNumber}`);
 }
 
 async function ensureFirstAdministrator() {
@@ -28,17 +36,21 @@ async function ensureFirstAdministrator() {
     return;
   }
 
-  const admin = await prisma.credential.create({
+  const credentialNumber = generateCredentialNumber();
+  await prisma.credential.create({
     data: {
       name: process.env.SEED_ADMIN_NAME ?? "Administrador",
       role: "ADMINISTRATOR",
       status: "PENDING",
-      credentialNumber: generateCredentialNumber(),
+      credentialNumber: null,
+      credentialNumberHash: hashCredentialNumber(credentialNumber),
+      credentialNumberEncrypted: encryptTemporaryCredentialNumber(credentialNumber),
+      credentialNumberExpiresAt: null,
     },
   });
 
   console.log("Administrador criado. Guarde o código de credencial:");
-  console.log(`  ${admin.credentialNumber}`);
+  console.log(`  ${credentialNumber}`);
 }
 
 async function seed() {

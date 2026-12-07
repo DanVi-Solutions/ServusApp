@@ -356,8 +356,13 @@ export function ParticipantsView() {
     }
 
     if (!code) {
+      const isTemporary =
+        person.status === CREDENTIAL_STATUS.PENDING ||
+        person.status === CREDENTIAL_STATUS.RECOVERING;
       toast.error(
-        "Somente o próprio participante sabe este código; ele não pode mais ser consultado."
+        isTemporary
+          ? "O código temporário desta credencial expirou. Gere um novo código para reenviar."
+          : "Somente o próprio participante sabe este código; ele não pode mais ser consultado."
       );
       return;
     }
@@ -1021,9 +1026,9 @@ export function ParticipantsView() {
                   {confirmModal?.type === "regenerate" &&
                     confirmModal.participant && (
                       <>
-                        Um novo código temporário será gerado para{" "}
-                        <strong>{confirmModal.participant.name}</strong> e todos
-                        os dispositivos conectados serão desconectados.
+                        Um novo código temporário (válido por 7 dias) será gerado
+                        para <strong>{confirmModal.participant.name}</strong> e
+                        todos os dispositivos conectados serão desconectados.
                       </>
                     )}
                   {confirmModal?.type === "revoke" &&
@@ -1041,7 +1046,7 @@ export function ParticipantsView() {
                         A conta de{" "}
                         <strong>{confirmModal.participant.name}</strong> será
                         reativada em modo de recuperação, gerando um novo código
-                        temporário para você enviar.
+                        temporário (válido por 7 dias) para você enviar.
                       </>
                     )}
                   {confirmModal?.type === "delete" &&

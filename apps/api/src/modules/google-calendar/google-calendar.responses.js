@@ -20,3 +20,8 @@ export const authUrl = z.object({
     description: "URL de autorização OAuth2 do Google para redirecionar o navegador.",
   }),
 });
+
+export const completeResult = z.object({
+  outcome: z.enum(["connected", "missing_scope"]),
+  status,
+});

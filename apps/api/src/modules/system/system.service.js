@@ -1,3 +1,4 @@
+import { auditLog } from "../../shared/audit/auditLog.js";
 import { AppError } from "../../shared/errors/AppError.js";
 import { assertIsDeveloper } from "./system.policy.js";
 import { systemRepository } from "./system.repository.js";
@@ -8,7 +9,7 @@ export const MAINTENANCE_ERROR_MESSAGE =
 export const createMaintenanceError = () =>
   AppError.serviceUnavailable(MAINTENANCE_ERROR_MESSAGE, { code: "MAINTENANCE_MODE" });
 
-export function createSystemService({ repository = systemRepository } = {}) {
+export function createSystemService({ repository = systemRepository, audit = auditLog } = {}) {
   return {
     async getStatus() {
       const config = await repository.getConfig();
@@ -27,7 +28,9 @@ export function createSystemService({ repository = systemRepository } = {}) {
 
     async updateConfig(auth, { maintenanceMode }) {
       assertIsDeveloper(auth);
-      return repository.setMaintenanceMode(maintenanceMode);
+      const updated = await repository.setMaintenanceMode(maintenanceMode);
+      audit.record("system.maintenance.updated", { actorId: auth.id, maintenanceMode });
+      return updated;
     },
   };
 }

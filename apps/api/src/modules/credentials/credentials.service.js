@@ -1,3 +1,4 @@
+import { auditLog } from "../../shared/audit/auditLog.js";
 import { hashCredentialNumber } from "../../shared/auth/credentialNumberHash.js";
 import { ROLES, isAdmin, isAtLeast } from "../../shared/auth/roles.js";
 import {
@@ -32,6 +33,7 @@ export function createCredentialsService({
   notifier = defaultNotifier,
   recipients = notificationsRepository,
   googleCalendar = googleCalendarService,
+  audit = auditLog,
 } = {}) {
   async function findTarget(id) {
     const target = await repository.findById(id);
@@ -175,6 +177,12 @@ export function createCredentialsService({
         (credentialNumber) => repository.create({ name, role, credentialNumber, departmentIds }),
         role,
       );
+      audit.record("credential.created", {
+        actorId: auth.id,
+        targetId: result.id,
+        role,
+        departmentIds,
+      });
       return withCredentialNumber(result);
     },
 
@@ -245,6 +253,12 @@ export function createCredentialsService({
       const openSchedules = await repository.listOpenUpcomingSchedulesOf(id, new Date());
       await googleCalendar.forgetCredentialSafely(id);
       await repository.delete(id);
+      audit.record("credential.deleted", {
+        actorId: auth.id,
+        targetId: id,
+        targetRole: target.role,
+        selfDelete: auth.id === target.id,
+      });
 
       await notifier.safely(async () => {
         for (const schedule of openSchedules) {
@@ -258,8 +272,25 @@ export function createCredentialsService({
       const target = await findTarget(id);
       policy.assertCanChangeStatus(auth, target, status);
 
-      if (status === "INACTIVE") return toPublicCredential(await repository.deactivate(id));
-      return issueNewReadableNumber(id, "RECOVERING", target.role);
+      if (status === "INACTIVE") {
+        await googleCalendar.forgetCredentialSafely(id);
+        const deactivated = toPublicCredential(await repository.deactivate(id));
+        audit.record("credential.status.changed", {
+          actorId: auth.id,
+          targetId: id,
+          previousStatus: target.status,
+          nextStatus: "INACTIVE",
+        });
+        return deactivated;
+      }
+      const issued = await issueNewReadableNumber(id, "RECOVERING", target.role);
+      audit.record("credential.status.changed", {
+        actorId: auth.id,
+        targetId: id,
+        previousStatus: target.status,
+        nextStatus: "RECOVERING",
+      });
+      return issued;
     },
 
     async regenerateCredentialNumber(auth, id, { userAgent }) {
@@ -268,7 +299,13 @@ export function createCredentialsService({
 
       if (auth.id !== target.id) {
         const statusAfterReset = target.status === "PENDING" ? "PENDING" : "RECOVERING";
-        return issueNewReadableNumber(id, statusAfterReset, target.role);
+        const issued = await issueNewReadableNumber(id, statusAfterReset, target.role);
+        audit.record("credential.number.regenerated", {
+          actorId: auth.id,
+          targetId: id,
+          selfReset: false,
+        });
+        return issued;
       }
 
       const refresh = generateRefreshToken();
@@ -281,6 +318,11 @@ export function createCredentialsService({
           }),
         target.role,
       );
+      audit.record("credential.number.regenerated", {
+        actorId: auth.id,
+        targetId: id,
+        selfReset: true,
+      });
 
       return {
         ...toPublicCredential(target),
@@ -301,6 +343,13 @@ export function createCredentialsService({
       const updated = sameSet(finalDepartmentIds, target.departmentIds)
         ? await repository.update(id, { role })
         : await repository.replaceDepartments(id, finalDepartmentIds, role);
+      audit.record("credential.role.changed", {
+        actorId: auth.id,
+        targetId: id,
+        previousRole: target.role,
+        nextRole: role,
+        departmentIds: finalDepartmentIds,
+      });
       await announceMembershipChange(auth, target, updated);
       return toPublicCredential(updated);
     },
@@ -310,6 +359,11 @@ export function createCredentialsService({
       policy.assertCanSetDepartments(auth, target, departmentIds);
       await ensureDepartmentsExist(departmentIds);
       const updated = await repository.replaceDepartments(id, departmentIds);
+      audit.record("credential.departments.updated", {
+        actorId: auth.id,
+        targetId: id,
+        departmentIds,
+      });
       await announceMembershipChange(auth, target, updated);
       return toPublicCredential(updated);
     },

@@ -1,4 +1,10 @@
 import { prisma } from "../../config/database.js";
+import {
+  decryptTemporaryCredentialNumber,
+  encryptTemporaryCredentialNumber,
+  hashCredentialNumber,
+  temporaryCredentialExpiresAt,
+} from "../../shared/auth/credentialNumberHash.js";
 
 const departmentRef = { select: { id: true, name: true, hasDemands: true, hasSongs: true } };
 
@@ -9,6 +15,8 @@ const credentialSelect = {
   status: true,
   role: true,
   credentialNumber: true,
+  credentialNumberEncrypted: true,
+  credentialNumberExpiresAt: true,
   departments: {
     select: {
       id: true,
@@ -20,15 +28,37 @@ const credentialSelect = {
   },
 };
 
+function resolveTemporaryCredentialNumber(row) {
+  const isTemporary = row.status === "PENDING" || row.status === "RECOVERING";
+  if (
+    isTemporary &&
+    row.credentialNumberExpiresAt &&
+    new Date(row.credentialNumberExpiresAt).getTime() <= Date.now()
+  ) {
+    return null;
+  }
+  if (row.credentialNumberEncrypted) {
+    return decryptTemporaryCredentialNumber(row.credentialNumberEncrypted);
+  }
+  return row.credentialNumber ?? null;
+}
+
 function toCredential(row) {
   if (!row) return null;
 
-  const { departments, ...rest } = row;
+  const {
+    departments,
+    credentialNumber: _legacyNumber,
+    credentialNumberEncrypted: _encryptedNumber,
+    credentialNumberExpiresAt: _expiresAt,
+    ...rest
+  } = row;
   const active = departments.filter((d) => !d.pending);
   const pending = departments.find((d) => d.pending);
 
   return {
     ...rest,
+    credentialNumber: resolveTemporaryCredentialNumber(row),
     departmentIds: active.map((d) => d.department.id),
     departments: active.map((d) => d.department),
     pendingTransfer: pending
@@ -115,7 +145,10 @@ export const credentialsRepository = {
       data: {
         name,
         role,
-        credentialNumber,
+        credentialNumber: null,
+        credentialNumberHash: hashCredentialNumber(credentialNumber),
+        credentialNumberEncrypted: encryptTemporaryCredentialNumber(credentialNumber),
+        credentialNumberExpiresAt: temporaryCredentialExpiresAt(),
         status: "PENDING",
         departments: { create: departmentIds.map((departmentId) => ({ departmentId })) },
       },
@@ -180,6 +213,8 @@ export const credentialsRepository = {
       ...data,
       status: "ACTIVE",
       credentialNumber: null,
+      credentialNumberEncrypted: null,
+      credentialNumberExpiresAt: null,
       credentialNumberHash,
     });
     return toCredential(row);
@@ -196,7 +231,13 @@ export const credentialsRepository = {
 
   async issueReadableNumber(id, credentialNumber, status) {
     const [row] = await prisma.$transaction([
-      updateCredential(id, { status, credentialNumber, credentialNumberHash: null }),
+      updateCredential(id, {
+        status,
+        credentialNumber: null,
+        credentialNumberHash: hashCredentialNumber(credentialNumber),
+        credentialNumberEncrypted: encryptTemporaryCredentialNumber(credentialNumber),
+        credentialNumberExpiresAt: temporaryCredentialExpiresAt(),
+      }),
       endAllSessions(id),
     ]);
     return toCredential(row);
@@ -204,7 +245,12 @@ export const credentialsRepository = {
 
   async deactivate(id) {
     const [row] = await prisma.$transaction([
-      updateCredential(id, { status: "INACTIVE", credentialNumber: null }),
+      updateCredential(id, {
+        status: "INACTIVE",
+        credentialNumber: null,
+        credentialNumberEncrypted: null,
+        credentialNumberExpiresAt: null,
+      }),
       endAllSessions(id),
     ]);
     return toCredential(row);

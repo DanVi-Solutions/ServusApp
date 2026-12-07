@@ -3,6 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { env } from "../../config/env.js";
 
 const ACCESS_TOKEN_TTL = "15m";
+const ACCESS_PURPOSE = "access";
 const ACTIVATION_TOKEN_TTL = "30m";
 const ACTIVATION_PURPOSE = "credential-activation";
 const REFRESH_TOKEN_TTL_DAYS = 30;
@@ -10,7 +11,7 @@ const REFRESH_TOKEN_TTL_DAYS = 30;
 const secret = new TextEncoder().encode(env.JWT_SECRET);
 
 export function signAccessToken(credentialId, sessionId) {
-  return new SignJWT({ sid: sessionId })
+  return new SignJWT({ purpose: ACCESS_PURPOSE, sid: sessionId })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(credentialId)
     .setIssuedAt()
@@ -20,6 +21,13 @@ export function signAccessToken(credentialId, sessionId) {
 
 export async function verifyAccessToken(token) {
   const { payload } = await jwtVerify(token, secret, { algorithms: ["HS256"] });
+  if (
+    payload?.purpose !== ACCESS_PURPOSE ||
+    typeof payload.sub !== "string" ||
+    typeof payload.sid !== "string"
+  ) {
+    throw new Error("Token de acesso inválido");
+  }
   return payload;
 }
 

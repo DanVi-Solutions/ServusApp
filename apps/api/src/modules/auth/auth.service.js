@@ -1,3 +1,4 @@
+import { auditLog } from "../../shared/audit/auditLog.js";
 import { hashCredentialNumber } from "../../shared/auth/credentialNumberHash.js";
 import { isDeveloper } from "../../shared/auth/roles.js";
 import { buildSession, ensureNotInactive, toStoredRefreshToken } from "../../shared/auth/session.js";
@@ -6,16 +7,37 @@ import { AppError } from "../../shared/errors/AppError.js";
 import { createMaintenanceError, systemService } from "../system/system.service.js";
 import { authRepository } from "./auth.repository.js";
 
-export function createAuthService({ repository = authRepository, system = systemService } = {}) {
+const REFRESH_REUSE_GRACE_MS = 10 * 1000;
+
+export function createAuthService({
+  repository = authRepository,
+  system = systemService,
+  now = () => new Date(),
+  audit = auditLog,
+} = {}) {
   return {
     async login({ credentialNumber }, { userAgent }) {
-      const credential = await repository.findCredentialByNumber(
+      const found = await repository.findCredentialByNumber(
         credentialNumber,
         hashCredentialNumber(credentialNumber),
       );
-      if (!credential) throw AppError.unauthorized("Código de credencial inválido");
+      if (!found) {
+        audit.record("auth.login.failed", { reason: "invalid_code" });
+        throw AppError.unauthorized("Código de credencial inválido");
+      }
+
+      const { credentialNumberExpiresAt, ...credential } = found;
+      if (credential.status === "INACTIVE") {
+        audit.record("auth.login.failed", { reason: "inactive", credentialId: credential.id });
+      }
       ensureNotInactive(credential);
+      const isTemporary = credential.status === "PENDING" || credential.status === "RECOVERING";
+      if (isTemporary && credentialNumberExpiresAt && new Date(credentialNumberExpiresAt) <= now()) {
+        audit.record("auth.login.failed", { reason: "expired_temporary_code", credentialId: credential.id });
+        throw AppError.unauthorized("Este código temporário expirou. Peça um novo código à liderança.");
+      }
       if (!isDeveloper(credential) && (await system.isMaintenanceMode())) {
+        audit.record("auth.login.failed", { reason: "maintenance", credentialId: credential.id });
         throw createMaintenanceError();
       }
 
@@ -28,10 +50,38 @@ export function createAuthService({ repository = authRepository, system = system
     },
 
     async refresh({ refreshToken }) {
-      const stored = await repository.findRefreshToken(hashToken(refreshToken));
-      if (!stored) throw AppError.unauthorized("Sessão inválida");
+      const currentTime = now();
+      const tokenHash = hashToken(refreshToken);
+      const stored = await repository.findRefreshToken(tokenHash);
+      if (!stored) {
+        const reused = await repository.findSessionByPreviousRefreshToken?.(tokenHash);
+        if (reused) {
+          const elapsedMs = reused.rotatedAt
+            ? currentTime.getTime() - new Date(reused.rotatedAt).getTime()
+            : Infinity;
+          if (elapsedMs > REFRESH_REUSE_GRACE_MS) {
+            await repository.deleteSessionById?.(reused.id);
+            audit.record("auth.refresh.reuse_detected", {
+              sessionId: reused.id,
+              credentialId: reused.credentialId,
+              revoked: true,
+            });
+            console.warn("Sessão revogada por reutilização de refresh token", {
+              sessionId: reused.id,
+              credentialId: reused.credentialId,
+            });
+          } else {
+            audit.record("auth.refresh.reuse_detected", {
+              sessionId: reused.id,
+              credentialId: reused.credentialId,
+              revoked: false,
+            });
+          }
+        }
+        throw AppError.unauthorized("Sessão inválida");
+      }
 
-      if (stored.expiresAt < new Date()) {
+      if (stored.expiresAt < currentTime) {
         await repository.deleteRefreshToken(stored.tokenHash);
         throw AppError.unauthorized("Sessão expirada");
       }
@@ -42,7 +92,10 @@ export function createAuthService({ repository = authRepository, system = system
       }
 
       const refresh = generateRefreshToken();
-      const rotated = await repository.rotateRefreshToken(stored.id, stored.tokenHash, toStoredRefreshToken(refresh));
+      const rotated = await repository.rotateRefreshToken(stored.id, stored.tokenHash, {
+        ...toStoredRefreshToken(refresh),
+        rotatedAt: currentTime,
+      });
       if (!rotated) throw AppError.unauthorized("Sessão inválida");
 
       return buildSession(stored.credential, refresh, stored.id);

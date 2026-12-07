@@ -632,6 +632,8 @@ describe("musicCatalogClient (Deezer + LRCLIB)", () => {
       { deezerLink: "https://evil.example.com/track/1" },
       { deezerLink: "https://user:pass@www.deezer.com/track/1" },
       { coverUrl: "https://user:pass@cdn-images.dzcdn.net/cover.jpg" },
+      { coverUrl: "https://evil.example.com/pixel.png" },
+      { coverUrl: "https://dzcdn.net.evil.com/cover.jpg" },
     ];
 
     for (const invalidFields of invalidCases) {

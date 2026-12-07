@@ -8,7 +8,7 @@ export const authRepository = {
   findCredentialByNumber(credentialNumber, credentialNumberHash) {
     return prisma.credential.findFirst({
       where: { OR: [{ credentialNumber }, { credentialNumberHash }] },
-      select: sessionCredentialSelect,
+      select: { ...sessionCredentialSelect, credentialNumberExpiresAt: true },
     });
   },
 
@@ -30,15 +30,26 @@ export const authRepository = {
     });
   },
 
-  async rotateRefreshToken(sessionId, currentTokenHash, { tokenHash, expiresAt }) {
+  findSessionByPreviousRefreshToken(previousTokenHash) {
+    return prisma.refreshToken.findUnique({
+      where: { previousTokenHash },
+      select: { id: true, credentialId: true, rotatedAt: true },
+    });
+  },
+
+  async rotateRefreshToken(sessionId, currentTokenHash, { tokenHash, expiresAt, rotatedAt = new Date() }) {
     const { count } = await prisma.refreshToken.updateMany({
       where: { id: sessionId, tokenHash: currentTokenHash },
-      data: { tokenHash, expiresAt },
+      data: { tokenHash, expiresAt, previousTokenHash: currentTokenHash, rotatedAt },
     });
     return count === 1;
   },
 
   async deleteRefreshToken(tokenHash) {
     await prisma.refreshToken.deleteMany({ where: { tokenHash } });
+  },
+
+  async deleteSessionById(sessionId) {
+    await prisma.refreshToken.deleteMany({ where: { id: sessionId } });
   },
 };

@@ -227,7 +227,10 @@ export function createSongsService({
       if (!source || !source.department?.hasSongs) {
         throw AppError.notFound("Escala de origem não encontrada");
       }
-      if (!source.published && !isAdmin(auth) && !isAtLeast(auth.role, ROLES.SCHEDULER_MANAGER)) {
+      const canReadDraftSource =
+        isAdmin(auth) ||
+        (isAtLeast(auth.role, ROLES.SCHEDULER_MANAGER) && participatesIn(auth, source.departmentId));
+      if (!source.published && !canReadDraftSource) {
         throw AppError.notFound("Escala de origem não encontrada");
       }
 

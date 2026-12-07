@@ -4,12 +4,27 @@ import { useEffect, useId, useState } from "react";
 import { CalendarCheckIcon, CheckIcon, LinkIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
+  completeGoogleCalendarConnection,
   disconnectGoogleCalendar,
   getGoogleCalendarStatus,
   requestGoogleCalendarAuthUrl,
   setGoogleCalendarSyncEnabled,
 } from "@/features/google-calendar/services/googleCalendarService";
 import styles from "./GoogleCalendarCard.module.css";
+
+const completionRequests = new Map();
+
+function completeConnectionOnce(completionToken) {
+  let pending = completionRequests.get(completionToken);
+  if (!pending) {
+    pending = completeGoogleCalendarConnection(completionToken);
+    completionRequests.set(completionToken, pending);
+    pending.finally(() => {
+      window.setTimeout(() => completionRequests.delete(completionToken), 5000);
+    });
+  }
+  return pending;
+}
 
 export function GoogleCalendarCard() {
   const toast = useToast();
@@ -22,42 +37,77 @@ export function GoogleCalendarCard() {
   useEffect(() => {
     let active = true;
 
-    getGoogleCalendarStatus().then((res) => {
-      if (!active) return;
-      if (res.ok && res.data) {
-        setStatus(res.data);
-        setLoadError("");
-      } else {
-        setLoadError(
-          res.error || "Não foi possível consultar o Google Agenda."
-        );
-      }
-    });
+    const loadCurrentStatus = () => {
+      getGoogleCalendarStatus().then((res) => {
+        if (!active) return;
+        if (res.ok && res.data) {
+          setStatus(res.data);
+          setLoadError("");
+        } else {
+          setLoadError(
+            res.error || "Não foi possível consultar o Google Agenda."
+          );
+        }
+      });
+    };
 
+    let completionToken = "";
+    let outcome = "";
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
-      const outcome = url.searchParams.get("googleCalendar");
-      if (outcome) {
+      completionToken = url.searchParams.get("googleCalendarCompletion") || "";
+      outcome = url.searchParams.get("googleCalendar") || "";
+
+      if (completionToken || outcome) {
+        url.searchParams.delete("googleCalendarCompletion");
         url.searchParams.delete("googleCalendar");
         window.history.replaceState(
           null,
           "",
           `${url.pathname}${url.search}${url.hash}`
         );
+      }
+    }
 
-        if (outcome === "connected") {
+    if (completionToken) {
+      completeConnectionOnce(completionToken).then((res) => {
+        if (!active) return;
+        if (res.ok && res.data?.outcome === "connected") {
+          setStatus(res.data.status);
+          setLoadError("");
           toast.success(
             "Google Agenda conectado! Suas escalas confirmadas serão sincronizadas."
           );
-        } else if (outcome === "missing_scope") {
+          return;
+        }
+        if (res.ok && res.data?.outcome === "missing_scope") {
+          setStatus(res.data.status);
+          setLoadError("");
           toast.error(
             "Marque a permissão do Google Agenda na tela do Google para concluir a sincronização."
           );
-        } else if (outcome === "cancelled") {
-          toast.error("Autorização do Google Agenda cancelada.");
-        } else if (outcome === "error") {
-          toast.error("Não foi possível concluir a conexão com o Google Agenda.");
+          return;
         }
+        toast.error(
+          res.error || "Não foi possível concluir a conexão com o Google Agenda."
+        );
+        loadCurrentStatus();
+      });
+    } else {
+      loadCurrentStatus();
+
+      if (outcome === "connected") {
+        toast.success(
+          "Google Agenda conectado! Suas escalas confirmadas serão sincronizadas."
+        );
+      } else if (outcome === "missing_scope") {
+        toast.error(
+          "Marque a permissão do Google Agenda na tela do Google para concluir a sincronização."
+        );
+      } else if (outcome === "cancelled") {
+        toast.error("Autorização do Google Agenda cancelada.");
+      } else if (outcome === "error") {
+        toast.error("Não foi possível concluir a conexão com o Google Agenda.");
       }
     }
 

@@ -11,6 +11,13 @@ export function requestGoogleCalendarAuthUrl(returnTo) {
   });
 }
 
+export function completeGoogleCalendarConnection(completionToken) {
+  return apiRequest("/google-calendar/complete", {
+    method: "POST",
+    body: { completionToken },
+  });
+}
+
 export function setGoogleCalendarSyncEnabled(enabled) {
   return apiRequest("/google-calendar/sync", {
     method: "PATCH",

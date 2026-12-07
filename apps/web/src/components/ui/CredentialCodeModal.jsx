@@ -184,6 +184,19 @@ function CredentialCodeModalContent({
           <p className={styles.codeValue}>{modalState?.credentialNumber}</p>
         </div>
 
+        {!isHashedSelf && (
+          <div className={`${styles.callout} ${styles.calloutInfo}`}>
+            <span className={styles.calloutIcon} aria-hidden="true">
+              <AlertCircleIcon />
+            </span>
+            <p className={styles.calloutText}>
+              Este código temporário vale por <strong>7 dias</strong>. Se o
+              participante não entrar nesse prazo, será necessário gerar um novo
+              código.
+            </p>
+          </div>
+        )}
+
         {isHashedSelf && (
           <div className={`${styles.callout} ${styles.calloutWarning}`}>
             <span className={styles.calloutIcon} aria-hidden="true">

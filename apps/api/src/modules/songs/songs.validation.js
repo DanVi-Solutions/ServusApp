@@ -41,7 +41,10 @@ const optionalHttpsUrl = (message, allowedHosts = null) =>
     .nullable()
     .optional();
 
-const coverUrlField = optionalHttpsUrl("URL da capa deve usar protocolo https://");
+const coverUrlField = optionalHttpsUrl("URL da capa deve ser uma URL https:// válida do Deezer", [
+  "dzcdn.net",
+  "deezer.com",
+]);
 const deezerLinkField = optionalHttpsUrl("Link do Deezer deve ser uma URL https:// válida do Deezer", [
   "deezer.com",
   "deezer.page.link",

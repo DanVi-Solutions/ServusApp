@@ -23,7 +23,10 @@ export async function retryOnCredentialNumberCollision(operation, generate = gen
     try {
       return await operation(generate());
     } catch (error) {
-      const canRetry = isUniqueViolationOn(error, "credential_number") && attempt < MAX_COLLISION_ATTEMPTS;
+      const canRetry =
+        (isUniqueViolationOn(error, "credential_number") ||
+          isUniqueViolationOn(error, "credential_number_hash")) &&
+        attempt < MAX_COLLISION_ATTEMPTS;
       if (!canRetry) throw error;
     }
   }

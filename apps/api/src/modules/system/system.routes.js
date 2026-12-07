@@ -1,5 +1,6 @@
 import { createDocumentedRouter } from "../../shared/docs/documentedRouter.js";
 import { markdown } from "../../shared/docs/markdown.js";
+import { publicReadRateLimit, tooManyAttemptsResponse } from "../../shared/middlewares/rateLimit.js";
 import { createSystemController } from "./system.controller.js";
 import * as res from "./system.responses.js";
 import { updateSystemConfigBody } from "./system.validation.js";
@@ -24,7 +25,8 @@ r.get(
     summary: "Consultar status do sistema",
     description: markdown("Informa se o modo de manutenção está ativo. Rota pública usada pela tela de acesso."),
     auth: false,
-    responses: { 200: res.systemStatus },
+    before: [publicReadRateLimit],
+    responses: { 200: res.systemStatus, 429: tooManyAttemptsResponse },
   },
   controller.getStatus,
 );
