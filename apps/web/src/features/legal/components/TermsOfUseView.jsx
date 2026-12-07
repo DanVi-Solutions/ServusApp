@@ -207,8 +207,7 @@ export function TermsOfUseView() {
         <LegalParagraph>
           Estes Termos seguem as leis brasileiras. O Servus é mantido por{" "}
           <strong>{DATA_CONTROLLERS}</strong>. Dúvidas, pedidos ou problemas
-          podem ser enviados para <ContactEmail /> ou levados à liderança do seu
-          ministério.
+          podem ser enviados para <ContactEmail />.
         </LegalParagraph>
       </LegalSection>
     </LegalPage>
