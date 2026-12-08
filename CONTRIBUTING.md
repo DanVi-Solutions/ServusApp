@@ -2,7 +2,7 @@
 
 Obrigado pelo interesse em contribuir com o **Servus**! Relatos de bugs, sugestões, melhorias na documentação e Pull Requests ajudam a tornar a plataforma melhor para as igrejas que a usam.
 
-**Índice:** [Antes de começar](#antes-de-começar) · [Issues](#issues) · [Ambiente local](#ambiente-local) · [Padrões do projeto](#padrões-do-projeto) · [Branches e commits](#branches-e-commits) · [Pull Requests](#pull-requests) · [Acordo de contribuidor](#acordo-de-contribuidor-cla)
+**Índice:** [Antes de começar](#antes-de-começar) · [Issues](#issues) · [Ambiente local](#ambiente-local) · [Padrões do projeto](#padrões-do-projeto) · [Branches e commits](#branches-e-commits) · [Pull Requests](#pull-requests) · [Releases](#versões-e-releases) · [Acordo de contribuidor](#acordo-de-contribuidor-cla)
 
 ## Antes de começar
 
@@ -125,6 +125,23 @@ Todo PR para `main` ou `developer` passa automaticamente pelas verificações de
 - [ ] Mudanças visuais incluem capturas de tela (mobile e desktop).
 
 **Revisão:** um mantenedor vai avaliar corretude, segurança, clareza e aderência aos padrões. Se forem pedidos ajustes, envie novos commits na mesma branch. Evite reescrever o histórico depois que a revisão começar, a menos que isso seja pedido.
+
+## Versões e releases
+
+O Servus segue o [Versionamento Semântico](https://semver.org/lang/pt-BR/), e as releases são geradas pelo [release-please](https://github.com/googleapis/release-please) a partir das mensagens de commit:
+
+- `fix` gera uma versão de correção (1.0.**1**);
+- `feat` gera uma versão de funcionalidade (1.**1**.0);
+- `!` depois do tipo (por exemplo, `feat!:`) ou `BREAKING CHANGE:` no corpo do commit gera uma versão maior (**2**.0.0).
+
+O fluxo é este:
+
+1. As mudanças são integradas na `developer`.
+2. Os mantenedores abrem um PR da `developer` para a `main` e o integram com **merge commit**, para que cada commit chegue à `main` com a sua mensagem.
+3. O release-please abre (ou atualiza) um PR `chore: release X.Y.Z` com a nova versão e o `CHANGELOG.md` atualizado.
+4. Quando esse PR é integrado, a tag e a Release no GitHub são criadas.
+
+Por isso, escreva mensagens de commit pensando em quem vai ler o changelog.
 
 ## Acordo de contribuidor (CLA)
 
