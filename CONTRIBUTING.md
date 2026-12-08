@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./apps/web/public/brand/servusLogo.svg">
   <source media="(prefers-color-scheme: light)" srcset="./apps/web/public/brand/servusLogo-dark.svg">
-  <img alt="Servus" src="./apps/web/public/brand/servusLogo-dark.svg" width="240">
+  <img alt="Servus" src="./apps/web/public/brand/servusLogo-dark.svg" width="320">
 </picture>
 
 <h2>Guia de Contribuição</h2>
