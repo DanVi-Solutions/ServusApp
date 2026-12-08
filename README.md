@@ -330,29 +330,17 @@ A API é organizada em **15 módulos**:
 
 ## Como Contribuir
 
-Contribuições são muito bem-vindas! Este repositório adota o padrão **[Conventional Commits](https://www.conventionalcommits.org/)** validado automaticamente pelo **Husky** + **Commitlint** a cada commit.
+Contribuições são muito bem-vindas! Este repositório adota o padrão **[Conventional Commits](https://www.conventionalcommits.org/)** (com validação automática via **Husky** + **Commitlint** e assistente interativo via `npm run commit`).
 
-1. Crie uma *branch* a partir da principal:
-   ```sh
-   git checkout -b feat/minha-melhoria
-   ```
-2. Faça suas alterações mantendo o padrão de código do projeto.
-3. Antes de abrir o Pull Request, valide formatação, lint e testes:
-   ```sh
-   npm run format
-   npm run lint
-   npm run test
-   ```
-4. Faça o commit utilizando o assistente interativo ou seguindo o padrão convencional:
-   ```sh
-   npm run commit
-   ```
-5. Abra um **Pull Request** descrevendo claramente o problema resolvido, as mudanças realizadas e como testar.
+Para conferir o fluxo completo de branches, padrão de commits, execução de testes e envio de Pull Requests, consulte o **[Guia de Contribuição (`CONTRIBUTING.md`)](./CONTRIBUTING.md)**.
 
 ---
 
-## Licença e Créditos
+## Autores e Licença
 
-Projeto desenvolvido e mantido por **[DanVi Solutions](https://github.com/DanVi-Solutions)**.
+Projeto desenvolvido e mantido por:
 
-> Consulte o repositório oficial ou entre em contato com os mantenedores para informações sobre licenciamento e implantação em novas comunidades.
+- **Davi Rodrigues da Rocha** — [github.com/DaviRogs](https://github.com/DaviRogs)
+- **Daniel Rodrigues da Rocha** — [github.com/DanielRogs](https://github.com/DanielRogs)
+
+> Consulte o repositório oficial ou entre em contato com os autores para informações sobre licenciamento e implantação em novas comunidades.
