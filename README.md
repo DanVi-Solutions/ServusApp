@@ -23,10 +23,12 @@
   <img src="https://img.shields.io/badge/Turborepo-2-EF4444?style=flat-square&logo=turborepo&logoColor=white" alt="Turborepo">
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker">
   <img src="https://img.shields.io/badge/Conventional%20Commits-1.0.0-FE5196?style=flat-square&logo=conventionalcommits&logoColor=white" alt="Conventional Commits">
+  <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="Licença MIT">
 </p>
 
 <p>
   <a href="#sobre-o-servus">Sobre</a> •
+  <a href="#prévia-da-interface">Prévia</a> •
   <a href="#principais-funcionalidades">Funcionalidades</a> •
   <a href="#papéis-e-hierarquia-de-acesso">Papéis</a> •
   <a href="#stack-tecnológica">Stack</a> •
@@ -46,6 +48,35 @@
 O **Servus** nasceu para substituir planilhas dispersas, mensagens perdidas e retrabalho na coordenação de voluntários e ministérios da igreja.
 
 Em uma única interface responsiva — que também pode ser instalada como aplicativo (**PWA**) no celular ou computador — a liderança planeja a agenda do ano, organiza cultos e eventos recorrentes, monta escalas sem conflitos de disponibilidade, acompanha demandas internas e compartilha o repertório dos cultos, enquanto cada voluntário confirma sua presença e solicita trocas.
+
+---
+
+## Prévia da Interface
+
+<div align="center">
+
+<img src="./docs/images/preview-schedules.png" alt="Escala do mês — Planejamento mensal, distribuição automática e publicação" width="100%">
+
+<p><sub><strong>Escala do mês:</strong> planejamento mensal por ministério, publicação em lote, distribuição automática, controle de rascunhos e exportação.</sub></p>
+
+<br>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/images/preview-agenda.png" alt="Agenda Anual Pública do Servus" width="100%">
+      <br>
+      <sub><strong>Agenda Anual Pública:</strong> calendário interativo dos eventos da igreja sem necessidade de login.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/images/preview-login.png" alt="Tela de acesso sem senha com código de credencial" width="100%">
+      <br>
+      <sub><strong>Acesso por Credencial:</strong> autenticação simples e segura via código individual (<code>SVS-XXXXXXXXXX</code>).</sub>
+    </td>
+  </tr>
+</table>
+
+</div>
 
 ---
 
@@ -343,4 +374,4 @@ Projeto desenvolvido e mantido por:
 - **Davi Rodrigues da Rocha** — [github.com/DaviRogs](https://github.com/DaviRogs)
 - **Daniel Rodrigues da Rocha** — [github.com/DanielRogs](https://github.com/DanielRogs)
 
-> Consulte o repositório oficial ou entre em contato com os autores para informações sobre licenciamento e implantação em novas comunidades.
+Distribuído sob a **[Licença MIT](./LICENSE)**. Consulte também o **[Código de Conduta](./CODE_OF_CONDUCT.md)** e a **[Política de Segurança](./SECURITY.md)**.

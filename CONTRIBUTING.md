@@ -30,7 +30,7 @@
 
 ## Código de Conduta e Cultura
 
-Valorizamos um ambiente colaborativo, respeitoso e transparente. Ao interagir em *issues*, revisões de código ou discussões:
+Este projeto adota o **[Código de Conduta (`CODE_OF_CONDUCT.md`)](./CODE_OF_CONDUCT.md)**. Valorizamos um ambiente colaborativo, respeitoso e transparente. Ao interagir em *issues*, revisões de código ou discussões:
 
 - **Seja respeitoso e acolhedor** com pessoas de diferentes níveis de experiência.
 - **Direcione críticas ao código e às decisões técnicas**, nunca às pessoas.
@@ -69,7 +69,7 @@ Ao sugerir algo novo, procure responder:
 - **Quais papéis e módulos são impactados** (ex.: escalas, agenda anual, demandas, músicas, notificações)?
 
 > [!CAUTION]
-> **Vulnerabilidades de Segurança:** nunca abra uma *issue* pública para relatar falhas envolvendo autenticação, códigos de credencial, tokens JWT/OAuth, vazamento de dados ou quebra de permissões (RBAC). Entre em contato **em privado** diretamente com os [mantenedores](#mantenedores) descrevendo o cenário para que possamos corrigir com segurança antes da divulgação.
+> **Vulnerabilidades de Segurança:** nunca abra uma *issue* pública para relatar falhas envolvendo autenticação, códigos de credencial, tokens JWT/OAuth, vazamento de dados ou quebra de permissões (RBAC). Siga as instruções da **[Política de Segurança (`SECURITY.md`)](./SECURITY.md)** para realizar o reporte privado.
 
 ---
 
