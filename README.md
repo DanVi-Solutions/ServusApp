@@ -45,7 +45,7 @@
 
 O **Servus** nasceu para substituir planilhas dispersas, mensagens perdidas e retrabalho na coordenação de voluntários e ministérios da igreja.
 
-Em uma única interface responsiva — que também pode ser instalada como aplicativo (**PWA**) no celular ou computador — a liderança planeja a agenda do ano, organiza cultos e eventos recorrentes, monta escalas sem conflitos de disponibilidade, acompanha demandas internas e compartilha o repertório dos cultos, enquanto cada voluntário confirma sua presença, solicita trocas e sincroniza tudo diretamente com o seu **Google Agenda**.
+Em uma única interface responsiva — que também pode ser instalada como aplicativo (**PWA**) no celular ou computador — a liderança planeja a agenda do ano, organiza cultos e eventos recorrentes, monta escalas sem conflitos de disponibilidade, acompanha demandas internas e compartilha o repertório dos cultos, enquanto cada voluntário confirma sua presença e solicita trocas.
 
 ---
 
