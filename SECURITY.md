@@ -1,97 +1,59 @@
-<div align="center">
+# Política de Segurança
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./apps/web/public/brand/servusLogo.svg">
-  <source media="(prefers-color-scheme: light)" srcset="./apps/web/public/brand/servusLogo-dark.svg">
-  <img alt="Servus" src="./apps/web/public/brand/servusLogo-dark.svg" width="320">
-</picture>
+O Servus guarda dados de igrejas e voluntários. Levamos a segurança a sério e agradecemos a quem nos ajuda a encontrar e corrigir falhas de forma responsável.
 
-<h2>Política de Segurança</h2>
+## Versões suportadas
 
-<p>
-  Diretrizes para reporte responsável de vulnerabilidades e boas práticas de proteção no <strong>Servus</strong>.
-</p>
+Corrigimos falhas de segurança apenas na versão atual da branch `main`. Versões antigas e forks não recebem correções.
 
-<p>
-  <a href="#versões-suportadas">Versões Suportadas</a> •
-  <a href="#como-reportar-uma-vulnerabilidade">Como Reportar</a> •
-  <a href="#processo-de-resposta-e-divulgação">Processo de Resposta</a> •
-  <a href="#áreas-críticas-de-segurança-no-servus">Áreas Críticas</a> •
-  <a href="#boas-práticas-para-implantação">Boas Práticas</a> •
-  <a href="#mantenedores">Mantenedores</a>
-</p>
-
-</div>
-
----
-
-## Versões Suportadas
-
-As atualizações e correções de segurança são aplicadas continuamente na linha principal do projeto:
-
-| Versão / Branch | Suportada |
-| :--- | :---: |
-| `main` (versão atual) | ✅ |
-| Branches de desenvolvimento antigas / commits históricos | ❌ |
-
----
-
-## Como Reportar uma Vulnerabilidade
+## Como reportar uma vulnerabilidade
 
 > [!CAUTION]
-> **Nunca divulgue vulnerabilidades de segurança em *issues* públicas, *Pull Requests* ou discussões abertas.**
-> O reporte público prematuro pode expor dados e sessões de igrejas e voluntários que utilizam a plataforma.
+> **Não reporte vulnerabilidades em issues, Pull Requests ou discussões públicas.** A divulgação antes da correção pode expor dados reais de igrejas e voluntários.
 
-Se você descobrir uma falha de segurança no **Servus**, reporte em privado por um dos canais abaixo:
+Reporte em privado por um destes canais:
 
-1. **GitHub Security Advisories (Recomendado):** acesse a aba **Security → Advisories → Report a vulnerability** diretamente no repositório oficial do projeto no GitHub.
-2. **Contato direto com os mantenedores:** caso não consiga utilizar o *Security Advisory*, entre em contato em privado com os [mantenedores](#mantenedores).
+1. **GitHub (recomendado):** na aba **Security** do repositório, clique em **Report a vulnerability**.
+2. **E-mail:** **servus.suporte@gmail.com**, com o assunto `[SEGURANÇA]`.
 
-### O que incluir no relato
-Para acelerar a análise e reprodução com segurança, inclua sempre que possível:
-- Descrição clara da vulnerabilidade e do módulo/arquivo afetado (`apps/api`, `apps/web` ou infraestrutura);
-- Passo a passo detalhado para reprodução ou *Proof of Concept* (PoC);
-- Impacto potencial (ex.: escalonamento de privilégios entre papéis, acesso indevido entre ministérios, vazamento de tokens);
-- Sugestão de mitigação ou correção, caso tenha identificado uma.
+Inclua, sempre que possível:
 
----
+- a descrição da falha e a parte do sistema afetada (API, aplicação web ou infraestrutura);
+- os passos para reproduzir ou uma prova de conceito;
+- o impacto possível (por exemplo, acesso a dados de outro ministério ou ganho de permissões);
+- uma sugestão de correção, se você tiver.
 
-## Processo de Resposta e Divulgação
+## O que acontece depois
 
-Ao receber um relato de segurança, seguimos este fluxo:
+| Etapa                                         | Prazo                                                    |
+| :-------------------------------------------- | :------------------------------------------------------- |
+| Confirmação de recebimento                    | até 3 dias úteis                                         |
+| Avaliação inicial e retorno sobre a gravidade | até 10 dias úteis                                        |
+| Correção                                      | conforme a gravidade, com atualizações sobre o andamento |
 
-1. **Confirmação:** confirmaremos o recebimento do relato em até **72 horas**.
-2. **Triagem e Avaliação:** validaremos a reprodução, gravidade e escopo do problema dentro dos módulos afetados.
-3. **Correção em Privado:** desenvolveremos e testaremos o patch com testes de regressão antes de torná-lo público.
-4. **Divulgação Coordenada:** após a publicação da correção, o incidente poderá ser documentado com créditos ao pesquisador (caso deseje ser creditado).
+Depois da correção publicada, podemos divulgar o caso e dar crédito a quem o reportou, se a pessoa quiser. Pedimos que você não divulgue a falha antes disso.
 
----
+## Escopo
 
-## Áreas Críticas de Segurança no Servus
+São especialmente relevantes os relatos sobre:
 
-Valorizamos especialmente relatos relacionados aos fluxos mais sensíveis da arquitetura:
+- **Acesso:** emissão, validação e recuperação dos códigos de credencial, sessões e tokens;
+- **Permissões:** acesso indevido entre papéis ou entre ministérios;
+- **Integração com o Google Agenda:** fluxo de autorização e armazenamento dos tokens;
+- **Exposição de dados pessoais:** informações de voluntários visíveis para quem não deveria vê-las.
 
-- **Autenticação sem senha:** emissão, validação, expiração e recuperação de códigos de credencial (`SVS-XXXXXXXXXX`).
-- **Sessões e Tokens:** assinatura de JWTs, rotação e revogação de *refresh tokens* (`apps/api/src/modules/auth` e `sessions`).
-- **Controle de Acesso (RBAC):** isolamento de permissões entre papéis (`DEVELOPER`, `ADMINISTRATOR`, `GENERAL_MANAGER`, `DEPARTMENT_MANAGER`, `SCHEDULER_MANAGER`, `VOLUNTEER`) e entre ministérios distintos.
-- **Integração OAuth2 (Google Agenda):** fluxo de callback, validação de estado e criptografia de tokens armazenados.
-- **Proteção de Endpoints:** validação de entrada com **Zod**, cabeçalhos de segurança e políticas de *rate limiting*.
+Ficam fora do escopo: ataques de negação de serviço (DoS), spam, engenharia social, testes que afetem dados ou a disponibilidade de instâncias reais em produção e falhas que dependem de acesso físico ao dispositivo da vítima.
 
----
+## Pesquisa de boa-fé
 
-## Boas Práticas para Implantação
+Não tomaremos medidas contra quem pesquisar e reportar falhas de boa-fé, seguindo esta política: sem acessar, alterar ou apagar dados de terceiros além do necessário para demonstrar a falha, e sem prejudicar o funcionamento do serviço.
 
-Se você estiver hospedando uma instância própria do Servus, observe os seguintes cuidados antes de colocar em produção:
+## Para quem hospeda o Servus
 
-- Gere segredos aleatórios, fortes e **distintos** (mínimo de 32 caracteres) para `JWT_SECRET`, `CREDENTIAL_NUMBER_SECRET` e `GOOGLE_CALENDAR_TOKEN_SECRET`.
-- Defina `DOCS_ENABLED=false` em produção para não expor a interface Swagger (`/docs`) publicamente, se não for necessário.
-- Configure `TRUST_PROXY=1` quando a API estiver atrás de proxy reverso para garantir o funcionamento correto do *rate limit* por IP real.
-- Utilize **HTTPS** em produção — obrigatório para **PWA**, notificações **Web Push (VAPID)** e callbacks OAuth2 do **Google Agenda**.
-- Restrinja `CORS_ORIGIN` exclusivamente aos domínios autorizados do frontend.
+Se você roda uma instância própria:
 
----
-
-## Mantenedores
-
-- **Davi Rodrigues da Rocha** — [github.com/DaviRogs](https://github.com/DaviRogs)
-- **Daniel Rodrigues da Rocha** — [github.com/DanielRogs](https://github.com/DanielRogs)
+- Gere segredos aleatórios, fortes e diferentes entre si (no mínimo 32 caracteres) para `JWT_SECRET`, `CREDENTIAL_NUMBER_SECRET` e `GOOGLE_CALENDAR_TOKEN_SECRET`.
+- Use HTTPS. Ele é obrigatório para instalar o PWA, enviar notificações e conectar o Google Agenda.
+- Restrinja `CORS_ORIGIN` aos domínios do seu frontend.
+- Defina `TRUST_PROXY` quando a API estiver atrás de um proxy reverso, para que o limite de requisições use o IP real.
+- Mantenha a documentação da API (`DOCS_ENABLED`) desligada em produção. Esse já é o padrão.
