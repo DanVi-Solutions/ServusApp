@@ -118,7 +118,7 @@ packages/
 
 ## Contribuindo
 
-Contribuições são bem-vindas: correções, melhorias, documentação e relatos de bugs. Antes de começar, leia o **[Guia de Contribuição](./CONTRIBUTING.md)**. Ele explica o fluxo de trabalho e os padrões do projeto. Para ter um Pull Request integrado, é preciso assinar o **[Acordo de Licença de Contribuidor (CLA)](./CLA.md)**, uma única vez, direto no PR.
+Contribuições são bem-vindas: correções, melhorias, documentação e relatos de bugs. Antes de começar, leia o **[Guia de Contribuição](./CONTRIBUTING.md)**. Ele explica o fluxo de trabalho e os padrões do projeto. Para ter um Pull Request integrado, é preciso assinar o **[Acordo de Licença de Contribuidor (CLA)](./CLA.md)**, uma única vez, direto no PR
 
 Todas as pessoas participantes devem seguir o **[Código de Conduta](./CODE_OF_CONDUCT.md)**.
 
