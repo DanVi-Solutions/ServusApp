@@ -236,6 +236,30 @@
   composes: eventBody from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
+.dateCornerTag {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0.75rem;
+  display: flex;
+  align-items: center;
+}
+
+@media (min-width: 640px) {
+  .dateCornerTag {
+    display: none;
+  }
+}
+
+.desktopTimingTag {
+  display: contents;
+}
+
+@media (max-width: 639px) {
+  .desktopTimingTag {
+    display: none;
+  }
+}
+
 .cardTopRow {
   composes: eventTopRow from "../../schedules/components/MonthlyScheduleView.module.css";
 }

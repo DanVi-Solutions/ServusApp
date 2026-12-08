@@ -200,6 +200,12 @@ function AgendaEventCard({
 }) {
   const isDraft = !event.published;
   const canChange = canEdit && !event.isPast;
+  const hasTimingTag = event.isPast || Boolean(status);
+  const timingTag = event.isPast ? (
+    <span className={styles.pastTag}>Realizado</span>
+  ) : (
+    <EventStatusTag status={status} />
+  );
 
   return (
     <article
@@ -211,14 +217,18 @@ function AgendaEventCard({
         <span className={styles.dateDay}>{event.day}</span>
         <span className={styles.dateMonth}>{event.monthShort}</span>
         <span className={styles.dateWeekday}>{event.weekdayFull}</span>
+        {hasTimingTag && (
+          <div className={styles.dateCornerTag}>{timingTag}</div>
+        )}
       </div>
 
       <div className={styles.cardBody}>
         <div className={styles.cardTopRow}>
           <h3 className={styles.cardTitle}>{event.name}</h3>
           <div className={styles.cardBadges}>
-            <EventStatusTag status={status} />
-            {event.isPast && <span className={styles.pastTag}>Realizado</span>}
+            {hasTimingTag && (
+              <span className={styles.desktopTimingTag}>{timingTag}</span>
+            )}
             {isDraft && (
               <span className={styles.draftPill}>
                 <span className={styles.statusDot} aria-hidden="true" />
