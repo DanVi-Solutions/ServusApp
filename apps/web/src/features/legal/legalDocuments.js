@@ -3,6 +3,11 @@ export const LEGAL_DOCUMENTS = [
   { href: "/termos", label: "Termos de Uso" },
 ];
 
-export const DATA_CONTROLLERS = "Daniel Rodrigues e Davi Rodrigues";
+export const DATA_CONTROLLERS =
+  "Daniel Rodrigues da Rocha e Davi Rodrigues da Rocha";
 
 export const CONTACT_EMAIL = "servus.suporte@gmail.com";
+
+export const SOURCE_CODE_URL = "https://github.com/DanVi-Solutions/ServusApp";
+
+export const SOURCE_CODE_LICENSE_URL = `${SOURCE_CODE_URL}/blob/main/LICENSE.md`;

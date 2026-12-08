@@ -264,9 +264,11 @@ export function PrivacyPolicyView() {
           O acesso ao Servus é feito por credencial individual, a comunicação
           com o servidor é criptografada e cada pessoa só acessa o que a sua
           função permite. As credenciais e os acessos ao Google são guardados de
-          forma protegida. Nenhum sistema é totalmente imune a falhas; se
-          acontecer algum incidente que afete os seus dados, os responsáveis
-          pelo Servus vão avisar as pessoas afetadas.
+          forma protegida. O código do Servus é público, mas os dados não: eles
+          ficam em um banco de dados protegido, acessível apenas pelo próprio
+          serviço. Nenhum sistema é totalmente imune a falhas; se acontecer
+          algum incidente que afete os seus dados, os responsáveis pelo Servus
+          vão avisar as pessoas afetadas.
         </LegalParagraph>
       </LegalSection>
 
