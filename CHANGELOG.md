@@ -5,7 +5,34 @@
 
 ### Funcionalidades
 
-* adiciona coleta de telefone e proibe escala de voluntario em mesmo dia e horário ([42d3645](https://github.com/DanVi-Solutions/ServusApp/commit/42d3645eba549de14d0d9b002d34845d8e5befcb))
+#### Telefone
+
+- O primeiro acesso passa a pedir o número de telefone, que pode ser alterado em Meu perfil.
+- Explicação de para que o número é usado: funções da plataforma, como os avisos pelo WhatsApp, que ainda vão chegar.
+- O telefone só aparece para a própria pessoa. Administradores e desenvolvedores não informam telefone.
+
+#### Escalas
+
+- Uma pessoa não pode mais estar em duas escalas, de qualquer ministério, que comecem a menos de 1h40 uma da outra.
+- A distribuição automática pula quem já está escalado perto do horário.
+- Na seleção manual, quem já está escalado no horário aparece por último, bloqueado e com o aviso "Já foi escalado no horário".
+- Ao mudar o horário de uma escala, quem passa a ficar em conflito com outra escala sai dela e é avisado.
+- A escolha do substituto usa os mesmos cards da escalação, com a disponibilidade de cada pessoa.
+
+#### Notificações
+
+- Novo aviso "Check-in liberado" quando o check-in abre, 10 minutos antes do início da escala.
+- "Presença não confirmada" e "Escala precisa de outra pessoa" passam a avisar também o Responsável das Escalas do ministério.
+
+### Correções
+
+- Ligar ou desligar a antecedência de 1 hora na Agenda Anual agora avisa os escalados do novo horário e pede a confirmação de presença de novo.
+- A lista de substitutos não mostra mais pessoas que ainda não fizeram o primeiro acesso, que não podiam ser indicadas.
+- Textos das notificações sem marcação de gênero.
+
+### Privacidade
+
+- Política de Privacidade e Termos de Uso atualizados com a coleta do telefone.
 
 ## 1.0.0 (2026-12-08)
 
