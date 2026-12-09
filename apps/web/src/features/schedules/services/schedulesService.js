@@ -111,8 +111,9 @@ export function getAvailableCredentials(id) {
   return apiRequest(`/schedules/${encodeURIComponent(id)}/available-credentials`);
 }
 
-export function getScheduleCandidates({ departmentId, scheduleAt }) {
+export function getScheduleCandidates({ departmentId, scheduleAt, scheduleId }) {
   const params = new URLSearchParams({ departmentId, scheduleAt });
+  if (scheduleId) params.set("scheduleId", scheduleId);
   return apiRequest(`/schedules/candidates?${params}`);
 }
 
@@ -218,6 +219,12 @@ export function requestScheduleChange({ assignmentId, substituteId }) {
     method: "POST",
     body: { assignmentId, substituteId },
   });
+}
+
+export function getSubstituteCandidates(assignmentId) {
+  return apiRequest(
+    `/schedules/me/${encodeURIComponent(assignmentId)}/substitutes`
+  );
 }
 
 export function acceptChangeRequest(assignmentId) {

@@ -23,6 +23,10 @@ export function createSchedulesController(service = schedulesService) {
       res.status(204).end();
     },
 
+    async substituteCandidates(req, res) {
+      res.json(await service.substituteCandidates(req.auth, req.validated.params.assignmentId));
+    },
+
     async checkIn(req, res) {
       res.json(await service.checkIn(req.auth, req.validated.params.assignmentId));
     },

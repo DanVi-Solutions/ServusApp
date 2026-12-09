@@ -535,6 +535,7 @@ export function formatCredentialForUi(apiCredential) {
     initials: computeInitials(apiCredential.name),
     username,
     handle: username ? `@${username}` : "",
+    phone: apiCredential.phone ?? null,
     role: roleLabel,
     roleCode,
     roleLabel,

@@ -3,6 +3,7 @@ import { isUniqueViolationOn } from "../../shared/errors/prismaErrors.js";
 import { googleCalendarService } from "../google-calendar/google-calendar.service.js";
 import { messages } from "../notifications/notifications.messages.js";
 import { schedulesRepository } from "../schedules/schedules.repository.js";
+import { assertFreeAt } from "../schedules/schedules.overlap.js";
 import { notifier as defaultNotifier } from "../notifications/notifications.notifier.js";
 import { changeRequestsRepository } from "./change-requests.repository.js";
 
@@ -19,6 +20,7 @@ const OUTDATED_AFTER_HANDING_OVER = [
   "SCHEDULE_ASSIGNED",
   "SCHEDULE_CHANGED",
   "SCHEDULE_REMINDER",
+  "CHECK_IN_REMINDER",
   "CHANGE_REQUEST_REJECTED",
 ];
 
@@ -32,6 +34,13 @@ export function createChangeRequestsService({
     const assignment = await repository.findAssignment(id);
     if (!assignment || assignment.credentialId !== auth.id) throw AppError.notFound(NOT_FOUND);
     return assignment;
+  }
+
+  async function overlappingScheduleOf(credentialId, schedule) {
+    const [overlapping] = await schedules.findOverlappingAssignments([credentialId], schedule.scheduleAt, {
+      exceptScheduleId: schedule.id,
+    });
+    return overlapping?.schedule ?? null;
   }
 
   async function findRequestAddressedTo(auth, id) {
@@ -62,6 +71,7 @@ export function createChangeRequestsService({
       if (await repository.isAssigned(assignment.schedule.id, substituteId)) {
         throw AppError.conflict("O substituto já está nesta escala");
       }
+      assertFreeAt(await overlappingScheduleOf(substituteId, assignment.schedule), "O substituto");
 
       if (assignment.changeStatus === "REQUESTED" && assignment.credentialChangeId) {
         await notifier.discardAboutSchedule(assignment.credentialChangeId, assignment.schedule.id, REQUEST_RECEIVED);
@@ -94,6 +104,7 @@ export function createChangeRequestsService({
 
     async accept(auth, assignmentId) {
       const assignment = await findRequestAddressedTo(auth, assignmentId);
+      assertFreeAt(await overlappingScheduleOf(auth.id, assignment.schedule), "Você");
       await googleCalendar.removeAssignmentEventSafely(assignmentId);
 
       try {

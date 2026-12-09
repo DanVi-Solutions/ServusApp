@@ -12,6 +12,7 @@ const credentialSelect = {
   id: true,
   name: true,
   username: true,
+  phone: true,
   status: true,
   role: true,
   credentialNumber: true,

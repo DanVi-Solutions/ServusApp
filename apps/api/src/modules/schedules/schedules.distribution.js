@@ -1,7 +1,7 @@
 import { conflictsWithWorship } from "../../shared/time/worshipServices.js";
 import { localDateOf } from "../../shared/time/zonedTime.js";
+import { overlaps } from "./schedules.overlap.js";
 
-const instantKey = (credentialId, date) => `${credentialId}|${date.getTime()}`;
 const dayKey = (credentialId, day) => `${credentialId}|${day}`;
 
 export const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
@@ -30,15 +30,17 @@ const scarcity = (slot) => slot.candidates.length - slot.needed;
 const mostConstrainedFirst = (a, b) => scarcity(a) - scarcity(b) || a.scheduleAt - b.scheduleAt;
 
 export function distribute(slots, { existingAssignments, upcomingLoad, random = Math.random }) {
-  const busyInstants = new Set(existingAssignments.map((a) => instantKey(a.credentialId, a.scheduleAt)));
   const commitmentsPerDay = new Map();
+  const commitmentTimes = new Map();
   const load = new Map(upcomingLoad);
 
   const addCommitment = (credentialId, scheduleAt) => {
     const key = dayKey(credentialId, localDateOf(scheduleAt));
     commitmentsPerDay.set(key, (commitmentsPerDay.get(key) ?? 0) + 1);
-    busyInstants.add(instantKey(credentialId, scheduleAt));
+    commitmentTimes.set(credentialId, [...(commitmentTimes.get(credentialId) ?? []), scheduleAt]);
   };
+  const isBusyAt = (credentialId, scheduleAt) =>
+    (commitmentTimes.get(credentialId) ?? []).some((committedAt) => overlaps(committedAt, scheduleAt));
   existingAssignments.forEach((a) => addCommitment(a.credentialId, a.scheduleAt));
 
   const sameDayCount = (credentialId, day) => commitmentsPerDay.get(dayKey(credentialId, day)) ?? 0;
@@ -54,7 +56,7 @@ export function distribute(slots, { existingAssignments, upcomingLoad, random = 
       const options = pool.filter(
         (candidate) =>
           !picks.some((pick) => pick.credential.id === candidate.id) &&
-          !busyInstants.has(instantKey(candidate.id, slot.scheduleAt)),
+          !isBusyAt(candidate.id, slot.scheduleAt),
       );
       if (options.length === 0) break;
 

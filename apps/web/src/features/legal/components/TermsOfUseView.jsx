@@ -51,6 +51,10 @@ export function TermsOfUseView() {
             usando, avise a liderança para que ela seja substituída.
           </li>
           <li>
+            Informe um número de telefone seu e mantenha-o atualizado em{" "}
+            <strong>Meu perfil</strong>.
+          </li>
+          <li>
             Em aparelhos compartilhados, saia da sua conta ao terminar de usar.
           </li>
         </LegalList>

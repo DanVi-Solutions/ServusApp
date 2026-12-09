@@ -85,6 +85,7 @@ export const changeRequestsRepository = {
         changeStatus: "NONE",
         credentialChangeId: null,
         reminderSentAt: null,
+        checkInReminderSentAt: null,
         confirmedAt: new Date(),
         checkedInAt: null,
         googleCalendarEventId: null,

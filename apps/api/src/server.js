@@ -4,7 +4,7 @@ import { env } from "./config/env.js";
 import { startAgendaJobs } from "./modules/agenda/agenda.jobs.js";
 import { startDemandCleanupJob } from "./modules/demands/demands.cleanup.js";
 import { googleCalendarClient } from "./modules/google-calendar/google-calendar.client.js";
-import { startNotificationJobs } from "./modules/notifications/notifications.jobs.js";
+import { startCheckInReminderJob, startNotificationJobs } from "./modules/notifications/notifications.jobs.js";
 import { pushConfig } from "./modules/notifications/notifications.push.js";
 import { startScheduleCleanupJob } from "./modules/schedules/schedules.cleanup.js";
 import { startSessionCleanupJob } from "./modules/sessions/sessions.cleanup.js";
@@ -19,6 +19,7 @@ const backgroundJobs = [
   startSessionCleanupJob(),
   startAgendaJobs(),
   startNotificationJobs(),
+  startCheckInReminderJob(),
 ];
 
 if (!pushConfig.enabled) {

@@ -100,6 +100,23 @@ export const schedule = scheduleBase.extend({
   songs: z.array(scheduleSong).optional(),
 });
 
+const nearbySchedule = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  scheduleAt: z.iso.datetime(),
+  department,
+});
+
+export const updatedSchedule = schedule.extend({
+  removedAssignees: z
+    .array(z.object({ credential: z.object({ id: z.uuid(), name: z.string(), username: z.string().nullable() }), scheduleConflict: nearbySchedule }))
+    .meta({
+      description:
+        "Pessoas tiradas da escala porque o novo horário ficou a menos de 1h40 de outra escala delas. " +
+        "Elas são avisadas; escale outra pessoa manualmente se precisar. Vazio se o horário não mudou.",
+    }),
+});
+
 export const assigned = z.object({
   schedule,
   warnings: z.array(z.enum(["NO_WEEKLY_AVAILABILITY", "UNAVAILABLE", "WORSHIP_SERVICE", "OVER_CAPACITY"])).meta({
@@ -145,6 +162,12 @@ export const candidates = z.array(
     worshipConflict: z.boolean().meta({
       description: "`true` se a escala coincide com o culto da pessoa (ela deixaria de ir ao culto dela).",
     }),
+    scheduleConflict: nearbySchedule
+      .nullable()
+      .meta({
+        description:
+          "Outra escala da pessoa que começa a menos de 1h40 deste horário. Quando presente, a pessoa **não pode** ser escalada.",
+      }),
   }),
 );
 

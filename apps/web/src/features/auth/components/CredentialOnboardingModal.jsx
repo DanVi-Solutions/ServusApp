@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { HelpHint } from "@/components/ui/HelpHint";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
@@ -26,6 +27,12 @@ import {
   validateDisplayName,
   validateUsername,
 } from "@/lib/roles";
+import {
+  asksForPhone,
+  formatPhone,
+  PHONE_USAGE_HELP,
+  validatePhone,
+} from "@/lib/phone";
 import styles from "./CredentialOnboardingModal.module.css";
 
 function getMinistryWelcomeTitle(credential) {
@@ -71,11 +78,14 @@ function CredentialOnboardingContent({
   const usernameInputId = useId();
   const usernameHelpId = useId();
   const usernameErrorId = useId();
+  const phoneInputId = useId();
+  const phoneErrorId = useId();
   const confirmCheckboxId = useId();
   const confirmErrorId = useId();
   const guardNoticeId = useId();
 
   const usernameInputRef = useRef(null);
+  const phoneInputRef = useRef(null);
   const stepTwoHeadingRef = useRef(null);
   const nameTouchedRef = useRef(false);
   const usernameTouchedRef = useRef(false);
@@ -91,6 +101,8 @@ function CredentialOnboardingContent({
   const [username, setUsername] = useState(credential?.username || "");
   const [nameError, setNameError] = useState("");
   const [usernameError, setUsernameError] = useState("");
+  const [phone, setPhone] = useState(formatPhone(credential?.phone));
+  const [phoneError, setPhoneError] = useState("");
   const [usernameAvailabilityState, setUsernameAvailabilityState] =
     useState("idle");
   const [formError, setFormError] = useState("");
@@ -167,6 +179,16 @@ function CredentialOnboardingContent({
     }
   };
 
+  const handlePhoneChange = (event) => {
+    const nextValue = formatPhone(event.currentTarget.value);
+    setPhone(nextValue);
+    setFormError("");
+
+    if (phoneError && !validatePhone(nextValue)) {
+      setPhoneError("");
+    }
+  };
+
   const handleFirstAccessSubmit = async (event) => {
     event.preventDefault();
     if (isSubmitting) return;
@@ -176,9 +198,11 @@ function CredentialOnboardingContent({
 
     const nextNameError = validateDisplayName(name, { unchangedFrom: credential?.name });
     const nextUsernameError = validateUsername(username);
+    const nextPhoneError = asksForPhone(credential) ? validatePhone(phone) : "";
 
     setNameError(nextNameError);
     setUsernameError(nextUsernameError);
+    setPhoneError(nextPhoneError);
     setFormError("");
 
     if (nextNameError) {
@@ -188,6 +212,11 @@ function CredentialOnboardingContent({
 
     if (nextUsernameError) {
       usernameInputRef.current?.focus();
+      return;
+    }
+
+    if (nextPhoneError) {
+      phoneInputRef.current?.focus();
       return;
     }
 
@@ -320,6 +349,7 @@ function CredentialOnboardingContent({
     const result = await submitFirstAccess({
       name: name.trim(),
       username: normalizeUsername(username),
+      ...(asksForPhone(credential) && { phone }),
       activationToken,
     });
     setIsActivating(false);
@@ -495,7 +525,7 @@ function CredentialOnboardingContent({
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                enterKeyHint="done"
+                enterKeyHint="next"
                 aria-invalid={usernameError ? "true" : "false"}
                 aria-describedby={`${usernameHelpId}${
                   usernameError ? ` ${usernameErrorId}` : ""
@@ -531,6 +561,52 @@ function CredentialOnboardingContent({
                 </span>
               ) : null}
             </div>
+
+            {asksForPhone(credential) && (
+              <div className={styles.fieldGroup}>
+                <div className={styles.fieldLabelRow}>
+                  <span className={styles.fieldLabelWithHelp}>
+                    <label htmlFor={phoneInputId} className={styles.fieldLabel}>
+                      Número de telefone
+                    </label>
+                    <HelpHint
+                      label="Por que pedimos o seu telefone?"
+                      title="Por que pedimos o seu telefone?"
+                    >
+                      {PHONE_USAGE_HELP}
+                    </HelpHint>
+                  </span>
+                  <span className={styles.requiredTag}>Obrigatório</span>
+                </div>
+                <input
+                  ref={phoneInputRef}
+                  id={phoneInputId}
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  value={phone}
+                  placeholder="(61) 99999-8888"
+                  required
+                  autoComplete="tel-national"
+                  enterKeyHint="done"
+                  aria-invalid={phoneError ? "true" : "false"}
+                  aria-describedby={phoneError ? phoneErrorId : undefined}
+                  className={`${styles.input} ${
+                    phoneError ? styles.inputError : ""
+                  }`}
+                  onChange={handlePhoneChange}
+                  onBlur={() => {
+                    if (phone) setPhoneError(validatePhone(phone));
+                  }}
+                />
+                {phoneError && (
+                  <div id={phoneErrorId} className={styles.errorMsg}>
+                    <AlertCircleIcon className={styles.errorIcon} />
+                    <span>{phoneError}</span>
+                  </div>
+                )}
+              </div>
+            )}
 
             {formError && (
               <div className={styles.formBannerError} role="alert">

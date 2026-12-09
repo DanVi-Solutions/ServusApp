@@ -47,6 +47,7 @@ import {
   isAdmin,
 } from "@/lib/roles";
 import { worshipServiceLabel } from "@/lib/worshipServices";
+import { MemberOptionCard } from "./MemberOptionCard";
 import styles from "./MonthlyScheduleView.module.css";
 
 const MAX_DATE_SLOTS = 31;
@@ -143,6 +144,24 @@ const isUnavailableMember = (availability) =>
   Boolean(availability) && !availability.available;
 
 const missesWorship = (availability) => Boolean(availability?.worshipConflict);
+
+const isBookedNearby = (member) => Boolean(member.availability?.scheduleConflict);
+
+const listFormatter = new Intl.ListFormat("pt-BR", {
+  style: "long",
+  type: "conjunction",
+});
+
+const describeRemovedAssignees = (removedAssignees) => {
+  const names = listFormatter.format(
+    removedAssignees.map((removed) => removed.credential.name)
+  );
+  const reason =
+    removedAssignees.length === 1
+      ? `${names} saiu da escala porque tem outra escala perto do novo horário.`
+      : `${names} saíram da escala porque têm outra escala perto do novo horário.`;
+  return `${reason} Escale outra pessoa se precisar.`;
+};
 
 const needsAttention = (availability) =>
   isUnavailableMember(availability) || missesWorship(availability);
@@ -292,13 +311,30 @@ export function ScheduleFormDrawer({
   const [formVolunteersNeeded, setFormVolunteersNeeded] = useState(() =>
     isEditing && event.volunteersNeeded ? String(event.volunteersNeeded) : "1"
   );
-  const [selectedMemberIds, setSelectedMemberIds] = useState(() =>
+  const [pickedMemberIds, setSelectedMemberIds] = useState(() =>
     isEditing ? (event.assignments || []).map((person) => person.memberId) : []
   );
   const [formDetails, setFormDetails] = useState(() =>
     isEditing ? event.details || "" : ""
   );
   const [availableMemberMeta, setAvailableMemberMeta] = useState({});
+  const assignedMemberIds = useMemo(
+    () =>
+      new Set(
+        isEditing ? (event.assignments || []).map((person) => person.memberId) : []
+      ),
+    [event, isEditing]
+  );
+  const selectedMemberIds = useMemo(
+    () =>
+      pickedMemberIds.filter(
+        (id) =>
+          assignedMemberIds.has(id) || !availableMemberMeta[id]?.scheduleConflict
+      ),
+    [assignedMemberIds, availableMemberMeta, pickedMemberIds]
+  );
+  const isMovingSchedule =
+    isEditing && (formDateIso !== event.dateIso || formTime !== event.time);
   const [unavailablePicksToConfirm, setUnavailablePicksToConfirm] = useState(
     []
   );
@@ -576,6 +612,7 @@ export function ScheduleFormDrawer({
   ]);
 
   const candidateScheduleAtsKey = candidateScheduleAts.join("|");
+  const editingScheduleId = isEditing ? event?.id : undefined;
 
   useEffect(() => {
     if (!candidateScheduleAtsKey || !singleMemberMinistryId) return undefined;
@@ -587,6 +624,7 @@ export function ScheduleFormDrawer({
           getScheduleCandidates({
             departmentId: singleMemberMinistryId,
             scheduleAt,
+            scheduleId: editingScheduleId,
           })
         )
       );
@@ -615,6 +653,8 @@ export function ScheduleFormDrawer({
               worshipConflict:
                 Boolean(prev.worshipConflict) || Boolean(item.worshipConflict),
               worshipService: prev.worshipService ?? item.worshipService ?? null,
+              scheduleConflict:
+                prev.scheduleConflict ?? item.scheduleConflict ?? null,
             });
           }
         }
@@ -627,7 +667,7 @@ export function ScheduleFormDrawer({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [candidateScheduleAtsKey, singleMemberMinistryId]);
+  }, [candidateScheduleAtsKey, editingScheduleId, singleMemberMinistryId]);
 
   const visibleMembers = useMemo(() => {
     if (!singleMemberMinistryId) return [];
@@ -697,6 +737,7 @@ export function ScheduleFormDrawer({
 
     return [...byId.values()].sort(
       (a, b) =>
+        Number(isBookedNearby(a)) - Number(isBookedNearby(b)) ||
         availabilityRank(a.availability) - availabilityRank(b.availability) ||
         a.name.localeCompare(b.name, "pt-BR")
     );
@@ -1106,6 +1147,7 @@ export function ScheduleFormDrawer({
 
       setIsSavingSchedule(true);
 
+      let updatedSchedule = null;
       if (Object.keys(patch).length > 0) {
         const updateRes = await updateSchedule(event.id, patch);
         if (!updateRes.ok) {
@@ -1117,17 +1159,26 @@ export function ScheduleFormDrawer({
           announce(msg);
           return;
         }
+        updatedSchedule = updateRes.data;
       }
 
       const collectedWarnings = [];
       let assignmentError = "";
+      const removedAssignees = updatedSchedule?.removedAssignees ?? [];
+      const removedIds = new Set(
+        removedAssignees.map((removed) => removed.credential.id)
+      );
 
       if (!formSelfSignup) {
         const currentIds = new Set(
-          (event.assignments || []).map((a) => a.memberId)
+          (event.assignments || [])
+            .map((a) => a.memberId)
+            .filter((id) => !removedIds.has(id))
         );
-        const targetIds = new Set(selectedMemberIds);
-        const toAdd = selectedMemberIds.filter(
+        const targetIds = new Set(
+          selectedMemberIds.filter((id) => !removedIds.has(id))
+        );
+        const toAdd = [...targetIds].filter(
           (id) =>
             !currentIds.has(id) &&
             canAssignMemberToSchedule(currentUser, {
@@ -1183,10 +1234,14 @@ export function ScheduleFormDrawer({
       await closeAnimatedRightDrawer(dialogRef.current);
 
       const uniqueWarnings = [...new Set(collectedWarnings)];
-      toast.success(
+      const savedMessage =
         uniqueWarnings.length > 0
           ? `Escala "${trimmedTitle}" salva (avisos: ${uniqueWarnings.join(", ")}).`
-          : `Alterações salvas na escala "${trimmedTitle}".`
+          : `Alterações salvas na escala "${trimmedTitle}".`;
+      toast.success(
+        removedAssignees.length > 0
+          ? `${savedMessage} ${describeRemovedAssignees(removedAssignees)}`
+          : savedMessage
       );
       return;
     }
@@ -1748,71 +1803,24 @@ export function ScheduleFormDrawer({
           <div className={styles.memberSelectorGrid}>
             {visibleMembers.map((member) => {
               const isSelected = selectedMemberIds.includes(member.id);
+              const leavesOnSave =
+                isMovingSchedule &&
+                isSelected &&
+                assignedMemberIds.has(member.id);
 
               return (
-                <label
+                <MemberOptionCard
                   key={member.id}
-                  className={`${styles.memberCard} ${
-                    isSelected ? styles.memberCardSelected : ""
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    name="selectedMembers"
-                    value={member.id}
-                    checked={isSelected}
-                    className="visually-hidden"
-                    onChange={() => handleToggleMember(member)}
-                  />
-                  <span className={styles.memberCardAvatar} aria-hidden="true">
-                    {member.initials}
-                  </span>
-                  <span className={styles.memberCardText}>
-                    <span className={styles.memberCardName}>
-                      <span className={styles.memberCardNameText}>
-                        {member.name}
-                      </span>
-                      {isUnavailableMember(member.availability) && (
-                        <CalendarXIcon
-                          className={styles.memberUnavailableIcon}
-                        />
-                      )}
-                      {missesWorship(member.availability) && (
-                        <ChurchIcon className={styles.memberWorshipIcon} />
-                      )}
-                    </span>
-                    <span className={styles.memberCardHandle}>
-                      {member.handle || "Primeiro acesso"}
-                    </span>
-                    {member.availability && (
-                      <span
-                        className={`${styles.memberAvailabilityTag} ${
-                          member.availability.available
-                            ? styles.memberAvailabilityOk
-                            : member.availability.isUnavailable
-                              ? styles.memberAvailabilityDanger
-                              : styles.memberAvailabilityWarn
-                        }`}
-                      >
-                        {member.availability.available
-                          ? "Disponível"
-                          : member.availability.isUnavailable
-                            ? "Ausência no horário"
-                            : "Sem disponibilidade"}
-                      </span>
-                    )}
-                    {missesWorship(member.availability) && (
-                      <span className={styles.memberWorshipTag}>
-                        No horário do culto
-                      </span>
-                    )}
-                  </span>
-                  {isSelected && (
-                    <span className={styles.memberCardCheck} aria-hidden="true">
-                      <CheckIcon />
-                    </span>
-                  )}
-                </label>
+                  name="selectedMembers"
+                  value={member.id}
+                  initials={member.initials}
+                  displayName={member.name}
+                  handle={member.handle}
+                  availability={member.availability}
+                  checked={isSelected}
+                  conflictTag={leavesOnSave ? "Sai da escala ao salvar" : undefined}
+                  onChange={() => handleToggleMember(member)}
+                />
               );
             })}
           </div>

@@ -42,7 +42,7 @@ function serviceWith(openSchedules) {
   const service = createCredentialsService({
     repository,
     notifier,
-    recipients: { departmentLeadersOf: jest.fn(async () => ["leader-1"]) },
+    recipients: { scheduleManagersOf: jest.fn(async () => ["leader-1"]) },
     googleCalendar,
   });
   return { service, repository, notifier, googleCalendar, calls };

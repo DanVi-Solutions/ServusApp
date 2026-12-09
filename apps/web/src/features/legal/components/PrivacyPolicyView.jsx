@@ -58,6 +58,14 @@ export function PrivacyPolicyView() {
             ver apenas o que a função dela permite.
           </li>
           <li>
+            <strong>Telefone:</strong> o seu número de telefone, pedido no
+            primeiro acesso e que você pode alterar em{" "}
+            <strong>Meu perfil</strong>. Ele será usado em funções da
+            plataforma, como os avisos pelo WhatsApp, que ainda não estão
+            disponíveis. Quando esses avisos forem lançados, esta Política será
+            atualizada para informar o serviço usado no envio.
+          </li>
+          <li>
             <strong>Disponibilidade e ausências:</strong> os dias e períodos em
             que você pode servir, o culto que costuma frequentar e as datas em
             que vai estar ausente. Servem para montar escalas que respeitem a
@@ -81,9 +89,9 @@ export function PrivacyPolicyView() {
           </li>
         </LegalList>
         <LegalParagraph>
-          O Servus <strong>não</strong> pede CPF, telefone, endereço, foto ou a
-          sua localização. O e-mail só é guardado se você conectar o Google
-          Agenda (veja o item 4).
+          O Servus <strong>não</strong> pede CPF, endereço, foto ou a sua
+          localização. O e-mail só é guardado se você conectar o Google Agenda
+          (veja o item 4).
         </LegalParagraph>
         <LegalParagraph>
           Para manter você conectado e lembrar das suas preferências (como o
@@ -154,6 +162,11 @@ export function PrivacyPolicyView() {
             disponibilidade aparecem para os membros e líderes dos ministérios
             de que você participa, de acordo com a função de cada um. Líderes
             podem exportar escalas e a agenda para compartilhar com a equipe.
+          </li>
+          <li>
+            <strong>Seu telefone:</strong> só você vê o seu número, em{" "}
+            <strong>Meu perfil</strong>. Ele não aparece para outros membros nem
+            para a liderança.
           </li>
           <li>
             <strong>Agenda anual pública:</strong> a página pública da agenda

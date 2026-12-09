@@ -55,7 +55,7 @@ r.post(
     responses: {
       201: res.changeRequest,
       404: { description: "Participação não encontrada (ou não é sua)" },
-      409: { description: "A escala já começou ou o substituto já está nela" },
+      409: { description: "A escala já começou, o substituto já está nela ou tem outra escala a menos de 1h40" },
       422: { description: "Substituto inválido" },
     },
   },
@@ -74,7 +74,10 @@ r.post(
     params: assignmentIdParams,
     responses: {
       200: res.changeRequest,
-      409: { description: "Pedido já respondido/cancelado, escala já começou ou você já está nela" },
+      409: {
+        description:
+          "Pedido já respondido/cancelado, escala já começou, você já está nela ou tem outra escala a menos de 1h40",
+      },
     },
   },
   controller.accept,

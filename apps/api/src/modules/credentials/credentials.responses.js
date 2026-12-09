@@ -52,6 +52,15 @@ export const preparedCode = z.object({
   }),
 });
 
+const ownPhone = z.string().nullable().meta({
+  description: "Telefone da pessoa (E.164). Só aparece nas respostas sobre a própria conta.",
+  example: "+5561999998888",
+});
+
+export const ownCredential = credential.extend({ phone: ownPhone });
+
+export const ownCredentialWithNumber = credentialWithNumber.extend({ phone: ownPhone });
+
 export const credentialWithOptionalNumber = credential.extend({
   credentialNumber: credentialNumber.nullable().meta({
     description: "Preenchido apenas enquanto o código ainda não foi criptografado (PENDING ou RECOVERING).",
@@ -84,3 +93,5 @@ export const transferReviewed = z.object({
   status: z.enum(["APPROVED", "REJECTED"]),
   credential: credential.optional().meta({ description: "Presente quando aprovada: a pessoa já no ministério novo." }),
 });
+
+export const ownCredentialWithOptionalNumber = credentialWithOptionalNumber.extend({ phone: ownPhone });

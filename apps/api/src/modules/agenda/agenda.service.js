@@ -13,6 +13,8 @@ import { assertCanEditAgenda, assertCanIndicateDepartments, assertUpcoming, canE
 import { agendaRepository } from "./agenda.repository.js";
 import { staffingOf } from "./agenda.staffing.js";
 import { songSetsOf } from "../songs/songs.summary.js";
+import { schedulesRepository } from "../schedules/schedules.repository.js";
+import { dropAssigneesBookedNearby } from "../schedules/schedules.reschedule.js";
 
 const difference = (list, other) => list.filter((item) => !other.includes(item));
 const sameList = (a, b) => a.length === b.length && a.every((item, index) => item === b[index]);
@@ -50,6 +52,7 @@ export function createAgendaService({
   repository = agendaRepository,
   notifier = defaultNotifier,
   googleCalendar = googleCalendarService,
+  schedules = schedulesRepository,
 } = {}) {
   async function findEvent(id) {
     const event = await repository.findById(id);
@@ -245,6 +248,17 @@ export function createAgendaService({
         syncedSlotsByDepartment,
       });
 
+      for (const { id: scheduleId } of scheduleTimeUpdates) {
+        await schedules.resetAfterReschedule(scheduleId);
+        const schedule = await schedules.findById(scheduleId);
+        const removed = await dropAssigneesBookedNearby(schedule, { repository: schedules, notifier, except: auth.id });
+        if (!schedule.published) continue;
+        const removedIds = new Set(removed.map(({ credential }) => credential.id));
+        const remainingIds = schedule.assignments
+          .map((assignment) => assignment.credential.id)
+          .filter((credentialId) => !removedIds.has(credentialId));
+        await notifier.to(remainingIds, messages.scheduleMoved(schedule), { except: auth.id });
+      }
       await warnAssignees(cancelledSchedules, messages.scheduleCancelled, auth.id);
       if (dateChanged) {
         await warnAssignees(
