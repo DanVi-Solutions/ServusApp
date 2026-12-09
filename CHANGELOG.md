@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.0.0...v1.1.0) (2026-12-09)
+
+
+### Funcionalidades
+
+* adiciona coleta de telefone e proibe escala de voluntario em mesmo dia e horário ([42d3645](https://github.com/DanVi-Solutions/ServusApp/commit/42d3645eba549de14d0d9b002d34845d8e5befcb))
+
 ## 1.0.0 (2026-12-08)
 
 Primeira versão estável do **Servus**, a plataforma para organizar escalas, agenda e ministérios da igreja.
