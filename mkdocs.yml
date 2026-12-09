@@ -1,0 +1,70 @@
+site_name: Servus
+site_description: Escalas, agenda e ministérios da sua igreja em um só lugar.
+repo_name: DanVi-Solutions/ServusApp
+repo_url: https://github.com/DanVi-Solutions/ServusApp
+copyright: Copyright &copy; 2026 Servus · Daniel Rodrigues da Rocha &amp; Davi Rodrigues da Rocha
+
+theme:
+  name: material
+  language: pt-BR
+  logo: assets/brand/servusLogo-mark.svg
+  favicon: assets/brand/icon.svg
+  font:
+    text: Outfit
+    code: Geist Mono
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Alternar para modo escuro
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Alternar para modo claro
+
+extra_css:
+  - stylesheets/servus.css
+
+extra_javascript:
+  - javascripts/hero-stage.js
+
+extra:
+  generator: false
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/DanVi-Solutions/ServusApp
+      name: Repositório no GitHub
+
+plugins:
+  - search:
+      lang: pt
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+
+nav:
+  - Início: index.md

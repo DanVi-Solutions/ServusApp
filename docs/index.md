@@ -1,0 +1,287 @@
+---
+title: Servus — Escalas, agenda e ministérios da sua igreja em um só lugar
+description: Documentação oficial do Servus, o aplicativo web (PWA) para igrejas organizarem ministérios, escalas de voluntários, agenda anual, demandas e repertórios.
+hide:
+  - navigation
+  - toc
+---
+
+<div class="svs-landing">
+
+  <!-- HERO -->
+  <section class="svs-hero">
+    <div class="svs-hero-inner">
+      <div class="svs-brand-lockup">
+        <img class="svs-only-light" src="assets/brand/servusLogo-dark.svg" alt="Servus">
+        <img class="svs-only-dark" src="assets/brand/servusLogo.svg" alt="Servus">
+      </div>
+
+      <div>
+        <span class="svs-pill">
+          <span class="svs-pill-dot"></span>
+          Aplicativo Web (PWA) · Documentação Oficial
+        </span>
+      </div>
+
+      <h1>Escalas, agenda e ministérios da sua igreja em um só lugar.</h1>
+
+      <p class="svs-hero-lead">
+        A liderança monta as escalas e a agenda do ano, enquanto os voluntários confirmam presença,
+        pedem trocas e consultam o repertório direto pelo celular — sem planilhas nem grupos de mensagem.
+      </p>
+
+      <div class="svs-actions">
+        <a class="svs-btn svs-btn--primary" href="#recursos">Explorar recursos</a>
+        <a class="svs-btn svs-btn--secondary" href="https://github.com/DanVi-Solutions/ServusApp" target="_blank" rel="noopener">Ver código no GitHub</a>
+      </div>
+    </div>
+
+    <div class="svs-hero-stage" data-hero-stage>
+      <div class="svs-stage-deck">
+        <div class="svs-stage-card" data-stage-card data-pos="front">
+          <img src="assets/images/preview-schedules.png" alt="Escala do mês no Servus">
+        </div>
+        <div class="svs-stage-card" data-stage-card data-pos="right" aria-hidden="true">
+          <img src="assets/images/preview-songs.png" alt="Repertório do culto no Servus">
+        </div>
+        <div class="svs-stage-card" data-stage-card data-pos="left" aria-hidden="true">
+          <img src="assets/images/preview-agenda.png" alt="Agenda anual pública no Servus">
+        </div>
+      </div>
+
+      <div class="svs-stage-controls" role="tablist" aria-label="Telas em destaque">
+        <button type="button" class="svs-stage-tab is-active" role="tab" aria-selected="true" aria-label="Escala do mês" title="Escala do mês" data-stage-tab></button>
+        <button type="button" class="svs-stage-tab" role="tab" aria-selected="false" aria-label="Repertório do culto" title="Repertório do culto" data-stage-tab></button>
+        <button type="button" class="svs-stage-tab" role="tab" aria-selected="false" aria-label="Agenda anual" title="Agenda anual" data-stage-tab></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 PILARES -->
+  <section class="svs-pillars" aria-label="Diferenciais do Servus">
+    <article class="svs-pillar">
+      <span class="svs-pillar-tag">Sem senha</span>
+      <h3>Entrada por código de credencial</h3>
+      <p>
+        Cada voluntário acessa com seu próprio código de credencial, com fluxos simples de primeiro acesso
+        e recuperação conduzidos pela liderança.
+      </p>
+    </article>
+
+    <article class="svs-pillar">
+      <span class="svs-pillar-tag">No ritmo de cada pessoa</span>
+      <h3>Respeita a rotina dos voluntários</h3>
+      <p>
+        Considera disponibilidade semanal por turno, o culto de domingo que a pessoa frequenta e períodos
+        de ausência cadastrados antes de escalar.
+      </p>
+    </article>
+
+    <article class="svs-pillar">
+      <span class="svs-pillar-tag">Mobile-first PWA</span>
+      <h3>Instalável e com notificações</h3>
+      <p>
+        Funciona no navegador e pode ser instalado na tela inicial do celular, com avisos via Web Push
+        e sincronização opcional com o Google Agenda.
+      </p>
+    </article>
+  </section>
+
+  <!-- RECURSOS -->
+  <section class="svs-section" id="recursos">
+    <div class="svs-section-head">
+      <span class="svs-kicker">O que a plataforma oferece</span>
+      <h2>Tudo o que os ministérios precisam no dia a dia</h2>
+      <p>
+        Cada módulo do Servus foi desenhado para reduzir atrito entre liderança e equipe, centralizando
+        a operação da igreja em uma experiência clara no desktop e no celular.
+      </p>
+    </div>
+
+    <div class="svs-grid">
+      <article class="svs-card">
+        <span class="svs-card-badge">01</span>
+        <h3>Escalas do mês</h3>
+        <p>
+          Rascunho e publicação, preenchimento manual, automático ou por auto-inscrição voluntária,
+          confirmação de presença, check-in e exportação da escala em imagem.
+        </p>
+      </article>
+
+      <article class="svs-card">
+        <span class="svs-card-badge svs-card-badge--amber">02</span>
+        <h3>Trocas entre voluntários</h3>
+        <p>
+          Imprevisto na semana? O voluntário indica um substituto do próprio ministério e a escala é
+          atualizada automaticamente assim que o colega aceita.
+        </p>
+      </article>
+
+      <article class="svs-card">
+        <span class="svs-card-badge svs-card-badge--success">03</span>
+        <h3>Agenda anual pública</h3>
+        <p>
+          Calendário público da igreja sem necessidade de login, com eventos recorrentes e geração
+          automática das escalas para os ministérios envolvidos.
+        </p>
+      </article>
+
+      <article class="svs-card">
+        <span class="svs-card-badge">04</span>
+        <h3>Disponibilidade e ausências</h3>
+        <p>
+          Grade semanal por turno (manhã, tarde e noite), preferência de culto de domingo e bloqueios
+          de períodos de viagem ou ausência com detecção de conflitos.
+        </p>
+      </article>
+
+      <article class="svs-card">
+        <span class="svs-card-badge svs-card-badge--worship">05</span>
+        <h3>Repertório musical</h3>
+        <p>
+          Músicas vinculadas a cada culto com busca de faixas, prévia de áudio, capa, tom, BPM,
+          observações e letras para a equipe de louvor.
+        </p>
+      </article>
+
+      <article class="svs-card">
+        <span class="svs-card-badge svs-card-badge--success">06</span>
+        <h3>Demandas e integrações</h3>
+        <p>
+          Tarefas internas por ministério com prazo e múltiplos responsáveis, além de notificações
+          Web Push no dispositivo e sincronização com o Google Agenda.
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <!-- TELAS DA PLATAFORMA -->
+  <section class="svs-section" id="telas">
+    <div class="svs-section-head">
+      <span class="svs-kicker">Por dentro do Servus</span>
+      <h2>Interface pensada para clareza e agilidade</h2>
+      <p>
+        Do planejamento mensal ao check-in no dia do culto, todas as telas seguem o mesmo sistema visual
+        com suporte nativo a modo claro e modo escuro.
+      </p>
+    </div>
+
+    <div class="svs-gallery">
+      <figure class="svs-shot">
+        <div class="svs-shot-media">
+          <img src="assets/images/preview-schedules.png" alt="Tela de escala do mês no Servus">
+        </div>
+        <figcaption class="svs-shot-body">
+          <h3>Escala do mês</h3>
+          <p>Visão consolidada por ministério com status de confirmação, substituições e vagas abertas.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="svs-shot">
+        <div class="svs-shot-media">
+          <img src="assets/images/preview-songs.png" alt="Tela de repertório do culto no Servus">
+        </div>
+        <figcaption class="svs-shot-body">
+          <h3>Repertório do culto</h3>
+          <p>Ordem das músicas, tom, BPM, prévia de áudio e letras integradas diretamente à escala.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="svs-shot">
+        <div class="svs-shot-media">
+          <img src="assets/images/preview-agenda.png" alt="Tela de agenda anual pública no Servus">
+        </div>
+        <figcaption class="svs-shot-body">
+          <h3>Agenda anual pública</h3>
+          <p>Programação aberta para toda a igreja consultar datas, horários e locais sem precisar de login.</p>
+        </figcaption>
+      </figure>
+
+      <figure class="svs-shot">
+        <div class="svs-shot-media">
+          <img src="assets/images/preview-availability.png" alt="Tela de minha disponibilidade no Servus">
+        </div>
+        <figcaption class="svs-shot-body">
+          <h3>Minha disponibilidade</h3>
+          <p>Configuração rápida de turnos disponíveis, culto de domingo preferido e ausências futuras.</p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- PAPÉIS -->
+  <section class="svs-section" id="papeis">
+    <div class="svs-section-head">
+      <span class="svs-kicker">Controle de acesso</span>
+      <h2>Adaptado ao papel de cada pessoa na igreja</h2>
+      <p>
+        Cada credencial vê e gerencia exatamente o que faz sentido para sua responsabilidade,
+        com permissões validadas tanto na interface quanto na API.
+      </p>
+    </div>
+
+    <div class="svs-roles">
+      <article class="svs-role">
+        <div class="svs-role-level">NÍVEL 01</div>
+        <h3>Voluntário</h3>
+        <p>Consulta escalas, confirma presença, faz check-in, solicita trocas e mantém sua disponibilidade.</p>
+      </article>
+
+      <article class="svs-role">
+        <div class="svs-role-level">NÍVEL 02</div>
+        <h3>Responsável das Escalas</h3>
+        <p>Monta, edita, publica e preenche escalas do seu ministério, acompanhando confirmações.</p>
+      </article>
+
+      <article class="svs-role">
+        <div class="svs-role-level">NÍVEL 03</div>
+        <h3>Gerente do Ministério</h3>
+        <p>Gerencia participantes, credenciais, demandas e repertórios dentro do seu ministério.</p>
+      </article>
+
+      <article class="svs-role">
+        <div class="svs-role-level">NÍVEL 04</div>
+        <h3>Líder Geral</h3>
+        <p>Atua em múltiplos ministérios, cria eventos recorrentes e coordena equipes de forma integrada.</p>
+      </article>
+
+      <article class="svs-role">
+        <div class="svs-role-level">NÍVEL 05</div>
+        <h3>Administrador</h3>
+        <p>Administra ministérios, agenda anual global, relatórios gerais e configurações da plataforma.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- FAIXA ARQUITETURA & LICENÇA -->
+  <section class="svs-band" id="plataforma">
+    <div>
+      <span class="svs-kicker">Arquitetura moderna</span>
+      <h2>Construído em monorepo, pronto para rodar em containers</h2>
+      <p>
+        O Servus combina uma API REST modular com documentação OpenAPI automática e um frontend PWA
+        rápido e responsivo. Distribuído sob a licença <strong>PolyForm Noncommercial 1.0.0</strong>,
+        gratuito para uso pessoal, igrejas e organizações sem fins lucrativos.
+      </p>
+      <div class="svs-band-chips">
+        <span class="svs-chip">Next.js 16 · React 19</span>
+        <span class="svs-chip">Node.js · Express 5</span>
+        <span class="svs-chip">Prisma 7 · PostgreSQL 16</span>
+        <span class="svs-chip">Zod · OpenAPI</span>
+        <span class="svs-chip">Web Push · Google Agenda</span>
+        <span class="svs-chip">Docker · Turborepo</span>
+      </div>
+    </div>
+
+    <div class="svs-band-cta">
+      <p>
+        Esta documentação está sendo construída para cobrir guias de uso, instalação local,
+        arquitetura, referência da API e contribuição.
+      </p>
+      <a class="svs-btn svs-btn--light" href="https://github.com/DanVi-Solutions/ServusApp" target="_blank" rel="noopener">
+        Acessar repositório no GitHub
+      </a>
+    </div>
+  </section>
+
+</div>
