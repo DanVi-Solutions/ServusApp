@@ -17,10 +17,7 @@ hide:
       </div>
 
       <div>
-        <span class="svs-pill">
-          <span class="svs-pill-dot"></span>
-          Aplicativo Web (PWA) · Documentação Oficial
-        </span>
+        <span class="svs-pill">Aplicativo Web (PWA) · Documentação Oficial</span>
       </div>
 
       <h1>Escalas, agenda e ministérios da sua igreja em um só lugar.</h1>

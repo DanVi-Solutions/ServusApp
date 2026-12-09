@@ -23,28 +23,31 @@ O sistema trabalha com **6 níveis hierárquicos** (5 voltados à operação da 
 
 ## Matriz de permissões por módulo
 
-| Ação | Voluntário | Resp. Escalas | Gerente Min. | Líder Geral | Administrador |
+**Legenda:** **✓** = permitido · **—** = sem acesso · **Seu ministério** / **Seus ministérios** = apenas nos ministérios vinculados à conta · **Todos** = qualquer ministério da igreja.
+
+| Ação | Voluntário | Responsável das Escalas | Gerente do Ministério | Líder Geral | Administrador |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | Ver e confirmar próprias escalas / check-in | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Solicitar, aceitar ou recusar trocas no ministério | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Manter própria disponibilidade e ausências | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Inscrever-se em escalas abertas (`selfSignup`) | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Criar, editar, publicar e preencher escalas | — | Meu min. | Meu min. | Meus min. | Todos |
-| Distribuição automática de voluntários | — | Meu min. | Meu min. | Meus min. | Todos |
+| Criar, editar, publicar e preencher escalas | — | Seu ministério | Seu ministério | Seus ministérios | Todos |
+| Distribuição automática de voluntários | — | Seu ministério | Seu ministério | Seus ministérios | Todos |
 | Visualizar eventos recorrentes | — | ✓ | ✓ | ✓ | ✓ |
-| Criar/editar eventos recorrentes dos ministérios | — | — | — | Meus min. | Todos |
+| Criar/editar eventos recorrentes dos ministérios | — | — | — | Seus ministérios | Todos |
 | Criar/promover eventos recorrentes globais | — | — | — | — | ✓ |
-| Cadastrar, editar, desativar e recuperar participantes | — | — | Abaixo dele\* | Abaixo dele\* | Todos\*\* |
-| Aprovar transferências de ministério | — | — | Destino | Destino | Todos |
+| Cadastrar, editar, desativar e recuperar participantes | — | — | Níveis abaixo\* | Níveis abaixo\* | Todos\*\* |
+| Aprovar transferências de ministério | — | — | Ministério de destino | Ministério de destino | Todos |
 | Criar e gerenciar ministérios | — | — | — | — | ✓ |
 | Criar, editar e publicar eventos na Agenda Anual | — | — | — | — | ✓ |
-| Criar demandas no ministério | Meu min. | Meu min. | Meu min. | Meus min. | Todos |
-| Gerenciar demandas de terceiros no ministério | — | — | Meu min. | Meus min. | Todos |
-| Editar repertório de culto (ministério com músicas) | Se confirmado\* | Se confirmado\* | Meu min. | Meus min. | Todos |
+| Criar demandas no ministério | Seu ministério | Seu ministério | Seu ministério | Seus ministérios | Todos |
+| Gerenciar demandas de terceiros no ministério | — | — | Seu ministério | Seus ministérios | Todos |
+| Editar repertório de culto (ministério com músicas) | Se confirmado\* | Se confirmado\* | Seu ministério | Seus ministérios | Todos |
 | Ativar modo de manutenção do sistema | — | — | — | — | Apenas `DEVELOPER` |
 
 !!! note "Regras de escopo importantes"
     - **Gestão hierárquica (\*):** um Gerente ou Líder Geral só pode gerenciar credenciais de **nível inferior ao seu** que compartilhem pelo menos um ministério com ele.
+    - **Exceção para contas técnicas (\*\*):** o Administrador pode gerenciar qualquer participante da igreja, exceto contas com papel `DEVELOPER`.
     - **Papel mais alto atribuível:** um Gerente do Ministério atribui até `Responsável das Escalas`; um Líder Geral até `Líder Geral`; um Administrador até `Administrador` (ninguém atribui `DEVELOPER`).
     - **Repertório musical (\*):** em ministérios com `hasSongs` ativado, voluntários e responsáveis **confirmados** naquela escala também podem colaborar no repertório do culto.
     - **Escalação de lideranças:** Administradores e Desenvolvedores não são listados para escalação operacional. Um Líder Geral só pode escalar a si mesmo.

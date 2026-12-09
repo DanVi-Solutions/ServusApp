@@ -324,8 +324,7 @@ body {
 .svs-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.32rem 0.85rem;
+  padding: 0.32rem 0.9rem;
   border-radius: 999px;
   font-size: 0.74rem;
   font-weight: 600;
@@ -334,14 +333,6 @@ body {
   color: var(--svs-accent-ink);
   border: 1px solid var(--svs-accent-border);
   margin-bottom: 1.15rem;
-}
-
-.svs-pill-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--svs-accent);
-  display: inline-block;
 }
 
 .svs-hero h1 {
