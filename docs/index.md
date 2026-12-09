@@ -207,6 +207,56 @@ hide:
     </div>
   </section>
 
+  <!-- TUTORIAIS EM VÍDEO -->
+  <section class="svs-section" id="tutoriais">
+    <div class="svs-section-head">
+      <span class="svs-kicker">Veja na prática</span>
+      <h2>Aprenda a usar o Servus em poucos minutos</h2>
+      <p>
+        Assista aos tutoriais oficiais em vídeo — um tour geral pelo aplicativo para voluntários e um guia
+        dedicado para quem lidera ministérios.
+      </p>
+    </div>
+
+    <div class="svs-video-grid">
+      <article class="svs-video-card">
+        <div class="svs-video-player">
+          <video controls preload="metadata" playsinline poster="assets/images/preview-schedules.png">
+            <source src="assets/videos/Servus%20-%20Tutorial%20do%20app.mp4" type="video/mp4">
+            Seu navegador não suporta a reprodução de vídeo HTML5.
+          </video>
+        </div>
+        <div class="svs-video-body">
+          <div class="svs-video-meta">
+            <span class="svs-video-tag">Visão geral · Voluntários</span>
+          </div>
+          <h3>Tutorial do aplicativo</h3>
+          <p>
+            Como entrar com sua credencial, acompanhar escalas, confirmar presença, pedir trocas e configurar sua rotina.
+          </p>
+        </div>
+      </article>
+
+      <article class="svs-video-card">
+        <div class="svs-video-player">
+          <video controls preload="metadata" playsinline poster="assets/images/preview-agenda.png">
+            <source src="assets/videos/Servus%20-%20Tutorial%20do%20Lider%20Geral.mp4" type="video/mp4">
+            Seu navegador não suporta a reprodução de vídeo HTML5.
+          </video>
+        </div>
+        <div class="svs-video-body">
+          <div class="svs-video-meta">
+            <span class="svs-video-tag svs-video-tag--leader">Liderança · Líder Geral</span>
+          </div>
+          <h3>Tutorial do Líder Geral</h3>
+          <p>
+            Como coordenar múltiplos ministérios, montar escalas com segurança, gerenciar participantes e eventos recorrentes.
+          </p>
+        </div>
+      </article>
+    </div>
+  </section>
+
   <!-- PAPÉIS -->
   <section class="svs-section" id="papeis">
     <div class="svs-section-head">

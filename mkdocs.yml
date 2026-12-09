@@ -81,6 +81,7 @@ nav:
   - Início: index.md
   - Guia de Uso:
       - Primeiros passos: guia-de-uso/primeiros-passos.md
+      - Tutoriais em vídeo: guia-de-uso/tutoriais-em-video.md
       - Papéis e permissões: guia-de-uso/papeis-e-permissoes.md
       - Escalas e trocas: guia-de-uso/escalas-e-trocas.md
       - Disponibilidade e ausências: guia-de-uso/disponibilidade-e-ausencias.md
