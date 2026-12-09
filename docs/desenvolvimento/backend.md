@@ -30,13 +30,14 @@ Cada domínio de negócio vive em `apps/api/src/modules/<modulo>/` seguindo uma 
 - `errors/`: classe `AppError`, tradução de erros Prisma (`P2002` → 409, `P2025` → 404, `P2003` → 409) e `errorHandler` global.
 - `middlewares/`: `authenticate`, `validate`, `rateLimit` e `securityHeaders`.
 - `time/`: cálculos com fuso horário `APP_TIME_ZONE` usando `Temporal` (`zonedTime`, `scheduleWindow`, `agendaWindow`, `agendaSlots`, `worshipServices`).
+- `schedules.overlap.js` / `schedules.attendance.js` (em `modules/schedules/`): validação do bloqueio de **1h40** entre escalas (`SCHEDULE_BLOCK_MINUTES = 100`) e janela de check-in (`CHECK_IN_OPENS_BEFORE = 10 min`).
 - `audit/`: registro estruturado de auditoria (`auditLog.js`).
 
 ---
 
 ## Jobs em background (`src/server.js`)
 
-Ao iniciar o servidor, 5 rotinas periódicas são registradas (e encerradas graciosamente em `SIGINT` / `SIGTERM` junto com `prisma.$disconnect()`):
+Ao iniciar o servidor, **6 rotinas periódicas** são registradas (e encerradas graciosamente em `SIGINT` / `SIGTERM` junto com `prisma.$disconnect()`):
 
 | Job | Arquivo | Intervalo | O que executa |
 | :-- | :------ | :-------: | :------------ |
@@ -44,7 +45,8 @@ Ao iniciar o servidor, 5 rotinas periódicas são registradas (e encerradas grac
 | **Limpeza de demandas** | `demands.cleanup.js` | 1 hora | Remove demandas com status `COMPLETED` concluídas há mais de **15 dias**. |
 | **Limpeza de sessões** | `sessions.cleanup.js` | 1 hora | Remove registros de `RefreshToken` expirados. |
 | **Agenda anual** | `agenda.jobs.js` | 5 minutos | Converte eventos publicados que entraram na janela editável em escalas por ministério/horário (respeitando `advanceSchedulesByOneHour`) e purga eventos de ciclos passados. |
-| **Notificações** | `notifications.jobs.js` | 5 minutos | 1) Anuncia abertura de novo ciclo de escalas; 2) Envia lembrete mensal de disponibilidade (7 dias antes do fim do mês, a partir das 9h); 3) Avisa líderes de presenças não confirmadas no início da escala; 4) Envia lembretes 24h antes da escala; 5) Limpa notificações antigas (lidas > 15d, após escala > 24h, qualquer uma > 60d). |
+| **Notificações** | `notifications.jobs.js` (`startNotificationJobs`) | 5 minutos | 1) Anuncia abertura de novo ciclo de escalas; 2) Envia lembrete mensal de disponibilidade (7 dias antes do fim do mês, a partir das 9h); 3) Avisa líderes e `SCHEDULER_MANAGER` (`scheduleManagersOf`) sobre presenças não confirmadas no início da escala; 4) Envia lembretes 24h antes da escala; 5) Limpa notificações antigas (lidas > 15d, após escala > 24h, qualquer uma > 60d). |
+| **Lembrete de check-in** | `notifications.jobs.js` (`startCheckInReminderJob`) | **1 minuto** | Envia `CHECK_IN_REMINDER` quando a janela de check-in abre (**10 minutos antes** da escala, `CHECK_IN_OPENS_BEFORE`) para quem ainda não fez check-in, gravando `checkInReminderSentAt`. |
 
 *(A tabela `job_marker` garante idempotência para avisos mensais/por ciclo, evitando reenvios mesmo após reinicializações da API.)*
 
@@ -86,10 +88,12 @@ erDiagram
 
 ### Principais entidades auxiliares
 
+- **`Credential.phone`**: campo opcional (`VarChar(20)`) retornado **apenas** nos schemas de resposta da própria conta (`ownCredential`, `ownCredentialWithNumber`, `ownCredentialWithOptionalNumber`). Administradores e desenvolvedores não informam telefone.
 - **`JobMarker`**: chave/valor persistente que marca ciclos já anunciados pelos jobs automáticos.
 - **`SystemConfig`**: registro singleton (`id = "default"`) que armazena `maintenanceMode`.
 - **`CredentialDepartment`**: além do vínculo `credentialId + departmentId`, controla transferências pendentes (`pending`, `transferFromDepartmentId`, `transferRequestedById`).
-- **`CredentialSchedule`**: armazena `changeStatus` (`NONE`, `REQUESTED`, `REJECTED`, `DECLINED`), `credentialChangeId`, `confirmedAt`, `checkedInAt`, `reminderSentAt` e `googleCalendarEventId`.
+- **`CredentialSchedule`**: armazena `changeStatus` (`NONE`, `REQUESTED`, `REJECTED`, `DECLINED`), `credentialChangeId`, `confirmedAt`, `checkedInAt`, `reminderSentAt`, `checkInReminderSentAt` e `googleCalendarEventId`.
+- **`NotificationType.CHECK_IN_REMINDER`**: notificação disparada na abertura da janela de check-in (10 minutos antes da escala).
 
 ---
 

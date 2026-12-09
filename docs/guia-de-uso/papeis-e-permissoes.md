@@ -19,6 +19,25 @@ O sistema trabalha com **6 níveis hierárquicos** (5 voltados à operação da 
 | **5** | `ADMINISTRATOR` | **Administrador** | Global (sem vínculo fixo) | Administração completa da igreja: ministérios, agenda anual, relatórios, eventos globais e contas. |
 | **6** | `DEVELOPER` | **Desenvolvedor** | Global (papel técnico) | Papel reservado à manutenção técnica (como ativar o modo de manutenção). Não pode ser atribuído pela UI. |
 
+<div class="svs-video-card svs-video-card--single">
+  <div class="svs-video-player">
+    <video controls preload="metadata" playsinline poster="../../assets/images/preview-agenda.png">
+      <source src="../../assets/videos/Servus%20-%20Tutorial%20do%20Lider%20Geral.mp4" type="video/mp4">
+      Seu navegador não suporta a reprodução de vídeo HTML5.
+    </video>
+  </div>
+  <div class="svs-video-body">
+    <div class="svs-video-meta">
+      <span class="svs-video-tag svs-video-tag--leader">Tutorial em vídeo · Liderança</span>
+    </div>
+    <h3>Tutorial do Líder Geral</h3>
+    <p>
+      Veja na prática como o Líder Geral supervisiona múltiplos ministérios, cria eventos recorrentes,
+      coordena equipes e acompanha as escalas da igreja.
+    </p>
+  </div>
+</div>
+
 ---
 
 ## Matriz de permissões por módulo
@@ -68,6 +87,7 @@ O sistema trabalha com **6 níveis hierárquicos** (5 voltados à operação da 
     - **Papel mais alto atribuível:** um Gerente do Ministério atribui até `Responsável das Escalas`; um Líder Geral até `Líder Geral`; um Administrador até `Administrador` (ninguém atribui `DEVELOPER`).
     - **Repertório musical (\*):** em ministérios com `hasSongs` ativado, voluntários e responsáveis **confirmados** naquela escala também podem colaborar no repertório do culto.
     - **Escalação de lideranças:** Administradores e Desenvolvedores não são listados para escalação operacional. Um Líder Geral só pode escalar a si mesmo.
+    - **Alertas operacionais de escala:** o `Responsável das Escalas` do ministério também recebe os avisos de presença não confirmada e de recusa de voluntário (*"Escala precisa de outra pessoa"*).
 
 ---
 

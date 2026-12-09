@@ -29,7 +29,7 @@ Ao criar ou editar um evento na **Agenda Anual** (função de `Administrador`):
 
 1. Defina **nome**, **data**, **horários** (`times`, ex.: `08:15`, `10:30`, `18:00`), **local** e **descrição**.
 2. Selecione quais **ministérios** participarão daquele evento.
-3. Opcionalmente, marque **Antecipar escalas em 1 hora** (`advanceSchedulesByOneHour`) — muito útil quando a equipe precisa chegar 1h antes da abertura oficial do evento (por exemplo, som, mídia ou recepção).
+3. Opcionalmente, marque **Antecipar escalas em 1 hora** (`advanceSchedulesByOneHour`) — muito útil quando a equipe precisa chegar 1h antes da abertura oficial do evento (por exemplo, som, mídia ou recepção). Ao ligar ou desligar essa opção em um evento que já possui escalas geradas, os voluntários escalados são avisados sobre o novo horário e a confirmação de presença é solicitada novamente.
 4. Publique o evento (`published: true`).
 
 Assim que a data do evento entra na **janela editável de escalas**, o job automático do Servus (`startAgendaJobs`, executado a cada 5 minutos) cria automaticamente as escalas em rascunho para cada ministério vinculado e para cada horário configurado — sem duplicar slots já sincronizados (`syncedSlots`).

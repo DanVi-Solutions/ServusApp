@@ -29,7 +29,7 @@ Toda escala nasce como **rascunho** (`published: false`) ou já pode ser publica
 ## Três formas de preencher uma escala
 
 ### 1. Preenchimento manual
-Ao selecionar uma escala, o responsável vê os membros do ministério ordenados com indicações claras de **disponibilidade**, **conflito de culto de domingo**, **ausência cadastrada** ou **conflito de horário** com outra escala.
+Ao selecionar uma escala, o responsável vê os membros do ministério ordenados com indicações claras de **disponibilidade**, **conflito de culto de domingo**, **ausência cadastrada** ou **conflito de horário** com outra escala. Quem já está escalado no mesmo período aparece por último, bloqueado com o aviso **"Já foi escalado no horário"**.
 
 ### 2. Distribuição automática (`auto-assign`)
 A liderança pode abrir o painel de **Distribuição automática** para preencher várias escalas de uma só vez. O algoritmo respeita:
@@ -37,6 +37,7 @@ A liderança pode abrir o painel de **Distribuição automática** para preenche
 - a disponibilidade semanal por turno do voluntário;
 - os períodos de indisponibilidade/viagem cadastrados;
 - o culto de domingo que a pessoa frequenta (evitando escalar durante o culto preferido ou na hora anterior);
+- a regra de conflito de **1h40**, pulando quem já está escalado perto do horário (em qualquer ministério);
 - o equilíbrio na carga de escalas entre os membros do ministério.
 
 ### 3. Inscrição voluntária (`selfSignup`)
@@ -44,7 +45,14 @@ Ao marcar uma escala como **aberta para inscrição** e informar a quantidade de
 
 - os membros do ministério recebem uma notificação (`SELF_SIGNUP_OPENED`);
 - a escala aparece na lista de **vagas abertas**;
-- qualquer voluntário elegível pode se inscrever (ou cancelar a inscrição) com um clique até preencher as vagas.
+- qualquer voluntário elegível (e sem conflito de 1h40 com outra escala) pode se inscrever ou cancelar a inscrição com um clique até preencher as vagas.
+
+### Regra de conflito entre escalas (intervalo mínimo de 1h40)
+
+Para evitar que um mesmo voluntário seja escalado em dois lugares simultaneamente (inclusive entre ministérios diferentes quando atua um Líder Geral), uma mesma pessoa **não pode** estar em duas escalas que comecem a menos de **1h40 (100 minutos)** uma da outra:
+
+- **Seleção manual, auto-inscrição e trocas:** o servidor bloqueia a escalação com conflito de horário (`409 Conflict`).
+- **Mudança de horário de uma escala:** se o responsável alterar o horário de uma escala e algum membro passar a conflitar com outra escala sua, essa pessoa **sai automaticamente** da escala alterada e recebe uma notificação para que o responsável faça a reescala manual se necessário.
 
 ---
 
@@ -55,12 +63,13 @@ Depois que a escala é publicada, cada voluntário escalado tem três ações pr
 | Ação | Quando usar | Efeito |
 | :--- | :---------- | :----- |
 | **Confirmar presença** | Assim que receber a escala ou o lembrete de 24h | Marca `confirmedAt` na escala. Se o ministério tiver músicas, libera colaboração no repertório daquele culto. |
-| **Avisar que não vai (Recusar)** | Quando não puder servir e não tiver substituto imediato | Marca o status como `DECLINED`, notifica a liderança (`ASSIGNMENT_DECLINED`) e libera o fluxo rápido de substituição pelo responsável. |
-| **Fazer check-in** | No dia/horário do culto | Registra `checkedInAt`, alimentando o acompanhamento de presença e os relatórios do ministério. |
+| **Avisar que não vai (Recusar)** | Quando não puder servir e não tiver substituto imediato | Marca o status como `DECLINED`, notifica a liderança — incluindo o **Responsável das Escalas** — (`ASSIGNMENT_DECLINED`) e libera a substituição rápida. |
+| **Fazer check-in** | A partir de **10 minutos antes** do início da escala até o fim do dia | Registra `checkedInAt`, alimentando o acompanhamento de presença e os relatórios do ministério. |
 
 !!! info "Avisos automáticos de presença"
     - **24 horas antes da escala:** cada voluntário escalado recebe um lembrete automático (`SCHEDULE_REMINDER`).
-    - **No início da escala:** se algum voluntário ainda não confirmou presença, a liderança do ministério recebe um alerta automático (`PRESENCE_NOT_CONFIRMED`).
+    - **10 minutos antes da escala:** quando o check-in é liberado, quem ainda não fez recebe a notificação **"Check-in liberado"** (`CHECK_IN_REMINDER`).
+    - **No início da escala:** se algum voluntário ainda não confirmou presença, a liderança e o **Responsável das Escalas** do ministério recebem um alerta automático (`PRESENCE_NOT_CONFIRMED`).
 
 ---
 
@@ -87,7 +96,8 @@ sequenceDiagram
 ```
 
 - O voluntário também pode **cancelar** um pedido de troca pendente antes de o colega responder (`CHANGE_REQUEST_CANCELLED`).
-- Apenas colegas elegíveis do **mesmo ministério** aparecem como opções de substituição.
+- A lista de substituição usa os mesmos cards visuais da escalação (mostrando a disponibilidade de cada colega e bloqueando quem já tem outra escala a menos de 1h40).
+- Participantes que ainda não concluíram o primeiro acesso (`PENDING`) não aparecem como opções de substituição.
 
 ---
 

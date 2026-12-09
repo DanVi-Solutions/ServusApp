@@ -2,6 +2,24 @@
 
 O **Servus** foi desenhado para que qualquer voluntário consiga começar a usar em poucos segundos, sem precisar criar e-mail de cadastro nem memorizar senhas.
 
+<div class="svs-video-card svs-video-card--single">
+  <div class="svs-video-player">
+    <video controls preload="metadata" playsinline poster="../../assets/images/preview-schedules.png">
+      <source src="../../assets/videos/Servus%20-%20Tutorial%20do%20app.mp4" type="video/mp4">
+      Seu navegador não suporta a reprodução de vídeo HTML5.
+    </video>
+  </div>
+  <div class="svs-video-body">
+    <div class="svs-video-meta">
+      <span class="svs-video-tag">Tutorial em vídeo · 1º acesso e uso diário</span>
+    </div>
+    <h3>Conheça o aplicativo Servus</h3>
+    <p>
+      Veja na prática como entrar com sua credencial, acompanhar escalas, confirmar presença, pedir trocas e configurar sua disponibilidade.
+    </p>
+  </div>
+</div>
+
 ---
 
 ## Como funciona a entrada sem senha
@@ -26,8 +44,12 @@ Em vez de e-mail e senha, cada pessoa cadastrada na igreja recebe um **código d
 3. **Complete seus dados iniciais:**
    - Confira ou ajuste seu **nome e sobrenome**;
    - Escolha um **apelido (`@username`)** único (de 3 a 15 caracteres: letras minúsculas, números, `_` ou `.`);
+   - Informe seu **número de telefone** (editável depois em **Meu perfil**; Administradores e Desenvolvedores não precisam informar telefone);
    - Informe sua disponibilidade inicial e o culto de domingo que costuma frequentar (você pode alterar depois).
 4. **Guarde seu código definitivo:** ao concluir o primeiro acesso, o Servus emite seu **código definitivo pessoal**. Salve-o em um lugar seguro (como um gerenciador de senhas ou nota protegida).
+
+!!! info "Privacidade e uso do telefone"
+    O número de telefone é usado apenas para funções da plataforma — como os futuros avisos pelo WhatsApp — e **fica visível exclusivamente para você** (ninguém mais na igreja vê seu número no aplicativo).
 
 !!! warning "Atenção ao código definitivo"
     O código definitivo substitui o código temporário de primeiro acesso. Após a ativação, apenas você visualiza esse código — a liderança não tem acesso a ele.

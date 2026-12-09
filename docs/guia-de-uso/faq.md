@@ -14,6 +14,11 @@ Em muitas igrejas, voluntários esquecem senhas ou não acessam e-mail com frequ
 
 ---
 
+### Por que o Servus pede meu telefone no primeiro acesso? Quem pode ver?
+O número de telefone prepara sua conta para funcionalidades da plataforma, como os **avisos pelo WhatsApp** que chegarão em versões futuras (detalhado também na Política de Privacidade e nos Termos de Uso). Ele **só aparece para você** em **Meu perfil** — outros membros e lideranças não visualizam seu número. Contas de **Administrador** e **Desenvolvedor** não informam telefone.
+
+---
+
 ### Não estou recebendo notificações no iPhone. Como resolver?
 No iOS (16.4 ou superior), o Safari só libera notificações Web Push para aplicativos instalados na **Tela de Início**:
 
@@ -25,9 +30,10 @@ No iOS (16.4 ou superior), o Safari só libera notificações Web Push para apli
 ---
 
 ### Não consigo escalar um voluntário ou não consigo criar uma escala em determinada data. Por quê?
-Verifique dois pontos comuns:
+Verifique três pontos comuns:
 
 - **Janela liberada:** o Servus libera a montagem do próximo ciclo **14 dias antes do fim do mês**, cobrindo da data de hoje até o primeiro domingo de 2 meses à frente. Datas no passado ou além dessa janela ficam bloqueadas.
+- **Conflito de horário (`1h40`):** uma mesma pessoa não pode estar em duas escalas (de qualquer ministério) que comecem a menos de **1h40** uma da outra. Quem está nessa situação aparece por último e bloqueado com *"Já foi escalado no horário"*.
 - **Papel da pessoa:** `Administradores` e `Desenvolvedores` não aparecem na lista de escalação operacional; `Líderes Gerais` só podem escalar a si mesmos.
 
 ---
