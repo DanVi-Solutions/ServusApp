@@ -25,6 +25,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Guard docs branch isolation
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            case "$HEAD_REF" in
+              main|develop|developer)
+                echo "::error::Não é permitido fazer merge da branch '$HEAD_REF' na branch 'docs'."
+                exit 1
+                ;;
+            esac
+          fi
+
+          if [ -d "apps" ] || [ -d "packages" ]; then
+            echo "::error::A branch 'docs' é exclusiva para a documentação (MkDocs) e não deve conter 'apps/' ou 'packages/'."
+            exit 1
+          fi
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
