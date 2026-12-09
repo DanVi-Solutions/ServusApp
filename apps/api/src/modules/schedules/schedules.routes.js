@@ -35,6 +35,9 @@ export const schedulesRouter = createDocumentedRouter({
     "",
     "Cada ministério só pode ter uma escala por dia e horário.",
     "",
+    "Uma mesma pessoa não pode estar em duas escalas (de qualquer ministério) que comecem a menos de **1h40** uma da " +
+      "outra. Quem avisou que não vai (`DECLINED`) não conta.",
+    "",
     "## Formas de preencher uma escala",
     "- **Manual:** o gestor escala cada pessoa (`POST /schedules/{id}/credentials`).",
     "- **Distribuição automática:** o gestor seleciona várias escalas e a quantidade de pessoas de cada uma " +
@@ -119,8 +122,8 @@ r.post(
         "confirmação; se o substituto aceitar, a participação passa para ele já confirmada); sem substituto, " +
         "`POST /schedules/me/{assignmentId}/decline`. Confirmar depois de avisar que não vai desfaz o aviso.",
       "",
-      "Se a escala começar sem a confirmação, os gerentes do ministério e líderes gerais são avisados para " +
-        "verificar se a pessoa está no local.",
+      "Se a escala começar sem a confirmação, os responsáveis pelas escalas, gerentes do ministério e líderes " +
+        "gerais são avisados para verificar se a pessoa está no local.",
       "",
       "- Confirmar de novo não muda nada.",
       "- Uma substituição recusada é encerrada ao confirmar: a pessoa assume que vai.",
@@ -162,6 +165,26 @@ r.post(
   controller.decline,
 );
 
+r.get(
+  "/me/:assignmentId/substitutes",
+  {
+    summary: "Quem posso indicar como substituto",
+    description: markdown(
+      "Lista as pessoas do ministério da escala que podem ser indicadas em `POST /change-requests`, com a " +
+        "disponibilidade de cada uma no horário. Só entram contas ativas (que já fizeram o primeiro acesso) e " +
+        "quem ainda não está na escala; o líder geral não aparece.",
+      "",
+      "Quem tem `scheduleConflict` já está em outra escala a menos de 1h40 e **não pode** ser indicado. " +
+        "A lista vem ordenada: disponíveis primeiro e quem tem conflito de horário por último.",
+      "",
+      "**Quem pode:** a própria pessoa escalada.",
+    ),
+    params: ownAssignmentParams,
+    responses: { 200: res.candidates, 404: { description: "Participação não encontrada (ou não é sua)" } },
+  },
+  controller.substituteCandidates,
+);
+
 r.post(
   "/me/:assignmentId/check-in",
   {
@@ -174,6 +197,8 @@ r.post(
       "- abre 10 minutos antes do início e fecha no fim do dia da escala, às 23:59 (veja `checkIn` em " +
         "`GET /schedules/me`);",
       "- só uma vez por escala.",
+      "",
+      "Quando o check-in abre, quem ainda não fez recebe a notificação **Check-in liberado**.",
       "",
       "**Quem pode:** a própria pessoa escalada.",
     ),
@@ -196,9 +221,12 @@ r.get(
       "",
       "- `hasWeeklyAvailability`: marcou disponibilidade no dia da semana e período (manhã/tarde/noite);",
       "- `isUnavailable`: registrou uma ausência que cobre o horário;",
-      "- `available`: as duas condições favoráveis.",
+      "- `available`: as duas condições favoráveis;",
+      "- `scheduleConflict`: outra escala da pessoa que começa a menos de 1h40 deste horário. Essa pessoa **não pode** " +
+        "ser escalada. Ao editar uma escala, envie `scheduleId` para não contar as pessoas dela.",
       "",
-      "Os disponíveis vêm primeiro. Quem está indisponível **pode** ser escalado mesmo assim. O líder geral só " +
+      "Os disponíveis vêm primeiro e quem tem `scheduleConflict` vem por último. Quem está indisponível **pode** ser " +
+        "escalado mesmo assim. O líder geral só " +
         "aparece na lista para ele mesmo, respeitando a disponibilidade, ausências e culto dele.",
       "",
       manageRule,
@@ -248,9 +276,10 @@ r.get(
       "Lista os membros do ministério que **ainda não estão** na escala, indicando se podem servir no horário dela:",
       "- `hasWeeklyAvailability`: marcou disponibilidade no dia da semana e período (manhã/tarde/noite) da escala;",
       "- `isUnavailable`: registrou uma ausência que cobre o horário;",
-      "- `available`: as duas condições favoráveis.",
+      "- `available`: as duas condições favoráveis;",
+      "- `scheduleConflict`: outra escala da pessoa que começa a menos de 1h40 desta. Essa pessoa **não pode** ser escalada.",
       "",
-      "Os disponíveis vêm primeiro. Contas desativadas ficam de fora.",
+      "Os disponíveis vêm primeiro e quem tem `scheduleConflict` vem por último. Contas desativadas ficam de fora.",
       "",
       manageRule,
     ),
@@ -290,7 +319,7 @@ r.post(
       "- participa do ministério da escala e tem a conta ativa (ou em recuperação);",
       "- marcou disponibilidade no dia da semana e período (manhã/tarde/noite) da escala;",
       "- não registrou ausência que cubra o horário;",
-      "- não está em outra escala no mesmo horário.",
+      "- não tem outra escala, de qualquer ministério, começando a menos de 1h40 do horário desta.",
       "",
       "Administradores e desenvolvedores nunca entram na distribuição. Quando o líder geral executa a distribuição, " +
         "do gerente do ministério para baixo entra automaticamente e ele só entra se enviar `includeSelf: true`. Quando " +
@@ -338,7 +367,10 @@ r.post(
     params: idParams,
     responses: {
       201: res.schedule,
-      409: { description: "Escala completa, não aceita inscrições, já começou, ou você já está nela" },
+      409: {
+        description:
+          "Escala completa, não aceita inscrições, já começou, você já está nela ou tem outra escala a menos de 1h40",
+      },
     },
   },
   controller.signUp,
@@ -364,7 +396,7 @@ r.post(
     body: assignBody,
     responses: {
       201: res.assigned,
-      409: { description: "A pessoa já está nesta escala" },
+      409: { description: "A pessoa já está nesta escala ou tem outra escala a menos de 1h40" },
       422: { description: "A pessoa não participa do ministério ou está com a conta desativada" },
     },
   },
@@ -387,7 +419,11 @@ r.post(
     body: replacementBody,
     responses: {
       200: res.schedule,
-      409: { description: "A pessoa não avisou que não vai nem pediu troca, a escala já começou ou o substituto já está nela" },
+      409: {
+        description:
+          "A pessoa não avisou que não vai nem pediu troca, a escala já começou, o substituto já está nela ou tem " +
+          "outra escala a menos de 1h40",
+      },
       422: { description: "O substituto não participa do ministério ou está com a conta desativada" },
     },
   },
@@ -403,11 +439,14 @@ r.patch(
         "escala não pode ser trocado. Escalas geradas pela Agenda Anual (`agendaEventId`) não permitem trocar a data " +
         "por aqui (apenas o horário na mesma data; a data só pode ser alterada na aba Agenda).",
       "",
+      "Ao mudar o horário, quem ficar a menos de 1h40 de outra escala sua sai desta escala e é avisado " +
+        "(`removedAssignees`). A reescala é manual: escolha outra pessoa depois, se precisar.",
+      "",
       manageRule,
     ),
     params: idParams,
     body: updateBody,
-    responses: { 200: res.schedule },
+    responses: { 200: res.updatedSchedule },
   },
   controller.update,
 );

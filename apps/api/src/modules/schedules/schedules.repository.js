@@ -1,4 +1,5 @@
 import { prisma } from "../../config/database.js";
+import { blockAround } from "./schedules.overlap.js";
 
 const personSelect = { select: { id: true, name: true, username: true, role: true } };
 
@@ -181,7 +182,13 @@ export const schedulesRepository = {
     await prisma.$transaction([
       prisma.credentialSchedule.updateMany({
         where: { scheduleId },
-        data: { reminderSentAt: null, confirmedAt: null, checkedInAt: null, googleCalendarEventId: null },
+        data: {
+          reminderSentAt: null,
+          checkInReminderSentAt: null,
+          confirmedAt: null,
+          checkedInAt: null,
+          googleCalendarEventId: null,
+        },
       }),
       prisma.schedule.update({ where: { id: scheduleId }, data: { attendanceNoticeSentAt: null } }),
     ]);
@@ -205,6 +212,7 @@ export const schedulesRepository = {
         confirmedAt: null,
         checkedInAt: null,
         reminderSentAt: null,
+        checkInReminderSentAt: null,
         googleCalendarEventId: null,
       },
     });
@@ -279,8 +287,31 @@ export const schedulesRepository = {
 
   findAssignmentsOf(credentialIds, { from, to }) {
     return prisma.credentialSchedule.findMany({
-      where: { credentialId: { in: credentialIds }, schedule: { scheduleAt: { gte: from, lt: to } } },
+      where: {
+        credentialId: { in: credentialIds },
+        changeStatus: { not: "DECLINED" },
+        schedule: { scheduleAt: { gte: from, lt: to } },
+      },
       select: { credentialId: true, schedule: { select: { scheduleAt: true } } },
+    });
+  },
+
+  findOverlappingAssignments(credentialIds, scheduleAt, { exceptScheduleId } = {}) {
+    const { after, before } = blockAround(scheduleAt);
+    return prisma.credentialSchedule.findMany({
+      where: {
+        credentialId: { in: credentialIds },
+        changeStatus: { not: "DECLINED" },
+        ...(exceptScheduleId && { scheduleId: { not: exceptScheduleId } }),
+        schedule: { scheduleAt: { gt: after, lt: before } },
+      },
+      select: {
+        credentialId: true,
+        schedule: {
+          select: { id: true, name: true, scheduleAt: true, department: { select: { id: true, name: true } } },
+        },
+      },
+      orderBy: { schedule: { scheduleAt: "asc" } },
     });
   },
 
@@ -298,10 +329,10 @@ export const schedulesRepository = {
     return count;
   },
 
-  membersWithAvailabilityAt(departmentId, { at, weekday, excludeRoles = [] }) {
+  membersWithAvailabilityAt(departmentId, { at, weekday, excludeRoles = [], statuses }) {
     return prisma.credential.findMany({
       where: {
-        status: { not: "INACTIVE" },
+        status: statuses ? { in: statuses } : { not: "INACTIVE" },
         ...(excludeRoles.length > 0 && { role: { notIn: excludeRoles } }),
         ...activeMembershipIn(departmentId),
       },

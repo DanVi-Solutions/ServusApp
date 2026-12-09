@@ -48,6 +48,7 @@ import {
   formatScheduleForUi,
   getScheduleById,
   getScheduleWindow,
+  getSubstituteCandidates,
   listMyAssignments,
   listMyChangeRequests,
   listOpenSchedules,
@@ -77,7 +78,7 @@ import {
   canManageAnySchedule,
   canManageScheduleOf,
   canManageScheduleSongs,
-  CREDENTIAL_STATUS,
+  computeInitials,
   getAssignableDepartments,
   getDepartmentIds,
   hasScheduleManagementRole,
@@ -90,6 +91,7 @@ import { hasEnded } from "@/lib/eventTiming";
 import { ScheduleSkeleton } from "./ScheduleSkeleton";
 import { SubstitutionTag } from "@/components/ui/SubstitutionTag";
 import { AttendanceSummary } from "./AttendanceSummary";
+import { MemberOptionCard } from "./MemberOptionCard";
 import styles from "./MonthlyScheduleView.module.css";
 
 function setupClosedByFallback(dialog, onDismiss) {
@@ -758,7 +760,6 @@ export function MonthlyScheduleView() {
   const searchInputId = useId();
   const scopeSelectId = useId();
   const modalTitleId = useId();
-  const substituteSelectId = useId();
   const confirmModalTitleId = useId();
 
   const absenceDialogRef = useRef(null);
@@ -795,6 +796,7 @@ export function MonthlyScheduleView() {
 
   const [absenceTargetSchedule, setAbsenceTargetSchedule] = useState(null);
   const [suggestedSubstituteId, setSuggestedSubstituteId] = useState("");
+  const [substituteCandidates, setSubstituteCandidates] = useState(null);
   const [absenceFormError, setAbsenceFormError] = useState("");
   const [isSubmittingAbsence, setIsSubmittingAbsence] = useState(false);
   const [cancelingAssignmentId, setCancelingAssignmentId] = useState("");
@@ -1134,59 +1136,6 @@ export function MonthlyScheduleView() {
     };
   }, [myAssignments, nowMs, sentChangeByAssignmentId]);
 
-  // Real eligible teammates for requesting substitution in the selected schedule
-  const eligibleSubstitutes = useMemo(() => {
-    if (!absenceTargetSchedule?.ministryId) return [];
-
-    const fullSchedule = events.find(
-      (ev) => ev.id === absenceTargetSchedule.scheduleId
-    );
-    const alreadyAssignedIds = new Set(
-      (fullSchedule?.assignments || []).map((a) => a.memberId)
-    );
-
-    if (participants.length > 0) {
-      return participants
-        .filter(
-          (person) =>
-            person.id !== currentUser.id &&
-            person.status !== CREDENTIAL_STATUS.INACTIVE &&
-            !isAtLeast(person, ROLES.GENERAL_MANAGER) &&
-            person.departmentIds?.includes(absenceTargetSchedule.ministryId) &&
-            !alreadyAssignedIds.has(person.id)
-        )
-        .map((person) => ({
-          id: person.id,
-          name: person.name,
-          handle: person.handle || "",
-        }));
-    }
-
-    const fromPublished = new Map();
-    for (const ev of events) {
-      if (ev.ministryId !== absenceTargetSchedule.ministryId) continue;
-      for (const asg of ev.assignments || []) {
-        if (
-          asg.memberId &&
-          asg.memberId !== currentUser.id &&
-          (!asg.roleCode ||
-            !isAtLeast({ role: asg.roleCode }, ROLES.GENERAL_MANAGER)) &&
-          !alreadyAssignedIds.has(asg.memberId) &&
-          !fromPublished.has(asg.memberId)
-        ) {
-          fromPublished.set(asg.memberId, {
-            id: asg.memberId,
-            name: asg.name,
-            handle: asg.handle || "",
-          });
-        }
-      }
-    }
-    return [...fromPublished.values()].sort((a, b) =>
-      a.name.localeCompare(b.name, "pt-BR")
-    );
-  }, [absenceTargetSchedule, currentUser.id, events, participants]);
-
   const hasOpenSelfSignupSlots = useCallback(
     (event) =>
       Boolean(
@@ -1279,6 +1228,26 @@ export function MonthlyScheduleView() {
     openWorkspaceDrawer("substitution", { request: pendingReceivedRequest });
   };
 
+  const absenceAssignmentId = absenceTargetSchedule?.assignmentId ?? "";
+  useEffect(() => {
+    if (!absenceAssignmentId) return undefined;
+    let active = true;
+    getSubstituteCandidates(absenceAssignmentId).then((res) => {
+      if (!active) return;
+      setSubstituteCandidates(
+        res.ok && Array.isArray(res.data) ? res.data : []
+      );
+      if (!res.ok) {
+        setAbsenceFormError(
+          res.error || "Não foi possível carregar quem pode substituir você."
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [absenceAssignmentId]);
+
   const handleOpenAbsenceModal = (targetSchedule) => {
     const dialog = absenceDialogRef.current;
     if (!dialog || dialog.open || !targetSchedule?.assignmentId) return;
@@ -1288,6 +1257,7 @@ export function MonthlyScheduleView() {
     setAbsenceFormError("");
     setIsSubmittingAbsence(false);
     dialog.returnValue = "";
+    setSubstituteCandidates(null);
     dialog.showModal();
   };
   useEffect(() => {
@@ -1330,6 +1300,7 @@ export function MonthlyScheduleView() {
     }
     setAbsenceTargetSchedule(null);
     setSuggestedSubstituteId("");
+    setSubstituteCandidates(null);
     setAbsenceFormError("");
     setIsSubmittingAbsence(false);
   };
@@ -1364,15 +1335,15 @@ export function MonthlyScheduleView() {
       return;
     }
 
-    const chosen = eligibleSubstitutes.find(
-      (mate) => mate.id === suggestedSubstituteId
+    const chosen = substituteCandidates?.find(
+      (candidate) => candidate.credential.id === suggestedSubstituteId
     );
     absenceDialogRef.current?.close("confirm");
     await refreshSchedules();
     broadcastWorkspaceSync();
     toast.success(
       chosen
-        ? `Pedido enviado para ${chosen.name}.`
+        ? `Pedido enviado para ${chosen.credential.name}.`
         : "Pronto! Os líderes do ministério foram avisados e vão escolher alguém para o seu lugar."
     );
   };
@@ -2694,7 +2665,7 @@ export function MonthlyScheduleView() {
         ref={absenceDialogRef}
         closedby="any"
         aria-labelledby={modalTitleId}
-        className={styles.modalDialog}
+        className={`${styles.modalDialog} ${styles.substituteModal}`}
         onCancel={(event) => {
           if (isSubmittingAbsence) {
             event.preventDefault();
@@ -2736,46 +2707,60 @@ export function MonthlyScheduleView() {
             </p>
           )}
 
-          <div className={styles.modalField}>
-            <div className={styles.fieldLabelRow}>
-              <label htmlFor={substituteSelectId} className={styles.modalLabel}>
-                Indicar substituto
-              </label>
+          <fieldset className={styles.memberFieldset}>
+            <legend className={styles.fieldsetLegendRow}>
+              <span>Indicar substituto</span>
               {absenceRequiresSubstitute ? (
                 <span className={styles.requiredTag}>Obrigatório</span>
               ) : (
                 <span className={styles.optionalTag}>Opcional</span>
               )}
-            </div>
+            </legend>
 
-            {eligibleSubstitutes.length > 0 ? (
-              <select
-                id={substituteSelectId}
-                value={suggestedSubstituteId}
-                className={styles.modalSelect}
-                onChange={(event) =>
-                  setSuggestedSubstituteId(event.currentTarget.value)
-                }
-              >
-                <option value="">
-                  {absenceRequiresSubstitute
-                    ? "Selecione uma pessoa..."
-                    : "Não indicar ninguém"}
-                </option>
-                {eligibleSubstitutes.map((mate) => (
-                  <option key={mate.id} value={mate.id}>
-                    {mate.name}
-                    {mate.handle ? ` (${mate.handle})` : ""}
-                  </option>
-                ))}
-              </select>
-            ) : (
+            {substituteCandidates === null ? (
+              <p className={styles.recurringEmptyNote}>Carregando pessoas...</p>
+            ) : substituteCandidates.length === 0 ? (
               <p className={styles.recurringEmptyNote}>
                 Não há outros participantes disponíveis neste ministério agora.
                 Os líderes do ministério serão avisados.
               </p>
+            ) : (
+              <div
+                className={`${styles.memberSelectorGrid} ${styles.substitutePickerGrid}`}
+              >
+                {substituteCandidates.map((candidate) => (
+                  <MemberOptionCard
+                    key={candidate.credential.id}
+                    type="radio"
+                    name="substitute"
+                    value={candidate.credential.id}
+                    initials={computeInitials(candidate.credential.name)}
+                    displayName={candidate.credential.name}
+                    handle={
+                      candidate.credential.username
+                        ? `@${candidate.credential.username}`
+                        : ""
+                    }
+                    availability={candidate}
+                    checked={suggestedSubstituteId === candidate.credential.id}
+                    onChange={() =>
+                      setSuggestedSubstituteId(candidate.credential.id)
+                    }
+                  />
+                ))}
+              </div>
             )}
-          </div>
+
+            {!absenceRequiresSubstitute && suggestedSubstituteId && (
+              <button
+                type="button"
+                className={styles.substituteClearButton}
+                onClick={() => setSuggestedSubstituteId("")}
+              >
+                Não indicar ninguém
+              </button>
+            )}
+          </fieldset>
 
           {absenceFormError && (
             <div className={styles.formBannerError} role="alert">

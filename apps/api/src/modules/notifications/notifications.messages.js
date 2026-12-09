@@ -43,15 +43,24 @@ export const messages = {
       "SCHEDULE_UNASSIGNED",
       schedule,
       "Você não está mais em uma escala",
-      `Você foi retirado de ${scheduleLabel(schedule)} — ${when(schedule)}.`,
+      `Os líderes tiraram você de ${scheduleLabel(schedule)} — ${when(schedule)}.`,
     ),
 
   scheduleReplaced: (schedule) =>
     aboutSchedule(
       "SCHEDULE_UNASSIGNED",
       schedule,
-      "Você foi substituído",
+      "Sua vaga foi preenchida",
       `Os líderes escolheram outra pessoa para o seu lugar em ${scheduleLabel(schedule)} — ${when(schedule)}.`,
+    ),
+
+  scheduleLeftAfterReschedule: (schedule, conflict) =>
+    aboutSchedule(
+      "SCHEDULE_UNASSIGNED",
+      schedule,
+      "Você saiu de uma escala",
+      `${scheduleLabel(schedule)} mudou para ${when(schedule)} e ficou perto de outra escala sua: ` +
+        `${scheduleLabel(conflict)} — ${when(conflict)}. Os líderes vão escolher outra pessoa.`,
     ),
 
   scheduleMoved: (schedule) =>
@@ -102,6 +111,15 @@ export const messages = {
       `${scheduleLabel(schedule)} — ${when(schedule)}.${confirmed ? "" : ` ${CONFIRM_PRESENCE}`}`,
     ),
 
+  checkInOpened: (schedule, { confirmed }) =>
+    aboutSchedule(
+      "CHECK_IN_REMINDER",
+      schedule,
+      "Check-in liberado",
+      `${scheduleLabel(schedule)} começa ${when(schedule)}. ` +
+        (confirmed ? "Faça seu check-in no app." : "Confirme sua presença e faça o check-in no app."),
+    ),
+
   selfSignupOpened: (schedule) =>
     aboutSchedule(
       "SELF_SIGNUP_OPENED",
@@ -115,7 +133,7 @@ export const messages = {
       "CHANGE_REQUEST_RECEIVED",
       schedule,
       "Pedido de substituição",
-      `${requesterName} pediu para você assumir o lugar dele(a) em ${scheduleLabel(schedule)} — ${when(schedule)}.`,
+      `${requesterName} pediu para você assumir a vaga em ${scheduleLabel(schedule)} — ${when(schedule)}.`,
     ),
 
   changeRequestAccepted: (substituteName, schedule) =>
@@ -153,7 +171,7 @@ export const messages = {
   transferRequested: (transfer) => ({
     type: "TRANSFER_REQUESTED",
     title: "Transferência aguardando aprovação",
-    body: `${transfer.credential.name} foi indicado(a) para sair de ${transfer.from.name} e entrar em ${transfer.to.name}.`,
+    body: `Pedido para ${transfer.credential.name} sair de ${transfer.from.name} e entrar em ${transfer.to.name}.`,
     link: PARTICIPANTS_PAGE,
     scheduleId: null,
   }),
@@ -239,7 +257,7 @@ export const messages = {
     aboutDemand(
       "DEMAND_ASSIGNED",
       "Nova demanda atribuída a você",
-      `Você foi definido(a) como responsável pela demanda "${demand.title}" (${demand.department.name}).`,
+      `Agora você é responsável pela demanda "${demand.title}" (${demand.department.name}).`,
     ),
 
   demandUnassigned: (demand) =>

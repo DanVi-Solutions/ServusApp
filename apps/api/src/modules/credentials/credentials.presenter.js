@@ -1,6 +1,6 @@
 export function toPublicCredential(credential) {
   if (!credential) return credential;
-  const { departmentIds, credentialNumber, ...publicCredential } = credential;
+  const { departmentIds, credentialNumber, phone, ...publicCredential } = credential;
   return publicCredential;
 }
 
@@ -8,3 +8,5 @@ export const withCredentialNumber = (credential, credentialNumber = credential.c
   ...toPublicCredential(credential),
   credentialNumber,
 });
+
+export const withOwnPhone = (credential, presented) => ({ ...presented, phone: credential.phone ?? null });

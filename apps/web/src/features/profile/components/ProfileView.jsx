@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
 import { CredentialCodeModal } from "@/components/ui/CredentialCodeModal";
+import { HelpHint } from "@/components/ui/HelpHint";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
@@ -42,6 +43,13 @@ import {
   validateDisplayName,
   validateUsername,
 } from "@/lib/roles";
+import {
+  asksForPhone,
+  formatPhone,
+  PHONE_USAGE_HELP,
+  samePhone,
+  validatePhone,
+} from "@/lib/phone";
 import styles from "./ProfileView.module.css";
 
 function setupClosedByFallback(dialog) {
@@ -102,6 +110,8 @@ export function ProfileView() {
   const usernameId = useId();
   const usernameHintId = useId();
   const usernameErrorId = useId();
+  const phoneId = useId();
+  const phoneErrorId = useId();
   const rotateModalTitleId = useId();
   const deleteModalTitleId = useId();
   const confirmUsernameId = useId();
@@ -109,6 +119,7 @@ export function ProfileView() {
 
   const fullNameRef = useRef(null);
   const usernameRef = useRef(null);
+  const phoneRef = useRef(null);
   const rotateDialogRef = useRef(null);
   const deleteDialogRef = useRef(null);
   const confirmUsernameRef = useRef(null);
@@ -125,16 +136,19 @@ export function ProfileView() {
 
   const [nameDraft, setNameDraft] = useState(null);
   const [usernameDraft, setUsernameDraft] = useState(null);
+  const [phoneDraft, setPhoneDraft] = useState(null);
   const [themePreferenceDraft, setThemePreferenceDraft] = useState(null);
   const fullName = nameDraft ?? (currentUser.name || "");
   const username = usernameDraft ?? initialUsername;
+  const phone = phoneDraft ?? formatPhone(currentUser.phone);
   const selectedThemePreference = themePreferenceDraft ?? preference;
 
   const hasNameChanged = fullName.trim() !== (currentUser.name || "").trim();
   const hasUsernameChanged = normalizeUsername(username) !== initialUsername;
+  const hasPhoneChanged = !samePhone(phone, currentUser.phone);
   const hasThemeChanged = selectedThemePreference !== preference;
   const hasUnsavedChanges =
-    hasNameChanged || hasUsernameChanged || hasThemeChanged;
+    hasNameChanged || hasUsernameChanged || hasPhoneChanged || hasThemeChanged;
 
   useEffect(() => {
     setUnsavedChangesNotice(
@@ -161,6 +175,7 @@ export function ProfileView() {
   const [fullNameError, setFullNameError] = useState("");
   const [usernameError, setUsernameError] = useState("");
   const [usernameStatus, setUsernameStatus] = useState("idle");
+  const [phoneError, setPhoneError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
 
@@ -257,6 +272,15 @@ export function ProfileView() {
     }
   };
 
+  const handlePhoneChange = (event) => {
+    const nextValue = formatPhone(event.currentTarget.value);
+    setPhoneDraft(nextValue);
+
+    if (phoneError && !validatePhone(nextValue)) {
+      setPhoneError("");
+    }
+  };
+
   const handleSaveProfile = async (event) => {
     event.preventDefault();
     if (isSaving || !hasUnsavedChanges) return;
@@ -266,9 +290,11 @@ export function ProfileView() {
 
     const nextFullNameError = validateDisplayName(fullName, { unchangedFrom: currentUser.name });
     const nextUsernameError = validateUsername(username);
+    const nextPhoneError = hasPhoneChanged ? validatePhone(phone) : "";
 
     setFullNameError(nextFullNameError);
     setUsernameError(nextUsernameError);
+    setPhoneError(nextPhoneError);
 
     if (nextFullNameError) {
       announce(nextFullNameError);
@@ -279,6 +305,12 @@ export function ProfileView() {
     if (nextUsernameError) {
       announce(nextUsernameError);
       usernameRef.current?.focus();
+      return;
+    }
+
+    if (nextPhoneError) {
+      announce(nextPhoneError);
+      phoneRef.current?.focus();
       return;
     }
 
@@ -305,8 +337,11 @@ export function ProfileView() {
     if (cleanUsername !== initialUsername) {
       payload.username = cleanUsername;
     }
+    if (hasPhoneChanged) {
+      payload.phone = phone;
+    }
 
-    if (!payload.name && !payload.username) {
+    if (!payload.name && !payload.username && !payload.phone) {
       if (hasThemeChanged) {
         setThemePreference(selectedThemePreference);
         setThemePreferenceDraft(null);
@@ -345,6 +380,7 @@ export function ProfileView() {
 
     setNameDraft(null);
     setUsernameDraft(null);
+    setPhoneDraft(null);
     setUsernameStatus("idle");
     fullNameTouchedRef.current = false;
     usernameTouchedRef.current = false;
@@ -352,6 +388,7 @@ export function ProfileView() {
       name: trimmedName,
       username: cleanUsername,
       handle: `@${cleanUsername}`,
+      phone: result.data?.phone ?? currentUser.phone ?? null,
     });
     await Promise.all([
       refreshCurrentUser(),
@@ -517,8 +554,9 @@ export function ProfileView() {
                   Identificação
                 </h2>
                 <p className={styles.cardSubtitle}>
-                  Atualize seu nome e sobrenome e o identificador exibido no
-                  sistema.
+                  {asksForPhone(currentUser)
+                    ? "Atualize seu nome e sobrenome, o identificador exibido no sistema e seu telefone."
+                    : "Atualize seu nome e sobrenome e o identificador exibido no sistema."}
                 </p>
               </div>
               <UserIcon className={styles.cardCornerIcon} />
@@ -615,6 +653,47 @@ export function ProfileView() {
                   </span>
                 ) : null}
               </div>
+
+              {asksForPhone(currentUser) && (
+                <div className={styles.fieldGroup}>
+                  <span className={styles.fieldLabelWithHelp}>
+                    <label htmlFor={phoneId} className={styles.fieldLabel}>
+                      Número de telefone
+                    </label>
+                    <HelpHint
+                      label="Por que pedimos o seu telefone?"
+                      title="Por que pedimos o seu telefone?"
+                    >
+                      {PHONE_USAGE_HELP}
+                    </HelpHint>
+                  </span>
+                  <input
+                    ref={phoneRef}
+                    id={phoneId}
+                    name="phone"
+                    type="tel"
+                    inputMode="tel"
+                    value={phone}
+                    placeholder="(61) 99999-8888"
+                    autoComplete="tel-national"
+                    aria-invalid={phoneError ? "true" : "false"}
+                    aria-describedby={phoneError ? phoneErrorId : undefined}
+                    className={`${styles.input} ${
+                      phoneError ? styles.inputError : ""
+                    }`}
+                    onChange={handlePhoneChange}
+                    onBlur={() => {
+                      if (hasPhoneChanged) setPhoneError(validatePhone(phone));
+                    }}
+                  />
+                  {phoneError && (
+                    <div id={phoneErrorId} className={styles.errorMsg}>
+                      <AlertCircleIcon className={styles.errorIcon} />
+                      <span>{phoneError}</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </form>
           </section>
 

@@ -1,0 +1,78 @@
+import { describe, expect, jest, test } from "@jest/globals";
+
+process.env.NODE_ENV ??= "test";
+process.env.DATABASE_URL ??= "postgresql://postgres:postgres@localhost:5432/midiasbn_test";
+process.env.JWT_SECRET ??= "test-jwt-secret-with-more-than-32-characters";
+process.env.CREDENTIAL_NUMBER_SECRET ??= "test-credential-secret-with-more-than-32-characters";
+
+const { sendCheckInReminders, warnUnconfirmedPresence } = require("../notifications.jobs.js");
+
+const MINUTE = 60 * 1000;
+const department = { id: "dept-1", name: "Mídia" };
+const scheduleStartingIn = (now, minutes) => ({
+  id: "s-1",
+  name: "Culto",
+  scheduleAt: new Date(now.getTime() + minutes * MINUTE),
+  department,
+});
+const fakeNotifier = () => ({ send: jest.fn(async () => []) });
+
+describe("check-in reminder", () => {
+  test("looks for schedules whose check-in opens now and reminds each person once", async () => {
+    const now = new Date("2026-12-13T16:50:00Z");
+    const schedule = scheduleStartingIn(now, 10);
+    const repository = {
+      findDueCheckInReminders: jest.fn(async () => [
+        { id: "asg-1", credentialId: "ana", confirmedAt: new Date(), schedule },
+        { id: "asg-2", credentialId: "bruno", confirmedAt: null, schedule },
+      ]),
+      markCheckInRemindersSent: jest.fn(async () => {}),
+    };
+    const notifier = fakeNotifier();
+
+    await expect(sendCheckInReminders({ repository, notifier, now })).resolves.toBe(2);
+
+    expect(repository.findDueCheckInReminders).toHaveBeenCalledWith({ from: now, until: schedule.scheduleAt });
+    expect(repository.markCheckInRemindersSent).toHaveBeenCalledWith(["asg-1", "asg-2"], now);
+    const [[entries]] = notifier.send.mock.calls;
+    expect(entries.map(({ credentialId, message }) => [credentialId, message.type, message.title])).toEqual([
+      ["ana", "CHECK_IN_REMINDER", "Check-in liberado"],
+      ["bruno", "CHECK_IN_REMINDER", "Check-in liberado"],
+    ]);
+    expect(entries[0].message.body).toMatch(/Faça seu check-in no app\.$/);
+    expect(entries[1].message.body).toMatch(/Confirme sua presença e faça o check-in no app\.$/);
+  });
+
+  test("sends nothing when no check-in is opening", async () => {
+    const repository = {
+      findDueCheckInReminders: jest.fn(async () => []),
+      markCheckInRemindersSent: jest.fn(),
+    };
+    const notifier = fakeNotifier();
+
+    await expect(sendCheckInReminders({ repository, notifier })).resolves.toBe(0);
+    expect(repository.markCheckInRemindersSent).not.toHaveBeenCalled();
+    expect(notifier.send).not.toHaveBeenCalled();
+  });
+});
+
+describe("presence not confirmed", () => {
+  test("warns everyone who takes care of the ministry's schedules", async () => {
+    const now = new Date("2026-12-13T17:00:00Z");
+    const repository = {
+      findStartedWithoutAttendanceNotice: async () => [
+        { ...scheduleStartingIn(now, 0), credentials: [{ credential: { name: "Ana" } }] },
+      ],
+      markAttendanceNoticeSent: async () => {},
+      scheduleManagersOf: jest.fn(async () => ["scheduler-1", "dept-manager-1", "general-manager-1"]),
+    };
+    const notifier = fakeNotifier();
+
+    await warnUnconfirmedPresence({ repository, notifier, now });
+
+    expect(repository.scheduleManagersOf).toHaveBeenCalledWith("dept-1");
+    const [[entries]] = notifier.send.mock.calls;
+    expect(entries.map(({ credentialId }) => credentialId)).toEqual(["scheduler-1", "dept-manager-1", "general-manager-1"]);
+    expect(entries[0].message.type).toBe("PRESENCE_NOT_CONFIRMED");
+  });
+});

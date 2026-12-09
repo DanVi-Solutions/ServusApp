@@ -18,6 +18,8 @@ import { notifier as defaultNotifier } from "../notifications/notifications.noti
 import { notificationsRepository } from "../notifications/notifications.repository.js";
 import { checkInWindowOf, stillCheckingIn } from "./schedules.attendance.js";
 import { distribute, randomSeed, seededRandom } from "./schedules.distribution.js";
+import { assertFreeAt } from "./schedules.overlap.js";
+import { OUTDATED_AFTER_LEAVING, dropAssigneesBookedNearby } from "./schedules.reschedule.js";
 import { schedulesRepository } from "./schedules.repository.js";
 
 
@@ -97,7 +99,8 @@ function ensureVolunteersNeededWhenSelfSignup({ selfSignup, volunteersNeeded }) 
   }
 }
 
-const suitabilityRank = (candidate) => (candidate.available ? 0 : 2) + (candidate.worshipConflict ? 1 : 0);
+const suitabilityRank = (candidate) =>
+  (candidate.scheduleConflict ? 4 : 0) + (candidate.available ? 0 : 2) + (candidate.worshipConflict ? 1 : 0);
 
 const byAvailabilityThenName = (a, b) =>
   suitabilityRank(a) - suitabilityRank(b) || a.credential.name.localeCompare(b.credential.name);
@@ -126,14 +129,6 @@ function assertCanChangeScheduleDate(current, nextScheduleAt) {
 }
 
 const assigneeIdsOf = (schedule) => (schedule.assignments ?? []).map((assignment) => assignment.credential.id);
-
-const OUTDATED_AFTER_LEAVING = [
-  "SCHEDULE_ASSIGNED",
-  "SCHEDULE_CHANGED",
-  "SCHEDULE_REMINDER",
-  "SELF_SIGNUP_OPENED",
-  "CHANGE_REQUEST_REJECTED",
-];
 
 export function createSchedulesService({
   repository = schedulesRepository,
@@ -265,21 +260,41 @@ export function createSchedulesService({
     });
   }
 
-  async function availabilityAt(schedule, auth) {
-    const { weekday, period } = weekdayAndPeriodOf(schedule.scheduleAt);
-    const members = await repository.membersWithAvailabilityAt(schedule.department.id, {
-      at: schedule.scheduleAt,
-      weekday,
-      excludeRoles: [ROLES.DEVELOPER, ROLES.ADMINISTRATOR],
+  async function overlappingScheduleOf(credentialId, schedule) {
+    const [overlapping] = await repository.findOverlappingAssignments([credentialId], schedule.scheduleAt, {
+      exceptScheduleId: schedule.id,
     });
-    return members
-      .filter(isSelectableBy(auth))
-      .map(({ availabilities, unavailabilities, worshipService, ...credential }) => ({
-        credential,
-        ...assessAvailability({ availabilities, unavailabilities }, period),
-        worshipService,
-        worshipConflict: conflictsWithWorship(schedule.scheduleAt, worshipService),
-      }));
+    return overlapping?.schedule ?? null;
+  }
+
+  async function availabilityAt(schedule, auth, { statuses } = {}) {
+    const { weekday, period } = weekdayAndPeriodOf(schedule.scheduleAt);
+    const members = (
+      await repository.membersWithAvailabilityAt(schedule.department.id, {
+        at: schedule.scheduleAt,
+        weekday,
+        excludeRoles: [ROLES.DEVELOPER, ROLES.ADMINISTRATOR],
+        statuses,
+      })
+    ).filter(isSelectableBy(auth));
+    const overlapping = await repository.findOverlappingAssignments(
+      members.map((member) => member.id),
+      schedule.scheduleAt,
+      { exceptScheduleId: schedule.id },
+    );
+    const overlappingByCredential = new Map();
+    for (const assignment of overlapping) {
+      if (!overlappingByCredential.has(assignment.credentialId)) {
+        overlappingByCredential.set(assignment.credentialId, assignment.schedule);
+      }
+    }
+    return members.map(({ availabilities, unavailabilities, worshipService, ...credential }) => ({
+      credential,
+      ...assessAvailability({ availabilities, unavailabilities }, period),
+      worshipService,
+      worshipConflict: conflictsWithWorship(schedule.scheduleAt, worshipService),
+      scheduleConflict: overlappingByCredential.get(credential.id) ?? null,
+    }));
   }
 
   return {
@@ -334,11 +349,26 @@ export function createSchedulesService({
       if (!(await repository.markDeclined(assignmentId))) throw AppError.conflict("A participação mudou. Atualize a página");
 
       const { schedule } = assignment;
-      await notifier.discardAboutSchedule(auth.id, schedule.id, ["CHANGE_REQUEST_REJECTED", "SCHEDULE_REMINDER"]);
+      await notifier.discardAboutSchedule(auth.id, schedule.id, [
+        "CHANGE_REQUEST_REJECTED",
+        "SCHEDULE_REMINDER",
+        "CHECK_IN_REMINDER",
+      ]);
       await notifier.safely(async () => {
-        const leaders = await recipients.departmentLeadersOf(schedule.department.id);
+        const leaders = await recipients.scheduleManagersOf(schedule.department.id);
         await notifier.to(leaders, messages.assignmentDeclined(assignment.credential.name, schedule), { except: auth.id });
       });
+    },
+
+    async substituteCandidates(auth, assignmentId) {
+      const assignment = await repository.findOwnAssignment(assignmentId, auth.id);
+      if (!assignment) throw AppError.notFound(ASSIGNMENT_NOT_FOUND);
+      const schedule = await repository.findById(assignment.schedule.id);
+      const assignedIds = new Set(assigneeIdsOf(schedule));
+      const candidates = await availabilityAt(schedule, auth, { statuses: ["ACTIVE"] });
+      return candidates
+        .filter(({ credential }) => credential.role !== ROLES.GENERAL_MANAGER && !assignedIds.has(credential.id))
+        .sort(byAvailabilityThenName);
     },
 
     async checkIn(auth, assignmentId) {
@@ -355,6 +385,7 @@ export function createSchedulesService({
       if (now > closesAt) throw AppError.conflict("O prazo para o check-in desta escala terminou");
 
       if (!(await repository.checkIn(assignmentId))) throw AppError.conflict("Você já fez o check-in nesta escala");
+      await notifier.discardAboutSchedule(auth.id, assignment.schedule.id, ["CHECK_IN_REMINDER"]);
       return withCheckInWindow(await repository.findOwnAssignment(assignmentId, auth.id));
     },
 
@@ -371,7 +402,8 @@ export function createSchedulesService({
     },
 
     async signUp(auth, id) {
-      await findSelfSignupSchedule(auth, id);
+      const schedule = await findSelfSignupSchedule(auth, id);
+      assertFreeAt(await overlappingScheduleOf(auth.id, schedule), "Você");
       try {
         if (!(await repository.signUp(id, auth.id))) throw AppError.conflict("A escala já está completa");
       } catch (error) {
@@ -476,7 +508,7 @@ export function createSchedulesService({
         selfSignup: changes.selfSignup ?? current.selfSignup,
         volunteersNeeded: changes.volunteersNeeded === undefined ? current.volunteersNeeded : changes.volunteersNeeded,
       });
-      const updated = await repository.update(id, changes);
+      let updated = await repository.update(id, changes);
       const timeChanged = updated.scheduleAt.getTime() !== current.scheduleAt.getTime();
       const unpublished = current.published && !updated.published;
       if (timeChanged || unpublished) {
@@ -487,9 +519,14 @@ export function createSchedulesService({
       ) {
         await googleCalendar.updateScheduleEventsSafely(id);
       }
-      if (timeChanged) await repository.resetAfterReschedule(id);
+      let removedAssignees = [];
+      if (timeChanged) {
+        await repository.resetAfterReschedule(id);
+        removedAssignees = await dropAssigneesBookedNearby(updated, { repository, notifier, except: auth.id });
+        updated = await repository.findById(id);
+      }
       await announceUpdate(auth, current, updated);
-      return updated;
+      return { ...updated, removedAssignees };
     },
 
     async delete(auth, id) {
@@ -509,6 +546,7 @@ export function createSchedulesService({
       if (!member) throw AppError.unprocessable("A pessoa não participa do ministério desta escala");
       if (member.status === "INACTIVE") throw AppError.unprocessable("A conta da pessoa está desativada");
       assertCanAddToSchedule(auth, member);
+      assertFreeAt(await overlappingScheduleOf(credentialId, schedule), "A pessoa");
 
       try {
         await repository.addAssignment(id, credentialId);
@@ -548,6 +586,7 @@ export function createSchedulesService({
       if (!substitute) throw AppError.unprocessable("O substituto precisa participar do ministério desta escala");
       if (substitute.status === "INACTIVE") throw AppError.unprocessable("A conta do substituto está desativada");
       assertCanAddToSchedule(auth, substitute);
+      assertFreeAt(await overlappingScheduleOf(substituteId, schedule), "A pessoa escolhida");
 
       await googleCalendar.removeAssignmentEventSafely(declined.id);
       try {
@@ -571,10 +610,10 @@ export function createSchedulesService({
       return updated;
     },
 
-    async candidatesAt(auth, { departmentId, scheduleAt }) {
+    async candidatesAt(auth, { departmentId, scheduleAt, scheduleId }) {
       if (!(await departments.findById(departmentId))) throw AppError.notFound("Ministério não encontrado");
       assertCanManageSchedulesOf(auth, departmentId);
-      const candidates = await availabilityAt({ scheduleAt, department: { id: departmentId } }, auth);
+      const candidates = await availabilityAt({ id: scheduleId, scheduleAt, department: { id: departmentId } }, auth);
       return candidates.sort(byAvailabilityThenName);
     },
 

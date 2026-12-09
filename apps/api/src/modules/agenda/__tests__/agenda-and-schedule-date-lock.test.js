@@ -166,10 +166,19 @@ describe("agenda lead time and schedule date lock", () => {
       }),
     };
 
-    const service = createAgendaService({
-      repository,
-      notifier: { to: jest.fn(async () => {}) },
-    });
+    const notifier = { to: jest.fn(async () => {}), send: jest.fn(async () => {}) };
+    const schedules = {
+      resetAfterReschedule: jest.fn(async () => {}),
+      findOverlappingAssignments: async () => [],
+      findById: async (scheduleId) => {
+        const schedule = eventState.schedules.find((each) => each.id === scheduleId);
+        return {
+          ...schedule,
+          assignments: schedule.assigneeIds.map((id) => ({ changeStatus: "NONE", credential: { id, name: id } })),
+        };
+      },
+    };
+    const service = createAgendaService({ repository, notifier, schedules });
 
     // Toggle advanceSchedulesByOneHour: false -> true without changing date
     const afterToggle = await service.update(gm, "agenda-1", { advanceSchedulesByOneHour: true });
@@ -183,6 +192,10 @@ describe("agenda lead time and schedule date lock", () => {
         scheduleAt: new Date(slotInstant(baseDate, "19:00").getTime() - 60 * 60 * 1000),
       },
     ]);
+    expect(schedules.resetAfterReschedule).toHaveBeenCalledWith("sched-auto");
+    expect(notifier.to).toHaveBeenCalledWith(["vol-1"], expect.objectContaining({ type: "SCHEDULE_CHANGED" }), {
+      except: "gm-1",
+    });
 
     // Move date while advanceSchedulesByOneHour is true
     await service.update(gm, "agenda-1", { date: movedDate });

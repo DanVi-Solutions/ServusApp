@@ -150,7 +150,7 @@ describe("Security hardening (low-priority controls)", () => {
       audit,
       generateNumber: () => "SVS-NEWCODE123",
       notifier: { to: jest.fn(async () => {}), safely: jest.fn(async (fn) => fn()) },
-      recipients: { departmentLeadersOf: jest.fn(async () => []) },
+      recipients: { scheduleManagersOf: jest.fn(async () => []) },
       googleCalendar: { forgetCredentialSafely: jest.fn(async () => {}) },
       repository: {
         findById: jest.fn(async () => targetState),

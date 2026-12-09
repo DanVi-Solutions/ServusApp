@@ -88,6 +88,7 @@ export function prepareActivationCode() {
 export async function submitFirstAccess({
   name,
   username,
+  phone,
   activationToken,
 }) {
   const normalizedUsername = normalizeUsername(username);
@@ -95,6 +96,7 @@ export async function submitFirstAccess({
 
   const body = {
     username: normalizedUsername,
+    phone,
     ...(trimmedName ? { name: trimmedName } : {}),
     ...(activationToken ? { activationToken } : {}),
   };

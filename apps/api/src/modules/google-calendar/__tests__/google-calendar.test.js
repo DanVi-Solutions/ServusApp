@@ -503,7 +503,7 @@ describe("Google Calendar sync integration", () => {
         discardAboutSchedule: jest.fn(async () => {}),
         discardForEveryone: jest.fn(async () => {}),
       },
-      recipients: { departmentLeadersOf: async () => [] },
+      recipients: { scheduleManagersOf: async () => [] },
       googleCalendar,
     });
 

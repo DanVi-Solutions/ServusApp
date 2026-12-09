@@ -70,7 +70,7 @@ r.get(
       "**Quem pode:** qualquer pessoa logada, inclusive com o primeiro acesso ou a recuperação pendentes.",
     ),
     statuses: null,
-    responses: { 200: res.credentialWithOptionalNumber },
+    responses: { 200: res.ownCredentialWithOptionalNumber },
   },
   controller.getMe,
 );
@@ -174,7 +174,8 @@ r.post(
     summary: "Fazer o primeiro acesso",
     description: markdown(
       "Primeira coisa que a pessoa faz depois de entrar com o código recebido do gestor:",
-      "1. escolhe o `username` (e pode corrigir o nome);",
+      "1. escolhe o `username`, informa o telefone (`phone`; administradores e desenvolvedores não informam) e " +
+        "pode corrigir o nome;",
       "2. a conta passa de `PENDING` para `ACTIVE`;",
       "3. o sistema grava criptografado o código pré-gerado (via `activationToken`) ou gera um **código de acesso novo**, devolvido nesta resposta.",
       "",
@@ -185,7 +186,7 @@ r.post(
     ),
     statuses: ["PENDING"],
     body: firstAccessBody,
-    responses: { 200: res.credentialWithNumber, 409: { description: "Username já está em uso" } },
+    responses: { 200: res.ownCredentialWithNumber, 409: { description: "Username já está em uso" } },
   },
   controller.firstAccess,
 );
@@ -206,7 +207,7 @@ r.post(
     ),
     statuses: ["RECOVERING"],
     body: completeRecoveryBody,
-    responses: { 200: res.credentialWithNumber },
+    responses: { 200: res.ownCredentialWithNumber },
   },
   controller.completeRecovery,
 );
@@ -324,14 +325,15 @@ r.put(
 r.patch(
   "/me",
   {
-    summary: "Editar meu nome e/ou username",
+    summary: "Editar meu nome, username e/ou telefone",
     description: markdown(
-      "Envie apenas os campos que quer mudar.",
+      "Envie apenas os campos que quer mudar. O telefone só aparece nas respostas sobre a própria conta; " +
+        "administradores e desenvolvedores não informam telefone.",
       "",
       "**Quem pode:** a própria pessoa, com a conta `ACTIVE`.",
     ),
     body: updateMeBody,
-    responses: { 200: res.credential, 409: { description: "Username já está em uso" } },
+    responses: { 200: res.ownCredential, 409: { description: "Username já está em uso" } },
   },
   controller.updateMe,
 );

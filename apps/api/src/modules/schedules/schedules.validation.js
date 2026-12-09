@@ -39,6 +39,10 @@ export const ownAssignmentParams = z.object({
 export const candidatesQuery = z.object({
   departmentId: z.uuid("ID inválido").meta({ description: "Ministério da escala que está sendo montada." }),
   scheduleAt: dateTime("Data e hora de início da escala que está sendo montada."),
+  scheduleId: z
+    .uuid("ID inválido")
+    .optional()
+    .meta({ description: "Escala que está sendo editada, para não contar as pessoas dela como já escaladas no horário." }),
 });
 
 export const replacementBody = z.object({

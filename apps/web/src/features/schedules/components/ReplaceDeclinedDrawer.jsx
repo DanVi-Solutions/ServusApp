@@ -6,7 +6,6 @@ import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
   CalendarXIcon,
-  CheckIcon,
   CloseIcon,
   ChurchIcon,
   SwapIcon,
@@ -24,6 +23,7 @@ import {
 } from "@/lib/rightDrawer";
 import { computeInitials } from "@/lib/roles";
 import { worshipServiceLabel } from "@/lib/worshipServices";
+import { MemberOptionCard } from "./MemberOptionCard";
 import styles from "./MonthlyScheduleView.module.css";
 
 const isUnavailable = (candidate) => !candidate.available;
@@ -206,76 +206,24 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
               </p>
             ) : (
               <div className={styles.memberSelectorGrid}>
-                {candidates.map((candidate) => {
-                  const isSelected = chosenId === candidate.credential.id;
-                  return (
-                    <label
-                      key={candidate.credential.id}
-                      className={`${styles.memberCard} ${
-                        isSelected ? styles.memberCardSelected : ""
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="replacement"
-                        value={candidate.credential.id}
-                        checked={isSelected}
-                        className="visually-hidden"
-                        onChange={() => setChosenId(candidate.credential.id)}
-                      />
-                      <span className={styles.memberCardAvatar} aria-hidden="true">
-                        {computeInitials(candidate.credential.name)}
-                      </span>
-                      <span className={styles.memberCardText}>
-                        <span className={styles.memberCardName}>
-                          <span className={styles.memberCardNameText}>
-                            {candidate.credential.name}
-                          </span>
-                          {isUnavailable(candidate) && (
-                            <CalendarXIcon
-                              className={styles.memberUnavailableIcon}
-                            />
-                          )}
-                          {candidate.worshipConflict && (
-                            <ChurchIcon
-                              className={styles.memberWorshipIcon}
-                            />
-                          )}
-                        </span>
-                        <span className={styles.memberCardHandle}>
-                          {candidate.credential.username
-                            ? `@${candidate.credential.username}`
-                            : "Primeiro acesso"}
-                        </span>
-                        <span
-                          className={`${styles.memberAvailabilityTag} ${
-                            candidate.available
-                              ? styles.memberAvailabilityOk
-                              : candidate.isUnavailable
-                                ? styles.memberAvailabilityDanger
-                                : styles.memberAvailabilityWarn
-                          }`}
-                        >
-                          {candidate.available
-                            ? "Disponível"
-                            : candidate.isUnavailable
-                              ? "Ausência no horário"
-                              : "Sem disponibilidade"}
-                        </span>
-                        {candidate.worshipConflict && (
-                          <span className={styles.memberWorshipTag}>
-                            No horário do culto
-                          </span>
-                        )}
-                      </span>
-                      {isSelected && (
-                        <span className={styles.memberCardCheck} aria-hidden="true">
-                          <CheckIcon />
-                        </span>
-                      )}
-                    </label>
-                  );
-                })}
+                {candidates.map((candidate) => (
+                  <MemberOptionCard
+                    key={candidate.credential.id}
+                    type="radio"
+                    name="replacement"
+                    value={candidate.credential.id}
+                    initials={computeInitials(candidate.credential.name)}
+                    displayName={candidate.credential.name}
+                    handle={
+                      candidate.credential.username
+                        ? `@${candidate.credential.username}`
+                        : ""
+                    }
+                    availability={candidate}
+                    checked={chosenId === candidate.credential.id}
+                    onChange={() => setChosenId(candidate.credential.id)}
+                  />
+                ))}
               </div>
             )}
           </fieldset>
