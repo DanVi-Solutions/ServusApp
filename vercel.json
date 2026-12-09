@@ -1,7 +1,5 @@
 {
   "git": {
-    "deploymentEnabled": {
-      "docs": false
-    }
+    "deploymentEnabled": false
   }
 }
