@@ -1,0 +1,101 @@
+# Backend e banco de dados
+
+A API do Servus (`apps/api`) é escrita em **JavaScript moderno (ESM)** sobre **Node.js `>= 24.21`**, utilizando **Express 5**, **Prisma 7** (`@prisma/adapter-pg`), **Zod 4** e **`jose`** para JWT.
+
+---
+
+## Organização modular
+
+Cada domínio de negócio vive em `apps/api/src/modules/<modulo>/` seguindo uma separação rígida de responsabilidades:
+
+| Arquivo | Responsabilidade |
+| :------ | :--------------- |
+| `*.routes.js` | Declara rotas usando `createDocumentedRouter`, middlewares (`authenticate`, rate limits) e metadados OpenAPI. |
+| `*.validation.js` | Schemas **Zod** de validação de `params`, `query` e `body`. |
+| `*.responses.js` | Schemas **Zod** de resposta utilizados na geração automática do OpenAPI (`/docs`). |
+| `*.controller.js` | Adaptação HTTP (lê dados validados e devolve status/JSON); **sem regra de negócio**. |
+| `*.service.js` | Orquestração das regras de negócio, integrações e disparo de notificações. |
+| `*.policy.js` | Regras de autorização por papel (`Role`) e vínculo de ministério (`Department`). |
+| `*.repository.js` | Acesso exclusivo ao banco de dados via Prisma Client. |
+| `__tests__/*.test.js` | Testes unitários e de integração do módulo. |
+
+### Os 15 módulos montados (`src/routes.js`)
+
+`auth` · `sessions` · `credentials` · `departments` · `availabilities` · `unavailabilities` · `recurring-events` · `agenda` · `schedules` · `demands` · `songs` · `change-requests` · `notifications` · `google-calendar` · `system`
+
+### Infraestrutura compartilhada (`src/shared/`)
+
+- `auth/`: hierarquia `roles.js`, assinatura/verificação de tokens (`tokens.js`), hash de códigos (`credentialNumberHash.js`), sessão e verificação de acesso a ministérios.
+- `docs/`: `createDocumentedRouter`, gerador OpenAPI a partir dos schemas Zod e montagem do Swagger UI em `/docs`.
+- `errors/`: classe `AppError`, tradução de erros Prisma (`P2002` → 409, `P2025` → 404, `P2003` → 409) e `errorHandler` global.
+- `middlewares/`: `authenticate`, `validate`, `rateLimit` e `securityHeaders`.
+- `time/`: cálculos com fuso horário `APP_TIME_ZONE` usando `Temporal` (`zonedTime`, `scheduleWindow`, `agendaWindow`, `agendaSlots`, `worshipServices`).
+- `audit/`: registro estruturado de auditoria (`auditLog.js`).
+
+---
+
+## Jobs em background (`src/server.js`)
+
+Ao iniciar o servidor, 5 rotinas periódicas são registradas (e encerradas graciosamente em `SIGINT` / `SIGTERM` junto com `prisma.$disconnect()`):
+
+| Job | Arquivo | Intervalo | O que executa |
+| :-- | :------ | :-------: | :------------ |
+| **Limpeza de escalas** | `schedules.cleanup.js` | 1 hora | Apaga escalas pertencentes a ciclos anteriores (`scheduleWindow().purgeBefore`). |
+| **Limpeza de demandas** | `demands.cleanup.js` | 1 hora | Remove demandas com status `COMPLETED` concluídas há mais de **15 dias**. |
+| **Limpeza de sessões** | `sessions.cleanup.js` | 1 hora | Remove registros de `RefreshToken` expirados. |
+| **Agenda anual** | `agenda.jobs.js` | 5 minutos | Converte eventos publicados que entraram na janela editável em escalas por ministério/horário (respeitando `advanceSchedulesByOneHour`) e purga eventos de ciclos passados. |
+| **Notificações** | `notifications.jobs.js` | 5 minutos | 1) Anuncia abertura de novo ciclo de escalas; 2) Envia lembrete mensal de disponibilidade (7 dias antes do fim do mês, a partir das 9h); 3) Avisa líderes de presenças não confirmadas no início da escala; 4) Envia lembretes 24h antes da escala; 5) Limpa notificações antigas (lidas > 15d, após escala > 24h, qualquer uma > 60d). |
+
+*(A tabela `job_marker` garante idempotência para avisos mensais/por ciclo, evitando reenvios mesmo após reinicializações da API.)*
+
+---
+
+## Modelo de dados (Diagrama ER)
+
+O schema completo está em `apps/api/prisma/schema.prisma`. Todas as chaves primárias utilizam **UUIDv7** (`@default(uuid(7)) @db.Uuid`).
+
+```mermaid
+erDiagram
+    Credential ||--o{ RefreshToken : "possui sessões"
+    Credential ||--o{ CredentialDepartment : "participa"
+    Department ||--o{ CredentialDepartment : "contém"
+    Credential ||--o{ Availability : "turnos semanais"
+    Credential ||--o{ Unavailability : "ausências"
+    Credential ||--o{ Notification : "recebe"
+    Credential ||--o{ PushSubscription : "inscreve"
+    RefreshToken ||--o{ PushSubscription : "vincula"
+    Credential ||--o| GoogleCalendarConnection : "conecta"
+
+    Department ||--o{ Schedule : "possui"
+    RecurringEvent ||--o{ RecurringEventDepartment : "aplica em"
+    Department ||--o{ RecurringEventDepartment : "vinculado"
+    RecurringEvent ||--o{ Schedule : "gera"
+
+    AgendaEvent ||--o{ AgendaEventDepartment : "envolve"
+    Department ||--o{ AgendaEventDepartment : "vinculado"
+    AgendaEvent ||--o{ Schedule : "gera"
+
+    Schedule ||--o{ CredentialSchedule : "escala"
+    Credential ||--o{ CredentialSchedule : "escalado"
+    Schedule ||--o{ ScheduleSong : "repertório"
+
+    Department ||--o{ Demand : "possui"
+    Demand ||--o{ DemandAssignee : "atribuída"
+    Credential ||--o{ DemandAssignee : "responsável"
+```
+
+### Principais entidades auxiliares
+
+- **`JobMarker`**: chave/valor persistente que marca ciclos já anunciados pelos jobs automáticos.
+- **`SystemConfig`**: registro singleton (`id = "default"`) que armazena `maintenanceMode`.
+- **`CredentialDepartment`**: além do vínculo `credentialId + departmentId`, controla transferências pendentes (`pending`, `transferFromDepartmentId`, `transferRequestedById`).
+- **`CredentialSchedule`**: armazena `changeStatus` (`NONE`, `REQUESTED`, `REJECTED`, `DECLINED`), `credentialChangeId`, `confirmedAt`, `checkedInAt`, `reminderSentAt` e `googleCalendarEventId`.
+
+---
+
+## Regras para alterações no banco
+
+1. Edite `apps/api/prisma/schema.prisma`.
+2. Gere a migração localmente com `make db-migrate` (nunca altere manualmente o banco sem migração).
+3. Regere o client se necessário (`npm run db:generate`).
+4. Inclua os arquivos da pasta `apps/api/prisma/migrations/` no Pull Request.

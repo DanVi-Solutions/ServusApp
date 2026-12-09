@@ -1,0 +1,82 @@
+# Primeiros passos
+
+O **Servus** foi desenhado para que qualquer voluntário consiga começar a usar em poucos segundos, sem precisar criar e-mail de cadastro nem memorizar senhas.
+
+---
+
+## Como funciona a entrada sem senha
+
+Em vez de e-mail e senha, cada pessoa cadastrada na igreja recebe um **código de credencial** exclusivo no formato `SVS-XXXXXXXXXX` (gerado com letras e números sem caracteres ambíguos como `0`, `O`, `1`, `I` ou `L`).
+
+### Ciclo de vida de uma credencial
+
+| Status | O que significa |
+| :----- | :-------------- |
+| **Primeiro acesso (`PENDING`)** | A liderança cadastrou o participante e gerou um código temporário para o primeiro login. |
+| **Ativo (`ACTIVE`)** | O participante já concluiu o primeiro acesso, definiu seu apelido (`@username`) e guarda seu código definitivo. |
+| **Recuperação (`RECOVERING`)** | A liderança emitiu um código temporário de recuperação para quem perdeu o código anterior. |
+| **Inativo (`INACTIVE`)** | Acesso suspenso pela liderança; não é possível entrar até a reativação. |
+
+---
+
+## Primeiro acesso passo a passo
+
+1. **Receba o convite da liderança:** o gerente do seu ministério (ou administrador) cadastra seu nome e entrega seu código temporário de primeiro acesso.
+2. **Acesse o endereço do Servus** no navegador do celular ou computador e informe o código recebido.
+3. **Complete seus dados iniciais:**
+   - Confira ou ajuste seu **nome e sobrenome**;
+   - Escolha um **apelido (`@username`)** único (de 3 a 15 caracteres: letras minúsculas, números, `_` ou `.`);
+   - Informe sua disponibilidade inicial e o culto de domingo que costuma frequentar (você pode alterar depois).
+4. **Guarde seu código definitivo:** ao concluir o primeiro acesso, o Servus emite seu **código definitivo pessoal**. Salve-o em um lugar seguro (como um gerenciador de senhas ou nota protegida).
+
+!!! warning "Atenção ao código definitivo"
+    O código definitivo substitui o código temporário de primeiro acesso. Após a ativação, apenas você visualiza esse código — a liderança não tem acesso a ele.
+
+---
+
+## Perdi meu código: como recuperar o acesso
+
+1. Peça ao **Gerente do Ministério**, **Líder Geral** ou **Administrador** para gerar um novo código de acesso na tela **Participantes**.
+2. Sua conta entra em estado de **Recuperação** e a liderança entrega o código temporário gerado.
+3. Entre no Servus com esse código temporário, conclua a recuperação e salve o novo código definitivo gerado para você.
+
+!!! tip "Sessões e dispositivos conectados"
+    Sua sessão permanece conectada por até **30 dias** no dispositivo (com renovação automática). Na tela **Perfil**, você pode consultar todos os dispositivos conectados e encerrar sessões individuais ou desconectar todos os outros aparelhos com um toque.
+
+---
+
+## Como instalar o Servus no celular (PWA)
+
+O Servus é um **Progressive Web App (PWA)**: não precisa passar por loja de aplicativos, ocupa quase zero espaço e oferece notificações nativas no aparelho.
+
+=== "Android (Chrome / Edge)"
+
+    1. Abra o Servus no navegador Chrome ou Edge.
+    2. Toque no banner **Instalar aplicativo** exibido na tela — ou abra o menu (`⋮`) no canto superior direito.
+    3. Toque em **Adicionar à tela inicial** / **Instalar aplicativo** e confirme.
+
+=== "iPhone / iPad (Safari)"
+
+    1. Abra o Servus no **Safari** (outros navegadores no iOS não suportam instalação PWA com notificações).
+    2. Toque no botão **Compartilhar** (quadrado com seta para cima) na barra inferior.
+    3. Role e toque em **Adicionar à Tela de Início**.
+    4. Confirme tocando em **Adicionar**.
+
+    !!! info "Notificações no iOS"
+        No iPhone/iPad (iOS 16.4+), as notificações push só ficam disponíveis quando você abre o Servus **pelo ícone instalado na Tela de Início**.
+
+=== "Computador (Chrome / Edge)"
+
+    1. Acesse o Servus no Chrome ou Edge.
+    2. Clique no ícone de instalação na barra de endereços (canto direito).
+    3. Clique em **Instalar** para abrir o Servus como aplicativo independente.
+
+---
+
+## Primeiras configurações recomendadas
+
+Assim que entrar pela primeira vez, vale revisar três ajustes rápidos:
+
+1. **Tema claro ou escuro:** alterne no menu lateral conforme sua preferência.
+2. **Minha disponibilidade:** marque os turnos em que você pode servir e escolha o culto de domingo que frequenta ([ver guia de disponibilidade](disponibilidade-e-ausencias.md)).
+3. **Notificações no dispositivo:** ative o Web Push no **Perfil** para receber avisos de novas escalas, lembretes de 24h e pedidos de troca ([ver guia de notificações](notificacoes-e-integracoes.md)).

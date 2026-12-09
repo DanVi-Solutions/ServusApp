@@ -1,0 +1,71 @@
+# Papéis e permissões
+
+O Servus adapta automaticamente os menus, botões e ações disponíveis de acordo com o papel atribuído à credencial e com os ministérios aos quais a pessoa pertence.
+
+Todas as regras de autorização são aplicadas no **backend (API)** — a interface apenas reflete o que o servidor permite.
+
+---
+
+## Hierarquia de papéis
+
+O sistema trabalha com **6 níveis hierárquicos** (5 voltados à operação da igreja e 1 técnico):
+
+| Nível | Código interno | Rótulo na interface | Vínculo com ministérios | Descrição |
+| :---: | :------------- | :------------------ | :---------------------- | :-------- |
+| **1** | `VOLUNTEER` | **Membro Voluntário** | 1 ministério | Participa das escalas, confirma presença, faz check-in, pede trocas e mantém sua disponibilidade. |
+| **2** | `SCHEDULER_MANAGER` | **Responsável das Escalas** | 1 ministério | Tudo do voluntário + monta, edita, publica e preenche as escalas do seu ministério. |
+| **3** | `DEPARTMENT_MANAGER` | **Gerente do Ministério** | 1 ministério | Tudo do responsável + gerencia participantes, credenciais, demandas e repertórios do ministério. |
+| **4** | `GENERAL_MANAGER` | **Líder Geral** | 1 a 50 ministérios | Supervisiona múltiplos ministérios, cria eventos recorrentes e coordena equipes integradas. |
+| **5** | `ADMINISTRATOR` | **Administrador** | Global (sem vínculo fixo) | Administração completa da igreja: ministérios, agenda anual, relatórios, eventos globais e contas. |
+| **6** | `DEVELOPER` | **Desenvolvedor** | Global (papel técnico) | Papel reservado à manutenção técnica (como ativar o modo de manutenção). Não pode ser atribuído pela UI. |
+
+---
+
+## Matriz de permissões por módulo
+
+| Ação | Voluntário | Resp. Escalas | Gerente Min. | Líder Geral | Administrador |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Ver e confirmar próprias escalas / check-in | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Solicitar, aceitar ou recusar trocas no ministério | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Manter própria disponibilidade e ausências | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Inscrever-se em escalas abertas (`selfSignup`) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Criar, editar, publicar e preencher escalas | — | Meu min. | Meu min. | Meus min. | Todos |
+| Distribuição automática de voluntários | — | Meu min. | Meu min. | Meus min. | Todos |
+| Visualizar eventos recorrentes | — | ✓ | ✓ | ✓ | ✓ |
+| Criar/editar eventos recorrentes dos ministérios | — | — | — | Meus min. | Todos |
+| Criar/promover eventos recorrentes globais | — | — | — | — | ✓ |
+| Cadastrar, editar, desativar e recuperar participantes | — | — | Abaixo dele\* | Abaixo dele\* | Todos\*\* |
+| Aprovar transferências de ministério | — | — | Destino | Destino | Todos |
+| Criar e gerenciar ministérios | — | — | — | — | ✓ |
+| Criar, editar e publicar eventos na Agenda Anual | — | — | — | — | ✓ |
+| Criar demandas no ministério | Meu min. | Meu min. | Meu min. | Meus min. | Todos |
+| Gerenciar demandas de terceiros no ministério | — | — | Meu min. | Meus min. | Todos |
+| Editar repertório de culto (ministério com músicas) | Se confirmado\* | Se confirmado\* | Meu min. | Meus min. | Todos |
+| Ativar modo de manutenção do sistema | — | — | — | — | Apenas `DEVELOPER` |
+
+!!! note "Regras de escopo importantes"
+    - **Gestão hierárquica (\*):** um Gerente ou Líder Geral só pode gerenciar credenciais de **nível inferior ao seu** que compartilhem pelo menos um ministério com ele.
+    - **Papel mais alto atribuível:** um Gerente do Ministério atribui até `Responsável das Escalas`; um Líder Geral até `Líder Geral`; um Administrador até `Administrador` (ninguém atribui `DEVELOPER`).
+    - **Repertório musical (\*):** em ministérios com `hasSongs` ativado, voluntários e responsáveis **confirmados** naquela escala também podem colaborar no repertório do culto.
+    - **Escalação de lideranças:** Administradores e Desenvolvedores não são listados para escalação operacional. Um Líder Geral só pode escalar a si mesmo.
+
+---
+
+## Transferência entre ministérios
+
+Quando um voluntário precisa mudar de ministério:
+
+1. A liderança atual (ou um Administrador) solicita a **transferência** na tela de Participantes.
+2. Se realizada por um Administrador, a troca pode ser imediata; quando envolve aprovação entre gerentes, fica registrada como **transferência pendente** (`CredentialDepartment.pending = true`).
+3. O gerente do ministério de destino recebe uma notificação (`TRANSFER_REQUESTED`) e pode **aprovar** ou **recusar** diretamente pelo painel.
+4. O voluntário e quem solicitou são notificados sobre a decisão.
+
+---
+
+## Exclusão de conta e privacidade
+
+Qualquer usuário pode **excluir a própria conta** na tela **Perfil** a qualquer momento (em conformidade com a LGPD):
+
+- O usuário é removido automaticamente das escalas futuras;
+- A liderança do ministério recebe um aviso para recompor as vagas afetadas;
+- Sessões, inscrições de push e tokens do Google Agenda são revogados e removidos em cascata.

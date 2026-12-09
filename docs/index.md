@@ -31,8 +31,9 @@ hide:
       </p>
 
       <div class="svs-actions">
-        <a class="svs-btn svs-btn--primary" href="#recursos">Explorar recursos</a>
-        <a class="svs-btn svs-btn--secondary" href="https://github.com/DanVi-Solutions/ServusApp" target="_blank" rel="noopener">Ver código no GitHub</a>
+        <a class="svs-btn svs-btn--primary" href="guia-de-uso/primeiros-passos/">Começar pelo Guia de Uso</a>
+        <a class="svs-btn svs-btn--secondary" href="implantacao/docker-compose/">Implantar na sua igreja</a>
+        <a class="svs-btn svs-btn--secondary" href="https://github.com/DanVi-Solutions/ServusApp" target="_blank" rel="noopener">Ver no GitHub</a>
       </div>
     </div>
 
@@ -275,11 +276,14 @@ hide:
 
     <div class="svs-band-cta">
       <p>
-        Esta documentação está sendo construída para cobrir guias de uso, instalação local,
-        arquitetura, referência da API e contribuição.
+        Explore a documentação completa — do guia diário para voluntários até o self-hosting em Docker,
+        arquitetura interna e referência da API.
       </p>
-      <a class="svs-btn svs-btn--light" href="https://github.com/DanVi-Solutions/ServusApp" target="_blank" rel="noopener">
-        Acessar repositório no GitHub
+      <a class="svs-btn svs-btn--light" href="desenvolvimento/arquitetura/">
+        Explorar arquitetura e API
+      </a>
+      <a class="svs-btn svs-btn--secondary" href="comunidade/como-contribuir/" style="color:#f4f1ec !important; background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.18);">
+        Guia de contribuição
       </a>
     </div>
   </section>
