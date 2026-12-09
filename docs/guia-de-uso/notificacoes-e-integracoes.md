@@ -6,13 +6,16 @@ Para que ninguém esqueça de uma escala ou perca um pedido de troca, o Servus c
 
 ## Central de notificações
 
-Todas as movimentações relevantes geram avisos na central de notificações do Servus, com contador de não lidas, painel de **urgências** e links diretos para a tela correspondente.
+Todas as movimentações relevantes geram avisos na central de notificações do Servus (com textos neutros, sem marcação de gênero), contador de não lidas, painel de **urgências** e links diretos para a tela correspondente.
+
+!!! info "Sobre avisos pelo WhatsApp"
+    O número de telefone coletado no primeiro acesso (e editável em **Meu perfil**) prepara a sua conta para receber avisos da plataforma também pelo **WhatsApp** em atualizações futuras. Por privacidade, o telefone fica visível apenas para você.
 
 ### Principais eventos notificados
 
 | Categoria | Eventos |
 | :-------- | :------ |
-| **Escalas** | Escalado em evento, removido da escala, escala alterada/cancelada, lembrete 24h antes, abertura de vagas por auto-inscrição, abertura de novo ciclo mensal, recusa de voluntário, presença não confirmada no início da escala. |
+| **Escalas** | Escalado em evento, removido da escala (inclusive por conflito de horário), escala alterada/cancelada, lembrete 24h antes, **"Check-in liberado"** (10 minutos antes da escala), abertura de vagas por auto-inscrição, abertura de novo ciclo mensal, recusa de voluntário e presença não confirmada no início da escala (ambos avisam também o **Responsável das Escalas**). |
 | **Trocas** | Pedido de substituição recebido, aceito, recusado ou cancelado. |
 | **Disponibilidade** | Conflito detectado com ausência cadastrada e lembrete mensal de atualização (7 dias antes do fim do mês). |
 | **Demandas** | Demanda atribuída, removida, editada, concluída, reaberta ou excluída. |

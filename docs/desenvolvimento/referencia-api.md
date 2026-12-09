@@ -97,14 +97,14 @@ Todos os limitadores usam janela de **15 minutos** e retornam headers no padrão
 | `GET` | `/credentials/:id` | Detalhar uma credencial |
 | `POST` | `/credentials` | Criar nova credencial |
 | `POST` | `/credentials/me/prepare-code` | Pré-gerar novo código definitivo |
-| `POST` | `/credentials/me/first-access` | Concluir primeiro acesso |
+| `POST` | `/credentials/me/first-access` | Concluir primeiro acesso (define `@username`, `phone` — exceto admin/dev — e opcionalmente corrige nome) |
 | `POST` | `/credentials/me/complete-recovery` | Concluir recuperação de acesso |
 | `POST` | `/credentials/:id/credential-number` | Gerar novo código de acesso/recuperação |
 | `POST` | `/credentials/:id/transfer` | Solicitar ou executar troca de ministério |
 | `POST` | `/credentials/transfers/:transferId/approve` | Aprovar troca de ministério |
 | `POST` | `/credentials/transfers/:transferId/reject` | Recusar troca de ministério |
 | `PUT` | `/credentials/:id/departments` | Definir ministérios de uma pessoa |
-| `PATCH` | `/credentials/me` | Editar próprio nome e/ou `@username` |
+| `PATCH` | `/credentials/me` | Editar próprio nome, `@username` e/ou `phone` (telefone retornado apenas nas respostas da própria conta) |
 | `PATCH` | `/credentials/:id/status` | Desativar ou reativar conta |
 | `PATCH` | `/credentials/:id/role` | Alterar papel de uma pessoa |
 | `DELETE` | `/credentials/:id` | Excluir conta (própria ou subordinada) |
@@ -130,18 +130,18 @@ Todos os limitadores usam janela de **15 minutos** e retornam headers no padrão
 | `GET` | `/schedules/window` | Consultar período liberado para edição |
 | `GET` | `/schedules/me` | Listar minhas escalas |
 | `GET` | `/schedules/open` | Listar escalas abertas para inscrição voluntária |
-| `GET` | `/schedules/candidates` | Disponibilidade de candidatos para escala em montagem |
+| `GET` | `/schedules/candidates` | Disponibilidade de candidatos para escala em montagem (inclui `scheduleConflict` para conflito < 1h40) |
 | `GET` | `/schedules/:id` | Detalhar uma escala |
-| `GET` | `/schedules/:id/available-credentials` | Sugerir pessoas disponíveis para a escala |
+| `GET` | `/schedules/:id/available-credentials` | Sugerir pessoas disponíveis para a escala (bloqueia quem tem `scheduleConflict` < 1h40) |
 | `POST` | `/schedules` | Criar escala |
-| `POST` | `/schedules/auto-assign` | Distribuição automática de voluntários |
-| `POST` | `/schedules/:id/sign-up` | Inscrever-se em escala aberta |
-| `POST` | `/schedules/:id/credentials` | Escalar pessoa manualmente |
-| `POST` | `/schedules/:id/credentials/:credentialId/replacement` | Substituir pessoa que recusou |
+| `POST` | `/schedules/auto-assign` | Distribuição automática de voluntários (pula conflitos < 1h40) |
+| `POST` | `/schedules/:id/sign-up` | Inscrever-se em escala aberta (`409` se houver conflito < 1h40) |
+| `POST` | `/schedules/:id/credentials` | Escalar pessoa manualmente (`409` se houver conflito < 1h40) |
+| `POST` | `/schedules/:id/credentials/:credentialId/replacement` | Substituir pessoa que recusou (`409` se o substituto tiver conflito < 1h40) |
 | `POST` | `/schedules/me/:assignmentId/confirmation` | Confirmar presença |
 | `POST` | `/schedules/me/:assignmentId/decline` | Avisar que não vai participar |
 | `POST` | `/schedules/me/:assignmentId/check-in` | Fazer check-in |
-| `PATCH` | `/schedules/:id` | Editar ou publicar escala |
+| `PATCH` | `/schedules/:id` | Editar ou publicar escala (ao mudar horário, remove conflitos < 1h40 e retorna `removedAssignees`) |
 | `DELETE` | `/schedules/:id` | Excluir escala |
 | `DELETE` | `/schedules/:id/sign-up` | Cancelar inscrição voluntária |
 | `DELETE` | `/schedules/:id/credentials/:credentialId` | Remover pessoa da escala |

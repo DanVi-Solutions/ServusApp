@@ -56,7 +56,7 @@ Ao rodar `make db-seed`, o terminal exibirá os **códigos de credencial iniciai
 make up
 ```
 
-Esse comando constrói as imagens e inicia os três serviços definidos no `docker-compose.yml`:
+Esse comando constrói as imagens e inicia os três serviços definidos no `docker-compose.yml` (que fixa `name: servus` para manter nomes consistentes de projeto, rede e volumes, independentemente do nome da pasta local):
 
 | Container | Serviço | Porta padrão | Função |
 | :-------- | :------ | :----------: | :----- |
