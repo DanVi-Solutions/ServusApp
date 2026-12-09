@@ -245,6 +245,68 @@ body {
   text-align: center;
 }
 
+/* Structured Legend Card (used on permissions matrix) */
+.svs-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem 1.25rem;
+  margin: 1rem 0 1.35rem;
+  padding: 1rem 1.15rem;
+  background-color: var(--svs-card);
+  border: 1px solid var(--svs-border);
+  border-radius: 14px;
+  box-shadow: var(--svs-shadow-card);
+}
+
+.svs-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--svs-ink-secondary);
+}
+
+.svs-legend-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 1.65rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.svs-legend-badge--ok {
+  background: var(--svs-success-bg);
+  color: var(--svs-success-ink);
+}
+
+.svs-legend-badge--none {
+  background: var(--svs-chip);
+  color: var(--svs-ink-muted);
+}
+
+.svs-legend-badge--scope {
+  background: var(--svs-accent-tint);
+  color: var(--svs-accent-ink);
+  border: 1px solid var(--svs-accent-border);
+}
+
+.svs-legend-badge--all {
+  background: var(--svs-btn-bg);
+  color: var(--svs-btn-ink);
+}
+
+@media (max-width: 640px) {
+  .svs-legend {
+    grid-template-columns: 1fr;
+  }
+}
+
 .md-footer {
   border-top: 1px solid var(--svs-header-border);
 }

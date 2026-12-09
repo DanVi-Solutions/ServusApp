@@ -23,7 +23,24 @@ O sistema trabalha com **6 níveis hierárquicos** (5 voltados à operação da 
 
 ## Matriz de permissões por módulo
 
-**Legenda:** **✓** = permitido · **—** = sem acesso · **Seu ministério** / **Seus ministérios** = apenas nos ministérios vinculados à conta · **Todos** = qualquer ministério da igreja.
+<div class="svs-legend" aria-label="Legenda da matriz de permissões">
+  <div class="svs-legend-item">
+    <span class="svs-legend-badge svs-legend-badge--ok">✓</span>
+    <span>Permitido para a própria conta ou de forma geral</span>
+  </div>
+  <div class="svs-legend-item">
+    <span class="svs-legend-badge svs-legend-badge--none">—</span>
+    <span>Sem permissão para realizar esta ação</span>
+  </div>
+  <div class="svs-legend-item">
+    <span class="svs-legend-badge svs-legend-badge--scope">Seu(s) ministério(s)</span>
+    <span>Restrito aos ministérios vinculados à conta</span>
+  </div>
+  <div class="svs-legend-item">
+    <span class="svs-legend-badge svs-legend-badge--all">Todos</span>
+    <span>Acesso global a qualquer ministério da igreja</span>
+  </div>
+</div>
 
 | Ação | Voluntário | Responsável das Escalas | Gerente do Ministério | Líder Geral | Administrador |
 | :--- | :---: | :---: | :---: | :---: | :---: |
