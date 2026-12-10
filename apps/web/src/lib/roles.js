@@ -284,7 +284,7 @@ export function canAssignMemberToSchedule(actor, target) {
   const targetRole = resolveRoleCode(target);
   if (targetRole === ROLES.ADMINISTRATOR || targetRole === ROLES.DEVELOPER) return false;
   if (targetRole === ROLES.GENERAL_MANAGER) {
-    return Boolean(actor.id && target.id && actor.id === target.id);
+    return isAdmin(actor) || Boolean(actor.id && target.id && actor.id === target.id);
   }
   return true;
 }

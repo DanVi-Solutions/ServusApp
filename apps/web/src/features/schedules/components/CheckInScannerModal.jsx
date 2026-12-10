@@ -138,9 +138,13 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
     }
 
     if (detectorRef.current) {
-      const codes = await detectorRef.current.detect(video).catch(() => []);
-      const found = codes.find((item) => item?.rawValue)?.rawValue;
-      if (found) return found.trim();
+      try {
+        const codes = await detectorRef.current.detect(video);
+        const found = codes.find((item) => item?.rawValue)?.rawValue;
+        return found ? found.trim() : "";
+      } catch {
+        detectorRef.current = null;
+      }
     }
 
     jsQrRef.current ??= await loadJsQr();
