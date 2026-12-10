@@ -4,17 +4,20 @@ import {
   logoHeightFor,
 } from "@/features/exports/brandArtwork";
 import {
-  fillRoundedRect,
   fontSpec,
   loadDocumentFonts,
-  strokeRoundedRect,
-  wrapLines,
 } from "@/features/exports/canvasPrimitives";
+import { BRAND_INK } from "@/components/brand/servusBrand";
 import { generateQrMatrix } from "@/features/schedules/utils/qrCode";
 
-const POSTER_WIDTH = 1200;
-const POSTER_HEIGHT = 1600;
+const POSTER_WIDTH = 1240;
+const POSTER_HEIGHT = 1754;
+const FOOTER_HEIGHT = 300;
+const FOOTER_RIBBON_OFFSET = 320;
+const QR_SIZE = 900;
+const QR_QUIET_MODULES = 2;
 const RAW_QR_SIZE = 1024;
+const SUBTLE_INK = "#5b6170";
 
 function canvasToBlob(canvas) {
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
@@ -31,7 +34,27 @@ function triggerDownload(blob, fileName) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function drawQrModules(ctx, modules, count, boxX, boxY, boxSize, quietModules, color) {
+function createCanvas(width, height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Não foi possível inicializar a geração da imagem.");
+  }
+  return { canvas, ctx };
+}
+
+function drawQrModules(
+  ctx,
+  modules,
+  count,
+  boxX,
+  boxY,
+  boxSize,
+  quietModules,
+  color,
+) {
   const totalModules = count + quietModules * 2;
   const moduleSize = Math.floor(boxSize / totalModules);
   const qrDrawSize = moduleSize * count;
@@ -46,10 +69,49 @@ function drawQrModules(ctx, modules, count, boxX, boxY, boxSize, quietModules, c
         originX + col * moduleSize,
         originY + row * moduleSize,
         moduleSize,
-        moduleSize
+        moduleSize,
       );
     }
   }
+}
+
+function drawCenteredRuns(ctx, runs, centerX, y) {
+  const widths = runs.map(({ font, text }) => {
+    ctx.font = font;
+    return ctx.measureText(text).width;
+  });
+  let x = centerX - widths.reduce((sum, width) => sum + width, 0) / 2;
+
+  ctx.save();
+  ctx.textAlign = "left";
+  runs.forEach(({ font, color, text }, index) => {
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+    x += widths[index];
+  });
+  ctx.restore();
+}
+
+function drawBrandFooter(ctx) {
+  const top = POSTER_HEIGHT - FOOTER_HEIGHT;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, top, POSTER_WIDTH, FOOTER_HEIGHT);
+  ctx.clip();
+  ctx.translate(0, top - FOOTER_RIBBON_OFFSET);
+  drawBrandBackground(ctx, POSTER_WIDTH, FOOTER_RIBBON_OFFSET + FOOTER_HEIGHT);
+  ctx.restore();
+
+  const logoWidth = 300;
+  const logoHeight = logoHeightFor(logoWidth);
+  drawServusLogo(
+    ctx,
+    (POSTER_WIDTH - logoWidth) / 2,
+    top + (FOOTER_HEIGHT - logoHeight) / 2,
+    logoWidth,
+  );
 }
 
 export async function renderServusCheckInPosterBlob(code) {
@@ -58,114 +120,60 @@ export async function renderServusCheckInPosterBlob(code) {
   }
 
   await loadDocumentFonts();
-
   const { modules, size: count } = generateQrMatrix(code);
+  const { canvas, ctx } = createCanvas(POSTER_WIDTH, POSTER_HEIGHT);
+  const centerX = POSTER_WIDTH / 2;
 
-  const canvas = document.createElement("canvas");
-  canvas.width = POSTER_WIDTH;
-  canvas.height = POSTER_HEIGHT;
-
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    throw new Error("Não foi possível inicializar a geração da imagem.");
-  }
-
-  drawBrandBackground(ctx, POSTER_WIDTH, POSTER_HEIGHT);
-
-  const logoWidth = 236;
-  const logoHeight = logoHeightFor(logoWidth);
-  const logoY = 66;
-  drawServusLogo(ctx, (POSTER_WIDTH - logoWidth) / 2, logoY, logoWidth);
-
-  const pillText = "CHECK-IN PRESENCIAL";
-  ctx.font = fontSpec(700, 20);
-  const pillW = Math.ceil(ctx.measureText(pillText).width) + 46;
-  const pillH = 40;
-  const pillX = (POSTER_WIDTH - pillW) / 2;
-  const pillY = Math.round(logoY + logoHeight + 34);
-  fillRoundedRect(ctx, pillX, pillY, pillW, pillH, 20, "rgba(21, 112, 242, 0.22)");
-  strokeRoundedRect(ctx, pillX, pillY, pillW, pillH, 20, {
-    color: "rgba(108, 176, 255, 0.52)",
-    lineWidth: 1.5,
-  });
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT);
 
   ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "#8bc2ff";
-  ctx.fillText(pillText, POSTER_WIDTH / 2, pillY + pillH / 2 + 1);
+  ctx.textBaseline = "alphabetic";
 
-  ctx.textBaseline = "top";
-  ctx.fillStyle = "#f3f6fc";
-  ctx.font = fontSpec(800, 56);
-  ctx.fillText("Check-in de Voluntários", POSTER_WIDTH / 2, pillY + pillH + 22);
+  ctx.fillStyle = BRAND_INK;
+  ctx.font = fontSpec(800, 104);
+  ctx.fillText("Faça seu check-in", centerX, 218);
 
-  ctx.fillStyle = "#b9c6dd";
-  ctx.font = fontSpec(500, 25);
-  const subtitleLines = wrapLines(
+  const regular = fontSpec(500, 36);
+  drawCenteredRuns(
     ctx,
-    "Escaneie este código com a câmera do celular para confirmar sua presença",
-    940
+    [
+      { font: regular, color: SUBTLE_INK, text: "Abra o Servus, toque em " },
+      { font: fontSpec(700, 36), color: BRAND_INK, text: "Fazer check-in" },
+    ],
+    centerX,
+    302,
   );
-  let textY = pillY + pillH + 98;
-  for (const line of subtitleLines) {
-    ctx.fillText(line, POSTER_WIDTH / 2, textY);
-    textY += 34;
-  }
+  ctx.fillStyle = SUBTLE_INK;
+  ctx.font = regular;
+  ctx.fillText("e aponte a câmera para o código.", centerX, 352);
 
-  // QR Code Card
-  const frameSize = 680;
-  const frameX = (POSTER_WIDTH - frameSize) / 2;
-  const frameY = Math.max(412, textY + 26);
-
-  fillRoundedRect(ctx, frameX - 14, frameY - 14, frameSize + 28, frameSize + 28, 38, "rgba(11, 18, 34, 0.72)");
-  strokeRoundedRect(ctx, frameX - 14, frameY - 14, frameSize + 28, frameSize + 28, 38, {
-    color: "rgba(128, 170, 255, 0.3)",
-    lineWidth: 2,
-  });
-
-  fillRoundedRect(ctx, frameX, frameY, frameSize, frameSize, 28, "#ffffff");
-  drawQrModules(ctx, modules, count, frameX, frameY, frameSize, 4, "#0b1222");
-
-  // Instructions Card
-  const stepsX = 112;
-  const stepsY = frameY + frameSize + 52;
-  const stepsW = POSTER_WIDTH - stepsX * 2;
-  const stepsH = 264;
-
-  fillRoundedRect(ctx, stepsX, stepsY, stepsW, stepsH, 24, "rgba(11, 18, 34, 0.78)");
-  strokeRoundedRect(ctx, stepsX, stepsY, stepsW, stepsH, 24, {
-    color: "rgba(128, 170, 255, 0.24)",
-    lineWidth: 1.5,
-  });
-
-  ctx.fillStyle = "#6cb0ff";
-  ctx.font = fontSpec(700, 26);
-  ctx.fillText("Como registrar sua presença", POSTER_WIDTH / 2, stepsY + 34);
-
-  ctx.fillStyle = "#e2e8f0";
-  ctx.font = fontSpec(500, 24);
-  ctx.fillText("1. Abra o Servus no celular e acesse a aba Escala do mês", POSTER_WIDTH / 2, stepsY + 92);
-  ctx.fillText("2. Toque em \"Fazer check-in\" e permita o uso da câmera", POSTER_WIDTH / 2, stepsY + 140);
-  ctx.fillText("3. Aponte a câmera para este QR Code", POSTER_WIDTH / 2, stepsY + 188);
-
-  ctx.fillStyle = "#8fa0bf";
-  ctx.font = fontSpec(500, 20);
-  ctx.fillText(
-    "A confirmação presencial é feita exclusivamente pelo celular com este código oficial.",
-    POSTER_WIDTH / 2,
-    POSTER_HEIGHT - 74
+  const textBottom = 352;
+  const footerTop = POSTER_HEIGHT - FOOTER_HEIGHT;
+  const qrY = Math.round((textBottom + footerTop - QR_SIZE) / 2);
+  drawQrModules(
+    ctx,
+    modules,
+    count,
+    (POSTER_WIDTH - QR_SIZE) / 2,
+    qrY,
+    QR_SIZE,
+    QR_QUIET_MODULES,
+    BRAND_INK,
   );
+
+  drawBrandFooter(ctx);
 
   const blob = await canvasToBlob(canvas);
   if (!blob) {
-    throw new Error("Não foi possível gerar a imagem do cartaz.");
+    throw new Error("Não foi possível gerar a imagem do banner.");
   }
   return blob;
 }
 
 export async function exportServusCheckInPoster(code) {
   const blob = await renderServusCheckInPosterBlob(code);
-  const fileName = "servus-cartaz-check-in.png";
+  const fileName = "servus-banner-check-in.png";
   triggerDownload(blob, fileName);
   return fileName;
 }
@@ -176,19 +184,10 @@ export async function exportRawCheckInQr(code) {
   }
 
   const { modules, size: count } = generateQrMatrix(code);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = RAW_QR_SIZE;
-  canvas.height = RAW_QR_SIZE;
-
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    throw new Error("Não foi possível inicializar a geração da imagem.");
-  }
+  const { canvas, ctx } = createCanvas(RAW_QR_SIZE, RAW_QR_SIZE);
 
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, RAW_QR_SIZE, RAW_QR_SIZE);
-
   drawQrModules(ctx, modules, count, 0, 0, RAW_QR_SIZE, 4, "#000000");
 
   const blob = await canvasToBlob(canvas);

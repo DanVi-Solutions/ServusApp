@@ -1,28 +1,83 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AlertCircleIcon,
   AlertTriangleIcon,
-  CameraIcon,
+  ArrowRightIcon,
   CloseIcon,
-  QrCodeIcon,
   RefreshCwIcon,
   SmartphoneIcon,
 } from "@/components/ui/icons";
 import { checkInToSchedule } from "@/features/schedules/services/schedulesService";
 import {
-  hasSeenCameraConsent,
   isCameraApiSupported,
   isMobileCheckInDevice,
   isServusCheckInQr,
-  markCameraConsentSeen,
   queryCameraPermissionState,
 } from "@/features/schedules/utils/deviceCamera";
+import { generateQrMatrix } from "@/features/schedules/utils/qrCode";
 import styles from "./CheckInScannerModal.module.css";
 
 const SCAN_INTERVAL_MS = 180;
 const MAX_SCAN_DIMENSION = 720;
+const ILLUSTRATION_QR_TEXT = "SERVUS";
+
+function qrPathOf(matrix) {
+  return matrix.modules
+    .flatMap((row, y) =>
+      row.map((isDark, x) => (isDark ? `M${x} ${y}h1v1h-1z` : "")),
+    )
+    .join("");
+}
+
+async function createQrDetector() {
+  if (typeof window.BarcodeDetector?.getSupportedFormats !== "function") {
+    return null;
+  }
+  const formats = await window.BarcodeDetector.getSupportedFormats().catch(
+    () => [],
+  );
+  return formats.includes("qr_code")
+    ? new window.BarcodeDetector({ formats: ["qr_code"] })
+    : null;
+}
+
+async function loadJsQr() {
+  const mod = await import("jsqr");
+  return mod.default || mod;
+}
+
+function ScannerIllustration() {
+  const matrix = useMemo(() => generateQrMatrix(ILLUSTRATION_QR_TEXT), []);
+  const path = useMemo(() => qrPathOf(matrix), [matrix]);
+
+  return (
+    <div className={styles.scanStage} aria-hidden="true">
+      <svg
+        viewBox={`0 0 ${matrix.size} ${matrix.size}`}
+        className={styles.scanStageQr}
+        shapeRendering="crispEdges"
+      >
+        <path d={path} fill="currentColor" />
+      </svg>
+      <span className={`${styles.scanCorner} ${styles.scanCornerTopStart}`} />
+      <span className={`${styles.scanCorner} ${styles.scanCornerTopEnd}`} />
+      <span
+        className={`${styles.scanCorner} ${styles.scanCornerBottomStart}`}
+      />
+      <span className={`${styles.scanCorner} ${styles.scanCornerBottomEnd}`} />
+      <span className={styles.scanLine} />
+    </div>
+  );
+}
 
 export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
   const titleId = useId();
@@ -54,13 +109,7 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
 
     const stream = streamRef.current;
     if (stream) {
-      for (const track of stream.getTracks()) {
-        try {
-          track.stop();
-        } catch {
-          // Ignore track stop errors
-        }
-      }
+      for (const track of stream.getTracks()) track.stop();
       streamRef.current = null;
     }
 
@@ -73,27 +122,8 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
 
   const ensureDecoder = useCallback(async () => {
     if (detectorRef.current || jsQrRef.current) return;
-
-    if (
-      typeof window !== "undefined" &&
-      "BarcodeDetector" in window &&
-      typeof window.BarcodeDetector?.getSupportedFormats === "function"
-    ) {
-      try {
-        const formats = await window.BarcodeDetector.getSupportedFormats();
-        if (Array.isArray(formats) && formats.includes("qr_code")) {
-          detectorRef.current = new window.BarcodeDetector({
-            formats: ["qr_code"],
-          });
-          return;
-        }
-      } catch {
-        // Fall back to jsQR
-      }
-    }
-
-    const mod = await import("jsqr");
-    jsQrRef.current = mod.default || mod;
+    detectorRef.current = await createQrDetector();
+    if (!detectorRef.current) jsQrRef.current = await loadJsQr();
   }, []);
 
   const decodeCurrentFrame = useCallback(async () => {
@@ -108,30 +138,21 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
     }
 
     if (detectorRef.current) {
-      try {
-        const codes = await detectorRef.current.detect(video);
-        const found = codes.find((item) => item?.rawValue)?.rawValue;
-        if (found) return found.trim();
-      } catch {
-        // Fallback to jsQR if BarcodeDetector fails at runtime
-      }
+      const codes = await detectorRef.current.detect(video).catch(() => []);
+      const found = codes.find((item) => item?.rawValue)?.rawValue;
+      if (found) return found.trim();
     }
 
-    if (!jsQrRef.current) {
-      const mod = await import("jsqr");
-      jsQrRef.current = mod.default || mod;
-    }
+    jsQrRef.current ??= await loadJsQr();
 
     const scale = Math.min(
       1,
-      MAX_SCAN_DIMENSION / Math.max(video.videoWidth, video.videoHeight)
+      MAX_SCAN_DIMENSION / Math.max(video.videoWidth, video.videoHeight),
     );
     const width = Math.max(1, Math.round(video.videoWidth * scale));
     const height = Math.max(1, Math.round(video.videoHeight * scale));
 
-    if (!canvasRef.current) {
-      canvasRef.current = document.createElement("canvas");
-    }
+    canvasRef.current ??= document.createElement("canvas");
     const canvas = canvasRef.current;
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
@@ -148,22 +169,14 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
     return result?.data ? String(result.data).trim() : "";
   }, []);
 
-  const scheduleNextScan = useCallback(
-    (runTick) => {
-      if (!isScanningActiveRef.current) return;
-      scanTimerRef.current = window.setTimeout(runTick, SCAN_INTERVAL_MS);
-    },
-    []
-  );
-
   const handleDetectedCode = useCallback(
     async (rawCode) => {
       const target = attendanceRef.current;
-      if (!target || isSubmittingRef.current) return;
+      if (!target || isSubmittingRef.current) return false;
 
       if (!isServusCheckInQr(rawCode)) {
         setScanWarning(
-          "Este QR Code não pertence ao check-in do Servus. Aponte a câmera para o QR Code oficial exibido na igreja."
+          "Esse não é o QR Code do check-in. Procure o cartaz do Servus na igreja.",
         );
         return false;
       }
@@ -173,10 +186,7 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
       setScanWarning("");
       setErrorMsg("");
       setPhase("submitting");
-
-      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-        navigator.vibrate(80);
-      }
+      navigator.vibrate?.(80);
 
       const res = await checkInToSchedule(target.assignmentId, rawCode);
       isSubmittingRef.current = false;
@@ -189,8 +199,7 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
       if (!res.ok) {
         setPhase("error");
         setErrorMsg(
-          res.error ||
-            "Não foi possível validar o check-in com este QR Code."
+          res.error || "Não foi possível validar o check-in com este QR Code.",
         );
         return true;
       }
@@ -200,7 +209,7 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
       await onSuccess?.(target);
       return true;
     },
-    [onSuccess, stopCamera]
+    [onSuccess, stopCamera],
   );
 
   const startScanLoop = useCallback(() => {
@@ -209,21 +218,18 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
     const tick = async () => {
       if (!isScanningActiveRef.current) return;
 
-      try {
-        const detected = await decodeCurrentFrame();
-        if (detected && isScanningActiveRef.current) {
-          const handled = await handleDetectedCode(detected);
-          if (handled) return;
-        }
-      } catch {
-        // Ignore transient frame decode failures
+      const detected = await decodeCurrentFrame().catch(() => "");
+      if (detected && isScanningActiveRef.current) {
+        if (await handleDetectedCode(detected)) return;
       }
 
-      scheduleNextScan(tick);
+      if (isScanningActiveRef.current) {
+        scanTimerRef.current = window.setTimeout(tick, SCAN_INTERVAL_MS);
+      }
     };
 
-    scheduleNextScan(tick);
-  }, [decodeCurrentFrame, handleDetectedCode, scheduleNextScan]);
+    scanTimerRef.current = window.setTimeout(tick, SCAN_INTERVAL_MS);
+  }, [decodeCurrentFrame, handleDetectedCode]);
 
   const startCamera = useCallback(async () => {
     if (!isCameraApiSupported()) {
@@ -239,61 +245,42 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
     let stream;
     try {
       await ensureDecoder();
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices
+        .getUserMedia({
           video: { facingMode: { ideal: "environment" } },
           audio: false,
-        });
-      } catch (err) {
-        if (err?.name === "OverconstrainedError") {
-          stream = await navigator.mediaDevices.getUserMedia({
+        })
+        .catch((err) => {
+          if (err?.name !== "OverconstrainedError") throw err;
+          return navigator.mediaDevices.getUserMedia({
             video: true,
             audio: false,
           });
-        } else {
-          throw err;
-        }
-      }
+        });
     } catch (err) {
       const name = err?.name || "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError") {
         setPhase("denied");
         return;
       }
-      if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-        setPhase("error");
-        setErrorMsg("Nenhuma câmera traseira ou frontal foi encontrada neste dispositivo.");
-        return;
-      }
       setPhase("error");
       setErrorMsg(
-        "Não foi possível acessar a câmera agora. Feche outros apps que estejam usando a câmera e tente novamente."
+        name === "NotFoundError" || name === "DevicesNotFoundError"
+          ? "Nenhuma câmera foi encontrada neste aparelho."
+          : "Não foi possível abrir a câmera. Feche outros apps que estejam usando a câmera e tente de novo.",
       );
       return;
     }
 
-    if (!attendanceRef.current) {
-      for (const track of stream.getTracks()) {
-        track.stop();
-      }
-      return;
-    }
-
-    markCameraConsentSeen();
-    streamRef.current = stream;
-
     const video = videoRef.current;
-    if (!video) {
-      stopCamera();
+    if (!attendanceRef.current || !video) {
+      for (const track of stream.getTracks()) track.stop();
       return;
     }
 
+    streamRef.current = stream;
     video.srcObject = stream;
-    try {
-      await video.play();
-    } catch {
-      // Autoplay with muted+playsInline may settle on loadedmetadata
-    }
+    await video.play().catch(() => {});
 
     setPhase("scanning");
     startScanLoop();
@@ -304,9 +291,7 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
     if (!attendance) {
       stopCamera();
       isSubmittingRef.current = false;
-      if (dialog?.open) {
-        dialog.close("reset");
-      }
+      if (dialog?.open) dialog.close("reset");
       return undefined;
     }
 
@@ -320,33 +305,17 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
     async function initialize() {
       const mobile = isMobileCheckInDevice();
       const supported = isCameraApiSupported();
-      const permState = mobile && supported ? await queryCameraPermissionState() : "unknown";
+      const permission =
+        mobile && supported ? await queryCameraPermissionState() : "unknown";
       if (cancelled) return;
 
       setScanWarning("");
       setErrorMsg("");
 
-      if (!mobile) {
-        setPhase("desktop-blocked");
-        return;
-      }
-
-      if (!supported) {
-        setPhase("unsupported");
-        return;
-      }
-
-      if (permState === "denied") {
-        setPhase("denied");
-        return;
-      }
-
-      if (permState === "granted" && hasSeenCameraConsent()) {
-        await startCamera();
-        return;
-      }
-
-      setPhase("consent");
+      if (!mobile) setPhase("desktop-blocked");
+      else if (!supported) setPhase("unsupported");
+      else if (permission === "denied") setPhase("denied");
+      else setPhase("intro");
     }
 
     initialize();
@@ -355,15 +324,13 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
       cancelled = true;
       stopCamera();
     };
-  }, [attendance, startCamera, stopCamera]);
+  }, [attendance, stopCamera]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden && streamRef.current) {
         stopCamera();
-        if (attendanceRef.current) {
-          setPhase("consent");
-        }
+        if (attendanceRef.current) setPhase("intro");
       }
     };
 
@@ -394,8 +361,10 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
     startCamera();
   };
 
-  const isBusy = phase === "starting" || phase === "submitting";
-  const showViewport = phase === "starting" || phase === "scanning" || phase === "submitting";
+  const showIntro = phase === "idle" || phase === "intro";
+  const showViewport =
+    phase === "starting" || phase === "scanning" || phase === "submitting";
+  const isBlocking = phase === "desktop-blocked" || phase === "unsupported";
 
   return (
     <dialog
@@ -404,24 +373,26 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
       aria-labelledby={titleId}
       className={styles.dialog}
       onCancel={(event) => {
-        if (phase === "submitting") {
-          event.preventDefault();
-        }
+        if (phase === "submitting") event.preventDefault();
       }}
       onClose={handleClose}
     >
       <div className={styles.container}>
         <div className={styles.header}>
-          <div>
-            <p className={styles.eyebrow}>CHECK-IN PRESENCIAL</p>
+          <div className={styles.headerText}>
             <h2 id={titleId} className={styles.title}>
-              Ler QR Code da igreja
+              Fazer check-in
             </h2>
+            {attendance && (
+              <p className={styles.subtitle}>
+                {attendance.title} · {attendance.time}
+              </p>
+            )}
           </div>
 
           <button
             type="button"
-            aria-label="Fechar leitor de QR Code"
+            aria-label="Fechar"
             disabled={phase === "submitting"}
             className={styles.closeBtn}
             onClick={() => dialogRef.current?.close("cancel")}
@@ -431,80 +402,74 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
         </div>
 
         <div className={styles.body}>
-          {attendance && (
-            <div className={styles.scheduleMeta}>
-              <span className={styles.scheduleMinistry}>
-                {attendance.ministryName}
-              </span>
-              <span className={styles.scheduleTitle}>{attendance.title}</span>
-              <span className={styles.scheduleMoment}>
-                {attendance.fullDateLabel}, às {attendance.time}
-              </span>
+          {showIntro && (
+            <div className={styles.intro}>
+              <ScannerIllustration />
+              <h3 className={styles.introTitle}>Prepare a câmera</h3>
+              <p className={styles.introText}>
+                Aponte o celular para o QR Code da igreja.
+              </p>
             </div>
           )}
 
           {phase === "desktop-blocked" && (
-            <div className={`${styles.stateBox} ${styles.stateBoxWarning}`} role="alert">
-              <span className={`${styles.stateBadge} ${styles.stateBadgeWarning}`} aria-hidden="true">
+            <div
+              className={`${styles.stateBox} ${styles.stateBoxWarning}`}
+              role="alert"
+            >
+              <span
+                className={`${styles.stateBadge} ${styles.stateBadgeWarning}`}
+                aria-hidden="true"
+              >
                 <SmartphoneIcon />
               </span>
               <div className={styles.stateContent}>
-                <h3 className={styles.stateTitle}>Disponível apenas pelo celular</h3>
+                <h3 className={styles.stateTitle}>Use o celular</h3>
                 <p className={styles.stateText}>
-                  Para garantir que você já está no local, o check-in exige ler o
-                  QR Code da igreja com a câmera do celular e não pode ser feito
-                  por um computador.
+                  O check-in é feito lendo o QR Code da igreja com a câmera do
+                  celular.
                 </p>
               </div>
             </div>
           )}
 
           {phase === "unsupported" && (
-            <div className={`${styles.stateBox} ${styles.stateBoxError}`} role="alert">
-              <span className={`${styles.stateBadge} ${styles.stateBadgeError}`} aria-hidden="true">
+            <div
+              className={`${styles.stateBox} ${styles.stateBoxError}`}
+              role="alert"
+            >
+              <span
+                className={`${styles.stateBadge} ${styles.stateBadgeError}`}
+                aria-hidden="true"
+              >
                 <AlertCircleIcon />
               </span>
               <div className={styles.stateContent}>
-                <h3 className={styles.stateTitle}>Câmera indisponível neste navegador</h3>
+                <h3 className={styles.stateTitle}>Câmera indisponível</h3>
                 <p className={styles.stateText}>
-                  Não foi possível acessar a câmera. Abra o Servus em um navegador
-                  atualizado no celular (via conexão segura HTTPS) para concluir
-                  seu check-in.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {phase === "consent" && (
-            <div className={`${styles.stateBox} ${styles.stateBoxInfo}`}>
-              <span className={styles.stateBadge} aria-hidden="true">
-                <CameraIcon />
-              </span>
-              <div className={styles.stateContent}>
-                <h3 className={styles.stateTitle}>
-                  Permissão da câmera necessária
-                </h3>
-                <p className={styles.stateText}>
-                  Para confirmar sua presença no dia da escala, o Servus precisa
-                  ligar a câmera do seu celular e ler o QR Code fixado na
-                  parede da igreja. Caso não permita o acesso à câmera, não será
-                  possível confirmar o check-in.
+                  Abra o Servus em um navegador atualizado no celular para fazer
+                  o check-in.
                 </p>
               </div>
             </div>
           )}
 
           {phase === "denied" && (
-            <div className={`${styles.stateBox} ${styles.stateBoxError}`} role="alert">
-              <span className={`${styles.stateBadge} ${styles.stateBadgeError}`} aria-hidden="true">
+            <div
+              className={`${styles.stateBox} ${styles.stateBoxError}`}
+              role="alert"
+            >
+              <span
+                className={`${styles.stateBadge} ${styles.stateBadgeError}`}
+                aria-hidden="true"
+              >
                 <AlertCircleIcon />
               </span>
               <div className={styles.stateContent}>
-                <h3 className={styles.stateTitle}>Acesso à câmera bloqueado</h3>
+                <h3 className={styles.stateTitle}>Câmera bloqueada</h3>
                 <p className={styles.stateText}>
-                  Sem a permissão da câmera não é possível validar seu check-in.
-                  Libere o acesso à câmera para este site nas configurações do
-                  navegador e toque em &ldquo;Tentar novamente&rdquo;.
+                  Libere a câmera para este site nas configurações do navegador
+                  e tente de novo.
                 </p>
               </div>
             </div>
@@ -539,10 +504,7 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
           </div>
 
           {phase === "scanning" && (
-            <p className={styles.scanHint}>
-              <QrCodeIcon />
-              <span>Aponte a câmera para o QR Code de check-in da igreja.</span>
-            </p>
+            <p className={styles.scanHint}>Aponte para o QR Code da igreja.</p>
           )}
 
           {scanWarning && (
@@ -567,44 +529,40 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
             className={styles.cancelBtn}
             onClick={() => dialogRef.current?.close("cancel")}
           >
-            {phase === "desktop-blocked" || phase === "unsupported"
-              ? "Entendi"
-              : "Cancelar"}
+            {isBlocking ? "Entendi" : "Cancelar"}
           </button>
 
-          {phase === "consent" && (
+          {showIntro && (
             <button
               type="button"
-              disabled={isBusy}
+              disabled={phase === "idle"}
               className={styles.primaryBtn}
               onClick={startCamera}
             >
-              <CameraIcon />
-              <span>Permitir câmera e escanear</span>
+              <span>Avançar</span>
+              <ArrowRightIcon />
             </button>
           )}
 
           {phase === "denied" && (
             <button
               type="button"
-              disabled={isBusy}
               className={styles.primaryBtn}
               onClick={startCamera}
             >
               <RefreshCwIcon />
-              <span>Tentar novamente</span>
+              <span>Tentar de novo</span>
             </button>
           )}
 
           {phase === "error" && (
             <button
               type="button"
-              disabled={isBusy}
               className={styles.primaryBtn}
               onClick={handleResumeScanning}
             >
               <RefreshCwIcon />
-              <span>Escanear novamente</span>
+              <span>Escanear de novo</span>
             </button>
           )}
         </div>

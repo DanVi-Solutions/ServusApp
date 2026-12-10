@@ -1,5 +1,4 @@
 export const CHECK_IN_QR_PREFIX = "SERVUS:CI:";
-const CAMERA_CONSENT_STORAGE_KEY = "servus:check-in-camera-consent";
 
 export function isServusCheckInQr(rawValue) {
   return (
@@ -66,23 +65,5 @@ export async function queryCameraPermissionState() {
     return "unknown";
   } catch {
     return "unknown";
-  }
-}
-
-export function hasSeenCameraConsent() {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(CAMERA_CONSENT_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function markCameraConsentSeen() {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(CAMERA_CONSENT_STORAGE_KEY, "1");
-  } catch {
-    // Ignore storage quota or private browsing errors
   }
 }

@@ -56,15 +56,20 @@ function distributionFilterFor(auth, includeSelf) {
   };
 }
 
+const canPlaceGeneralManager = (auth, member) => isAdmin(auth) || member.id === auth.id;
+
 const isSelectableBy = (auth) => (credential) =>
-  !isAdmin(credential) && (credential.role !== ROLES.GENERAL_MANAGER || credential.id === auth.id);
+  !isAdmin(credential) &&
+  (credential.role !== ROLES.GENERAL_MANAGER || canPlaceGeneralManager(auth, credential));
 
 function assertCanAddToSchedule(auth, member) {
   if (isAdmin(member)) {
     throw AppError.forbidden("Administradores e desenvolvedores não podem ser escalados");
   }
-  if (member.role === ROLES.GENERAL_MANAGER && member.id !== auth.id) {
-    throw AppError.forbidden("O líder geral só entra em uma escala quando ele mesmo se coloca nela");
+  if (member.role === ROLES.GENERAL_MANAGER && !canPlaceGeneralManager(auth, member)) {
+    throw AppError.forbidden(
+      "O líder geral só pode ser escalado por ele mesmo, por administradores ou por desenvolvedores",
+    );
   }
 }
 

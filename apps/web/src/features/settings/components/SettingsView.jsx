@@ -590,10 +590,10 @@ export function SettingsView() {
           <div className={styles.exportOptionCard}>
             <div className={styles.exportOptionHeader}>
               <div>
-                <h3 className={styles.exportOptionTitle}>Banner estilo Servus</h3>
+                <h3 className={styles.exportOptionTitle}>Banner do Servus</h3>
                 <p className={styles.exportOptionDesc}>
-                  Arte pronta com a identidade visual do Servus e instruções de
-                  check-in para imprimir e colar na igreja.
+                  Cartaz pronto para imprimir, com o QR Code em destaque e a
+                  marca do Servus. Fixe em um lugar fácil de ver na igreja.
                 </p>
               </div>
             </div>
@@ -646,11 +646,11 @@ export function SettingsView() {
 
         <div className={styles.cardFooter}>
           <div>
-            <p className={styles.metaText}>
-              {userCanRotateQr
-                ? "Somente administradores e desenvolvedores podem redefinir este código."
-                : "A redefinição do QR Code é restrita a contas de administração."}
-            </p>
+            {!userCanRotateQr && (
+              <p className={styles.metaText}>
+                A redefinição do QR Code é restrita a contas de administração.
+              </p>
+            )}
           </div>
 
           {userCanRotateQr && (

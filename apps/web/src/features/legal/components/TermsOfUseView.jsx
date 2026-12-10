@@ -80,7 +80,8 @@ export function TermsOfUseView() {
             comparecer, pedir substituição pelo próprio Servus o quanto antes.
           </li>
           <li>
-            Fazer o check-in ao chegar para servir, dentro do horário permitido.
+            Fazer o check-in ao chegar para servir, dentro do horário permitido,
+            lendo com a câmera do celular o QR Code exibido na igreja.
           </li>
           <li>
             Tratar com respeito e discrição as informações de outros membros que
@@ -102,6 +103,10 @@ export function TermsOfUseView() {
             Manter os cadastros atualizados e desativar o acesso de quem deixar
             o ministério.
           </li>
+          <li>
+            Exibir o QR Code de check-in apenas dentro da igreja e redefini-lo
+            se ele for divulgado fora dela.
+          </li>
         </LegalList>
       </LegalSection>
 
@@ -109,6 +114,10 @@ export function TermsOfUseView() {
         <LegalList>
           <li>
             Compartilhar a sua credencial ou usar a credencial de outra pessoa.
+          </li>
+          <li>
+            Fazer check-in sem estar na igreja, por exemplo usando uma foto do
+            QR Code, ou repassar o QR Code para outras pessoas.
           </li>
           <li>
             Tentar acessar informações ou funções que a sua função não permite,

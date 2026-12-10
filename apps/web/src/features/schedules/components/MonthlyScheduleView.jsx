@@ -244,11 +244,9 @@ function describeHeroAttendance(schedule, nowMs, isMobileDevice) {
         target,
         pill: { tone: "info", label: "Presença confirmada" },
         hint:
-          schedule.requireCheckInQr === false
-            ? `Check-in aberto até as ${closesAt}.`
-            : isMobileDevice === false
-              ? `Check-in aberto até as ${closesAt}. Acesse pelo celular para ler o QR Code da igreja (indisponível no computador).`
-              : `Check-in aberto até as ${closesAt}. Use a câmera do celular para ler o QR Code da igreja.`,
+          schedule.requireCheckInQr !== false && isMobileDevice === false
+            ? `Check-in aberto até as ${closesAt}. Acesse pelo celular para ler o QR Code da igreja (indisponível no computador).`
+            : `Check-in aberto até as ${closesAt}.`,
       };
     case ATTENDANCE_PHASE.CHECKED_IN:
       return {

@@ -235,7 +235,8 @@ r.get(
       "",
       "Os disponíveis vêm primeiro e quem tem `scheduleConflict` vem por último. Quem está indisponível **pode** ser " +
         "escalado mesmo assim. O líder geral só " +
-        "aparece na lista para ele mesmo, respeitando a disponibilidade, ausências e culto dele.",
+        "aparece na lista para ele mesmo e para administradores e desenvolvedores, respeitando a disponibilidade, " +
+        "ausências e culto dele.",
       "",
       manageRule,
     ),
@@ -395,8 +396,8 @@ r.post(
       "Se a pessoa não marcou disponibilidade nesse período, registrou ausência ou a escala coincide com o culto " +
         "dela, a escalação acontece mesmo assim e a resposta traz `warnings` para o front avisar o gestor.",
       "",
-      "O líder geral só entra numa escala quando **ele mesmo** se coloca. Ninguém mais pode escalá-lo, nem indicá-lo " +
-        "como substituto.",
+      "O líder geral só entra numa escala quando **ele mesmo** se coloca ou quando um administrador ou desenvolvedor " +
+        "o escala. Os demais gestores não podem escalá-lo, e ninguém pode indicá-lo como substituto.",
       "",
       manageRule,
     ),
