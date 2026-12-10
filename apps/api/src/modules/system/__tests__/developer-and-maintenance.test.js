@@ -43,6 +43,7 @@ const policy = require("../../credentials/credentials.policy.js");
 const { generateCredentialNumber } = require("../../credentials/credential-number.js");
 const { createCredentialsService } = require("../../credentials/credentials.service.js");
 const { createSystemService, systemService } = require("../system.service.js");
+const { generateCheckInQrCode, hashCheckInQrCode } = require("../check-in-qr.js");
 const { createAuthService } = require("../../auth/auth.service.js");
 const { hashToken } = require("../../../shared/auth/tokens.js");
 const { authenticate } = require("../../../shared/middlewares/authenticate.js");
@@ -372,5 +373,85 @@ describe("DEVELOPER credential code prefix", () => {
       departmentIds: [],
     });
     expect(createdAdmin.credentialNumber).toMatch(/^SVS-[A-HJKMNP-Z2-9]{10}$/);
+  });
+});
+
+describe("SystemService Check-in QR Code management", () => {
+  function createMockQrSystem() {
+    let current = null;
+    const repository = {
+      async ensureCheckInQrCode() {
+        if (!current) {
+          const code = generateCheckInQrCode();
+          current = {
+            code,
+            hash: hashCheckInQrCode(code),
+            updatedAt: new Date("2026-12-10T00:00:00.000Z"),
+            created: true,
+          };
+        }
+        return { ...current, created: false };
+      },
+      async rotateCheckInQrCode() {
+        const code = generateCheckInQrCode();
+        current = {
+          code,
+          hash: hashCheckInQrCode(code),
+          updatedAt: new Date("2026-12-10T01:00:00.000Z"),
+        };
+        return { code: current.code, updatedAt: current.updatedAt };
+      },
+    };
+    const audit = { record: jest.fn() };
+    return { service: createSystemService({ repository, audit }), audit };
+  }
+
+  test("GENERAL_MANAGER and above can read check-in QR code while only ADMINISTRATOR and DEVELOPER can rotate it", async () => {
+    const { service, audit } = createMockQrSystem();
+    const dev = makeActor(ROLES.DEVELOPER);
+    const admin = makeActor(ROLES.ADMINISTRATOR);
+    const generalManager = makeActor(ROLES.GENERAL_MANAGER, "gm-1", ["dept-1"]);
+    const deptManager = makeActor(ROLES.DEPARTMENT_MANAGER, "dm-1", ["dept-1"]);
+    const schedulerManager = makeActor(ROLES.SCHEDULER_MANAGER, "sm-1", ["dept-1"]);
+    const volunteer = makeActor(ROLES.VOLUNTEER, "vol-1", ["dept-1"]);
+
+    for (const actor of [deptManager, schedulerManager, volunteer]) {
+      await expect(service.getCheckInQr(actor)).rejects.toMatchObject({ statusCode: 403 });
+      await expect(service.rotateCheckInQr(actor)).rejects.toMatchObject({ statusCode: 403 });
+    }
+
+    const gmRead = await service.getCheckInQr(generalManager);
+    expect(gmRead.code).toMatch(/^SERVUS:CI:[A-Za-z0-9_-]{22}$/);
+    await expect(service.rotateCheckInQr(generalManager)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(service.getConfig(generalManager)).rejects.toMatchObject({ statusCode: 403 });
+
+    const adminRead = await service.getCheckInQr(admin);
+    expect(adminRead.code).toBe(gmRead.code);
+    const devRead = await service.getCheckInQr(dev);
+    expect(devRead.code).toBe(adminRead.code);
+
+    const rotated = await service.rotateCheckInQr(admin);
+    expect(rotated.code).toMatch(/^SERVUS:CI:[A-Za-z0-9_-]{22}$/);
+    expect(rotated.code).not.toBe(adminRead.code);
+    expect(audit.record).toHaveBeenCalledWith("system.check_in_qr.rotated", { actorId: admin.id });
+
+    const rotatedByDev = await service.rotateCheckInQr(dev);
+    expect(rotatedByDev.code).toMatch(/^SERVUS:CI:[A-Za-z0-9_-]{22}$/);
+    expect(rotatedByDev.code).not.toBe(rotated.code);
+  });
+
+  test("verifyCheckInQr accepts current code, rejects invalid codes, and invalidates old code after rotation", async () => {
+    const { service } = createMockQrSystem();
+    const admin = makeActor(ROLES.ADMINISTRATOR);
+
+    const initial = await service.getCheckInQr(admin);
+    await expect(service.verifyCheckInQr(initial.code)).resolves.toBe(true);
+    await expect(service.verifyCheckInQr(`  ${initial.code}  `)).resolves.toBe(true);
+    await expect(service.verifyCheckInQr("SERVUS:CI:invalido")).resolves.toBe(false);
+    await expect(service.verifyCheckInQr("")).resolves.toBe(false);
+
+    const rotated = await service.rotateCheckInQr(admin);
+    await expect(service.verifyCheckInQr(initial.code)).resolves.toBe(false);
+    await expect(service.verifyCheckInQr(rotated.code)).resolves.toBe(true);
   });
 });

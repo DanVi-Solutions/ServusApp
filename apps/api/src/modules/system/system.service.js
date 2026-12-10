@@ -1,6 +1,7 @@
 import { auditLog } from "../../shared/audit/auditLog.js";
 import { AppError } from "../../shared/errors/AppError.js";
-import { assertIsDeveloper } from "./system.policy.js";
+import { matchesCheckInQrCode } from "./check-in-qr.js";
+import { assertCanViewCheckInQr, assertIsAdmin, assertIsDeveloper } from "./system.policy.js";
 import { systemRepository } from "./system.repository.js";
 
 export const MAINTENANCE_ERROR_MESSAGE =
@@ -31,6 +32,24 @@ export function createSystemService({ repository = systemRepository, audit = aud
       const updated = await repository.setMaintenanceMode(maintenanceMode);
       audit.record("system.maintenance.updated", { actorId: auth.id, maintenanceMode });
       return updated;
+    },
+
+    async getCheckInQr(auth) {
+      assertCanViewCheckInQr(auth);
+      const { code, updatedAt } = await repository.ensureCheckInQrCode();
+      return { code, updatedAt };
+    },
+
+    async rotateCheckInQr(auth) {
+      assertIsAdmin(auth);
+      const rotated = await repository.rotateCheckInQrCode();
+      audit.record("system.check_in_qr.rotated", { actorId: auth.id });
+      return rotated;
+    },
+
+    async verifyCheckInQr(submittedCode) {
+      const { hash } = await repository.ensureCheckInQrCode();
+      return matchesCheckInQrCode(submittedCode, hash);
     },
   };
 }

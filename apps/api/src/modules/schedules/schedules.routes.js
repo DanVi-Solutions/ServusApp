@@ -1,11 +1,13 @@
 import { createDocumentedRouter } from "../../shared/docs/documentedRouter.js";
 import { markdown } from "../../shared/docs/markdown.js";
+import { checkInRateLimit, tooManyAttemptsResponse } from "../../shared/middlewares/rateLimit.js";
 import { createSchedulesController } from "./schedules.controller.js";
 import * as res from "./schedules.responses.js";
 import {
   assignBody,
   autoAssignBody,
   assignmentParams,
+  checkInBody,
   createBody,
   idParams,
   listQuery,
@@ -190,22 +192,28 @@ r.post(
   {
     summary: "Fazer check-in",
     description: markdown(
-      "Registra que a pessoa chegou para servir. Não usa localização: basta a pessoa confirmar no app.",
+      "Registra que a pessoa chegou para servir. Quando `requireCheckInQr` da escala é `true` (padrão), exige o " +
+        "código lido pela câmera no QR Code oficial exibido na igreja.",
       "",
       "**Regras:**",
       "- a presença precisa ter sido confirmada antes (`POST /schedules/me/{assignmentId}/confirmation`);",
       "- abre 10 minutos antes do início e fecha no fim do dia da escala, às 23:59 (veja `checkIn` em " +
         "`GET /schedules/me`);",
+      "- se `requireCheckInQr` for `true`, exige o código atual do QR Code oficial (`qrCode`);",
       "- só uma vez por escala.",
       "",
       "Quando o check-in abre, quem ainda não fez recebe a notificação **Check-in liberado**.",
       "",
       "**Quem pode:** a própria pessoa escalada.",
     ),
+    before: [checkInRateLimit],
     params: ownAssignmentParams,
+    body: checkInBody,
     responses: {
       200: res.myAssignment,
       409: { description: "Presença não confirmada, check-in fora do horário ou já realizado" },
+      422: { description: "QR Code de check-in inválido ou desatualizado" },
+      429: tooManyAttemptsResponse,
     },
   },
   controller.checkIn,

@@ -1199,6 +1199,30 @@
   color: var(--btn-primary-ink);
 }
 
+.cardSignupButton:disabled {
+  border-color: var(--border-subtle);
+  background-color: var(--surface-workspace);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.desktopCheckInNotice {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--status-amber-border);
+  border-radius: 10px;
+  background-color: var(--status-amber-bg-soft);
+  color: var(--status-amber-ink);
+  font-size: 0.79rem;
+  line-height: 1.4;
+}
+
+.desktopCheckInIcon {
+  flex-shrink: 0;
+}
+
 .cardWithdrawButton {
   border: 1px solid var(--status-danger-border-strong);
   background-color: var(--surface-card);

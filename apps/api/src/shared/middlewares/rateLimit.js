@@ -63,4 +63,14 @@ export const oauthCallbackRateLimit = createLimiter(
   "Muitas tentativas de autenticação externa. Tente novamente em alguns minutos.",
 );
 
+export const checkInRateLimit = createLimiter(
+  30,
+  "Muitas tentativas de check-in. Tente novamente em alguns minutos.",
+);
+
+export const checkInQrRotateRateLimit = createLimiter(
+  10,
+  "Muitas redefinições de QR Code. Tente novamente em alguns minutos.",
+);
+
 export const tooManyAttemptsResponse = { description: "Muitas tentativas; aguarde alguns minutos" };

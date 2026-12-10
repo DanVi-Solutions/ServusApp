@@ -16,6 +16,7 @@ import { googleCalendarService } from "../google-calendar/google-calendar.servic
 import { messages } from "../notifications/notifications.messages.js";
 import { notifier as defaultNotifier } from "../notifications/notifications.notifier.js";
 import { notificationsRepository } from "../notifications/notifications.repository.js";
+import { systemService } from "../system/system.service.js";
 import { checkInWindowOf, stillCheckingIn } from "./schedules.attendance.js";
 import { distribute, randomSeed, seededRandom } from "./schedules.distribution.js";
 import { assertFreeAt } from "./schedules.overlap.js";
@@ -136,6 +137,7 @@ export function createSchedulesService({
   notifier = defaultNotifier,
   recipients = notificationsRepository,
   googleCalendar = googleCalendarService,
+  system = systemService,
 } = {}) {
   async function findSchedule(id) {
     const schedule = await repository.findById(id);
@@ -371,7 +373,7 @@ export function createSchedulesService({
         .sort(byAvailabilityThenName);
     },
 
-    async checkIn(auth, assignmentId) {
+    async checkIn(auth, assignmentId, qrCode) {
       const assignment = await repository.findOwnAssignment(assignmentId, auth.id);
       if (!assignment) throw AppError.notFound(ASSIGNMENT_NOT_FOUND);
       if (assignment.checkedInAt) throw AppError.conflict("Você já fez o check-in nesta escala");
@@ -383,6 +385,15 @@ export function createSchedulesService({
         throw AppError.conflict(`O check-in abre 10 minutos antes do início (${formatMoment(opensAt)})`);
       }
       if (now > closesAt) throw AppError.conflict("O prazo para o check-in desta escala terminou");
+
+      if (assignment.schedule.requireCheckInQr !== false) {
+        const validQr = await system.verifyCheckInQr(qrCode);
+        if (!validQr) {
+          throw AppError.unprocessable(
+            "QR Code de check-in inválido ou desatualizado. Leia o QR Code atual exibido na igreja.",
+          );
+        }
+      }
 
       if (!(await repository.checkIn(assignmentId))) throw AppError.conflict("Você já fez o check-in nesta escala");
       await notifier.discardAboutSchedule(auth.id, assignment.schedule.id, ["CHECK_IN_REMINDER"]);

@@ -1,6 +1,10 @@
 import { createDocumentedRouter } from "../../shared/docs/documentedRouter.js";
 import { markdown } from "../../shared/docs/markdown.js";
-import { publicReadRateLimit, tooManyAttemptsResponse } from "../../shared/middlewares/rateLimit.js";
+import {
+  checkInQrRotateRateLimit,
+  publicReadRateLimit,
+  tooManyAttemptsResponse,
+} from "../../shared/middlewares/rateLimit.js";
 import { createSystemController } from "./system.controller.js";
 import * as res from "./system.responses.js";
 import { updateSystemConfigBody } from "./system.validation.js";
@@ -14,7 +18,8 @@ export const systemRouter = createDocumentedRouter({
     "Status operacional e configurações globais do sistema.",
     "",
     "A consulta pública `/system/status` informa se o sistema está em manutenção. As rotas `/system/config` " +
-      "são restritas à conta `DEVELOPER`.",
+      "são restritas à conta `DEVELOPER`. `GET /system/check-in-qr` permite que `GENERAL_MANAGER` ou acima " +
+      "consultem o QR Code oficial de check-in, enquanto `POST /system/check-in-qr/rotate` é restrita a `ADMINISTRATOR` e `DEVELOPER`.",
   ),
 });
 const r = systemRouter;
@@ -50,4 +55,33 @@ r.patch(
     responses: { 200: res.systemConfig },
   },
   controller.updateConfig,
+);
+
+r.get(
+  "/check-in-qr",
+  {
+    summary: "Consultar QR Code de check-in",
+    description: markdown(
+      "Retorna o código atual do QR Code oficial exibido na igreja para validação de check-in dos voluntários.",
+      "",
+      "**Quem pode:** `GENERAL_MANAGER`, `ADMINISTRATOR` e `DEVELOPER`.",
+    ),
+    responses: { 200: res.checkInQr },
+  },
+  controller.getCheckInQr,
+);
+
+r.post(
+  "/check-in-qr/rotate",
+  {
+    summary: "Redefinir QR Code de check-in",
+    description: markdown(
+      "Gera um novo código oficial para o QR Code de check-in, invalidando imediatamente o QR Code anterior.",
+      "",
+      "**Quem pode:** `ADMINISTRATOR` e `DEVELOPER`.",
+    ),
+    before: [checkInQrRotateRateLimit],
+    responses: { 200: res.checkInQr, 429: tooManyAttemptsResponse },
+  },
+  controller.rotateCheckInQr,
 );

@@ -251,6 +251,7 @@ export function ScheduleFormDrawer({
   const timesErrorId = useId();
   const drawerMinistrySelectId = useId();
   const selfSignupSwitchId = useId();
+  const requireCheckInQrSwitchId = useId();
   const volunteersNeededInputId = useId();
   const volunteersNeededErrorId = useId();
   const drawerDetailsInputId = useId();
@@ -307,6 +308,9 @@ export function ScheduleFormDrawer({
   });
   const [formSelfSignup, setFormSelfSignup] = useState(() =>
     isEditing ? Boolean(event.selfSignup) : false
+  );
+  const [formRequireCheckInQr, setFormRequireCheckInQr] = useState(() =>
+    isEditing ? event.requireCheckInQr !== false : true
   );
   const [formVolunteersNeeded, setFormVolunteersNeeded] = useState(() =>
     isEditing && event.volunteersNeeded ? String(event.volunteersNeeded) : "1"
@@ -1145,6 +1149,10 @@ export function ScheduleFormDrawer({
         patch.volunteersNeeded = Number(formVolunteersNeeded);
       }
 
+      if (formRequireCheckInQr !== (event.requireCheckInQr !== false)) {
+        patch.requireCheckInQr = formRequireCheckInQr;
+      }
+
       setIsSavingSchedule(true);
 
       let updatedSchedule = null;
@@ -1364,6 +1372,7 @@ export function ScheduleFormDrawer({
           scheduleAt: pair.scheduleAt,
           description: targetDetails,
           selfSignup: Boolean(formSelfSignup),
+          requireCheckInQr: Boolean(formRequireCheckInQr),
           ...(formSelfSignup
             ? { volunteersNeeded: Number(formVolunteersNeeded) }
             : {}),
@@ -1749,6 +1758,46 @@ export function ScheduleFormDrawer({
     </div>
   );
 
+  const renderRequireCheckInQrSection = () => (
+    <div
+      className={`${styles.switchCard} ${
+        formRequireCheckInQr ? styles.switchCardActive : ""
+      }`}
+    >
+      <div className={styles.switchHeaderRow}>
+        <div className={styles.switchLead}>
+          <label
+            htmlFor={requireCheckInQrSwitchId}
+            className={styles.switchTitle}
+          >
+            Exigir presença por QR Code
+          </label>
+          <p className={styles.switchHint}>
+            {totalCreateCount > 1 ? (
+              <>
+                No check-in, os voluntários precisarão ler o QR Code oficial
+                da igreja pela câmera do celular. Esta opção será aplicada a{" "}
+                <strong>todas as {totalCreateCount} escalas</strong> criadas.
+              </>
+            ) : (
+              "Quando ativado, o check-in exige ler o QR Code para confirmar a presença com a câmera do celular."
+            )}
+          </p>
+        </div>
+
+        <input
+          id={requireCheckInQrSwitchId}
+          type="checkbox"
+          role="switch"
+          name="requireCheckInQr"
+          checked={formRequireCheckInQr}
+          className={styles.switchInput}
+          onChange={(e) => setFormRequireCheckInQr(e.currentTarget.checked)}
+        />
+      </div>
+    </div>
+  );
+
   const renderMemberSelectorSection = () => {
     if (formSelfSignup) return null;
 
@@ -2042,6 +2091,7 @@ export function ScheduleFormDrawer({
 
                   {renderSlotsInputs()}
                   {renderSelfSignupSection()}
+                  {renderRequireCheckInQrSection()}
                   {renderMemberSelectorSection()}
                 </>
               )}
@@ -2277,6 +2327,7 @@ export function ScheduleFormDrawer({
               </div>
 
               {renderSelfSignupSection()}
+              {renderRequireCheckInQrSection()}
               {renderMemberSelectorSection()}
 
               <div className={styles.drawerField}>

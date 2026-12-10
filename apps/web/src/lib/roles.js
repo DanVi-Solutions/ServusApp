@@ -97,6 +97,14 @@ export function isAdmin(entityOrRole) {
   return code === ROLES.ADMINISTRATOR || code === ROLES.DEVELOPER;
 }
 
+export function canAccessSettings(entityOrRole) {
+  return isAtLeast(entityOrRole, ROLES.GENERAL_MANAGER);
+}
+
+export function canRotateCheckInQr(entityOrRole) {
+  return isAdmin(entityOrRole);
+}
+
 export function hasScheduleManagementRole(entityOrRole) {
   const code = resolveRoleCode(entityOrRole);
   return (

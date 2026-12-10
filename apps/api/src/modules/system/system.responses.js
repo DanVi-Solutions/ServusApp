@@ -14,3 +14,12 @@ export const systemConfig = z.object({
     description: "Data da última atualização da configuração, ou `null` se nunca alterada.",
   }),
 });
+
+export const checkInQr = z.object({
+  code: z.string().meta({
+    description: "Código oficial atual exibido no QR Code de check-in da igreja.",
+  }),
+  updatedAt: z.iso.datetime().nullable().meta({
+    description: "Data da última geração/redefinição do QR Code de check-in.",
+  }),
+});
