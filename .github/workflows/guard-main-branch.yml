@@ -1,0 +1,49 @@
+name: Guard Main Branch
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guard-main-branch-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard-main-branch:
+    name: Allow merge to main only from develop
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify pull request source branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          if [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+            echo "::error::PRs para a branch 'main' não são permitidos a partir de forks (recebido: ${HEAD_REPO}:${HEAD_REF})."
+            exit 1
+          fi
+
+          if [ "$HEAD_REF" = "develop" ]; then
+            echo "Branch de origem válida: ${HEAD_REF}"
+            exit 0
+          fi
+
+          case "$HEAD_REF" in
+            release-please--branches--main|release-please--branches--main--*)
+              if [ "$PR_AUTHOR" = "servusapp-bot[bot]" ]; then
+                echo "PR automático do release-please permitido: ${HEAD_REF} (autor: ${PR_AUTHOR})"
+                exit 0
+              fi
+              ;;
+          esac
+
+          echo "::error::PRs para a branch 'main' só são permitidos a partir de 'develop' (ou PR automático do release-please). Recebido: '${HEAD_REF}' (autor: '${PR_AUTHOR}')."
+          exit 1
