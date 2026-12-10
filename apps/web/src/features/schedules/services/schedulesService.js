@@ -72,6 +72,7 @@ export function formatScheduleForUi(apiSchedule) {
     statusTone: published ? "published" : "draft",
     selfSignup: Boolean(apiSchedule.selfSignup),
     volunteersNeeded: apiSchedule.volunteersNeeded ?? null,
+    requireCheckInQr: apiSchedule.requireCheckInQr ?? true,
     assignedCount,
     songsCount,
     songs,
@@ -142,6 +143,7 @@ export function createSchedule({
   description,
   selfSignup = false,
   volunteersNeeded,
+  requireCheckInQr = true,
   recurringEventId,
 }) {
   const trimmedName = String(name ?? "").trim();
@@ -154,6 +156,7 @@ export function createSchedule({
     ...(trimmedDescription ? { description: trimmedDescription } : {}),
     ...(recurringEventId ? { recurringEventId } : {}),
     selfSignup: Boolean(selfSignup),
+    requireCheckInQr: Boolean(requireCheckInQr),
   };
 
   if (selfSignup && volunteersNeeded !== undefined && volunteersNeeded !== null) {
@@ -265,10 +268,13 @@ export function declineAssignment(assignmentId) {
   );
 }
 
-export function checkInToSchedule(assignmentId) {
+export function checkInToSchedule(assignmentId, qrCode) {
   return apiRequest(
     `/schedules/me/${encodeURIComponent(assignmentId)}/check-in`,
-    { method: "POST" }
+    {
+      method: "POST",
+      body: qrCode ? { qrCode } : {},
+    }
   );
 }
 

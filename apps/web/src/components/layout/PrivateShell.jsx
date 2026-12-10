@@ -85,6 +85,7 @@ import {
 import { resetWorkspaceRibbonsIntro } from "@/lib/workspaceRibbons";
 import { dismissHiddenModalDialogs } from "@/lib/rightDrawer";
 import {
+  canAccessSettings,
   canListCredentials,
   canSeeRecurringEvents,
   computeInitials,
@@ -1590,7 +1591,7 @@ export function PrivateShell({ children }) {
                     <UserIcon />
                     <span>Meu perfil</span>
                   </Link>
-                  {isDeveloper(currentUser) && (
+                  {canAccessSettings(currentUser) && (
                     <Link
                       href="/settings"
                       className={styles.profileMenuItem}

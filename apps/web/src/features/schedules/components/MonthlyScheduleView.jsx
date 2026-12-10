@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   AlertCircleIcon,
@@ -26,14 +27,17 @@ import {
   MusicIcon,
   PencilIcon,
   PlusIcon,
+  QrCodeIcon,
   SearchIcon,
   SendIcon,
+  SmartphoneIcon,
   SwapIcon,
   TrashIcon,
   UsersIcon,
 } from "@/components/ui/icons";
 import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
 import { useToast } from "@/components/ui/ToastProvider";
+import { CheckInScannerModal } from "@/features/schedules/components/CheckInScannerModal";
 import { SongCoverArt } from "@/features/songs/components/SongCoverArt";
 import {
   removeSongFromSchedule,
@@ -62,6 +66,7 @@ import {
   attendancePhaseOf,
   formatClock,
 } from "@/features/schedules/utils/attendance";
+import { isMobileCheckInDevice } from "@/features/schedules/utils/deviceCamera";
 import {
   APP_TIME_ZONE,
   compareScheduleEvents,
@@ -133,6 +138,8 @@ const LIVE_CLOCK_INTERVAL = 30 * 1000;
 const NEXT_SCHEDULE_HOLD_MS = 60 * 60 * 1000;
 const MOBILE_HOLD_TO_DRAG_MS = 500;
 const MOBILE_HOLD_MOVE_TOLERANCE_PX = 10;
+const subscribeNoop = () => () => {};
+const getServerMobileSnapshot = () => null;
 
 const CONFIRM_MODAL_TEXT = {
   "check-in": { title: "Fazer check-in?", action: "Fazer check-in" },
@@ -193,7 +200,7 @@ const HERO_PILL_TONE = {
   lime: styles.statusPillLime,
 };
 
-function describeHeroAttendance(schedule, nowMs) {
+function describeHeroAttendance(schedule, nowMs, isMobileDevice) {
   const phase = attendancePhaseOf({
     assignment: schedule,
     scheduleAt: schedule.scheduleAt,
@@ -236,7 +243,10 @@ function describeHeroAttendance(schedule, nowMs) {
       return {
         target,
         pill: { tone: "info", label: "Presença confirmada" },
-        hint: `Check-in aberto até as ${closesAt}.`,
+        hint:
+          schedule.requireCheckInQr !== false && isMobileDevice === false
+            ? `Check-in aberto até as ${closesAt}. Acesse pelo celular para ler o QR Code da igreja (indisponível no computador).`
+            : `Check-in aberto até as ${closesAt}.`,
       };
     case ATTENDANCE_PHASE.CHECKED_IN:
       return {
@@ -802,6 +812,12 @@ export function MonthlyScheduleView() {
   const [cancelingAssignmentId, setCancelingAssignmentId] = useState("");
 
   const [liveNowMs, setLiveNowMs] = useState(0);
+  const isMobileDevice = useSyncExternalStore(
+    subscribeNoop,
+    isMobileCheckInDevice,
+    getServerMobileSnapshot
+  );
+  const [checkInModalTarget, setCheckInModalTarget] = useState(null);
 
   const [confirmModal, setConfirmModal] = useState(null);
   const [confirmError, setConfirmError] = useState("");
@@ -1133,6 +1149,7 @@ export function MonthlyScheduleView() {
       confirmedAt: first.confirmedAt ?? null,
       checkedInAt: first.checkedInAt ?? null,
       checkIn: first.checkIn ?? null,
+      requireCheckInQr: first.schedule.requireCheckInQr !== false,
     };
   }, [myAssignments, nowMs, sentChangeByAssignmentId]);
 
@@ -1460,17 +1477,42 @@ export function MonthlyScheduleView() {
           </>
         );
       case ATTENDANCE_PHASE.CHECK_IN_OPEN:
+        if (target.requireCheckInQr === false) {
+          return (
+            <>
+              {absenceButton}
+              <button
+                type="button"
+                className={primaryClass}
+                onClick={() =>
+                  openConfirmModal({ type: "check-in", attendance: target })
+                }
+              >
+                <CheckCircleIcon />
+                <span>Fazer check-in</span>
+              </button>
+            </>
+          );
+        }
         return (
           <>
             {absenceButton}
             <button
               type="button"
-              className={primaryClass}
-              onClick={() =>
-                openConfirmModal({ type: "check-in", attendance: target })
+              disabled={isMobileDevice !== true}
+              title={
+                isMobileDevice === false
+                  ? "Check-in indisponível no computador. Use a câmera do celular."
+                  : undefined
               }
+              className={primaryClass}
+              onClick={() => {
+                if (isMobileDevice === true) {
+                  setCheckInModalTarget(target);
+                }
+              }}
             >
-              <CheckCircleIcon />
+              {isMobileDevice === false ? <SmartphoneIcon /> : <QrCodeIcon />}
               <span>Fazer check-in</span>
             </button>
           </>
@@ -1479,6 +1521,18 @@ export function MonthlyScheduleView() {
         return null;
     }
   };
+
+  const handleCheckInSuccess = useCallback(
+    async (target) => {
+      setCheckInModalTarget(null);
+      await refreshSchedules();
+      broadcastWorkspaceSync();
+      if (target?.title) {
+        toast.success(`Check-in feito em "${target.title}".`);
+      }
+    },
+    [broadcastWorkspaceSync, refreshSchedules, toast]
+  );
 
   const openCreateScheduleDrawer = () => {
     if (!canManageAny) return;
@@ -1805,7 +1859,7 @@ export function MonthlyScheduleView() {
     CONFIRM_MODAL_TEXT[confirmModal?.type] ?? CONFIRM_MODAL_TEXT["publish-one"];
 
   const heroAttendance = nextUserSchedule
-    ? describeHeroAttendance(nextUserSchedule, nowMs)
+    ? describeHeroAttendance(nextUserSchedule, nowMs, isMobileDevice)
     : null;
 
   const hasActiveFilters =
@@ -2354,6 +2408,7 @@ export function MonthlyScheduleView() {
                       scheduleAt: event.scheduleAt,
                       changeStatus: myChangeStatus,
                       checkIn,
+                      requireCheckInQr: event.requireCheckInQr !== false,
                       phase: attendancePhaseOf({
                         assignment,
                         scheduleAt: event.scheduleAt,
@@ -2561,6 +2616,18 @@ export function MonthlyScheduleView() {
                   )}
 
                   {renderEventSongsSection(event, { sectionId: event.id })}
+
+                  {myAttendance?.phase === ATTENDANCE_PHASE.CHECK_IN_OPEN &&
+                    myAttendance.requireCheckInQr !== false &&
+                    isMobileDevice === false && (
+                      <div className={styles.desktopCheckInNotice} role="status">
+                        <SmartphoneIcon className={styles.desktopCheckInIcon} />
+                        <span>
+                          Check-in indisponível no computador: acesse pelo
+                          celular para ler o QR Code da igreja com a câmera.
+                        </span>
+                      </div>
+                    )}
 
                   {((canManageThis &&
                     (isInEditableWindow || canDeleteSchedule)) ||
@@ -2967,6 +3034,12 @@ export function MonthlyScheduleView() {
           </div>
         </form>
       </dialog>
+
+      <CheckInScannerModal
+        attendance={checkInModalTarget}
+        onClose={() => setCheckInModalTarget(null)}
+        onSuccess={handleCheckInSuccess}
+      />
     </div>
   );
 }

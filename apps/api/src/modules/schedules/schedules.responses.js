@@ -49,6 +49,9 @@ const scheduleBase = z.object({
   published: z.boolean().meta({ description: "`false` = rascunho, visível só para quem gerencia as escalas." }),
   selfSignup: z.boolean().meta({ description: "`true` = os próprios membros do ministério se inscrevem." }),
   volunteersNeeded: z.number().int().nullable().meta({ description: "Quantidade de pessoas que a escala precisa." }),
+  requireCheckInQr: z.boolean().meta({
+    description: "`true` = exige leitura do QR Code da igreja pela câmera do celular no check-in.",
+  }),
   recurringEventId: z.uuid().nullable().meta({ description: "Evento recorrente que gerou a escala, se houver." }),
   agendaEventId: z.uuid().nullable().meta({
     description:
@@ -140,6 +143,7 @@ export const myAssignment = z.object({
     name: z.string(),
     description: z.string().nullable(),
     scheduleAt: z.iso.datetime(),
+    requireCheckInQr: z.boolean(),
     department,
   }),
   checkIn: z.object({

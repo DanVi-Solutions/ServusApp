@@ -320,6 +320,18 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
     });
     expect(mgrCandidates.some((c) => c.credential.role === ROLES.GENERAL_MANAGER)).toBe(false);
     await expect(service.assign(mgr, "sched-morning", "gm-2")).rejects.toThrow(/líder geral/i);
+
+    for (const role of [ROLES.ADMINISTRATOR, ROLES.DEVELOPER]) {
+      const admin = makeActor(role, `${role}-1`, []);
+      const adminCandidates = await service.candidatesAt(admin, {
+        departmentId: "dept-1",
+        scheduleAt: scheduleAtNight,
+      });
+      expect(adminCandidates.map((c) => c.credential.id)).toEqual(expect.arrayContaining(["gm-1", "gm-2"]));
+    }
+
+    const admin = makeActor(ROLES.ADMINISTRATOR, "adm-1", []);
+    await expect(service.assign(admin, "sched-night", "gm-2")).resolves.toMatchObject({ warnings: [] });
   });
 
   test("autoAssign by GENERAL_MANAGER includes DEPARTMENT_MANAGER+down by default, and includes only self GM when includeSelf is true", async () => {

@@ -177,6 +177,7 @@ model Schedule {
   agendaSlot             String?   @map("agenda_slot") @db.VarChar(5)
   selfSignup             Boolean   @default(false) @map("self_signup")
   volunteersNeeded       Int?      @map("volunteers_needed") @db.SmallInt
+  requireCheckInQr       Boolean   @default(true) @map("require_check_in_qr")
   attendanceNoticeSentAt DateTime? @map("attendance_notice_sent_at") @db.Timestamptz(6)
 
   credentials   CredentialSchedule[]
@@ -337,9 +338,12 @@ model JobMarker {
 }
 
 model SystemConfig {
-  id              String   @id @default("default") @db.VarChar(32)
-  maintenanceMode Boolean  @default(false) @map("maintenance_mode")
-  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                   String    @id @default("default") @db.VarChar(32)
+  maintenanceMode      Boolean   @default(false) @map("maintenance_mode")
+  checkInCodeHash      String?   @map("check_in_code_hash") @db.Char(64)
+  checkInCodeEncrypted String?   @map("check_in_code_encrypted") @db.Text
+  checkInCodeUpdatedAt DateTime? @map("check_in_code_updated_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("system_config")
 }

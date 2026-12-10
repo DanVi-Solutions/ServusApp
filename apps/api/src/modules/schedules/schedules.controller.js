@@ -28,7 +28,7 @@ export function createSchedulesController(service = schedulesService) {
     },
 
     async checkIn(req, res) {
-      res.json(await service.checkIn(req.auth, req.validated.params.assignmentId));
+      res.json(await service.checkIn(req.auth, req.validated.params.assignmentId, req.validated.body?.qrCode));
     },
 
     async listOpen(req, res) {

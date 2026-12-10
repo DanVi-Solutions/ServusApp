@@ -97,6 +97,14 @@ export function isAdmin(entityOrRole) {
   return code === ROLES.ADMINISTRATOR || code === ROLES.DEVELOPER;
 }
 
+export function canAccessSettings(entityOrRole) {
+  return isAtLeast(entityOrRole, ROLES.GENERAL_MANAGER);
+}
+
+export function canRotateCheckInQr(entityOrRole) {
+  return isAdmin(entityOrRole);
+}
+
 export function hasScheduleManagementRole(entityOrRole) {
   const code = resolveRoleCode(entityOrRole);
   return (
@@ -276,7 +284,7 @@ export function canAssignMemberToSchedule(actor, target) {
   const targetRole = resolveRoleCode(target);
   if (targetRole === ROLES.ADMINISTRATOR || targetRole === ROLES.DEVELOPER) return false;
   if (targetRole === ROLES.GENERAL_MANAGER) {
-    return Boolean(actor.id && target.id && actor.id === target.id);
+    return isAdmin(actor) || Boolean(actor.id && target.id && actor.id === target.id);
   }
   return true;
 }

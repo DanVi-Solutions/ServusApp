@@ -84,14 +84,24 @@ export function PrivacyPolicyView() {
             seu celular ou computador.
           </li>
           <li>
+            <strong>Câmera:</strong> usada apenas no check-in, para ler o QR
+            Code exibido na igreja. A leitura acontece no próprio celular: o
+            Servus recebe só o código lido, não grava fotos nem vídeos e não
+            envia imagens para nenhum lugar. A câmera só liga depois que você
+            toca em <strong>Avançar</strong> e permite o acesso, e é desligada
+            quando a leitura termina ou a tela é fechada. Você pode retirar a
+            permissão quando quiser nas configurações do navegador, mas sem ela
+            não é possível fazer o check-in.
+          </li>
+          <li>
             <strong>Sessões:</strong> o tipo de navegador e dispositivo de cada
             acesso, para manter você conectado com segurança.
           </li>
         </LegalList>
         <LegalParagraph>
           O Servus <strong>não</strong> pede CPF, endereço, foto ou a sua
-          localização. O e-mail só é guardado se você conectar o Google Agenda
-          (veja o item 4).
+          localização, e não guarda imagens da câmera. O e-mail só é guardado se
+          você conectar o Google Agenda (veja o item 4).
         </LegalParagraph>
         <LegalParagraph>
           Para manter você conectado e lembrar das suas preferências (como o

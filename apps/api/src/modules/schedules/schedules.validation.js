@@ -23,6 +23,10 @@ const volunteersNeeded = z
   .max(100, "Máximo de 100 pessoas")
   .meta({ description: "Quantidade de pessoas que a escala precisa. Obrigatório quando `selfSignup` é `true`.", example: 4 });
 
+const requireCheckInQr = z.boolean().meta({
+  description: "`true` = exige leitura do QR Code da igreja pela câmera do celular no check-in.",
+});
+
 const requireVolunteersWhenSelfSignup = (data) => !data.selfSignup || data.volunteersNeeded !== undefined;
 
 export const idParams = z.object({ id: uuidParam("ID da escala") });
@@ -34,6 +38,18 @@ export const assignmentParams = z.object({
 
 export const ownAssignmentParams = z.object({
   assignmentId: uuidParam("ID da participação (o `id` de cada item de `GET /schedules/me`)"),
+});
+
+export const checkInBody = z.object({
+  qrCode: z
+    .string("Informe o código lido no QR Code de check-in")
+    .trim()
+    .max(255, "QR Code de check-in inválido")
+    .optional()
+    .meta({
+      description:
+        "Conteúdo lido pela câmera no QR Code oficial de check-in da igreja. Obrigatório quando `requireCheckInQr` da escala é `true`.",
+    }),
 });
 
 export const candidatesQuery = z.object({
@@ -67,6 +83,7 @@ export const createBody = z
     description: description.optional(),
     selfSignup: selfSignup.default(false),
     volunteersNeeded: volunteersNeeded.optional(),
+    requireCheckInQr: requireCheckInQr.default(true),
     recurringEventId: z.uuid("ID inválido").optional().meta({ description: "Culto modelo de origem, se houver." }),
   })
   .refine(requireVolunteersWhenSelfSignup, {
@@ -86,6 +103,7 @@ export const updateBody = z
     volunteersNeeded: volunteersNeeded.nullable().optional().meta({
       description: "Envie `null` para remover (não permitido enquanto `selfSignup` for `true`).",
     }),
+    requireCheckInQr: requireCheckInQr.optional(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined), "Informe ao menos um campo");
 
