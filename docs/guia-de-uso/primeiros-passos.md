@@ -26,6 +26,8 @@ O **Servus** foi desenhado para que qualquer voluntário consiga começar a usar
 
 Em vez de e-mail e senha, cada pessoa cadastrada na igreja recebe um **código de credencial** exclusivo no formato `SVS-XXXXXXXXXX` (gerado com letras e números sem caracteres ambíguos como `0`, `O`, `1`, `I` ou `L`).
 
+![Tela de login do Servus com código de credencial e QR Code](../assets/images/preview-login.png)
+
 ### Ciclo de vida de uma credencial
 
 | Status | O que significa |

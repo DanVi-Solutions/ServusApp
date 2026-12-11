@@ -70,6 +70,8 @@ No celular, toque na sua foto no canto superior e selecione **Meus dispositivos*
 
 Em computadores e notebooks, você não precisa digitar seu código de credencial — basta usar seu celular principal para liberar o acesso com segurança:
 
+![Opção Entrar com QR Code na tela de login do Servus](../assets/images/preview-login.png)
+
 ```mermaid
 sequenceDiagram
     actor U as Pessoa no computador

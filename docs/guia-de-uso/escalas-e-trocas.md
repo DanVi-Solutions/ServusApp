@@ -131,3 +131,14 @@ sequenceDiagram
 ## Exportação da escala em imagem (PNG)
 
 A liderança pode gerar uma **imagem PNG pronta para compartilhamento** da escala do mês direto no navegador (ideal para enviar em grupos informativos da igreja ou imprimir no mural), já formatada com a identidade visual do Servus.
+
+---
+
+## Relatórios de participação
+
+A tela **Relatórios** (`/reports`) oferece indicadores claros da rotina no ministério, adaptando-se automaticamente ao papel de quem acessa:
+
+![Tela de relatórios de participação no Servus](../assets/images/preview-reports.png)
+
+- **Visão individual (todos os participantes):** apresenta a **taxa de confirmação** de presença, a **disponibilidade semanal** configurada, o total de **escalas no ciclo**, o gráfico de **Escalas por mês** e a distribuição de **Turnos semanais** (manhã, tarde e noite).
+- **Visão de equipe (liderança):** exibe a cobertura das escalas por ministério ou a participação individual de cada membro, ajudando responsáveis e administradores a equilibrarem a carga da equipe.
