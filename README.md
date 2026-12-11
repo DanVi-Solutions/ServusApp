@@ -28,7 +28,7 @@
 
 <br>
 
-<img src="./docs/images/preview-hero.png" alt="Telas do Servus: escala do mês em destaque, com o repertório do culto e a agenda anual ao fundo" width="100%">
+<img src="./docs/images/preview-hero.webp" alt="Carrossel das telas do Servus: login, escala do mês, repertório do culto e agenda anual pública" width="100%">
 
 </div>
 
