@@ -13,7 +13,6 @@ theme:
     text: Outfit
     code: Geist Mono
   features:
-    - navigation.instant
     - navigation.tracking
     - navigation.tabs
     - navigation.sections
@@ -54,7 +53,53 @@ extra:
 
 plugins:
   - search:
-      lang: pt
+      lang:
+        - pt
+        - en
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: pt
+          default: true
+          name: Português (Brasil)
+          build: true
+          site_description: Escalas, agenda e ministérios da sua igreja em um só lugar.
+        - locale: en
+          name: English
+          build: true
+          site_description: Schedules, annual calendar, and church ministries in one place.
+          nav_translations:
+            Início: Home
+            Guia de Uso: User Guide
+            Primeiros passos: Getting Started
+            Dispositivos e acesso por QR Code: Devices & QR Code Access
+            Tutoriais em vídeo: Video Tutorials
+            Papéis e permissões: Roles & Permissions
+            Escalas e trocas: Schedules & Swaps
+            Disponibilidade e ausências: Availability & Absences
+            Agenda anual e recorrentes: Annual Calendar & Recurring Events
+            Músicas e demandas: Songs & Demands
+            Notificações: Notifications
+            Perguntas frequentes (FAQ): FAQ
+            Implantação: Deployment
+            Subida com Docker Compose: Docker Compose Setup
+            Variáveis de ambiente: Environment Variables
+            Integrações externas: External Integrations
+            Operação em produção: Production Operations
+            Desenvolvimento: Development
+            Ambiente local: Local Environment
+            Arquitetura geral: Architecture Overview
+            Backend e banco de dados: Backend & Database
+            Frontend (Next.js PWA): Frontend (Next.js PWA)
+            Referência da API: API Reference
+            Comunidade: Community
+            Como contribuir: Contributing
+            Segurança: Security
+            Changelog: Changelog
+            Licença: License
 
 markdown_extensions:
   - admonition
