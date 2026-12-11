@@ -1,4 +1,9 @@
 export const CHECK_IN_QR_PREFIX = "SERVUS:CI:";
+export const LOGIN_QR_PREFIX = "SERVUS:LOGIN:";
+
+export function isServusLoginQr(rawValue) {
+  return typeof rawValue === "string" && rawValue.trim().startsWith(LOGIN_QR_PREFIX);
+}
 
 export function isServusCheckInQr(rawValue) {
   return (
@@ -7,7 +12,7 @@ export function isServusCheckInQr(rawValue) {
   );
 }
 
-export function isMobileCheckInDevice() {
+export function isMobileDevice() {
   if (typeof window === "undefined" || typeof navigator === "undefined") {
     return false;
   }

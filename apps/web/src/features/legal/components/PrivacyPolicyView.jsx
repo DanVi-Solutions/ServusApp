@@ -93,7 +93,13 @@ export function PrivacyPolicyView() {
           </li>
           <li>
             <strong>Sessões:</strong> o tipo de navegador e dispositivo de cada
-            acesso, para manter você conectado com segurança.
+            acesso, o nome que você der a cada aparelho e quando ele foi usado
+            pela última vez, para manter você conectado com segurança, mostrar
+            seus aparelhos em <strong>Meus dispositivos</strong> e identificar o
+            seu celular principal (o primeiro celular em que você entrou ou o
+            que você escolheu). Ao entrar por QR Code, o Servus guarda por no
+            máximo 2 minutos um pedido com o navegador que exibiu o código,
+            apagado assim que o login termina.
           </li>
         </LegalList>
         <LegalParagraph>

@@ -97,6 +97,7 @@ model Credential {
   availabilities         Availability[]
   departments            CredentialDepartment[] @relation("CredentialDepartments")
   refreshTokens          RefreshToken[]
+  qrLoginRequests        QrLoginRequest[]
   schedules              CredentialSchedule[]
   credentialChanges      CredentialSchedule[]   @relation("CredentialChange")
   requestedTransfers     CredentialDepartment[] @relation("TransferRequestedBy")
@@ -121,12 +122,29 @@ model RefreshToken {
   expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
   startedAt    DateTime @default(now()) @map("started_at") @db.Timestamptz(6)
   userAgent    String?  @map("user_agent") @db.VarChar(255)
+  primaryAt    DateTime? @map("primary_at") @db.Timestamptz(6)
+  deviceName   String?   @map("device_name") @db.VarChar(40)
 
   credential        Credential         @relation(fields: [credentialId], references: [id], onDelete: Cascade)
   pushSubscriptions PushSubscription[]
 
   @@index([credentialId])
   @@map("refresh_token")
+}
+
+model QrLoginRequest {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  codeHash      String    @unique @map("code_hash") @db.Char(64)
+  pollTokenHash String    @unique @map("poll_token_hash") @db.Char(64)
+  userAgent     String?   @map("user_agent") @db.VarChar(255)
+  credentialId  String?   @map("credential_id") @db.Uuid
+  approvedAt    DateTime? @map("approved_at") @db.Timestamptz(6)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  credential Credential? @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+
+  @@map("qr_login_request")
 }
 
 model Department {
