@@ -53,16 +53,6 @@ export const pushSubscriptionRateLimit = createLimiter(
   "Muitas alterações de inscrição de notificação. Tente novamente em alguns minutos.",
 );
 
-export const oauthAuthUrlRateLimit = createLimiter(
-  20,
-  "Muitas solicitações de conexão com Google Agenda. Tente novamente em alguns minutos.",
-);
-
-export const oauthCallbackRateLimit = createLimiter(
-  30,
-  "Muitas tentativas de autenticação externa. Tente novamente em alguns minutos.",
-);
-
 export const checkInRateLimit = createLimiter(
   30,
   "Muitas tentativas de check-in. Tente novamente em alguns minutos.",

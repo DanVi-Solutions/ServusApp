@@ -205,13 +205,8 @@ function setupSchedulesFixture({ membersList, schedulesList }) {
     scheduleManagersOf: async () => [],
   };
 
-  const googleCalendar = {
-    removeScheduleEventsSafely: async () => {},
-    updateScheduleEventsSafely: async () => {},
-  };
-
   return {
-    service: createSchedulesService({ repository, departments, notifier, recipients, googleCalendar }),
+    service: createSchedulesService({ repository, departments, notifier, recipients }),
     schedules,
     notifier,
   };
