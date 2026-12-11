@@ -66,7 +66,7 @@ import {
   attendancePhaseOf,
   formatClock,
 } from "@/features/schedules/utils/attendance";
-import { isMobileCheckInDevice } from "@/features/schedules/utils/deviceCamera";
+import { isMobileDevice as detectMobileDevice } from "@/lib/deviceCamera";
 import {
   APP_TIME_ZONE,
   compareScheduleEvents,
@@ -814,7 +814,7 @@ export function MonthlyScheduleView() {
   const [liveNowMs, setLiveNowMs] = useState(0);
   const isMobileDevice = useSyncExternalStore(
     subscribeNoop,
-    isMobileCheckInDevice,
+    detectMobileDevice,
     getServerMobileSnapshot
   );
   const [checkInModalTarget, setCheckInModalTarget] = useState(null);

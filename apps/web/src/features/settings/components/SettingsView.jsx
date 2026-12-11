@@ -14,7 +14,7 @@ import {
   ShieldCheckIcon,
   WrenchIcon,
 } from "@/components/ui/icons";
-import { generateQrMatrix } from "@/features/schedules/utils/qrCode";
+import { generateQrMatrix } from "@/lib/qrCode";
 import {
   fetchCheckInQr,
   fetchSystemConfig,

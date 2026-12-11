@@ -42,6 +42,43 @@ export async function loginWithCredential(rawCredentialNumber) {
   return { ok: true, data: session };
 }
 
+export const QR_LOGIN_STATUS = Object.freeze({
+  PENDING: "PENDING",
+  APPROVED: "APPROVED",
+  EXPIRED: "EXPIRED",
+});
+
+export function startQrLogin() {
+  return apiRequest("/auth/qr-login", {
+    method: "POST",
+    auth: false,
+    retryOnAuth: false,
+  });
+}
+
+export async function pollQrLogin(pollToken) {
+  const result = await apiRequest("/auth/qr-login/status", {
+    method: "POST",
+    auth: false,
+    retryOnAuth: false,
+    body: { pollToken },
+  });
+
+  if (!result.ok || result.data?.status !== QR_LOGIN_STATUS.APPROVED) {
+    return result;
+  }
+
+  const session = setStoredSession(result.data.session);
+  if (!session) {
+    return {
+      ok: false,
+      error: "Resposta de autenticação inválida. Tente novamente.",
+    };
+  }
+
+  return { ok: true, data: { status: QR_LOGIN_STATUS.APPROVED, session } };
+}
+
 export async function logoutSession() {
   const session = getStoredSession();
   const refreshToken = session?.refreshToken;

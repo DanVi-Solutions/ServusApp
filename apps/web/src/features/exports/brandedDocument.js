@@ -1,4 +1,4 @@
-import { generateQrMatrix } from "@/features/schedules/utils/qrCode";
+import { generateQrMatrix } from "@/lib/qrCode";
 import {
   MONTH_FULL_PT,
   parseIsoDateParts,

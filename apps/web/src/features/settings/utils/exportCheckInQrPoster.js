@@ -8,7 +8,7 @@ import {
   loadDocumentFonts,
 } from "@/features/exports/canvasPrimitives";
 import { BRAND_INK } from "@/components/brand/servusBrand";
-import { generateQrMatrix } from "@/features/schedules/utils/qrCode";
+import { generateQrMatrix } from "@/lib/qrCode";
 
 const POSTER_WIDTH = 1240;
 const POSTER_HEIGHT = 1754;
