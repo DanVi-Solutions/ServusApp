@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -27,6 +28,7 @@ import {
   MenuIcon,
   MusicIcon,
   SettingsIcon,
+  SmartphoneIcon,
   SwapIcon,
   UserIcon,
   UsersIcon,
@@ -44,6 +46,7 @@ import {
   listCredentials,
   listDepartments,
 } from "@/features/participants/services/credentialsService";
+import { PrimaryDevicePrompt } from "@/features/devices/components/PrimaryDevicePrompt";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { useNotificationCenter } from "@/features/notifications/hooks/useNotificationCenter";
 import {
@@ -82,6 +85,7 @@ import {
   startLoadingSplash,
   whenSplashDone,
 } from "@/lib/brandSplash";
+import { isMobileDevice } from "@/lib/deviceCamera";
 import { resetWorkspaceRibbonsIntro } from "@/lib/workspaceRibbons";
 import { dismissHiddenModalDialogs } from "@/lib/rightDrawer";
 import {
@@ -157,6 +161,9 @@ const ACTIVE_MINISTRY_STORAGE_KEY = "servus_active_ministry_v1";
 const WORKSPACE_SYNC_CHANNEL = "servus_workspace_sync_v1";
 const WORKSPACE_POLL_INTERVAL_MS = 20 * 1000;
 const WORKSPACE_SYNC_THROTTLE_MS = 2000;
+
+const subscribeNoop = () => () => {};
+const getServerMobileSnapshot = () => false;
 
 function readSavedActiveMinistryId(userId) {
   if (typeof window === "undefined" || !userId) return "";
@@ -338,6 +345,11 @@ export function PrivateShell({ children }) {
   const toast = useToast();
   const drawerId = useId();
   const profileMenuId = useId();
+  const isMobile = useSyncExternalStore(
+    subscribeNoop,
+    isMobileDevice,
+    getServerMobileSnapshot,
+  );
 
   const drawerDialogRef = useRef(null);
   const drawerScrollerRef = useRef(null);
@@ -1591,6 +1603,16 @@ export function PrivateShell({ children }) {
                     <UserIcon />
                     <span>Meu perfil</span>
                   </Link>
+                  {isMobile && (
+                    <Link
+                      href="/devices"
+                      className={styles.profileMenuItem}
+                      onClick={() => profilePopoverRef.current?.hidePopover?.()}
+                    >
+                      <SmartphoneIcon />
+                      <span>Meus dispositivos</span>
+                    </Link>
+                  )}
                   {canAccessSettings(currentUser) && (
                     <Link
                       href="/settings"
@@ -1667,6 +1689,7 @@ export function PrivateShell({ children }) {
         modalState={workspaceCodeModal}
         onClose={closeWorkspaceCodeModal}
       />
+      {currentUser && !onboardingMode && <PrimaryDevicePrompt />}
       {onboardingMode && (
         <WelcomeOnboarding
           user={currentUser}

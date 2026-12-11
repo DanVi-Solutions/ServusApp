@@ -55,6 +55,20 @@ export function TermsOfUseView() {
             <strong>Meu perfil</strong>.
           </li>
           <li>
+            Você pode ficar conectado em até 4 dispositivos ao mesmo tempo
+            (administradores não têm esse limite). O primeiro celular em que
+            você entrar é o seu celular principal: só nele você conecta e
+            desconecta aparelhos em <strong>Meus dispositivos</strong>. Para
+            entrar em um quinto, desconecte um deles por lá. Você pode passar o
+            posto para outro celular, pelo celular principal ou ao entrar em um
+            celular novo; computadores nunca são o dispositivo principal.
+          </li>
+          <li>
+            Ao entrar por QR Code, só aprove no celular principal a conexão de
+            um aparelho que você mesmo abriu. Quem for aprovado passa a usar a
+            sua conta.
+          </li>
+          <li>
             Em aparelhos compartilhados, saia da sua conta ao terminar de usar.
           </li>
         </LegalList>

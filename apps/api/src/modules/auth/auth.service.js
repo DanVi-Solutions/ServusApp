@@ -1,5 +1,10 @@
 import { auditLog } from "../../shared/audit/auditLog.js";
 import { hashCredentialNumber } from "../../shared/auth/credentialNumberHash.js";
+import {
+  LOGIN_DEVICE_LIMIT_MESSAGE,
+  deviceLimitError,
+  deviceLimitFor,
+} from "../../shared/auth/deviceLimit.js";
 import { isDeveloper } from "../../shared/auth/roles.js";
 import { buildSession, ensureNotInactive, toStoredRefreshToken } from "../../shared/auth/session.js";
 import { generateRefreshToken, hashToken } from "../../shared/auth/tokens.js";
@@ -42,10 +47,15 @@ export function createAuthService({
       }
 
       const refresh = generateRefreshToken();
-      const sessionId = await repository.openSession(credential.id, {
-        ...toStoredRefreshToken(refresh),
-        userAgent,
-      });
+      const sessionId = await repository.openSession(
+        credential.id,
+        { ...toStoredRefreshToken(refresh), userAgent },
+        { maxDevices: deviceLimitFor(credential) },
+      );
+      if (!sessionId) {
+        audit.record("auth.login.failed", { reason: "device_limit", credentialId: credential.id });
+        throw deviceLimitError(LOGIN_DEVICE_LIMIT_MESSAGE);
+      }
       return buildSession(credential, refresh, sessionId);
     },
 

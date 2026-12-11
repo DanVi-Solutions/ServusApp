@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,10 +16,12 @@ import {
   EyeIcon,
   EyeOffIcon,
   KeyIcon,
+  QrCodeIcon,
   ShieldCheckIcon,
 } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/ToastProvider";
 import { CredentialOnboardingModal } from "@/features/auth/components/CredentialOnboardingModal";
+import { QrLoginPanel } from "@/features/auth/components/QrLoginPanel";
 import {
   fetchMyCredential,
   loginWithCredential,
@@ -24,6 +33,7 @@ import { rememberWelcomeOnboarding } from "@/features/onboarding/lib/welcomeOnbo
 import { fetchSystemStatus } from "@/features/settings/services/systemService";
 import { guardAgainstAutofillUiEvents } from "@/lib/autofillEventGuard";
 import { markAppReady } from "@/lib/brandSplash";
+import { isMobileDevice } from "@/lib/deviceCamera";
 import { CREDENTIAL_STATUS } from "@/lib/roles";
 import {
   clearStoredSession,
@@ -31,6 +41,10 @@ import {
   subscribeSessionChange,
 } from "@/lib/sessionStorage";
 import styles from "./LoginForm.module.css";
+
+const LOGIN_MODE = Object.freeze({ CODE: "code", QR: "qr" });
+const subscribeNoop = () => () => {};
+const getServerMobileSnapshot = () => null;
 
 function resolveValidationMessage(input) {
   const trimmed = input.value.trim();
@@ -65,6 +79,12 @@ export function LoginForm() {
   const [onboardingState, setOnboardingState] = useState(null);
   const [isMaintenanceMode, setIsMaintenanceMode] = useState(false);
   const [isCodeVisible, setIsCodeVisible] = useState(false);
+  const [loginMode, setLoginMode] = useState(LOGIN_MODE.CODE);
+  const isMobile = useSyncExternalStore(
+    subscribeNoop,
+    isMobileDevice,
+    getServerMobileSnapshot
+  );
 
   useEffect(() => {
     let active = true;
@@ -309,6 +329,16 @@ export function LoginForm() {
     input.focus();
   };
 
+  const handleQrAuthenticated = (authenticatedCredential) =>
+    routeByStatus(authenticatedCredential);
+
+  const handleBackToCode = () => {
+    setLoginMode(LOGIN_MODE.CODE);
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+  };
+
   const handleOnboardingComplete = () => {
     const onboardedCredential = onboardingState?.credential;
     if (onboardingState?.mode === "first-access") {
@@ -341,15 +371,17 @@ export function LoginForm() {
     <aside className={styles.panel} aria-labelledby={headingId}>
       <div className={styles.contentWrap}>
         <div className={styles.formCard}>
-          <header className={styles.header}>
-            <p className={styles.eyebrow}>ACESSO RESTRITO</p>
-            <h1 id={headingId} className={styles.title}>
-              Bem-vindo à equipe.
-            </h1>
-            <p className={styles.subtitle}>
-              Use o código fornecido pelo responsável do seu ministério.
-            </p>
-          </header>
+          {loginMode === LOGIN_MODE.CODE && (
+            <header className={styles.header}>
+              <p className={styles.eyebrow}>ACESSO RESTRITO</p>
+              <h1 id={headingId} className={styles.title}>
+                Bem-vindo à equipe.
+              </h1>
+              <p className={styles.subtitle}>
+                Use o código fornecido pelo responsável do seu ministério.
+              </p>
+            </header>
+          )}
 
           {isMaintenanceMode && (
             <div className={styles.maintenanceBanner} role="status">
@@ -366,79 +398,104 @@ export function LoginForm() {
             </div>
           )}
 
-          <form
-            className={styles.form}
-            method="POST"
-            aria-labelledby={headingId}
-            onSubmit={handleSubmit}
-          >
-            <div className={styles.fieldGroup}>
-              <label htmlFor={credentialId} className={styles.label}>
-                Código de credencial
-              </label>
+          {loginMode === LOGIN_MODE.QR ? (
+            <QrLoginPanel
+              onAuthenticated={handleQrAuthenticated}
+              onBack={handleBackToCode}
+            />
+          ) : (
+            <>
+            <form
+              className={styles.form}
+              method="POST"
+              aria-labelledby={headingId}
+              onSubmit={handleSubmit}
+            >
+              <div className={styles.fieldGroup}>
+                <label htmlFor={credentialId} className={styles.label}>
+                  Código de credencial
+                </label>
 
-              <div
-                className={`${styles.inputShell} ${
-                  hasError ? styles.inputShellError : ""
-                }`}
-              >
-                <span className={styles.leadingIcon} aria-hidden="true">
-                  <KeyIcon />
-                </span>
-                <input
-                  ref={inputRef}
-                  id={credentialId}
-                  name="credential"
-                  type={isCodeVisible ? "text" : "password"}
-                  value={credential}
-                  placeholder="EX: SVS-7KQ4M2XPRA"
-                  required
-                  minLength={4}
-                  maxLength={30}
-                  autoComplete="current-password"
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  enterKeyHint="done"
-                  aria-invalid={hasError ? "true" : "false"}
-                  aria-describedby={hasError ? errorId : undefined}
-                  data-error={errorId}
-                  className={`${styles.input} ${
-                    hasFallbackError ? "user-invalid-fallback" : ""
+                <div
+                  className={`${styles.inputShell} ${
+                    hasError ? styles.inputShellError : ""
                   }`}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  onInvalid={handleInvalid}
-                />
-                <button
-                  type="button"
-                  className={styles.revealButton}
-                  aria-label={isCodeVisible ? "Ocultar código" : "Mostrar código"}
-                  aria-pressed={isCodeVisible}
-                  aria-controls={credentialId}
-                  onClick={() => setIsCodeVisible((visible) => !visible)}
                 >
-                  {isCodeVisible ? <EyeOffIcon /> : <EyeIcon />}
-                </button>
+                  <span className={styles.leadingIcon} aria-hidden="true">
+                    <KeyIcon />
+                  </span>
+                  <input
+                    ref={inputRef}
+                    id={credentialId}
+                    name="credential"
+                    type={isCodeVisible ? "text" : "password"}
+                    value={credential}
+                    placeholder="EX: SVS-7KQ4M2XPRA"
+                    required
+                    minLength={4}
+                    maxLength={30}
+                    autoComplete="current-password"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    enterKeyHint="done"
+                    aria-invalid={hasError ? "true" : "false"}
+                    aria-describedby={hasError ? errorId : undefined}
+                    data-error={errorId}
+                    className={`${styles.input} ${
+                      hasFallbackError ? "user-invalid-fallback" : ""
+                    }`}
+                    onChange={handleChange}
+                    onBlur={handleBlur}
+                    onInvalid={handleInvalid}
+                  />
+                  <button
+                    type="button"
+                    className={styles.revealButton}
+                    aria-label={isCodeVisible ? "Ocultar código" : "Mostrar código"}
+                    aria-pressed={isCodeVisible}
+                    aria-controls={credentialId}
+                    onClick={() => setIsCodeVisible((visible) => !visible)}
+                  >
+                    {isCodeVisible ? <EyeOffIcon /> : <EyeIcon />}
+                  </button>
+                </div>
+
+                <span id={errorId} className="visually-hidden">
+                  {hasError ? errorMessage : ""}
+                </span>
               </div>
 
-              <span id={errorId} className="visually-hidden">
-                {hasError ? errorMessage : ""}
-              </span>
-            </div>
+              <button
+                type="submit"
+                className={styles.submitButton}
+                disabled={isSubmitting}
+                aria-busy={isSubmitting}
+              >
+                <span>
+                  {isSubmitting ? "Validando acesso..." : "Entrar no sistema"}
+                </span>
+                <ArrowRightIcon className={styles.submitArrow} />
+              </button>
+            </form>
 
-            <button
-              type="submit"
-              className={styles.submitButton}
-              disabled={isSubmitting}
-              aria-busy={isSubmitting}
-            >
-              <span>
-                {isSubmitting ? "Validando acesso..." : "Entrar no sistema"}
-              </span>
-              <ArrowRightIcon className={styles.submitArrow} />
-            </button>
-          </form>
+              {isMobile === false && (
+                <>
+                  <p className={styles.alternativeDivider}>
+                    <span>ou</span>
+                  </p>
+                  <button
+                    type="button"
+                    className={styles.qrButton}
+                    onClick={() => setLoginMode(LOGIN_MODE.QR)}
+                  >
+                    <QrCodeIcon />
+                    <span>Entrar com QR Code</span>
+                  </button>
+                </>
+              )}
+            </>
+          )}
 
           <div className={styles.securityDivider}>
             <p className={styles.securityNote}>
