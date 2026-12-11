@@ -36,21 +36,23 @@
 
 O **Servus** é um aplicativo web (PWA) para igrejas organizarem seus ministérios. A liderança monta as escalas e a agenda do ano, e os voluntários confirmam presença, pedem trocas e consultam o repertório pelo celular, sem planilhas nem grupos de mensagem.
 
-- **Entrada sem senha:** cada pessoa acessa com o próprio código de credencial.
-- **Respeita a rotina de cada voluntário:** disponibilidade semanal, ausências e o culto de domingo que a pessoa frequenta.
-- **Instalável no celular:** funciona no navegador e pode ser adicionado à tela inicial, com notificações no dispositivo.
+- **Entrada sem senha e login por QR Code:** cada pessoa acessa com o próprio código de credencial ou aprova o login no computador pelo celular principal, com controle de dispositivos conectados.
+- **Respeita a rotina de cada voluntário:** disponibilidade semanal, ausências, culto de domingo preferido e bloqueio automático de conflitos de horário (`1h40`).
+- **Instalável no celular:** funciona no navegador e pode ser adicionado à tela inicial (PWA), com notificações Web Push e check-in presencial por QR Code.
 
 ## Recursos
 
-| Recurso             | O que oferece                                                                                                                                  |
-| :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Escalas**         | Rascunho e publicação, preenchimento manual, automático ou por inscrição voluntária, confirmação de presença, check-in e exportação em imagem. |
-| **Trocas**          | O voluntário indica um substituto do próprio ministério e a escala é atualizada quando o colega aceita.                                        |
-| **Agenda anual**    | Calendário público da igreja, sem login, com eventos recorrentes e criação automática das escalas dos ministérios envolvidos.                  |
-| **Disponibilidade** | Rotina por turno (manhã, tarde, noite), culto de domingo preferido e períodos de ausência.                                                     |
-| **Músicas**         | Repertório de cada culto com busca de faixas, prévia de áudio, tom, BPM e letras.                                                              |
-| **Demandas**        | Tarefas internas por ministério, com prazo e responsável.                                                                                      |
-| **Integrações**     | Notificações no dispositivo (Web Push).                                                                                                        |
+| Recurso                   | O que oferece                                                                                                                                                            |
+| :------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Escalas**               | Rascunho e publicação, preenchimento manual, automático ou por inscrição voluntária, bloqueio de conflitos (`1h40`), confirmação, check-in por QR Code e exportação PNG. |
+| **Trocas**                | O voluntário indica um substituto do próprio ministério e a escala é atualizada quando o colega aceita.                                                                  |
+| **Agenda anual**          | Calendário público da igreja, sem login, com eventos recorrentes e criação automática das escalas dos ministérios envolvidos.                                            |
+| **Disponibilidade**       | Rotina por turno (manhã, tarde, noite), culto de domingo preferido e períodos de ausência.                                                                               |
+| **Músicas**               | Repertório de cada culto com busca de faixas, prévia de áudio, tom, BPM e letras.                                                                                        |
+| **Demandas**              | Tarefas internas por ministério, com prazo, múltiplos responsáveis e filtros por andamento.                                                                              |
+| **Relatórios**            | Taxa de confirmação, disponibilidade semanal, cobertura por ministério e histórico mensal.                                                                               |
+| **Acesso e dispositivos** | Entrada por código de credencial ou login por QR Code no computador, limite de 4 dispositivos e gestão pelo celular principal.                                           |
+| **Notificações**          | Avisos no aplicativo, urgências e notificações no dispositivo (Web Push).                                                                                                |
 
 O acesso se adapta ao papel de cada pessoa: administração, liderança geral, gerentes de ministério, responsáveis de escala e voluntários.
 
@@ -58,11 +60,18 @@ O acesso se adapta ao papel de cada pessoa: administração, liderança geral, g
 <summary><strong>Ver mais telas</strong></summary>
 <br>
 
-|                              Escala do mês                              |                              Repertório do culto                               |
-| :---------------------------------------------------------------------: | :----------------------------------------------------------------------------: |
-|   <img src="./docs/images/preview-schedules.png" alt="Escala do mês">   |     <img src="./docs/images/preview-songs.png" alt="Repertório do culto">      |
-|                        **Agenda anual pública**                         |                           **Minha disponibilidade**                            |
-| <img src="./docs/images/preview-agenda.png" alt="Agenda anual pública"> | <img src="./docs/images/preview-availability.png" alt="Minha disponibilidade"> |
+<p align="center">
+  <strong>Entrada sem senha e QR Code</strong><br>
+  <img src="./docs/images/preview-login.png" alt="Entrada sem senha e QR Code" width="100%">
+</p>
+
+|                                 Escala do mês                                  |                              Agenda anual pública                              |
+| :----------------------------------------------------------------------------: | :----------------------------------------------------------------------------: |
+|      <img src="./docs/images/preview-schedules.png" alt="Escala do mês">       |    <img src="./docs/images/preview-agenda.png" alt="Agenda anual pública">     |
+|                           **Minha disponibilidade**                            |                            **Repertório do culto**                             |
+| <img src="./docs/images/preview-availability.png" alt="Minha disponibilidade"> |     <img src="./docs/images/preview-songs.png" alt="Repertório do culto">      |
+|                           **Demandas do ministério**                           |                         **Relatórios de participação**                         |
+|   <img src="./docs/images/preview-demands.png" alt="Demandas do ministério">   | <img src="./docs/images/preview-reports.png" alt="Relatórios de participação"> |
 
 </details>
 
