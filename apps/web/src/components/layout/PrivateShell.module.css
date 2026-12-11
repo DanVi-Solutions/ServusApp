@@ -92,17 +92,6 @@
   color: #f5f3f0;
 }
 
-.navEyebrow {
-  padding-inline: 0.55rem;
-  margin-block-end: 0.65rem;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #706d69;
-  white-space: nowrap;
-}
-
 .navList {
   display: flex;
   flex-direction: column;
@@ -222,12 +211,10 @@
   color: #94918c;
 }
 
-.ministryEyebrow {
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: #817e7a;
+.ministryCaption {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #8f9bb8;
   line-height: 1.2;
 }
 
@@ -262,11 +249,6 @@
     opacity: 0;
   }
 
-  .desktopSidebar .navEyebrow {
-    padding-inline: 15px;
-    opacity: 0;
-  }
-
   .desktopSidebar .navItem {
     padding-inline: 15px 12px;
   }
@@ -291,8 +273,6 @@
     opacity: 1;
   }
 
-  .desktopSidebar:hover .navEyebrow,
-  .desktopSidebar:has(:focus-visible) .navEyebrow,
   .desktopSidebar:hover .navLabel,
   .desktopSidebar:has(:focus-visible) .navLabel,
   .desktopSidebar:hover .ministryMeta,
@@ -311,8 +291,7 @@
       box-shadow 220ms ease;
   }
 
-  .desktopSidebar .brandWord,
-  .desktopSidebar .navEyebrow {
+  .desktopSidebar .brandWord {
     transition: opacity 180ms ease;
   }
 
@@ -399,13 +378,24 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--sidebar-border);
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 999px;
   background-color: var(--sidebar-surface);
   color: #e8e5e0;
   cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.drawerCloseButton svg {
+  width: 16px;
+  height: 16px;
+}
+
+.drawerCloseButton:active {
+  transform: scale(0.92);
 }
 
 @supports (animation-timeline: scroll()) {

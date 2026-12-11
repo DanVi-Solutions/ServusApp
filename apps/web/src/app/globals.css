@@ -601,3 +601,33 @@ dialog[data-side-drawer="right"][open]:where(:not([data-closing]))::backdrop {
     width: min(520px, 88dvw);
   }
 }
+
+::view-transition-group(*.team-avatar) {
+  animation-duration: 520ms;
+  animation-timing-function: var(--ease-spring);
+}
+
+::view-transition-group(*.team-step-1) {
+  animation-delay: 35ms;
+}
+
+::view-transition-group(*.team-step-2) {
+  animation-delay: 70ms;
+}
+
+::view-transition-group(*.team-step-3) {
+  animation-delay: 105ms;
+}
+
+::view-transition-group(*.team-step-4) {
+  animation-delay: 140ms;
+}
+
+::view-transition-group(*.team-step-5) {
+  animation-delay: 175ms;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+}

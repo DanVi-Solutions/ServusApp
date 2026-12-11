@@ -1,18 +1,24 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
   AlertTriangleIcon,
   CheckIcon,
+  ClockIcon,
   CloseIcon,
   CopyIcon,
   KeyIcon,
+  MessageCircleIcon,
+  UserPlusIcon,
 } from "@/components/ui/icons";
 import { buildCredentialInviteMessage } from "@/lib/credentialInviteMessage";
 import { copyTextToClipboard, CREDENTIAL_STATUS } from "@/lib/roles";
+import actionStyles from "./ActionDialog.module.css";
 import styles from "./CredentialCodeModal.module.css";
+
+const COPIED_FEEDBACK_MS = 2200;
 
 function setupClosedByFallback(dialog, allowBackdropDismiss, onDismiss) {
   if (!dialog || !allowBackdropDismiss || "closedBy" in HTMLDialogElement.prototype) {
@@ -49,11 +55,28 @@ function setupClosedByFallback(dialog, allowBackdropDismiss, onDismiss) {
   };
 }
 
+function WhatsAppFormattedText({ text }) {
+  return text.split(/(\*[^*\n]+\*)/).map((part, index) =>
+    part.startsWith("*") && part.endsWith("*") && part.length > 2 ? (
+      <strong key={index}>{part.slice(1, -1)}</strong>
+    ) : (
+      <Fragment key={index}>{part}</Fragment>
+    )
+  );
+}
+
+function statusLabelOf(status, isHashedSelf) {
+  if (isHashedSelf) return "Código pessoal";
+  if (status === CREDENTIAL_STATUS.RECOVERING) return "Recuperação";
+  if (status === CREDENTIAL_STATUS.PENDING) return "Primeiro acesso";
+  return "Ativo";
+}
+
 function CredentialCodeModalContent({
   modalState,
   titleId,
   isHashedSelf,
-  copyButtonRef,
+  primaryButtonRef,
   confirmCheckboxRef,
   cancelGuardNotice,
   onClearCancelGuard,
@@ -63,9 +86,10 @@ function CredentialCodeModalContent({
   const confirmCheckboxId = useId();
   const confirmErrorId = useId();
   const guardNoticeId = useId();
+  const messageLabelId = useId();
 
   const copyTimerRef = useRef(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedTarget, setCopiedTarget] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
   const [confirmError, setConfirmError] = useState("");
 
@@ -77,18 +101,17 @@ function CredentialCodeModalContent({
     };
   }, []);
 
-  const handleCopy = async () => {
-    const code = modalState?.credentialNumber;
-    if (!code) return;
+  const code = modalState.credentialNumber;
+  const inviteMessage = isHashedSelf
+    ? ""
+    : buildCredentialInviteMessage({
+        name: modalState.personName,
+        status: modalState.status,
+        credentialNumber: code,
+      });
 
-    const text = isHashedSelf
-      ? code
-      : buildCredentialInviteMessage({
-          name: modalState.personName,
-          status: modalState.status,
-          credentialNumber: code,
-        });
-    const didCopy = await copyTextToClipboard(text);
+  const copy = async (target) => {
+    const didCopy = await copyTextToClipboard(target === "message" ? inviteMessage : code);
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
     }
@@ -98,24 +121,15 @@ function CredentialCodeModalContent({
       return;
     }
 
-    setCopied(true);
+    setCopiedTarget(target);
     copyTimerRef.current = window.setTimeout(() => {
-      setCopied(false);
-    }, 2200);
-    toast.success(
-      isHashedSelf
-        ? "Código copiado para a área de transferência."
-        : "Mensagem copiada! Envie pelo canal de comunicação que você usa com este participante."
-    );
+      setCopiedTarget(null);
+    }, COPIED_FEEDBACK_MS);
   };
-
-  const copyLabel = isHashedSelf ? "Copiar código" : "Copiar mensagem";
 
   const handleFinish = () => {
     if (isHashedSelf && !confirmed) {
-      setConfirmError(
-        "Confirme que copiou ou anotou o novo código antes de fechar."
-      );
+      setConfirmError("Confirme que copiou ou anotou o novo código antes de fechar.");
       confirmCheckboxRef.current?.focus();
       return;
     }
@@ -123,174 +137,176 @@ function CredentialCodeModalContent({
     onRequestDismiss("done");
   };
 
-  const statusLabel =
-    modalState?.status === CREDENTIAL_STATUS.PENDING
-      ? "Primeiro acesso"
-      : modalState?.status === CREDENTIAL_STATUS.RECOVERING
-        ? "Recuperação"
-        : "Ativo";
+  const isCodeCopied = copiedTarget === "code";
+  const isMessageCopied = copiedTarget === "message";
+  const HeroIcon =
+    isHashedSelf || modalState.status === CREDENTIAL_STATUS.RECOVERING
+      ? KeyIcon
+      : UserPlusIcon;
 
   return (
-    <>
-      <div className={styles.modalHeader}>
-        <div className={styles.headerText}>
-          <p className={styles.eyebrow}>
-            {isHashedSelf ? "NOVO CÓDIGO" : "CÓDIGO TEMPORÁRIO"}
+    <div className={actionStyles.form}>
+      {!isHashedSelf && (
+        <button
+          type="button"
+          aria-label="Fechar janela"
+          className={actionStyles.closeButton}
+          onClick={() => onRequestDismiss("cancel")}
+        >
+          <CloseIcon />
+        </button>
+      )}
+
+      <div className={actionStyles.hero} aria-hidden="true">
+        <span className={actionStyles.orbit} />
+        <span className={actionStyles.spark} />
+        <span className={actionStyles.spark} />
+        <span className={actionStyles.spark} />
+        <span className={actionStyles.heroIcon}>
+          <HeroIcon />
+        </span>
+      </div>
+
+      <h2 id={titleId} className={actionStyles.title}>
+        {modalState.title || "Código de acesso gerado"}
+      </h2>
+
+      {modalState.subtitle && <p className={styles.subtitle}>{modalState.subtitle}</p>}
+
+      {modalState.personName && (
+        <p className={actionStyles.subject}>
+          <strong>{modalState.personName}</strong> ·{" "}
+          {statusLabelOf(modalState.status, isHashedSelf)}
+        </p>
+      )}
+
+      <div className={styles.ticket}>
+        <span className={styles.ticketLabel}>
+          <KeyIcon />
+          Código de acesso
+        </span>
+        <button
+          ref={isHashedSelf ? primaryButtonRef : undefined}
+          type="button"
+          className={styles.ticketCopy}
+          data-copied={isCodeCopied || undefined}
+          onClick={() => copy("code")}
+        >
+          {isCodeCopied ? <CheckIcon /> : <CopyIcon />}
+          <span aria-live="polite">{isCodeCopied ? "Copiado" : "Copiar"}</span>
+        </button>
+        <p className={styles.ticketCode}>{code}</p>
+        {!isHashedSelf && (
+          <p className={styles.ticketNote}>
+            <ClockIcon />
+            Válido por 7 dias
           </p>
-          <h2 id={titleId} className={styles.title}>
-            {modalState?.title || "Código de credencial gerado"}
-          </h2>
-          {modalState?.subtitle && (
-            <p className={styles.subtitle}>{modalState.subtitle}</p>
-          )}
-        </div>
-
-        {!isHashedSelf && (
-          <button
-            type="button"
-            aria-label="Fechar janela"
-            className={styles.closeBtn}
-            onClick={() => onRequestDismiss("cancel")}
-          >
-            <CloseIcon />
-          </button>
         )}
       </div>
 
-      <div className={styles.modalBody}>
-        {modalState?.personName && (
-          <div className={styles.recipientRow}>
-            <div>
-              <span className={styles.recipientLabel}>Participante</span>
-              <p className={styles.recipientName}>{modalState.personName}</p>
-            </div>
-            <span
-              className={`${styles.statusBadge} ${
-                isHashedSelf ? styles.statusBadgeActive : styles.statusBadgeTemp
-              }`}
-            >
-              {statusLabel}
-            </span>
-          </div>
-        )}
+      {!isHashedSelf && (
+        <section className={styles.message} aria-labelledby={messageLabelId}>
+          <span id={messageLabelId} className={styles.messageLabel}>
+            <MessageCircleIcon />
+            Mensagem pronta para o WhatsApp
+          </span>
+          <p className={styles.messageBubble} tabIndex={0}>
+            <WhatsAppFormattedText text={inviteMessage} />
+          </p>
+        </section>
+      )}
 
-        <div className={styles.codeCard}>
-          <div className={styles.codeCardTop}>
-            <span className={styles.codeLabel}>
-              <KeyIcon />
-              <span>Código de acesso</span>
-            </span>
-          </div>
-          <p className={styles.codeValue}>{modalState?.credentialNumber}</p>
+      {isHashedSelf && (
+        <div className={styles.warning}>
+          <AlertTriangleIcon />
+          <p>
+            Somente você saberá este código: ele não poderá ser visualizado novamente, nem
+            por administradores. Todos os outros dispositivos conectados foram encerrados.
+          </p>
         </div>
+      )}
 
-        {!isHashedSelf && (
-          <div className={`${styles.callout} ${styles.calloutInfo}`}>
-            <span className={styles.calloutIcon} aria-hidden="true">
-              <AlertCircleIcon />
-            </span>
-            <p className={styles.calloutText}>
-              Este código temporário vale por <strong>7 dias</strong>. Se o
-              participante não entrar nesse prazo, será necessário gerar um novo
-              código.
-            </p>
-          </div>
-        )}
-
-        {isHashedSelf && (
-          <div className={`${styles.callout} ${styles.calloutWarning}`}>
-            <span className={styles.calloutIcon} aria-hidden="true">
-              <AlertTriangleIcon />
-            </span>
-            <p className={styles.calloutText}>
-              Somente você saberá este código: ele não poderá ser visualizado
-              novamente, nem por administradores. Todos os outros dispositivos
-              conectados foram encerrados.
-            </p>
-          </div>
-        )}
-
-        {isHashedSelf && (
-          <div className={styles.confirmBox}>
-            <div className={styles.checkboxRow}>
-              <input
-                ref={confirmCheckboxRef}
-                id={confirmCheckboxId}
-                type="checkbox"
-                checked={confirmed}
-                aria-invalid={confirmError ? "true" : "false"}
-                aria-describedby={
-                  [
-                    confirmError ? confirmErrorId : "",
-                    cancelGuardNotice ? guardNoticeId : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ") || undefined
+      {isHashedSelf && (
+        <div className={styles.confirmBox}>
+          <div className={styles.checkboxRow}>
+            <input
+              ref={confirmCheckboxRef}
+              id={confirmCheckboxId}
+              type="checkbox"
+              checked={confirmed}
+              aria-invalid={confirmError ? "true" : "false"}
+              aria-describedby={
+                [confirmError ? confirmErrorId : "", cancelGuardNotice ? guardNoticeId : ""]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              className={styles.checkbox}
+              onChange={(event) => {
+                setConfirmed(event.currentTarget.checked);
+                if (event.currentTarget.checked) {
+                  setConfirmError("");
+                  onClearCancelGuard();
                 }
-                className={styles.checkbox}
-                onChange={(event) => {
-                  setConfirmed(event.currentTarget.checked);
-                  if (event.currentTarget.checked) {
-                    setConfirmError("");
-                    onClearCancelGuard();
-                  }
-                }}
-              />
-              <label htmlFor={confirmCheckboxId} className={styles.checkboxLabel}>
-                Confirmo que copiei ou anotei meu novo código de acesso.
-              </label>
-            </div>
-
-            {confirmError && (
-              <div id={confirmErrorId} className={styles.errorMsg}>
-                <AlertCircleIcon className={styles.errorIcon} />
-                <span>{confirmError}</span>
-              </div>
-            )}
-
-            <p
-              id={guardNoticeId}
-              className={`${styles.guardNotice} ${
-                cancelGuardNotice ? styles.guardNoticeVisible : ""
-              }`}
-              aria-live="polite"
-            >
-              {cancelGuardNotice ||
-                "Confirme que anotou o código antes de fechar."}
-            </p>
+              }}
+            />
+            <label htmlFor={confirmCheckboxId} className={styles.checkboxLabel}>
+              Confirmo que copiei ou anotei meu novo código de acesso.
+            </label>
           </div>
+
+          {confirmError && (
+            <div id={confirmErrorId} className={styles.errorMsg}>
+              <AlertCircleIcon className={styles.errorIcon} />
+              <span>{confirmError}</span>
+            </div>
+          )}
+
+          <p
+            id={guardNoticeId}
+            className={`${styles.guardNotice} ${
+              cancelGuardNotice ? styles.guardNoticeVisible : ""
+            }`}
+            aria-live="polite"
+          >
+            {cancelGuardNotice || "Confirme que anotou o código antes de fechar."}
+          </p>
+        </div>
+      )}
+
+      <div className={actionStyles.actions}>
+        {isHashedSelf ? (
+          <button type="button" className={actionStyles.confirmButton} onClick={handleFinish}>
+            <CheckIcon />
+            <span>Concluir</span>
+          </button>
+        ) : (
+          <>
+            <button type="button" className={actionStyles.cancelButton} onClick={handleFinish}>
+              Concluir
+            </button>
+            <button
+              ref={primaryButtonRef}
+              type="button"
+              className={`${actionStyles.confirmButton} ${styles.copyMessageButton}`}
+              data-copied={isMessageCopied || undefined}
+              onClick={() => copy("message")}
+            >
+              {isMessageCopied ? <CheckIcon /> : <CopyIcon />}
+              <span aria-live="polite">
+                {isMessageCopied ? "Mensagem copiada" : "Copiar mensagem"}
+              </span>
+            </button>
+          </>
         )}
       </div>
-
-      <div className={styles.modalFooter}>
-        <button
-          ref={copyButtonRef}
-          type="button"
-          className={`${styles.copyButton} ${
-            copied ? styles.copyButtonSuccess : ""
-          }`}
-          onClick={handleCopy}
-        >
-          {copied ? <CheckIcon /> : <CopyIcon />}
-          <span>{copied ? (isHashedSelf ? "Copiado" : "Copiada") : copyLabel}</span>
-        </button>
-        <button
-          type="button"
-          className={styles.doneButton}
-          onClick={handleFinish}
-        >
-          <CheckIcon />
-          <span>Concluir</span>
-        </button>
-      </div>
-    </>
+    </div>
   );
 }
 
 export function CredentialCodeModal({ modalState, onClose }) {
   const titleId = useId();
   const dialogRef = useRef(null);
-  const copyButtonRef = useRef(null);
+  const primaryButtonRef = useRef(null);
   const confirmCheckboxRef = useRef(null);
   const [cancelGuardNotice, setCancelGuardNotice] = useState("");
 
@@ -305,7 +321,7 @@ export function CredentialCodeModal({ modalState, onClose }) {
       if (!dialog.open) {
         dialog.showModal();
         window.requestAnimationFrame(() => {
-          copyButtonRef.current?.focus();
+          primaryButtonRef.current?.focus();
         });
       }
     } else if (dialog.open) {
@@ -322,9 +338,7 @@ export function CredentialCodeModal({ modalState, onClose }) {
   const handleCancel = (event) => {
     if (isHashedSelf) {
       event.preventDefault();
-      setCancelGuardNotice(
-        "Copie seu novo código e marque a confirmação antes de fechar."
-      );
+      setCancelGuardNotice("Copie seu novo código e marque a confirmação antes de fechar.");
       confirmCheckboxRef.current?.focus();
     }
   };
@@ -343,7 +357,7 @@ export function CredentialCodeModal({ modalState, onClose }) {
       ref={dialogRef}
       closedby={isHashedSelf ? "none" : "any"}
       aria-labelledby={titleId}
-      className={styles.dialog}
+      className={actionStyles.dialog}
       onCancel={handleCancel}
       onClose={handleClose}
     >
@@ -353,7 +367,7 @@ export function CredentialCodeModal({ modalState, onClose }) {
           modalState={modalState}
           titleId={titleId}
           isHashedSelf={isHashedSelf}
-          copyButtonRef={copyButtonRef}
+          primaryButtonRef={primaryButtonRef}
           confirmCheckboxRef={confirmCheckboxRef}
           cancelGuardNotice={cancelGuardNotice}
           onClearCancelGuard={() => setCancelGuardNotice("")}

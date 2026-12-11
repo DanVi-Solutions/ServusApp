@@ -14,6 +14,7 @@ import {
   isMobileDevice,
   queryCameraPermissionState,
 } from "@/lib/deviceCamera";
+import { closeDialogWithSuccess } from "@/lib/successCelebration";
 import { ScannerIllustration } from "./ScannerIllustration";
 import { SCANNER_START, useQrScanner } from "./useQrScanner";
 import styles from "./QrScannerSheet.module.css";
@@ -35,6 +36,7 @@ export function QrScannerSheet({
   desktopMessage,
   acceptsCode,
   invalidCodeMessage,
+  successFeedback,
   onDetected,
   onClose,
 }) {
@@ -61,18 +63,26 @@ export function QrScannerSheet({
       navigator.vibrate?.(80);
 
       const outcome = await onDetected(rawCode);
-      isBusyRef.current = false;
 
       if (outcome?.error) {
+        isBusyRef.current = false;
         setPhase("error");
         setErrorMsg(outcome.error);
         return true;
       }
 
-      dialogRef.current?.close("done");
+      if (successFeedback) {
+        await closeDialogWithSuccess(
+          dialogRef.current,
+          successFeedback,
+          "done",
+        );
+      } else {
+        dialogRef.current?.close("done");
+      }
       return true;
     },
-    [acceptsCode, invalidCodeMessage, onDetected],
+    [acceptsCode, invalidCodeMessage, onDetected, successFeedback],
   );
 
   const {

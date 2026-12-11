@@ -49,7 +49,7 @@ import {
   getDepartmentIds,
   isAdmin,
 } from "@/lib/roles";
-import { closeDrawerAfterSave } from "@/lib/saveCelebration";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import { worshipServiceLabel } from "@/lib/worshipServices";
 import { MemberOptionCard } from "./MemberOptionCard";
 import styles from "./MonthlyScheduleView.module.css";

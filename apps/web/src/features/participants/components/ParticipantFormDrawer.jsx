@@ -31,7 +31,7 @@ import {
   ROLES,
   validateDisplayName,
 } from "@/lib/roles";
-import { closeDrawerAfterSave } from "@/lib/saveCelebration";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import styles from "./ParticipantsView.module.css";
 
 function sameIdSet(a, b) {
@@ -492,9 +492,9 @@ export function ParticipantFormDrawer({
     if (created.credentialNumber) {
       openWorkspaceCodeModal({
         variant: "temporary",
-        title: "Participante adicionado — envie o acesso",
+        title: "Participante adicionado!",
         subtitle:
-          "Copie a mensagem pronta e envie ao membro para que ele faça o primeiro acesso.",
+          "Envie o código de acesso ou a mensagem pronta para o primeiro acesso.",
         personName: created.name,
         status: created.status,
         credentialNumber: created.credentialNumber,

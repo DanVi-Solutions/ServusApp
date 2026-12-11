@@ -28,7 +28,7 @@ import {
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
 import { getDepartmentIds, isAdmin } from "@/lib/roles";
-import { closeDrawerAfterSave } from "@/lib/saveCelebration";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import styles from "./AgendaView.module.css";
 
 function validateName(value) {

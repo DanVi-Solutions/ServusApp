@@ -498,7 +498,7 @@ export function ParticipantsView() {
         variant: "temporary",
         title: "Novo código temporário gerado",
         subtitle:
-          "Copie a mensagem pronta e envie ao participante: ela já explica como entrar.",
+          "Envie o código ou a mensagem pronta, que já explica como entrar.",
         personName: target.name,
         status: result.data.status,
         credentialNumber: generatedCode,
@@ -541,7 +541,7 @@ export function ParticipantsView() {
             variant: "temporary",
             title: "Conta reativada — código de recuperação",
             subtitle:
-              "Copie a mensagem pronta e envie ao participante para que ele conclua a recuperação.",
+              "Envie o código ou a mensagem pronta para concluir a recuperação.",
             personName: target.name,
             status: result.data.status,
             credentialNumber: recoveryCode,
@@ -581,7 +581,6 @@ export function ParticipantsView() {
       <div className={styles.page}>
         <header className={styles.pageHeader}>
           <div className={styles.headerLead}>
-            <p className={styles.pageEyebrow}>PESSOAS &amp; ACESSO</p>
             <h1 className={styles.pageTitle}>Participantes</h1>
           </div>
         </header>
@@ -623,7 +622,6 @@ export function ParticipantsView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>PESSOAS &amp; ACESSO</p>
           <h1 className={styles.pageTitle}>Participantes</h1>
           <p className={styles.pageSubtitle}>{pageSubtitleText}</p>
         </div>
@@ -890,10 +888,6 @@ export function ParticipantsView() {
                         <span
                           className={`${styles.statusPill} ${statusPillClass}`}
                         >
-                          <span
-                            className={styles.statusDot}
-                            aria-hidden="true"
-                          />
                           {displayStatusLabel}
                         </span>
                       </td>

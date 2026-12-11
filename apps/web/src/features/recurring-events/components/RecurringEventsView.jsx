@@ -261,7 +261,6 @@ export function RecurringEventsView() {
       <div className={styles.page}>
         <header className={styles.pageHeader}>
           <div className={styles.headerLead}>
-            <p className={styles.pageEyebrow}>PROGRAMAÇÃO FIXA</p>
             <h1 className={styles.pageTitle}>Cultos modelos</h1>
           </div>
         </header>
@@ -285,7 +284,6 @@ export function RecurringEventsView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>PROGRAMAÇÃO FIXA</p>
           <h1 className={styles.pageTitle}>Cultos modelos</h1>
           <p className={styles.pageSubtitle}>
             {canCreate

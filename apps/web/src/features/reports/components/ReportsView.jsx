@@ -503,7 +503,6 @@ export function ReportsView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>INDICADORES</p>
           <h1 className={styles.pageTitle}>Relatórios</h1>
           <p className={styles.pageSubtitle}>{pageSubtitle}</p>
         </div>
@@ -519,7 +518,6 @@ export function ReportsView() {
             <FilterIcon />
           </span>
           <div className={styles.filterMeta}>
-            <span className={styles.filterEyebrow}>VISUALIZAÇÃO ATUAL</span>
             <span className={styles.filterCurrentLabel}>
               {report?.viewLabel ||
                 (isVolunteer ? (
@@ -759,7 +757,6 @@ export function ReportsView() {
             >
               <div className={styles.panelHeaderRow}>
                 <div>
-                  <p className={styles.panelEyebrow}>{report.chartEyebrow}</p>
                   <h2 id={teamChartTitleId} className={styles.panelTitle}>
                     {report.chartTitle}
                   </h2>
@@ -801,7 +798,6 @@ export function ReportsView() {
               aria-labelledby={coverageTitleId}
             >
               <div className={styles.panelHeaderStacked}>
-                <p className={styles.panelEyebrow}>{report.breakdownEyebrow}</p>
                 <h2 id={coverageTitleId} className={styles.panelTitle}>
                   {report.breakdownTitle}
                 </h2>

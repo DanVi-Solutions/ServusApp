@@ -115,10 +115,6 @@
   }
 }
 
-.pageEyebrow {
-  composes: pageEyebrow from "../../../components/ui/PageHeader.module.css";
-}
-
 .pageTitle {
   composes: pageTitle from "../../../components/ui/PageHeader.module.css";
 }
@@ -211,15 +207,6 @@
 .substitutionBody {
   min-width: 0;
   flex: 1;
-}
-
-.substitutionEyebrow {
-  font-size: 0.67rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--status-amber-ink);
-  margin-block-end: 0.18rem;
 }
 
 .substitutionTitle {
@@ -376,8 +363,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   background-color: var(--surface-card);
-  border: 1px solid var(--highlight-border);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   overflow: hidden;
   box-shadow: var(--shadow-card);
 }
@@ -395,8 +381,8 @@
   justify-content: center;
   gap: 0.3rem;
   padding: 1.5rem 1rem;
-  background-color: var(--card-date-bg);
-  color: #f4f1ec;
+  background: linear-gradient(160deg, #2a7fff, var(--brand-blue) 55%, #0b4fc0);
+  color: #ffffff;
   position: relative;
 }
 
@@ -417,11 +403,9 @@
 .heroDateLabel {
   position: relative;
   z-index: 1;
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
   text-align: center;
 }
 
@@ -450,7 +434,7 @@
   z-index: 1;
   font-size: 0.74rem;
   font-weight: 500;
-  color: #96938f;
+  color: rgba(255, 255, 255, 0.75);
 }
 
 .heroBody {
@@ -461,8 +445,7 @@
   padding: 1.35rem 1.5rem;
 }
 
-.heroTopRow,
-.eventTopRow {
+.heroTopRow {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -470,17 +453,14 @@
   gap: 0.75rem;
 }
 
-.heroTopRow > :first-child,
-.eventTopRow > :first-child {
+.heroTopRow > :first-child {
   min-width: 0;
 }
 
 .ministryKicker {
-  font-size: 0.7rem;
+  font-size: 0.82rem;
   font-weight: 650;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--status-info-kicker);
+  color: var(--accent-ink);
   margin-block-end: 0.2rem;
 }
 
@@ -504,14 +484,6 @@
   white-space: nowrap;
 }
 
-.statusDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background-color: currentColor;
-  flex-shrink: 0;
-}
-
 .statusPillInfo {
   background-color: var(--status-info-bg);
   color: var(--status-info-ink);
@@ -527,13 +499,7 @@
   color: var(--status-success-ink);
 }
 
-.statusPillDraft {
-  background-color: var(--surface-chip);
-  color: var(--ink-chip);
-}
-
-.heroFacts,
-.eventMetaRow {
+.heroFacts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -656,9 +622,10 @@
   flex-direction: column;
   gap: 0.75rem;
   padding: 0.65rem 0.9rem;
-  border: 1px solid var(--border-filter);
-  border-radius: 14px;
+  border: 0;
+  border-radius: var(--radius-card);
   background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
 }
 
 @media (min-width: 720px) {
@@ -777,40 +744,52 @@
 .eventsList {
   display: flex;
   flex-direction: column;
-  gap: 0.95rem;
+  gap: 1rem;
 }
 
 .eventCard {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  border: 1px solid var(--border-card);
-  border-radius: 16px;
+  gap: 0.95rem;
+  min-width: 0;
+  padding: 1.1rem;
+  border-radius: var(--radius-card);
   background-color: var(--surface-card);
-  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.eventAgendaBadge {
+  position: absolute;
+  inset-block-end: -7px;
+  inset-inline-start: 50%;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-inline-start: -9px;
+  border-radius: 999px;
+  background-color: var(--surface-card);
+  box-shadow:
+    0 0 0 2px var(--surface-card),
+    0 2px 6px rgba(15, 27, 61, 0.18);
+  color: var(--accent);
+}
+
+.eventAgendaBadge svg {
+  width: 11px;
+  height: 11px;
 }
 
 .eventCardAssigned {
-  border-color: var(--highlight-card-border);
-  background-color: var(--highlight-card-bg);
-  box-shadow: 0 2px 12px rgba(31, 58, 148, 0.05);
+  box-shadow:
+    inset 0 0 0 1.5px var(--accent-border-soft),
+    var(--shadow-card);
 }
 
 .eventCardDraft {
-  border: 1.5px dashed var(--border-draft);
   background-color: var(--card-draft-bg);
-}
-
-.eventCardDraft .eventDateColumn {
-  background-color: var(--card-date-bg-draft);
-}
-
-.eventCardDraft .eventMonth,
-.eventCardDraft .eventWeekday {
-  color: #ccc9c5;
-}
-
-.eventCardDraft .assignmentChip {
-  background-color: var(--surface-elevated-alt);
+  box-shadow: none;
+  outline: 1.5px dashed var(--border-draft);
+  outline-offset: -1.5px;
 }
 
 .eventCardPast {
@@ -822,10 +801,8 @@
   align-items: center;
   gap: 0.9rem;
   margin-block: 0.6rem 0.1rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 650;
   white-space: nowrap;
   color: var(--ink-muted);
 }
@@ -838,211 +815,199 @@
   background-color: var(--border-divider);
 }
 
-.eventCardAssigned .eventDateColumn {
-  background-color: var(--card-date-bg-assigned);
-}
-
-.eventCardAssigned .eventMonth {
-  color: var(--accent);
-}
-
-@media (min-width: 640px) {
-  .eventCard {
-    grid-template-columns: 112px minmax(0, 1fr);
-  }
-}
-
-.eventDateColumn {
-  position: relative;
+.eventHeader {
   display: flex;
-  flex-direction: row;
-  align-items: baseline;
-  justify-content: flex-start;
-  gap: 0.55rem;
-  padding: 0.9rem 1.25rem;
+  align-items: flex-start;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.eventDateTile {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 58px;
+  height: 62px;
+  flex-shrink: 0;
+  border-radius: 16px;
   background-color: var(--card-date-bg);
-  color: #f4f1ec;
+  color: #ffffff;
 }
 
-.eventDateCornerBadges {
-  position: absolute;
-  inset-block-start: 0.55rem;
-  inset-inline-end: 0.75rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
+.eventCardAssigned .eventDateTile {
+  background: linear-gradient(160deg, #3d8bff, var(--brand-blue) 60%, #0c56c9);
 }
 
-.agendaSourceBadgeOnDark {
-  border-color: rgba(244, 241, 236, 0.22);
-  background-color: rgba(244, 241, 236, 0.1);
-  color: #f4f1ec;
-}
-
-@media (min-width: 640px) {
-  .eventDateColumn {
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0;
-    padding: 1.35rem 0.75rem;
-  }
-
-  .eventDateCornerBadges {
-    display: none;
-  }
+.eventCardDraft .eventDateTile {
+  background-color: var(--card-date-bg-draft);
 }
 
 .eventDay {
-  font-size: 2.1rem;
+  font-size: 1.55rem;
   font-weight: 750;
   line-height: 1;
   letter-spacing: -0.03em;
 }
 
 .eventMonth {
-  font-size: 0.95rem;
+  margin-block-start: 3px;
+  font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #d9d6d2;
+  color: rgba(255, 255, 255, 0.72);
 }
 
-.eventWeekday {
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: #96938f;
+.eventTileAttention {
+  position: absolute;
+  inset-block-start: -6px;
+  inset-inline-end: -6px;
+  background-color: #fdf3d0;
+  box-shadow: 0 0 0 3px var(--surface-card);
 }
 
-@media (min-width: 640px) {
-  .eventDay {
-    font-size: 2.6rem;
-  }
-
-  .eventMonth {
-    margin-block-start: 0.3rem;
-  }
-
-  .eventWeekday {
-    margin-block-start: 0.2rem;
-  }
-}
-
-.eventBody {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
+.eventHeading {
+  display: grid;
+  gap: 0.3rem;
+  flex: 1;
   min-width: 0;
-  padding: 1.25rem 1.45rem;
+  padding-block-start: 2px;
 }
 
 .eventTitle {
-  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+  font-size: 1.08rem;
   font-weight: 700;
+  line-height: 1.25;
   letter-spacing: -0.02em;
   color: var(--ink-primary);
 }
 
-.assignmentsGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(245px, 100%), 1fr));
-  gap: 0.75rem;
-}
-
-.assignmentChip {
+.eventMeta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 0.85rem;
-  border: 1px solid var(--border-list);
-  border-radius: 12px;
-  background-color: var(--surface-card);
+  gap: 0.15rem 0.6rem;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
 }
 
-.assignmentChip .memberDetails {
-  flex: 1 1 11rem;
+.eventMetaTime {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-secondary);
+  font-weight: 650;
 }
 
-.chipReplaceButton {
+.eventMetaTime svg {
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 0.3rem;
+}
+
+.eventChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-block-start: 0.2rem;
+}
+
+.eventChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 24px;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background-color: var(--surface-chip);
+  color: var(--ink-chip);
+  font-size: 0.72rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.eventChip svg {
+  width: 13px;
+  height: 13px;
+}
+
+.eventMinistryChip {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  margin-inline-start: auto;
-  min-height: 32px;
-  padding: 0.3rem 0.7rem;
-  border: 1px solid var(--btn-primary-border);
-  border-radius: 8px;
-  background-color: var(--btn-primary-bg);
-  color: var(--btn-primary-ink);
-  font: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
+  min-height: 24px;
+  padding: 0.15rem 0.65rem 0.15rem 0.5rem;
+  border-radius: 999px;
+  background-color: var(--card-date-bg);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.eventMinistryChip svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0.8;
+}
+
+.eventChipAccent {
+  background-color: var(--accent-tint);
+  color: var(--accent-ink);
+}
+
+.eventIconActions {
+  display: flex;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.eventIconButton {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--surface-chip);
+  color: var(--ink-secondary);
   cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
 }
 
-.chipReplaceButton svg {
-  width: 14px;
-  height: 14px;
+.eventIconButton svg {
+  width: 17px;
+  height: 17px;
 }
 
-.chipReplaceButton:focus-visible {
-  outline: 2px solid var(--ink-primary);
+.eventIconButton:active {
+  transform: scale(0.92);
+}
+
+.eventIconButton:focus-visible {
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
+.eventIconButtonDanger {
+  color: var(--status-danger-ink);
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .chipReplaceButton:hover {
-    background-color: var(--btn-primary-hover);
+  .eventIconButton:hover {
+    background-color: var(--accent-tint);
+    color: var(--accent);
   }
-}
 
-.memberInitials {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background-color: var(--surface-workspace);
-  color: var(--ink-primary);
-  font-size: 0.74rem;
-  font-weight: 650;
-  flex-shrink: 0;
-}
-
-.memberDetails {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-}
-
-.memberName {
-  overflow: hidden;
-  font-size: 0.84rem;
-  font-weight: 650;
-  color: var(--ink-primary);
-  line-height: 1.25;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.memberNameRow {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-  margin-block-end: 0.15rem;
-}
-
-.memberNameRow .memberName {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.memberNameRow .attendanceBadge {
-  flex-shrink: 0;
+  .eventIconButtonDanger:hover {
+    background-color: var(--status-error-bg);
+    color: var(--status-danger-ink);
+  }
 }
 
 .bannerNote {
@@ -1051,47 +1016,12 @@
   color: var(--status-amber-ink);
 }
 
-.memberHandle {
-  overflow: hidden;
-  font-size: 0.74rem;
-  color: var(--ink-muted);
-  line-height: 1.25;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.attendanceBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0.62rem;
-  border-radius: 999px;
-  font-size: 0.73rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.attendancePresent {
-  background-color: var(--status-success-bg);
-  color: var(--status-success-ink);
-}
-
-.attendanceConfirmed {
-  background-color: var(--status-info-bg);
-  color: var(--status-info-ink);
-}
-
-.attendancePending {
-  background-color: var(--status-amber-badge);
-  color: var(--status-amber-ink);
-}
-
 .eventDetailsNote {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
-  padding: 0.65rem 0.85rem;
-  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
   background-color: var(--surface-callout);
   color: var(--ink-secondary);
   font-size: 0.82rem;
@@ -1099,9 +1029,20 @@
 }
 
 .emptyAssignmentsHint {
-  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 16px;
+  background-color: var(--surface-workspace);
   color: var(--ink-muted);
-  padding-block: 0.25rem;
+  font-size: 0.84rem;
+}
+
+.emptyAssignmentsHint svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 .eventActionsBar {
@@ -1109,14 +1050,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.55rem;
-  padding-block-start: 0.9rem;
-  margin-block-start: 0.15rem;
-  border-block-start: 1px solid var(--border-row-alt);
-}
-
-.eventManageActionsRow {
-  display: contents;
+  gap: 0.5rem;
 }
 
 .cardActionButton {
@@ -1124,11 +1058,11 @@
   align-items: center;
   justify-content: center;
   gap: 0.42rem;
-  min-height: 36px;
-  padding: 0.42rem 0.88rem;
-  border-radius: 9px;
-  font-size: 0.81rem;
-  font-weight: 600;
+  min-height: 40px;
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 650;
   cursor: pointer;
   transition:
     background-color 0.15s ease,
@@ -1144,21 +1078,15 @@
 }
 
 .cardPublishButton {
-  border: 1px solid var(--accent-border);
-  background-color: var(--accent-soft);
+  border: 1px solid transparent;
+  background-color: var(--accent-tint);
   color: var(--accent-ink);
 }
 
 .cardEditButton {
-  border: 1px solid var(--border-disabled);
-  background-color: var(--surface-card);
-  color: var(--ink-primary);
-}
-
-.cardDeleteButton {
   border: 1px solid transparent;
-  background-color: transparent;
-  color: var(--status-danger-ink);
+  background-color: var(--surface-chip);
+  color: var(--ink-primary);
 }
 
 .cardSignupButton {
@@ -1205,12 +1133,6 @@
 
   .cardEditButton:hover {
     background-color: var(--surface-workspace);
-    border-color: var(--border-hover-alt);
-  }
-
-  .cardDeleteButton:hover {
-    background-color: var(--status-error-bg);
-    border-color: var(--status-danger-border);
   }
 
   .cardSignupButton:hover:not(:disabled) {
@@ -2263,29 +2185,6 @@
   color: var(--ink-primary);
 }
 
-.eventTopBadges {
-  display: flex;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem;
-  max-width: 55%;
-}
-
-.selfSignupBadge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.24rem 0.62rem;
-  border: 1px solid var(--accent-border-soft);
-  border-radius: 999px;
-  background-color: var(--accent-tint);
-  color: var(--accent-ink);
-  font-size: 0.71rem;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
 .fieldLabelRow,
 .fieldsetLegendRow {
   display: flex;
@@ -2576,36 +2475,6 @@
     width: 100%;
     flex: none;
   }
-
-  .eventManageActionsRow {
-    display: flex;
-    width: 100%;
-    gap: 0.5rem;
-  }
-
-  .eventManageActionsRow > button {
-    flex: 1 1 0;
-    min-width: 0;
-    justify-content: center;
-  }
-}
-
-.agendaSourceBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  background-color: var(--surface-subtle);
-  color: var(--ink-secondary);
-}
-
-.agendaSourceBadge svg {
-  width: 15px;
-  height: 15px;
 }
 
 /* Multi-date / Multi-time slots in ScheduleFormDrawer */
@@ -3174,22 +3043,10 @@
     min-width: 36px;
     min-height: 36px;
   }
-
-  .eventTopBadges .desktopOnlyBadge,
-  .eventTopBadges.eventTopBadgesDesktopOnly {
-    display: none;
-  }
 }
 
 .skeletonDate {
-  flex-direction: row;
   align-items: center;
-}
-
-@media (min-width: 640px) {
-  .skeletonDate {
-    flex-direction: column;
-  }
 }
 
 @media (min-width: 640px) and (max-width: 1120px) and (min-height: 501px) {
@@ -3228,10 +3085,6 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     max-width: 100%;
-  }
-
-  .assignmentsGrid {
-    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
   }
 
   .drawerHeader,

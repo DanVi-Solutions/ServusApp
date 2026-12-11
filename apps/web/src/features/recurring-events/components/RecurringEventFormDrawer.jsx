@@ -23,7 +23,7 @@ import {
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
 import { getAssignableDepartments, isAdmin } from "@/lib/roles";
-import { closeDrawerAfterSave } from "@/lib/saveCelebration";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import styles from "./RecurringEventsView.module.css";
 
 function validateEventTitle(value) {

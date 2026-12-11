@@ -23,7 +23,7 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
             "Não foi possível validar o check-in com este QR Code.",
         };
       }
-      await onSuccess?.(target);
+      onSuccess?.(target);
       return null;
     },
     [onSuccess],
@@ -41,6 +41,13 @@ export function CheckInScannerModal({ attendance, onClose, onSuccess }) {
       desktopMessage="O check-in é feito lendo o QR Code da igreja com a câmera do celular."
       acceptsCode={isServusCheckInQr}
       invalidCodeMessage="Esse não é o QR Code do check-in. Procure o cartaz do Servus na igreja."
+      successFeedback={
+        attendance && {
+          variant: "qr",
+          label: "Check-in feito",
+          caption: `${attendance.title} · ${attendance.time}`,
+        }
+      }
       onDetected={handleDetected}
       onClose={onClose}
     />

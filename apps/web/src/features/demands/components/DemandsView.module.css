@@ -23,10 +23,6 @@
   min-width: 0;
 }
 
-.pageEyebrow {
-  composes: pageEyebrow from "../../../components/ui/PageHeader.module.css";
-}
-
 .pageTitle {
   composes: pageTitle from "../../../components/ui/PageHeader.module.css";
 }
@@ -153,10 +149,11 @@
   width: 100%;
   max-width: 100%;
   padding: 0.25rem;
-  border: 1px solid var(--border-control);
+  border: 0;
   border-radius: 12px;
   background-color: var(--surface-card);
   align-self: stretch;
+  box-shadow: var(--shadow-card);
 }
 
 .statusTab {
@@ -400,8 +397,8 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 1.25rem 1.35rem;
-  border: 1px solid var(--border-card-alt);
-  border-radius: 16px;
+  border: 0;
+  border-radius: var(--radius-card);
   background-color: var(--surface-card);
   transition:
     border-color 0.15s ease,
@@ -482,20 +479,32 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: transparent;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--surface-chip);
   color: var(--ink-secondary);
   cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.cardIconActionDanger {
+  color: var(--status-danger-ink);
+}
+
+.cardIconAction:active {
+  transform: scale(0.92);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .cardIconAction:hover {
-    background-color: var(--surface-workspace);
-    border-color: var(--border-item);
-    color: var(--ink-primary);
+    background-color: var(--accent-tint);
+    color: var(--accent);
   }
 
   .cardIconActionDanger:hover {
@@ -649,10 +658,11 @@
   justify-content: center;
   gap: 0.75rem;
   padding: 2.5rem 1.5rem;
-  border: 1px solid var(--border-card);
-  border-radius: 16px;
+  border: 0;
+  border-radius: var(--radius-card);
   background-color: var(--surface-card);
   text-align: center;
+  box-shadow: var(--shadow-card);
 }
 
 .emptyStateCard {

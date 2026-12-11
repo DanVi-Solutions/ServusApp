@@ -15,7 +15,7 @@ import {
   setupRightDrawerOutsideCollapse,
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
-import { closeDrawerAfterSave } from "@/lib/saveCelebration";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import styles from "./MinistriesView.module.css";
 
 function validateMinistryName(value) {

@@ -24,26 +24,27 @@ export function AgendaSkeleton() {
       </SkeletonRow>
       {repeat(3).map((index) => (
         <article key={index} className={styles.agendaCard} aria-hidden="true">
-          <div className={styles.dateColumn}>
-            <SkeletonStack gap="7px" className={styles.skeletonDate}>
-              <Skeleton tone={TONE.INVERSE} width={46} height={32} radius={8} />
-              <Skeleton tone={TONE.INVERSE} width={30} height={10} />
-              <Skeleton tone={TONE.INVERSE} width={54} height={8} />
+          <div className={styles.cardHeader}>
+            <div className={styles.dateTile}>
+              <SkeletonStack gap="6px" className={styles.skeletonDate}>
+                <Skeleton
+                  tone={TONE.INVERSE}
+                  width={28}
+                  height={22}
+                  radius={6}
+                />
+                <Skeleton tone={TONE.INVERSE} width={24} height={8} />
+              </SkeletonStack>
+            </div>
+            <SkeletonStack gap="9px">
+              <Skeleton width={190} height={18} />
+              <Skeleton width={120} height={11} />
             </SkeletonStack>
           </div>
-          <div className={styles.cardBody}>
-            <SkeletonStack gap="14px">
-              <Skeleton width={200} height={18} />
-              <SkeletonRow gap="18px">
-                <Skeleton width={58} height={12} />
-                <Skeleton width={110} height={12} />
-              </SkeletonRow>
-              <SkeletonRow gap="8px">
-                <Skeleton width={70} height={24} radius={999} />
-                <Skeleton width={84} height={24} radius={999} />
-              </SkeletonRow>
-            </SkeletonStack>
-          </div>
+          <SkeletonRow gap="8px">
+            <Skeleton width={70} height={24} radius={999} />
+            <Skeleton width={84} height={24} radius={999} />
+          </SkeletonRow>
         </article>
       ))}
     </SkeletonRegion>

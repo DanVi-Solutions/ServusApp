@@ -38,7 +38,7 @@ import {
   resolveRoleCode,
   ROLES,
 } from "@/lib/roles";
-import { closeDrawerAfterSave } from "@/lib/saveCelebration";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import styles from "./DemandsView.module.css";
 
 function validateTitle(value) {

@@ -200,7 +200,6 @@ export function MinistriesView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>ESTRUTURA DA EQUIPE</p>
           <h1 className={styles.pageTitle}>Ministérios</h1>
           <p className={styles.pageSubtitle}>
             {userIsAdmin
@@ -271,34 +270,7 @@ export function MinistriesView() {
               >
                 <header className={styles.cardHeader}>
                   <div className={styles.cardTopRow}>
-                    <div className={styles.cardTopLead}>
-                      {userIsAdmin ? (
-                        needsGeneralManager ? (
-                          <span
-                            className={styles.pendingIndicator}
-                            title="Aguardando definição de Líder Geral"
-                          >
-                            <span className="visually-hidden">
-                              Aguardando definição de Líder Geral
-                            </span>
-                          </span>
-                        ) : (
-                          <span
-                            className={styles.readyIndicator}
-                            title="Líder Geral definido"
-                          >
-                            <span className="visually-hidden">
-                              Líder Geral definido
-                            </span>
-                          </span>
-                        )
-                      ) : (
-                        <span
-                          className={styles.readyIndicator}
-                          aria-hidden="true"
-                        />
-                      )}
-                    </div>
+                    <h2 className={styles.cardTitle}>{ministry.name}</h2>
 
                     {userIsAdmin ? (
                       <div className={styles.cardTopActions}>
@@ -327,16 +299,15 @@ export function MinistriesView() {
                         <CheckCircleIcon />
                         <span>
                           {isGeneralManager
-                            ? "MINISTÉRIO ATIVO"
-                            : "SEU MINISTÉRIO"}
+                            ? "Ministério ativo"
+                            : "Seu ministério"}
                         </span>
                       </span>
                     ) : isOwnMinistry ? (
-                      <span className={styles.managedBadge}>SEU MINISTÉRIO</span>
+                      <span className={styles.managedBadge}>Seu ministério</span>
                     ) : null}
                   </div>
 
-                  <h2 className={styles.cardTitle}>{ministry.name}</h2>
                   <p className={styles.cardDescription}>
                     {ministry.description || "Sem descrição cadastrada."}
                   </p>

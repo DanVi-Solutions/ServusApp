@@ -93,7 +93,6 @@ export function DevicePushCard() {
     <section className={styles.card} aria-labelledby={headingId}>
       <div className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>NOTIFICAÇÕES</p>
           <h2 id={headingId} className={styles.title}>
             Avisos no dispositivo
           </h2>

@@ -24,10 +24,6 @@
   min-width: 0;
 }
 
-.pageEyebrow {
-  composes: pageEyebrow from "../../../components/ui/PageHeader.module.css";
-}
-
 .pageTitle {
   composes: pageTitle from "../../../components/ui/PageHeader.module.css";
 }
@@ -65,9 +61,10 @@
   flex-direction: column;
   gap: 0.75rem;
   padding: 0.7rem 1rem;
-  border: 1px solid var(--border-filter);
-  border-radius: 14px;
+  border: 0;
+  border-radius: var(--radius-card);
   background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
 }
 
 @media (min-width: 960px) {
@@ -237,9 +234,10 @@
   max-inline-size: 100%;
   max-block-size: min(560px, 75dvh);
   container-type: inline-size;
-  border: 1px solid var(--border-card);
-  border-radius: 16px;
+  border: 0;
+  border-radius: var(--radius-card);
   background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
 }
 
 .tableWrapper:focus-visible {
@@ -447,14 +445,6 @@
   color: var(--status-info-ink);
 }
 
-.statusDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background-color: currentColor;
-  flex-shrink: 0;
-}
-
 .actionsHeader {
   width: 1%;
   text-align: right;
@@ -536,10 +526,11 @@
   justify-content: center;
   gap: 0.85rem;
   padding: 2.25rem 1.5rem;
-  border: 1px solid var(--border-card);
-  border-radius: 16px;
+  border: 0;
+  border-radius: var(--radius-card);
   background-color: var(--surface-card);
   text-align: center;
+  box-shadow: var(--shadow-card);
 }
 
 .emptyTitle {
@@ -1007,10 +998,11 @@
   }
 
   .table tbody tr {
-    margin-block-end: 0.9rem;
-    border: 1px solid var(--border-card);
-    border-radius: 14px;
+    margin-block-end: 0.75rem;
+    border: 0;
+    border-radius: var(--radius-card);
     background-color: var(--surface-card);
+    box-shadow: var(--shadow-card);
     overflow: hidden;
   }
 

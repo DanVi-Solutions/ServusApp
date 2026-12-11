@@ -1,24 +1,3 @@
-.pageEyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin-block-end: 0.5rem;
-  color: var(--accent);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.pageEyebrow::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background-color: currentColor;
-  box-shadow: 0 0 0 3px var(--accent-tint);
-}
-
 .pageTitle {
   margin-block-end: 0.4rem;
   color: var(--ink-primary);
@@ -36,15 +15,7 @@
 }
 
 @media (max-width: 639px) {
-  .pageEyebrow {
-    margin-block-end: 0.35rem;
-  }
-
-  .pageTitle {
-    margin-block-end: 0;
-  }
-
   .pageSubtitle {
-    display: none;
+    font-size: 0.9rem;
   }
 }

@@ -267,8 +267,8 @@ function SidebarContent({
         {activeMinistry.code}
       </span>
       <div className={styles.ministryMeta}>
-        <span className={styles.ministryEyebrow}>
-          {activeMinistry.isGlobal ? "VISÃO GLOBAL" : "MINISTÉRIO ATIVO"}
+        <span className={styles.ministryCaption}>
+          {activeMinistry.isGlobal ? "Visão global" : "Ministério ativo"}
         </span>
         <span className={styles.ministryName}>{activeMinistry.name}</span>
       </div>
@@ -295,7 +295,6 @@ function SidebarContent({
           {closeButton}
         </div>
 
-        <p className={styles.navEyebrow}>NAVEGAÇÃO</p>
 
         <nav className={styles.navList} aria-label="Navegação principal">
           {navItems.map((item) => {

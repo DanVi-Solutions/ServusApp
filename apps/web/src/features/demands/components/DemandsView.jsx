@@ -442,7 +442,6 @@ export function DemandsView() {
       <div className={styles.page}>
         <header className={styles.pageHeader}>
           <div className={styles.headerLead}>
-            <p className={styles.pageEyebrow}>ORGANIZAÇÃO &amp; TAREFAS</p>
             <h1 className={styles.pageTitle}>Demandas</h1>
             <p className={styles.pageSubtitle}>
               O ministério ativo ({activeMinistry?.name}) não usa a página de
@@ -546,7 +545,6 @@ export function DemandsView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>ORGANIZAÇÃO &amp; TAREFAS</p>
           <h1 className={styles.pageTitle}>Demandas</h1>
           <p className={styles.pageSubtitle}>{pageSubtitle}</p>
         </div>

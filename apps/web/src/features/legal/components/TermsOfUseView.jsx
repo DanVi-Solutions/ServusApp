@@ -17,7 +17,6 @@ export function TermsOfUseView() {
   return (
     <LegalPage
       href="/termos"
-      eyebrow="REGRAS DE USO DA PLATAFORMA"
       title="Termos de Uso"
       updatedAt="dezembro de 2026"
       intro={

@@ -37,6 +37,7 @@ import {
   describeDevice,
 } from "@/features/devices/utils/describeDevice";
 import { isMobileDevice, isServusLoginQr } from "@/lib/deviceCamera";
+import { closeDialogWithSuccess } from "@/lib/successCelebration";
 import { LinkedDevicesIllustration } from "./LinkedDevicesIllustration";
 import styles from "./DevicesView.module.css";
 
@@ -314,17 +315,25 @@ export function DevicesView() {
     setApproveError("");
 
     const result = await approveQrLogin(pendingLogin.qrCode);
-    setIsApproving(false);
 
     if (!result.ok) {
+      setIsApproving(false);
       setApproveError(
         result.error || "Não foi possível conectar este dispositivo.",
       );
       return;
     }
 
-    confirmDialogRef.current?.close("approved");
-    toast.success(`${pendingLogin.device.name} foi conectado.`);
+    await closeDialogWithSuccess(
+      confirmDialogRef.current,
+      {
+        variant: "connect",
+        label: "Dispositivo conectado",
+        caption: pendingLogin.device.name,
+      },
+      "approved",
+    );
+    setIsApproving(false);
     window.clearTimeout(refreshTimerRef.current);
     refreshTimerRef.current = window.setTimeout(
       loadDevices,
