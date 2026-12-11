@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
-import { useToast } from "@/components/ui/ToastProvider";
+import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
 import {
   AlertCircleIcon,
   CheckIcon,
@@ -31,6 +31,7 @@ import {
   ROLES,
   validateDisplayName,
 } from "@/lib/roles";
+import { closeDrawerAfterSave } from "@/lib/saveCelebration";
 import styles from "./ParticipantsView.module.css";
 
 function sameIdSet(a, b) {
@@ -59,7 +60,6 @@ export function ParticipantFormDrawer({
     rememberCredentialNumber,
     openWorkspaceCodeModal,
   } = usePrivateWorkspace();
-  const toast = useToast();
 
   const isEditing = mode === "edit" && Boolean(participant);
 
@@ -363,9 +363,9 @@ export function ParticipantFormDrawer({
           role: selectedRole,
           departmentIds: finalDepartmentIds,
         });
-        setIsSavingDrawer(false);
 
         if (!result.ok) {
+          setIsSavingDrawer(false);
           setDrawerFormError(
             result.error || "Não foi possível atualizar o papel do membro."
           );
@@ -384,8 +384,8 @@ export function ParticipantFormDrawer({
             : Promise.resolve(null),
         ]);
         notifySchedulesChanged();
-        await closeAnimatedRightDrawer(dialogRef.current);
-        toast.success(`Papel e ministério de "${target.name}" atualizados.`);
+        await closeDrawerAfterSave(dialogRef.current);
+        setIsSavingDrawer(false);
         return;
       }
 
@@ -394,9 +394,9 @@ export function ParticipantFormDrawer({
           target.id,
           finalDepartmentIds
         );
-        setIsSavingDrawer(false);
 
         if (!result.ok) {
+          setIsSavingDrawer(false);
           setDrawerFormError(
             result.error || "Não foi possível atualizar os ministérios."
           );
@@ -415,8 +415,8 @@ export function ParticipantFormDrawer({
             : Promise.resolve(null),
         ]);
         notifySchedulesChanged();
-        await closeAnimatedRightDrawer(dialogRef.current);
-        toast.success(`Ministérios de "${target.name}" atualizados.`);
+        await closeDrawerAfterSave(dialogRef.current);
+        setIsSavingDrawer(false);
         return;
       }
 
@@ -433,9 +433,9 @@ export function ParticipantFormDrawer({
         fromDepartmentId,
         toDepartmentId,
       });
-      setIsSavingDrawer(false);
 
       if (!transferResult.ok) {
+        setIsSavingDrawer(false);
         setDrawerFormError(
           transferResult.error ||
             "Não foi possível transferir o membro de ministério."
@@ -451,15 +451,11 @@ export function ParticipantFormDrawer({
           : Promise.resolve(null),
       ]);
       notifySchedulesChanged();
-      await closeAnimatedRightDrawer(dialogRef.current);
-
-      if (transferResult.data?.status === "PENDING") {
-        toast.success(
-          `Pedido de transferência de "${target.name}" enviado para aprovação.`
-        );
-      } else {
-        toast.success(`Ministério de "${target.name}" atualizado.`);
-      }
+      await closeDrawerAfterSave(dialogRef.current, {
+        label:
+          transferResult.data?.status === "PENDING" ? "Pedido enviado" : "Salvo",
+      });
+      setIsSavingDrawer(false);
       return;
     }
 
@@ -468,9 +464,9 @@ export function ParticipantFormDrawer({
       role: selectedRole,
       departmentIds: finalDepartmentIds,
     });
-    setIsSavingDrawer(false);
 
     if (!result.ok || !result.data) {
+      setIsSavingDrawer(false);
       setDrawerFormError(
         result.error || "Não foi possível cadastrar o participante."
       );
@@ -490,8 +486,8 @@ export function ParticipantFormDrawer({
     notifySchedulesChanged();
     onCreated?.();
 
-    await closeAnimatedRightDrawer(dialogRef.current);
-    toast.success(`Participante "${created.name}" adicionado à equipe.`);
+    await closeDrawerAfterSave(dialogRef.current, { label: "Adicionado" });
+    setIsSavingDrawer(false);
 
     if (created.credentialNumber) {
       openWorkspaceCodeModal({
@@ -722,7 +718,7 @@ export function ParticipantFormDrawer({
           )}
         </div>
 
-        <div className={styles.drawerFooter}>
+        <div className={`${styles.drawerFooter} ${saveFooterClassName}`}>
           <button
             type="button"
             className={styles.drawerCancelButton}
@@ -731,23 +727,14 @@ export function ParticipantFormDrawer({
           >
             Cancelar
           </button>
-          <button
-            type="submit"
-            className={styles.drawerSubmitButton}
+          <SaveButton
+            isSaving={isSavingDrawer}
             disabled={isSavingDrawer}
-            aria-busy={isSavingDrawer}
+            className={styles.drawerSubmitButton}
           >
             {isEditing ? <CheckIcon /> : <PlusIcon />}
-            <span>
-              {isSavingDrawer
-                ? isEditing
-                  ? "Salvando..."
-                  : "Criando..."
-                : isEditing
-                  ? "Salvar alterações"
-                  : "Criar membro"}
-            </span>
-          </button>
+            <span>{isEditing ? "Salvar alterações" : "Criar membro"}</span>
+          </SaveButton>
         </div>
       </form>
     </dialog>

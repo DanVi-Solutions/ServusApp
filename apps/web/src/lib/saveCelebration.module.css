@@ -1,0 +1,109 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0 0 8dvh;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.overlay::backdrop {
+  background: transparent;
+}
+
+.mark {
+  position: relative;
+  width: 88px;
+  height: 88px;
+}
+
+.glow {
+  position: absolute;
+  inset: -66px;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgba(21, 112, 242, 0.32),
+    rgba(21, 112, 242, 0) 68%
+  );
+  opacity: 0;
+}
+
+.drop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 999px;
+  background-color: var(--brand-blue);
+  box-shadow: 0 6px 16px rgba(21, 112, 242, 0.45);
+  opacity: 0;
+}
+
+.badge {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #3d8bff, var(--brand-blue) 55%, #0c56c9);
+  box-shadow:
+    0 18px 40px rgba(21, 112, 242, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  opacity: 0;
+}
+
+.badge::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: inherit;
+  border: 2px solid rgba(21, 112, 242, 0.45);
+  opacity: 0;
+}
+
+.check {
+  width: 46px;
+  height: 46px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 34;
+  stroke-dashoffset: 34;
+}
+
+.label {
+  position: relative;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background-color: var(--surface-card);
+  color: var(--ink-primary);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: var(--shadow-float);
+  opacity: 0;
+}
+
+.overlay[data-phase="shown"] .badge,
+.overlay[data-phase="shown"] .label {
+  opacity: 1;
+}
+
+.overlay[data-phase="shown"] .check {
+  stroke-dashoffset: 0;
+}

@@ -461,8 +461,9 @@
   justify-content: space-between;
   gap: 1rem;
   padding-inline: clamp(1rem, 2.8vw, 2.25rem);
-  background-color: var(--surface-workspace);
-  border-block-end: 1px solid var(--border-control-muted);
+  background-color: color-mix(in srgb, var(--surface-workspace) 84%, transparent);
+  backdrop-filter: saturate(1.5) blur(16px);
+  -webkit-backdrop-filter: saturate(1.5) blur(16px);
 }
 
 @media (min-width: 960px) and (hover: hover) and (pointer: fine) {
@@ -481,13 +482,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 999px;
   background-color: var(--surface-card);
-  color: var(--ink-primary);
+  color: var(--accent);
+  box-shadow: var(--shadow-float);
   cursor: pointer;
+  transition: transform 0.18s var(--ease-spring);
+}
+
+.mobileMenuButton:active {
+  transform: scale(0.92);
 }
 
 .mobileBrandLink {
@@ -532,29 +539,35 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--ink-secondary);
+  border-radius: 999px;
+  background-color: var(--surface-card);
+  color: var(--accent);
+  box-shadow: var(--shadow-float);
   cursor: pointer;
   transition:
     background-color 0.15s ease,
-    color 0.15s ease;
+    color 0.15s ease,
+    transform 0.18s var(--ease-spring);
+}
+
+.bellButton:active {
+  transform: scale(0.92);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .bellButton:hover {
-    background-color: var(--surface-hover-subtle);
-    color: var(--ink-primary);
+    background-color: var(--accent-tint);
+    color: var(--accent-ink);
   }
 }
 
 .bellBadge {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 1px;
+  right: 1px;
   min-width: 17px;
   height: 17px;
   padding-inline: 4px;
@@ -628,10 +641,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 42px;
+  height: 42px;
   border-radius: 999px;
-  border: 1px solid var(--avatar-dark-border);
+  border: 2px solid var(--surface-card);
+  box-shadow: var(--shadow-float);
   background-color: var(--avatar-dark-bg);
   color: var(--avatar-dark-ink);
   font-size: 0.78rem;

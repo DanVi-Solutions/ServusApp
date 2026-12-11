@@ -1349,3 +1349,24 @@ export function QrCodeIcon({ className }) {
     </svg>
   );
 }
+
+export function UndoOffIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 7v5h5" />
+      <path d="M3.5 12a9 9 0 1 0 2.6-6.4L3 8.5" />
+      <path d="m3 21 18-18" />
+    </svg>
+  );
+}

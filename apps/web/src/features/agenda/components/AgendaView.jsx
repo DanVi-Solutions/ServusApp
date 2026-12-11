@@ -1,5 +1,7 @@
 "use client";
 
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { QuickActions } from "@/components/ui/QuickActions";
 import {
   useCallback,
   useEffect,
@@ -11,18 +13,20 @@ import {
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
-  AlertCircleIcon,
-  AlertTriangleIcon,
+  BellIcon,
   CalendarDaysIcon,
+  CalendarIcon,
+  CalendarXIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ClipboardListIcon,
   ClockIcon,
   DownloadIcon,
   EyeIcon,
+  LinkIcon,
   ListIcon,
   MapPinIcon,
   PencilIcon,
-  LinkIcon,
   PlusIcon,
   SearchIcon,
   SendIcon,
@@ -337,8 +341,6 @@ export function AgendaView() {
 
   const searchInputId = useId();
   const monthFilterId = useId();
-  const cancelTitleId = useId();
-  const cancelDescId = useId();
   const cancelDialogRef = useRef(null);
   const todayIso = useMemo(() => getTodayIsoInZone(APP_TIME_ZONE), []);
   const currentMonthKey = todayIso.slice(0, 7);
@@ -664,9 +666,10 @@ export function AgendaView() {
         </div>
 
         {canEdit && (
-          <div className={styles.headerActions}>
+          <QuickActions className={styles.headerActions}>
             <button
               type="button"
+              data-tone="primary"
               className={styles.createButton}
               onClick={openCreate}
             >
@@ -681,7 +684,7 @@ export function AgendaView() {
               <DownloadIcon />
               <span>Exportar agenda</span>
             </button>
-          </div>
+          </QuickActions>
         )}
       </header>
 
@@ -930,71 +933,38 @@ export function AgendaView() {
         </>
       )}
 
-      <dialog
-        ref={cancelDialogRef}
-        closedby="any"
-        aria-labelledby={cancelTitleId}
-        aria-describedby={cancelDescId}
-        className={styles.modalDialog}
-        onCancel={(cancelEvent) => {
-          if (isCancelling) cancelEvent.preventDefault();
-        }}
+      <ActionDialog
+        dialogRef={cancelDialogRef}
+        tone="danger"
+        icon={pendingCancel?.published ? <CalendarXIcon /> : <TrashIcon />}
+        title={
+          pendingCancel?.published ? "Cancelar evento?" : "Excluir rascunho?"
+        }
+        subject={pendingCancel?.name}
+        facts={[
+          { icon: <CalendarIcon />, text: "Sai da agenda" },
+          ...(pendingHasSchedules
+            ? [
+                {
+                  icon: <ClipboardListIcon />,
+                  text: "As escalas geradas por ele são apagadas",
+                },
+                { icon: <BellIcon />, text: "Quem estava escalado é avisado" },
+              ]
+            : []),
+        ]}
+        error={cancelError}
+        cancelLabel="Voltar"
+        confirmLabel={
+          pendingCancel?.published ? "Cancelar evento" : "Excluir rascunho"
+        }
+        isBusy={isCancelling}
+        onConfirm={handleCancelConfirm}
         onClose={() => {
           setPendingCancel(null);
           setCancelError("");
         }}
-      >
-        <form className={styles.modalForm} onSubmit={handleCancelConfirm}>
-          <div className={styles.deleteModalLead}>
-            <span className={styles.deleteModalBadge} aria-hidden="true">
-              <AlertTriangleIcon />
-            </span>
-            <div>
-              <h2 id={cancelTitleId} className={styles.modalTitle}>
-                {pendingCancel?.published
-                  ? "Cancelar evento?"
-                  : "Excluir rascunho?"}
-              </h2>
-              <p id={cancelDescId} className={styles.modalSubtitle}>
-                <strong>{pendingCancel?.name}</strong> sai da agenda.
-                {pendingHasSchedules &&
-                  " As escalas geradas por ele serão apagadas, e quem estava escalado será avisado."}
-              </p>
-            </div>
-          </div>
-
-          {cancelError && (
-            <div className={styles.formBannerError} role="alert">
-              <AlertCircleIcon className={styles.errorIcon} />
-              <span>{cancelError}</span>
-            </div>
-          )}
-
-          <div className={styles.modalActions}>
-            <button
-              type="button"
-              autoFocus
-              disabled={isCancelling}
-              className={styles.modalCancelButton}
-              onClick={() => cancelDialogRef.current?.close("cancel")}
-            >
-              Voltar
-            </button>
-            <button
-              type="submit"
-              disabled={isCancelling}
-              aria-busy={isCancelling}
-              className={styles.modalDangerButton}
-            >
-              {isCancelling
-                ? "Excluindo..."
-                : pendingCancel?.published
-                  ? "Cancelar evento"
-                  : "Excluir rascunho"}
-            </button>
-          </div>
-        </form>
-      </dialog>
+      />
     </div>
   );
 }

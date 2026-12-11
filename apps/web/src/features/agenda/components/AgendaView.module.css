@@ -54,8 +54,6 @@
   composes: emptyDesc from "../../recurring-events/components/RecurringEventsView.module.css";
 }
 
-
-
 .createDrawer {
   composes: createDrawer from "../../recurring-events/components/RecurringEventsView.module.css";
 }
@@ -172,42 +170,6 @@
   composes: formBannerError from "../../recurring-events/components/RecurringEventsView.module.css";
 }
 
-.modalDialog {
-  composes: modalDialog from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalForm {
-  composes: modalForm from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalTitle {
-  composes: modalTitle from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalSubtitle {
-  composes: modalSubtitle from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.deleteModalLead {
-  composes: deleteModalLead from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.deleteModalBadge {
-  composes: deleteModalBadge from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalActions {
-  composes: modalActions from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalCancelButton {
-  composes: modalCancelButton from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalDangerButton {
-  composes: modalDangerButton from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
 .agendaCard {
   composes: eventCard from "../../schedules/components/MonthlyScheduleView.module.css";
 }
@@ -308,7 +270,6 @@
   composes: filterSelect from "../../demands/components/DemandsView.module.css";
 }
 
-
 .select {
   composes: select from "../../recurring-events/components/RecurringEventsView.module.css";
 }
@@ -378,14 +339,6 @@
 
 .exportSummary strong {
   color: var(--ink-primary);
-}
-
-@media (max-width: 639px) {
-  .headerActions {
-    display: grid;
-    grid-template-columns: 1fr;
-    width: 100%;
-  }
 }
 
 .timesFieldset {
@@ -792,7 +745,6 @@
   color: var(--ink-secondary);
 }
 
-
 .ministryList {
   list-style: none;
   display: flex;
@@ -975,7 +927,6 @@
   color: var(--ink-muted);
 }
 
-
 .dateTimeRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
@@ -1037,7 +988,6 @@
     grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
     align-items: stretch;
   }
-
 }
 
 @media (max-width: 520px) {

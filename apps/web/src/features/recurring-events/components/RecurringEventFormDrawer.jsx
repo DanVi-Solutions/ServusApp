@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
-import { useToast } from "@/components/ui/ToastProvider";
+import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
 import {
   AlertCircleIcon,
   CloseIcon,
@@ -23,6 +23,7 @@ import {
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
 import { getAssignableDepartments, isAdmin } from "@/lib/roles";
+import { closeDrawerAfterSave } from "@/lib/saveCelebration";
 import styles from "./RecurringEventsView.module.css";
 
 function validateEventTitle(value) {
@@ -67,7 +68,6 @@ export function RecurringEventFormDrawer({
     refreshRecurringEvents,
     broadcastWorkspaceSync,
   } = usePrivateWorkspace();
-  const toast = useToast();
 
   const isEditing = mode === "edit" && Boolean(event);
   const userIsAdmin = isAdmin(currentUser);
@@ -317,9 +317,9 @@ export function RecurringEventFormDrawer({
 
       setIsSaving(true);
       const result = await updateRecurringEvent(event.id, patch);
-      setIsSaving(false);
 
       if (!result.ok || !result.data) {
+        setIsSaving(false);
         const msg =
           result.error ||
           "Não foi possível atualizar o culto modelo. Tente novamente.";
@@ -330,8 +330,8 @@ export function RecurringEventFormDrawer({
 
       await refreshRecurringEvents({ silent: true });
       broadcastWorkspaceSync();
-      await closeAnimatedRightDrawer(dialogRef.current);
-      toast.success(`Culto modelo "${result.data.name}" atualizado.`);
+      await closeDrawerAfterSave(dialogRef.current);
+      setIsSaving(false);
       return;
     }
 
@@ -342,9 +342,9 @@ export function RecurringEventFormDrawer({
       weekday: weekdayCode,
       times: sortedTimes,
     });
-    setIsSaving(false);
 
     if (!result.ok || !result.data) {
+      setIsSaving(false);
       const msg =
         result.error ||
         "Não foi possível cadastrar o culto modelo. Tente novamente.";
@@ -355,8 +355,8 @@ export function RecurringEventFormDrawer({
 
     await refreshRecurringEvents({ silent: true });
     broadcastWorkspaceSync();
-    await closeAnimatedRightDrawer(dialogRef.current);
-    toast.success(`Culto modelo "${result.data.name}" cadastrado.`);
+    await closeDrawerAfterSave(dialogRef.current, { label: "Culto cadastrado" });
+    setIsSaving(false);
   };
 
   const automaticScopeLabel = userIsAdmin
@@ -648,7 +648,7 @@ export function RecurringEventFormDrawer({
           )}
         </div>
 
-        <div className={styles.drawerFooter}>
+        <div className={`${styles.drawerFooter} ${saveFooterClassName}`}>
           <button
             type="button"
             className={styles.drawerCancelButton}
@@ -657,20 +657,13 @@ export function RecurringEventFormDrawer({
           >
             Cancelar
           </button>
-          <button
-            type="submit"
+          <SaveButton
+            isSaving={isSaving}
             disabled={isSaving}
-            aria-busy={isSaving}
             className={styles.drawerSubmitButton}
           >
-            {isSaving
-              ? isEditing
-                ? "Salvando..."
-                : "Criando..."
-              : isEditing
-                ? "Salvar alterações"
-                : "Criar evento"}
-          </button>
+            {isEditing ? "Salvar alterações" : "Criar evento"}
+          </SaveButton>
         </div>
       </form>
     </dialog>

@@ -24,26 +24,15 @@
 }
 
 .pageEyebrow {
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-  margin-block-end: 0.35rem;
+  composes: pageEyebrow from "../../../components/ui/PageHeader.module.css";
 }
 
 .pageTitle {
-  font-size: clamp(1.65rem, 2.2vw, 2.05rem);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  color: var(--ink-primary);
-  margin-block-end: 0.35rem;
+  composes: pageTitle from "../../../components/ui/PageHeader.module.css";
 }
 
 .pageSubtitle {
-  font-size: 0.92rem;
-  color: var(--ink-secondary);
+  composes: pageSubtitle from "../../../components/ui/PageHeader.module.css";
 }
 
 .headerActions {
@@ -837,9 +826,9 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  background-color: var(--surface-card);
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--surface-chip);
   color: var(--ink-secondary);
   cursor: pointer;
 }
@@ -1028,143 +1017,6 @@
   border: 1px solid var(--btn-primary-border);
   background-color: var(--btn-primary-bg);
   color: var(--btn-primary-ink);
-}
-
-/* Delete confirmation modal */
-.confirmDialog {
-  margin: auto;
-  width: min(460px, calc(100vw - 2rem));
-  max-height: calc(100dvh - 1.5rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: 16px;
-  background-color: var(--surface-card);
-  color: var(--ink-primary);
-  box-shadow: var(--shadow-modal);
-}
-
-.confirmDialog[open] {
-  display: block;
-}
-
-.confirmDialog::backdrop {
-  background: var(--backdrop-modal);
-}
-
-.confirmForm {
-  display: flex;
-  flex-direction: column;
-}
-
-.confirmHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.25rem 1.35rem 1rem;
-  border-block-end: 1px solid var(--border-divider);
-}
-
-.confirmEyebrow {
-  font-size: 0.67rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--status-danger-ink);
-  margin-block-end: 0.2rem;
-}
-
-.confirmTitle {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: var(--ink-primary);
-}
-
-.confirmCloseBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 9px;
-  background-color: var(--surface-card);
-  color: var(--ink-secondary);
-  cursor: pointer;
-}
-
-.confirmBody {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  padding: 1.15rem 1.35rem;
-}
-
-.confirmCallout {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.8rem;
-  padding: 0.95rem 1rem;
-  border: 1px solid var(--status-danger-border);
-  border-radius: 12px;
-  background-color: var(--status-danger-bg);
-}
-
-.confirmBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background-color: var(--status-danger-badge);
-  color: var(--status-danger-ink);
-  flex-shrink: 0;
-}
-
-.confirmCalloutTitle {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--ink-primary);
-  margin-block-end: 0.2rem;
-}
-
-.confirmCalloutDesc {
-  font-size: 0.82rem;
-  line-height: 1.45;
-  color: var(--ink-secondary);
-}
-
-.confirmFooter {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.65rem;
-  padding: 0.95rem 1.35rem 1.2rem;
-  border-block-start: 1px solid var(--border-divider);
-}
-
-.confirmCancelBtn,
-.confirmDangerBtn {
-  min-height: 40px;
-  padding: 0.48rem 1rem;
-  border-radius: 10px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.confirmCancelBtn {
-  border: 1px solid var(--border-subtle);
-  background-color: var(--surface-card);
-  color: var(--ink-primary);
-}
-
-.confirmDangerBtn {
-  border: 1px solid var(--status-danger-solid);
-  background-color: var(--status-danger-solid);
-  color: #ffffff;
 }
 
 /* Member card picker (matching schedule drawer) */
@@ -1499,22 +1351,6 @@
     padding: 1.05rem 1.1rem;
     gap: 0.85rem;
   }
-
-  .confirmHeader,
-  .confirmBody,
-  .confirmFooter {
-    padding-inline: 1.1rem;
-  }
-
-  .confirmFooter {
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
-
-  .confirmCancelBtn,
-  .confirmDangerBtn {
-    width: 100%;
-  }
 }
 
 @media (max-width: 640px) {
@@ -1588,18 +1424,6 @@
   .detailFooter {
     padding: 0.68rem max(1.15rem, env(safe-area-inset-right, 0px))
       max(0.68rem, env(safe-area-inset-bottom, 0px)) 1.15rem;
-  }
-
-  .confirmHeader {
-    padding: 0.85rem 1.2rem 0.72rem;
-  }
-
-  .confirmBody {
-    padding: 0.85rem 1.2rem;
-  }
-
-  .confirmFooter {
-    padding: 0.72rem 1.2rem 0.85rem;
   }
 
   .drawerCloseButton,

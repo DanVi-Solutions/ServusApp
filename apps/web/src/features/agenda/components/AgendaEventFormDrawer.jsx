@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
+import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
@@ -27,6 +28,7 @@ import {
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
 import { getDepartmentIds, isAdmin } from "@/lib/roles";
+import { closeDrawerAfterSave } from "@/lib/saveCelebration";
 import styles from "./AgendaView.module.css";
 
 function validateName(value) {
@@ -340,9 +342,8 @@ export function AgendaEventFormDrawer({
         departmentIds: selectedIds,
       });
     }
-    setIsSaving(false);
-
     if (!result.ok || !result.data) {
+      setIsSaving(false);
       setFormError(
         result.error || "Não foi possível salvar o evento. Tente novamente.",
       );
@@ -352,12 +353,13 @@ export function AgendaEventFormDrawer({
     await onSaved?.();
     notifySchedulesChanged();
     broadcastWorkspaceSync();
-    await closeAnimatedRightDrawer(dialogRef.current);
-    toast.success(
-      isEditing
-        ? `Evento "${result.data.name}" atualizado.`
-        : `Evento "${result.data.name}" salvo como rascunho. Publique-o para aparecer na agenda e nas escalas.`,
-    );
+    await closeDrawerAfterSave(dialogRef.current, {
+      label: isEditing ? "Salvo" : "Rascunho salvo",
+    });
+    setIsSaving(false);
+    if (!isEditing) {
+      toast.success(`Publique "${result.data.name}" para ele aparecer na agenda.`);
+    }
   };
 
   return (
@@ -697,7 +699,7 @@ export function AgendaEventFormDrawer({
           )}
         </div>
 
-        <div className={styles.drawerFooter}>
+        <div className={`${styles.drawerFooter} ${saveFooterClassName}`}>
           <button
             type="button"
             className={styles.drawerCancelButton}
@@ -706,18 +708,13 @@ export function AgendaEventFormDrawer({
           >
             Cancelar
           </button>
-          <button
-            type="submit"
+          <SaveButton
+            isSaving={isSaving}
             disabled={isSaving}
-            aria-busy={isSaving}
             className={styles.drawerSubmitButton}
           >
-            {isSaving
-              ? "Salvando..."
-              : isEditing
-                ? "Salvar alterações"
-                : "Salvar rascunho"}
-          </button>
+            {isEditing ? "Salvar alterações" : "Salvar rascunho"}
+          </SaveButton>
         </div>
       </form>
     </dialog>

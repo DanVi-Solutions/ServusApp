@@ -1,0 +1,50 @@
+.pageEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-block-end: 0.5rem;
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pageEyebrow::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: currentColor;
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
+.pageTitle {
+  margin-block-end: 0.4rem;
+  color: var(--ink-primary);
+  font-size: clamp(1.95rem, 2.6vw, 2.4rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
+.pageSubtitle {
+  max-width: 62ch;
+  color: var(--ink-secondary);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 639px) {
+  .pageEyebrow {
+    margin-block-end: 0.35rem;
+  }
+
+  .pageTitle {
+    margin-block-end: 0;
+  }
+
+  .pageSubtitle {
+    display: none;
+  }
+}

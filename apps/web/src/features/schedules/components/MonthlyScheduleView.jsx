@@ -12,18 +12,19 @@ import {
 } from "react";
 import {
   AlertCircleIcon,
-  AlertTriangleIcon,
   ArrowRightIcon,
+  CalendarCheckIcon,
   CalendarDaysIcon,
   CalendarIcon,
   CalendarPlusIcon,
+  CalendarXIcon,
   CheckCircleIcon,
   ChevronDownIcon,
   ClockIcon,
-  CloseIcon,
   DownloadIcon,
   GripVerticalIcon,
   InfoCircleIcon,
+  MapPinIcon,
   MusicIcon,
   PencilIcon,
   PlusIcon,
@@ -33,9 +34,13 @@ import {
   SmartphoneIcon,
   SwapIcon,
   TrashIcon,
+  UndoOffIcon,
+  UserPlusIcon,
   UsersIcon,
 } from "@/components/ui/icons";
 import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { QuickActions } from "@/components/ui/QuickActions";
 import { useToast } from "@/components/ui/ToastProvider";
 import { CheckInScannerModal } from "@/features/schedules/components/CheckInScannerModal";
 import { SongCoverArt } from "@/features/songs/components/SongCoverArt";
@@ -141,21 +146,100 @@ const MOBILE_HOLD_MOVE_TOLERANCE_PX = 10;
 const subscribeNoop = () => () => {};
 const getServerMobileSnapshot = () => null;
 
-const CONFIRM_MODAL_TEXT = {
-  "check-in": { title: "Fazer check-in?", action: "Fazer check-in" },
-  "confirm-presence": {
-    title: "Confirmar presença?",
-    action: "Confirmar presença",
-  },
-  "sign-up": { title: "Inscrever-se na escala?", action: "Inscrever-me" },
-  delete: { title: "Excluir escala?", action: "Excluir escala" },
-  "delete-song": { title: "Remover música do culto?", action: "Remover música" },
-  "publish-all": {
-    title: "Publicar todas as escalas?",
-    action: "Publicar todas",
-  },
-  "publish-one": { title: "Publicar escala?", action: "Publicar escala" },
-};
+const scheduleMoment = (event) =>
+  `${event.day} ${event.monthShort}, ${event.time}`;
+
+function describeConfirmModal(modal) {
+  const event = modal?.event;
+  const attendance = modal?.attendance;
+
+  switch (modal?.type) {
+    case "check-in":
+      return {
+        tone: "success",
+        icon: <CheckCircleIcon />,
+        title: "Fazer check-in?",
+        action: "Fazer check-in",
+        subject: attendance && `${attendance.title} · ${attendance.time}`,
+        facts: [{ icon: <MapPinIcon />, text: "Faça quando já estiver no local" }],
+      };
+    case "confirm-presence":
+      return {
+        tone: "primary",
+        icon: <CalendarCheckIcon />,
+        title: "Confirmar presença?",
+        action: "Confirmar presença",
+      };
+    case "sign-up":
+      return {
+        tone: "primary",
+        icon: <UserPlusIcon />,
+        title: "Inscrever-se na escala?",
+        action: "Inscrever-me",
+        subject: event && `${event.title} · ${scheduleMoment(event)}`,
+        facts: [
+          { icon: <CheckCircleIcon />, tone: "success", text: "Sua presença já entra confirmada" },
+          {
+            icon: <CalendarXIcon />,
+            tone: "muted",
+            text: "Não vai poder? Use “Não conseguirei participar”",
+          },
+        ],
+      };
+    case "delete":
+      return {
+        tone: "danger",
+        icon: <TrashIcon />,
+        title: "Excluir escala?",
+        action: "Excluir escala",
+        subject: event && `${event.title} · ${scheduleMoment(event)}`,
+        facts: [
+          { icon: <UsersIcon />, text: "As participações da equipe também saem" },
+          { icon: <UndoOffIcon />, text: "Não dá para desfazer" },
+        ],
+      };
+    case "delete-song":
+      return {
+        tone: "danger",
+        icon: <MusicIcon />,
+        title: "Remover música do culto?",
+        action: "Remover música",
+        subject: modal.song?.title,
+        facts: [
+          {
+            icon: <CalendarIcon />,
+            text: (
+              <>
+                Sai de <strong>{event?.title}</strong>
+              </>
+            ),
+          },
+          { icon: <PlusIcon />, tone: "muted", text: "Você pode adicioná-la de novo depois" },
+        ],
+      };
+    case "publish-all":
+      return {
+        tone: "primary",
+        icon: <SendIcon />,
+        title: "Publicar todas as escalas?",
+        action: "Publicar todas",
+        subject: `${modal.count} em rascunho`,
+        facts: [
+          { icon: <CalendarCheckIcon />, text: "Só as que estão no período liberado" },
+          { icon: <UsersIcon />, text: "A equipe passa a ver as escalas" },
+        ],
+      };
+    default:
+      return {
+        tone: "primary",
+        icon: <SendIcon />,
+        title: "Publicar escala?",
+        action: "Publicar escala",
+        subject: event && `${event.title} · ${scheduleMoment(event)}`,
+        facts: [{ icon: <UsersIcon />, text: "Os participantes do ministério passam a ver" }],
+      };
+  }
+}
 
 const ATTENDANCE_BADGE_TONE = {
   pending: styles.attendancePending,
@@ -770,7 +854,6 @@ export function MonthlyScheduleView() {
   const searchInputId = useId();
   const scopeSelectId = useId();
   const modalTitleId = useId();
-  const confirmModalTitleId = useId();
 
   const absenceDialogRef = useRef(null);
   const confirmDialogRef = useRef(null);
@@ -1855,8 +1938,7 @@ export function MonthlyScheduleView() {
     );
   };
 
-  const confirmModalText =
-    CONFIRM_MODAL_TEXT[confirmModal?.type] ?? CONFIRM_MODAL_TEXT["publish-one"];
+  const confirmModalContent = describeConfirmModal(confirmModal);
 
   const heroAttendance = nextUserSchedule
     ? describeHeroAttendance(nextUserSchedule, nowMs, isMobileDevice)
@@ -1965,7 +2047,7 @@ export function MonthlyScheduleView() {
         </div>
 
         {(canManageAny || canExportSchedule) && (
-          <div className={styles.headerActions}>
+          <QuickActions className={styles.headerActions}>
             {canManageAny && draftEvents.length > 0 && (
               <button
                 type="button"
@@ -1979,7 +2061,7 @@ export function MonthlyScheduleView() {
               >
                 <SendIcon />
                 <span>Publicar pendentes</span>
-                <span className={styles.publishAllCount}>
+                <span data-badge="" className={styles.publishAllCount}>
                   {draftEvents.length}
                 </span>
               </button>
@@ -2003,6 +2085,7 @@ export function MonthlyScheduleView() {
             {canManageAny && (
               <button
                 type="button"
+                data-tone="primary"
                 className={styles.newScheduleButton}
                 onClick={openCreateScheduleDrawer}
               >
@@ -2027,7 +2110,7 @@ export function MonthlyScheduleView() {
                 </span>
               </button>
             )}
-          </div>
+          </QuickActions>
         )}
       </header>
 
@@ -2865,175 +2948,31 @@ export function MonthlyScheduleView() {
         </form>
       </dialog>
 
-      {/* Irreversible Action Confirmation Modal */}
-      <dialog
-        ref={confirmDialogRef}
-        closedby="any"
-        aria-labelledby={confirmModalTitleId}
-        className={`${styles.confirmDialog} ${
-          confirmModal?.type === "check-in" ? styles.confirmSheet : ""
-        }`}
-        onCancel={(event) => {
-          if (isConfirmingAction) {
-            event.preventDefault();
-          }
-        }}
+      <ActionDialog
+        dialogRef={confirmDialogRef}
+        cancelButtonRef={confirmCancelBtnRef}
+        tone={confirmModalContent.tone}
+        icon={confirmModalContent.icon}
+        title={confirmModalContent.title}
+        subject={confirmModalContent.subject}
+        facts={confirmModalContent.facts}
+        error={confirmError}
+        confirmLabel={confirmModalContent.action}
+        isBusy={isConfirmingAction}
+        onConfirm={handleConfirmActionSubmit}
         onClose={handleConfirmDialogClose}
       >
-        <form
-          className={styles.confirmForm}
-          onSubmit={handleConfirmActionSubmit}
-        >
-          <div className={styles.confirmHeader}>
-            <div>
-              <p className={styles.confirmEyebrow}>CONFIRMAÇÃO NECESSÁRIA</p>
-              <h2 id={confirmModalTitleId} className={styles.confirmTitle}>
-                {confirmModalText.title}
-              </h2>
-            </div>
-
-            <button
-              type="button"
-              aria-label="Fechar confirmação"
-              disabled={isConfirmingAction}
-              className={styles.confirmCloseBtn}
-              onClick={() => confirmDialogRef.current?.close("cancel")}
-            >
-              <CloseIcon />
-            </button>
+        {confirmModal?.type === "confirm-presence" && confirmModal.attendance && (
+          <div className={styles.confirmSummary}>
+            <AttendanceSummary
+              title={confirmModal.attendance.title}
+              ministryName={confirmModal.attendance.ministryName}
+              scheduleAt={confirmModal.attendance.scheduleAt}
+              checkInOpensAt={confirmModal.attendance.checkIn?.opensAt}
+            />
           </div>
-
-          <div className={styles.confirmBody}>
-            {confirmModal?.type === "confirm-presence" &&
-              confirmModal.attendance && (
-                <AttendanceSummary
-                  title={confirmModal.attendance.title}
-                  ministryName={confirmModal.attendance.ministryName}
-                  scheduleAt={confirmModal.attendance.scheduleAt}
-                  checkInOpensAt={confirmModal.attendance.checkIn?.opensAt}
-                />
-              )}
-            {confirmModal?.type !== "confirm-presence" && (
-            <div
-              className={`${styles.confirmCallout} ${
-                confirmModal?.type === "delete" ||
-                confirmModal?.type === "delete-song"
-                  ? styles.confirmCalloutDanger
-                  : styles.confirmCalloutWarning
-              }`}
-            >
-              <span
-                className={`${styles.confirmBadge} ${
-                  confirmModal?.type === "delete" ||
-                  confirmModal?.type === "delete-song"
-                    ? styles.confirmBadgeDanger
-                    : styles.confirmBadgeWarning
-                }`}
-                aria-hidden="true"
-              >
-                <AlertTriangleIcon />
-              </span>
-
-              <div>
-                <h3 className={styles.confirmCalloutTitle}>
-                  Revise antes de continuar
-                </h3>
-                <p className={styles.confirmCalloutDesc}>
-                  {confirmModal?.type === "delete" && confirmModal.event && (
-                    <>
-                      A escala <strong>{confirmModal.event.title}</strong> será
-                      removida definitivamente, incluindo as participações
-                      vinculadas a ela. Esta ação não poderá ser desfeita.
-                    </>
-                  )}
-                  {confirmModal?.type === "delete-song" &&
-                    confirmModal.event &&
-                    confirmModal.song && (
-                      <>
-                        A música <strong>{confirmModal.song.title}</strong> será
-                        removida de <strong>{confirmModal.event.title}</strong>.
-                      </>
-                    )}
-                  {confirmModal?.type === "publish-one" &&
-                    confirmModal.event && (
-                      <>
-                        A escala <strong>{confirmModal.event.title}</strong> (
-                        {confirmModal.event.day} {confirmModal.event.monthShort}
-                        , {confirmModal.event.time}) será publicada para os
-                        participantes do ministério.
-                      </>
-                    )}
-                  {confirmModal?.type === "check-in" &&
-                    confirmModal.attendance && (
-                      <>
-                        Tem certeza que deseja fazer o check-in em{" "}
-                        <strong>{confirmModal.attendance.title}</strong> (
-                        {confirmModal.attendance.fullDateLabel},{" "}
-                        {confirmModal.attendance.time})? Faça o check-in quando
-                        já estiver no local para servir.
-                      </>
-                    )}
-                  {confirmModal?.type === "sign-up" && confirmModal.event && (
-                    <>
-                      Você vai entrar em{" "}
-                      <strong>{confirmModal.event.title}</strong> (
-                      {confirmModal.event.fullDateLabel},{" "}
-                      {confirmModal.event.time}) com a presença já confirmada.
-                      Se depois não puder ir, use “Não conseguirei participar”.
-                    </>
-                  )}
-                  {confirmModal?.type === "publish-all" && (
-                    <>
-                      Todas as{" "}
-                      <strong>
-                        {confirmModal.count} escala(s) em rascunho
-                      </strong>{" "}
-                      dentro do período liberado serão publicadas para a equipe.
-                    </>
-                  )}
-                </p>
-              </div>
-            </div>
-            )}
-
-            {confirmError && (
-              <div className={styles.formBannerError} role="alert">
-                <AlertCircleIcon className={styles.fieldErrorIcon} />
-                <span>{confirmError}</span>
-              </div>
-            )}
-          </div>
-
-          <div className={styles.confirmFooter}>
-            <button
-              ref={confirmCancelBtnRef}
-              type="button"
-              autoFocus
-              disabled={isConfirmingAction}
-              className={styles.confirmCancelBtn}
-              onClick={() => confirmDialogRef.current?.close("cancel")}
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="submit"
-              disabled={isConfirmingAction}
-              aria-busy={isConfirmingAction}
-              className={
-                confirmModal?.type === "delete" ||
-                confirmModal?.type === "delete-song"
-                  ? styles.confirmDangerBtn
-                  : styles.confirmPrimaryBtn
-              }
-            >
-              {isConfirmingAction
-                ? "Processando..."
-                : confirmModalText.action}
-            </button>
-          </div>
-        </form>
-      </dialog>
+        )}
+      </ActionDialog>
 
       <CheckInScannerModal
         attendance={checkInModalTarget}

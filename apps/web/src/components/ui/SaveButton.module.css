@@ -1,0 +1,157 @@
+.saveButton[data-save-button] {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    flex-grow 420ms var(--ease-out-expo),
+    border-radius 420ms var(--ease-out-expo),
+    background-color 200ms ease,
+    box-shadow 200ms ease,
+    transform 160ms ease;
+}
+
+.saveButton[data-save-button]:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.saveLabel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  transition:
+    opacity 180ms ease,
+    transform 260ms var(--ease-out-expo);
+}
+
+.saveDots {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.saveDots i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: currentColor;
+  transition:
+    transform 260ms var(--ease-out-expo),
+    opacity 200ms ease;
+}
+
+.saveButton[data-save-state="saving"],
+.saveButton[data-save-done] {
+  flex-grow: 1;
+  border-radius: 999px;
+  border-color: var(--save-button-bg, var(--btn-primary-bg));
+  background-color: var(--save-button-bg, var(--btn-primary-bg));
+  color: var(--btn-primary-ink);
+  opacity: 1;
+  cursor: progress;
+  box-shadow: 0 8px 22px var(--save-button-glow, rgba(21, 112, 242, 0.32));
+}
+
+.saveButton[data-save-state="saving"]:disabled,
+.saveButton[data-save-done]:disabled {
+  border-color: var(--save-button-bg, var(--btn-primary-bg));
+  background-color: var(--save-button-bg, var(--btn-primary-bg));
+  color: var(--btn-primary-ink);
+  opacity: 1;
+}
+
+.saveButton[data-save-done] {
+  pointer-events: none;
+}
+
+.saveButton[data-save-state="saving"] .saveLabel,
+.saveButton[data-save-done] .saveLabel {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.saveButton[data-save-state="saving"] .saveDots,
+.saveButton[data-save-done] .saveDots {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .saveButton[data-save-state="saving"]:not([data-save-done]) .saveDots i {
+    animation: save-dot-bounce 900ms var(--ease-out-expo) infinite;
+  }
+
+  .saveButton[data-save-state="saving"]:not([data-save-done])
+    .saveDots
+    i:nth-child(2) {
+    animation-delay: 120ms;
+  }
+
+  .saveButton[data-save-state="saving"]:not([data-save-done])
+    .saveDots
+    i:nth-child(3) {
+    animation-delay: 240ms;
+  }
+}
+
+.saveButton[data-save-done] .saveDots i:nth-child(1) {
+  transform: translateX(15px);
+}
+
+.saveButton[data-save-done] .saveDots i:nth-child(3) {
+  transform: translateX(-15px);
+}
+
+.saveButton[data-save-done][data-save-launched] .saveDots i {
+  opacity: 0;
+  transform: translateY(-22px) scale(0.6);
+}
+
+@keyframes save-dot-bounce {
+  0%,
+  70%,
+  100% {
+    transform: translateY(0);
+  }
+
+  35% {
+    transform: translateY(-7px);
+  }
+}
+
+.saveFooter {
+  transition: gap 380ms var(--ease-out-expo);
+}
+
+.saveFooter > :not([data-save-button]) {
+  max-inline-size: 20rem;
+  transition:
+    max-inline-size 380ms var(--ease-out-expo),
+    opacity 200ms ease,
+    padding 380ms var(--ease-out-expo),
+    margin 380ms var(--ease-out-expo),
+    border-width 380ms var(--ease-out-expo);
+}
+
+.saveFooter:has([data-save-state="saving"], [data-save-done])
+  > :not([data-save-button]) {
+  max-inline-size: 0;
+  min-inline-size: 0;
+  padding-inline: 0;
+  margin-inline: 0;
+  border-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.saveFooter:has([data-save-state="saving"], [data-save-done]) {
+  gap: 0;
+}
