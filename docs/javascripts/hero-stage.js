@@ -12,7 +12,8 @@
 
     var cards = Array.prototype.slice.call(stage.querySelectorAll("[data-stage-card]"));
     var tabs = Array.prototype.slice.call(stage.querySelectorAll("[data-stage-tab]"));
-    if (cards.length !== 3) return;
+    var total = cards.length;
+    if (total < 3 || tabs.length !== total) return;
 
     var activeIndex = 0;
     var timerId = null;
@@ -23,11 +24,18 @@
 
     function render() {
       cards.forEach(function (card, index) {
-        var offset = (index - activeIndex + 3) % 3;
-        var pos = offset === 0 ? "front" : offset === 1 ? "right" : "left";
+        var offset = (index - activeIndex + total) % total;
+        var pos =
+          offset === 0
+            ? "front"
+            : offset === 1
+              ? "right"
+              : offset === total - 1
+                ? "left"
+                : "back";
         card.setAttribute("data-pos", pos);
         card.setAttribute("aria-hidden", offset === 0 ? "false" : "true");
-        card.tabIndex = offset === 0 ? -1 : 0;
+        card.tabIndex = pos === "left" || pos === "right" ? 0 : -1;
       });
 
       tabs.forEach(function (tab, index) {
@@ -48,13 +56,13 @@
       stopTimer();
       if (reducedMotion || isPaused || document.hidden) return;
       timerId = window.setInterval(function () {
-        activeIndex = (activeIndex + 1) % 3;
+        activeIndex = (activeIndex + 1) % total;
         render();
       }, 4200);
     }
 
     function goTo(index) {
-      activeIndex = ((index % 3) + 3) % 3;
+      activeIndex = ((index % total) + total) % total;
       render();
       startTimer();
     }

@@ -626,6 +626,14 @@ body {
   cursor: pointer;
 }
 
+.md-typeset .svs-stage-card[data-pos="back"] {
+  z-index: 0;
+  transform: translate(-50%, -50%) scale(0.74);
+  opacity: 0;
+  pointer-events: none;
+  cursor: default;
+}
+
 .md-typeset .svs-stage-card[data-pos="left"]:hover,
 .md-typeset .svs-stage-card[data-pos="right"]:hover {
   opacity: 0.88;
@@ -892,20 +900,6 @@ body {
 .svs-shot--featured .svs-shot-body {
   justify-content: center;
   padding: 1.65rem 1.75rem;
-}
-
-.svs-shot-tag {
-  display: inline-block;
-  align-self: flex-start;
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--svs-accent-ink);
-  background: var(--svs-accent-tint);
-  padding: 0.2rem 0.55rem;
-  border-radius: 6px;
-  margin-bottom: 0.55rem;
 }
 
 .svs-shot-body h3 {

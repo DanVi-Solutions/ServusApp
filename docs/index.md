@@ -29,7 +29,7 @@ hide:
 
       <div class="svs-actions">
         <a class="svs-btn svs-btn--primary" href="guia-de-uso/primeiros-passos/">Começar pelo Guia de Uso</a>
-        <a class="svs-btn svs-btn--secondary" href="implantacao/docker-compose/">Implantar na sua igreja</a>
+        <a class="svs-btn svs-btn--secondary" href="implantacao/docker-compose/">Como implantar o projeto</a>
         <a class="svs-btn svs-btn--secondary" href="https://github.com/DanVi-Solutions/ServusApp" target="_blank" rel="noopener">Ver no GitHub</a>
       </div>
     </div>
@@ -37,9 +37,12 @@ hide:
     <div class="svs-hero-stage" data-hero-stage>
       <div class="svs-stage-deck">
         <div class="svs-stage-card" data-stage-card data-pos="front">
-          <img src="assets/images/preview-schedules.png" alt="Escala do mês no Servus">
+          <img src="assets/images/preview-login.png" alt="Tela de login no Servus">
         </div>
         <div class="svs-stage-card" data-stage-card data-pos="right" aria-hidden="true">
+          <img src="assets/images/preview-schedules.png" alt="Escala do mês no Servus">
+        </div>
+        <div class="svs-stage-card" data-stage-card data-pos="back" aria-hidden="true">
           <img src="assets/images/preview-songs.png" alt="Repertório do culto no Servus">
         </div>
         <div class="svs-stage-card" data-stage-card data-pos="left" aria-hidden="true">
@@ -48,7 +51,8 @@ hide:
       </div>
 
       <div class="svs-stage-controls" role="tablist" aria-label="Telas em destaque">
-        <button type="button" class="svs-stage-tab is-active" role="tab" aria-selected="true" aria-label="Escala do mês" title="Escala do mês" data-stage-tab></button>
+        <button type="button" class="svs-stage-tab is-active" role="tab" aria-selected="true" aria-label="Tela de login" title="Tela de login" data-stage-tab></button>
+        <button type="button" class="svs-stage-tab" role="tab" aria-selected="false" aria-label="Escala do mês" title="Escala do mês" data-stage-tab></button>
         <button type="button" class="svs-stage-tab" role="tab" aria-selected="false" aria-label="Repertório do culto" title="Repertório do culto" data-stage-tab></button>
         <button type="button" class="svs-stage-tab" role="tab" aria-selected="false" aria-label="Agenda anual" title="Agenda anual" data-stage-tab></button>
       </div>
@@ -170,7 +174,6 @@ hide:
           <img src="assets/images/preview-schedules.png" alt="Tela de escala do mês no Servus" loading="lazy">
         </div>
         <figcaption class="svs-shot-body">
-          <span class="svs-shot-tag">Tela principal · Operação mensal</span>
           <h3>Escala do mês</h3>
           <p>
             Próxima escala em destaque, confirmação de presença, check-in por QR Code no local,
@@ -185,7 +188,6 @@ hide:
           <img src="assets/images/preview-login.png" alt="Tela de entrada com código de credencial e QR Code no Servus" loading="lazy">
         </div>
         <figcaption class="svs-shot-body">
-          <span class="svs-shot-tag">Acesso</span>
           <h3>Entrada sem senha e QR Code</h3>
           <p>
             Acesso por código de credencial individual ou aprovação rápida pelo celular principal
@@ -200,7 +202,6 @@ hide:
           <img src="assets/images/preview-agenda.png" alt="Tela de agenda anual pública no Servus" loading="lazy">
         </div>
         <figcaption class="svs-shot-body">
-          <span class="svs-shot-tag">Público</span>
           <h3>Agenda anual pública</h3>
           <p>
             Calendário mensal interativo sem necessidade de login para toda a igreja acompanhar
@@ -215,7 +216,6 @@ hide:
           <img src="assets/images/preview-availability.png" alt="Tela de minha disponibilidade no Servus" loading="lazy">
         </div>
         <figcaption class="svs-shot-body">
-          <span class="svs-shot-tag">Rotina</span>
           <h3>Minha disponibilidade</h3>
           <p>
             Grade semanal por turno (manhã, tarde, noite ou dia inteiro), escolha do culto de domingo
@@ -230,7 +230,6 @@ hide:
           <img src="assets/images/preview-songs.png" alt="Tela de repertório do culto no Servus" loading="lazy">
         </div>
         <figcaption class="svs-shot-body">
-          <span class="svs-shot-tag">Louvor e mídia</span>
           <h3>Repertório musical</h3>
           <p>
             Setlist completo de cada culto com busca no catálogo, prévia de áudio, tom, BPM,
@@ -245,7 +244,6 @@ hide:
           <img src="assets/images/preview-demands.png" alt="Tela de demandas do ministério no Servus" loading="lazy">
         </div>
         <figcaption class="svs-shot-body">
-          <span class="svs-shot-tag">Organização</span>
           <h3>Demandas do ministério</h3>
           <p>
             Painel de tarefas internas com filtros por andamento, responsáveis atribuídos,
@@ -260,7 +258,6 @@ hide:
           <img src="assets/images/preview-reports.png" alt="Tela de relatórios de participação no Servus" loading="lazy">
         </div>
         <figcaption class="svs-shot-body">
-          <span class="svs-shot-tag">Acompanhamento</span>
           <h3>Relatórios de participação</h3>
           <p>
             Taxa de confirmação, disponibilidade semanal, distribuição de turnos e volume mensal
