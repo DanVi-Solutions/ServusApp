@@ -1,5 +1,7 @@
 "use client";
 
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { QuickActions } from "@/components/ui/QuickActions";
 import {
   useCallback,
   useEffect,
@@ -11,18 +13,20 @@ import {
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
-  AlertCircleIcon,
-  AlertTriangleIcon,
+  BellIcon,
   CalendarDaysIcon,
+  CalendarIcon,
+  CalendarXIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ClipboardListIcon,
   ClockIcon,
   DownloadIcon,
   EyeIcon,
+  LinkIcon,
   ListIcon,
   MapPinIcon,
   PencilIcon,
-  LinkIcon,
   PlusIcon,
   SearchIcon,
   SendIcon,
@@ -213,48 +217,66 @@ function AgendaEventCard({
         event.isPast ? styles.agendaCardPast : ""
       }`}
     >
-      <div className={styles.dateColumn}>
-        <span className={styles.dateDay}>{event.day}</span>
-        <span className={styles.dateMonth}>{event.monthShort}</span>
-        <span className={styles.dateWeekday}>{event.weekdayFull}</span>
-        {hasTimingTag && (
-          <div className={styles.dateCornerTag}>{timingTag}</div>
-        )}
-      </div>
-
-      <div className={styles.cardBody}>
-        <div className={styles.cardTopRow}>
-          <h3 className={styles.cardTitle}>{event.name}</h3>
-          <div className={styles.cardBadges}>
-            {hasTimingTag && (
-              <span className={styles.desktopTimingTag}>{timingTag}</span>
-            )}
-            {isDraft && (
-              <span className={styles.draftPill}>
-                <span className={styles.statusDot} aria-hidden="true" />
-                Rascunho
-              </span>
-            )}
-          </div>
+      <header className={styles.cardHeader}>
+        <div className={styles.dateTile}>
+          <span className={styles.dateDay}>{event.day}</span>
+          <span className={styles.dateMonth}>{event.monthShort}</span>
         </div>
 
-        <div className={styles.cardMeta}>
-          <span className={styles.cardMetaItem}>
-            <ClockIcon />
-            {event.timesLabel}
-          </span>
+        <div className={styles.cardHeading}>
+          <h3 className={styles.cardTitle}>{event.name}</h3>
+          <p className={styles.cardMeta}>
+            <span className={styles.cardMetaTime}>
+              <ClockIcon />
+              {event.timesLabel}
+            </span>
+            <span>{event.weekdayFull}</span>
+          </p>
           {event.location && (
-            <span className={styles.cardMetaItem}>
+            <p className={styles.cardLocation}>
               <MapPinIcon />
               {event.location}
-            </span>
+            </p>
+          )}
+          {(hasTimingTag || isDraft) && (
+            <div className={styles.cardChips}>
+              {hasTimingTag && timingTag}
+              {isDraft && <span className={styles.draftPill}>Rascunho</span>}
+            </div>
           )}
         </div>
 
-        {event.description && (
-          <p className={styles.cardDescription}>{event.description}</p>
+        {canEdit && (
+          <div className={styles.cardIconActions}>
+            <button
+              type="button"
+              aria-label={`Excluir ${event.name}`}
+              title="Excluir"
+              className={styles.iconButtonDanger}
+              onClick={() => onCancel(event)}
+            >
+              <TrashIcon />
+            </button>
+            {canChange && (
+              <button
+                type="button"
+                aria-label={`Editar ${event.name}`}
+                title="Editar"
+                className={styles.iconButton}
+                onClick={() => onEdit(event)}
+              >
+                <PencilIcon />
+              </button>
+            )}
+          </div>
         )}
+      </header>
 
+      {event.description && (
+        <p className={styles.cardDescription}>{event.description}</p>
+      )}
+
+      <div className={styles.cardFooter}>
         {event.departments.length > 0 && (
           <ul
             className={styles.ministryList}
@@ -277,6 +299,18 @@ function AgendaEventCard({
         )}
 
         <div className={styles.actionsBar}>
+          {canChange && isDraft && (
+            <button
+              type="button"
+              className={styles.publishButton}
+              disabled={isPublishing}
+              aria-busy={isPublishing}
+              onClick={() => onPublish(event)}
+            >
+              <SendIcon />
+              <span>{isPublishing ? "Publicando..." : "Publicar"}</span>
+            </button>
+          )}
           <button
             type="button"
             aria-label={`Ver detalhes de ${event.name}`}
@@ -286,40 +320,6 @@ function AgendaEventCard({
             <EyeIcon />
             <span>Ver detalhes</span>
           </button>
-          {canChange && (
-            <>
-              {isDraft && (
-                <button
-                  type="button"
-                  className={styles.publishButton}
-                  disabled={isPublishing}
-                  aria-busy={isPublishing}
-                  onClick={() => onPublish(event)}
-                >
-                  <SendIcon />
-                  <span>{isPublishing ? "Publicando..." : "Publicar"}</span>
-                </button>
-              )}
-              <button
-                type="button"
-                aria-label={`Editar ${event.name}`}
-                className={styles.editButton}
-                onClick={() => onEdit(event)}
-              >
-                <PencilIcon />
-                <span>Editar</span>
-              </button>
-              <button
-                type="button"
-                aria-label={`Excluir ${event.name}`}
-                className={styles.deleteButton}
-                onClick={() => onCancel(event)}
-              >
-                <TrashIcon />
-                <span>Excluir</span>
-              </button>
-            </>
-          )}
         </div>
       </div>
     </article>
@@ -337,8 +337,6 @@ export function AgendaView() {
 
   const searchInputId = useId();
   const monthFilterId = useId();
-  const cancelTitleId = useId();
-  const cancelDescId = useId();
   const cancelDialogRef = useRef(null);
   const todayIso = useMemo(() => getTodayIsoInZone(APP_TIME_ZONE), []);
   const currentMonthKey = todayIso.slice(0, 7);
@@ -549,12 +547,15 @@ export function AgendaView() {
 
   const openCancel = (event) => {
     const dialog = cancelDialogRef.current;
-    if (!dialog || dialog.open || !canEdit || event.isPast) return;
+    if (!dialog || dialog.open || !canEdit) return;
     setPendingCancel(event);
     setCancelError("");
     setIsCancelling(false);
     dialog.showModal();
   };
+
+  const isCancellingLiveEvent =
+    Boolean(pendingCancel?.published) && !pendingCancel?.isPast;
 
   const handleCancelConfirm = async (submitEvent) => {
     submitEvent.preventDefault();
@@ -575,9 +576,11 @@ export function AgendaView() {
     cancelDialogRef.current?.close("confirm");
     await refreshAfterChange();
     toast.success(
-      cancelled.published
-        ? `Evento "${cancelled.name}" cancelado.`
-        : `Rascunho "${cancelled.name}" excluído.`,
+      cancelled.isPast
+        ? `Evento "${cancelled.name}" excluído.`
+        : cancelled.published
+          ? `Evento "${cancelled.name}" cancelado.`
+          : `Rascunho "${cancelled.name}" excluído.`,
     );
   };
 
@@ -634,7 +637,6 @@ export function AgendaView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>PROGRAMAÇÃO ANUAL</p>
           <div className={styles.titleRow}>
             <h1 className={styles.pageTitle}>Agenda Anual</h1>
             <span className={styles.publicLinkWrap}>
@@ -664,9 +666,10 @@ export function AgendaView() {
         </div>
 
         {canEdit && (
-          <div className={styles.headerActions}>
+          <QuickActions className={styles.headerActions}>
             <button
               type="button"
+              data-tone="primary"
               className={styles.createButton}
               onClick={openCreate}
             >
@@ -681,7 +684,7 @@ export function AgendaView() {
               <DownloadIcon />
               <span>Exportar agenda</span>
             </button>
-          </div>
+          </QuickActions>
         )}
       </header>
 
@@ -930,71 +933,55 @@ export function AgendaView() {
         </>
       )}
 
-      <dialog
-        ref={cancelDialogRef}
-        closedby="any"
-        aria-labelledby={cancelTitleId}
-        aria-describedby={cancelDescId}
-        className={styles.modalDialog}
-        onCancel={(cancelEvent) => {
-          if (isCancelling) cancelEvent.preventDefault();
-        }}
+      <ActionDialog
+        dialogRef={cancelDialogRef}
+        tone="danger"
+        icon={isCancellingLiveEvent ? <CalendarXIcon /> : <TrashIcon />}
+        title={
+          isCancellingLiveEvent
+            ? "Cancelar evento?"
+            : pendingCancel?.isPast
+              ? "Excluir evento?"
+              : "Excluir rascunho?"
+        }
+        subject={pendingCancel?.name}
+        facts={[
+          { icon: <CalendarIcon />, text: "Sai da agenda" },
+          ...(pendingHasSchedules
+            ? [
+                {
+                  icon: <ClipboardListIcon />,
+                  text: pendingCancel?.isPast
+                    ? "As escalas e presenças dele são apagadas"
+                    : "As escalas geradas por ele são apagadas",
+                },
+                ...(isCancellingLiveEvent
+                  ? [
+                      {
+                        icon: <BellIcon />,
+                        text: "Quem estava escalado é avisado",
+                      },
+                    ]
+                  : []),
+              ]
+            : []),
+        ]}
+        error={cancelError}
+        cancelLabel="Voltar"
+        confirmLabel={
+          isCancellingLiveEvent
+            ? "Cancelar evento"
+            : pendingCancel?.isPast
+              ? "Excluir evento"
+              : "Excluir rascunho"
+        }
+        isBusy={isCancelling}
+        onConfirm={handleCancelConfirm}
         onClose={() => {
           setPendingCancel(null);
           setCancelError("");
         }}
-      >
-        <form className={styles.modalForm} onSubmit={handleCancelConfirm}>
-          <div className={styles.deleteModalLead}>
-            <span className={styles.deleteModalBadge} aria-hidden="true">
-              <AlertTriangleIcon />
-            </span>
-            <div>
-              <h2 id={cancelTitleId} className={styles.modalTitle}>
-                {pendingCancel?.published
-                  ? "Cancelar evento?"
-                  : "Excluir rascunho?"}
-              </h2>
-              <p id={cancelDescId} className={styles.modalSubtitle}>
-                <strong>{pendingCancel?.name}</strong> sai da agenda.
-                {pendingHasSchedules &&
-                  " As escalas geradas por ele serão apagadas, e quem estava escalado será avisado."}
-              </p>
-            </div>
-          </div>
-
-          {cancelError && (
-            <div className={styles.formBannerError} role="alert">
-              <AlertCircleIcon className={styles.errorIcon} />
-              <span>{cancelError}</span>
-            </div>
-          )}
-
-          <div className={styles.modalActions}>
-            <button
-              type="button"
-              autoFocus
-              disabled={isCancelling}
-              className={styles.modalCancelButton}
-              onClick={() => cancelDialogRef.current?.close("cancel")}
-            >
-              Voltar
-            </button>
-            <button
-              type="submit"
-              disabled={isCancelling}
-              aria-busy={isCancelling}
-              className={styles.modalDangerButton}
-            >
-              {isCancelling
-                ? "Excluindo..."
-                : pendingCancel?.published
-                  ? "Cancelar evento"
-                  : "Excluir rascunho"}
-            </button>
-          </div>
-        </form>
-      </dialog>
+      />
     </div>
   );
 }

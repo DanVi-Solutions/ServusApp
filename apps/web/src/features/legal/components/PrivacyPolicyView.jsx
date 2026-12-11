@@ -12,7 +12,6 @@ export function PrivacyPolicyView() {
   return (
     <LegalPage
       href="/privacidade"
-      eyebrow="TRANSPARÊNCIA E PROTEÇÃO DE DADOS"
       title="Política de Privacidade"
       updatedAt="dezembro de 2026"
       intro={

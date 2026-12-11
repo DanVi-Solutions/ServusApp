@@ -7,14 +7,7 @@ import {
 } from "@/features/legal/legalDocuments";
 import styles from "./LegalPage.module.css";
 
-export function LegalPage({
-  href,
-  eyebrow,
-  title,
-  intro,
-  updatedAt,
-  children,
-}) {
+export function LegalPage({ href, title, intro, updatedAt, children }) {
   return (
     <div className={styles.page}>
       <header className={styles.topbar}>
@@ -50,7 +43,6 @@ export function LegalPage({
       <main className={styles.main}>
         <article className={styles.article}>
           <header className={styles.hero}>
-            <p className={styles.eyebrow}>{eyebrow}</p>
             <h1 className={styles.title}>{title}</h1>
             <p className={styles.subtitle}>{intro}</p>
             <p className={styles.meta}>Última atualização: {updatedAt}</p>

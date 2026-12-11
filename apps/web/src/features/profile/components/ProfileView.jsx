@@ -506,7 +506,6 @@ export function ProfileView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>CONTA PESSOAL</p>
           <h1 className={styles.pageTitle}>Meu perfil</h1>
           <p className={styles.pageSubtitle}>
             Atualize seus dados pessoais ou troque sua credencial de acesso.
@@ -539,7 +538,6 @@ export function ProfileView() {
             {previewUsername ? `@${previewUsername}` : "Sem apelido"}
           </p>
           <span className={styles.accessBadge}>
-            <span className={styles.accessDot} aria-hidden="true" />
             {currentUser.accessBadgeLabel}
           </span>
         </aside>
@@ -548,7 +546,6 @@ export function ProfileView() {
           <section className={styles.card} aria-labelledby={identHeadingId}>
             <div className={styles.cardHeader}>
               <div>
-                <p className={styles.cardEyebrow}>INFORMAÇÕES EDITÁVEIS</p>
                 <h2 id={identHeadingId} className={styles.cardTitle}>
                   Identificação
                 </h2>
@@ -699,7 +696,6 @@ export function ProfileView() {
           <section className={styles.card} aria-labelledby={accessHeadingId}>
             <div className={styles.cardHeader}>
               <div>
-                <p className={styles.cardEyebrow}>ACESSO &amp; CREDENCIAL</p>
                 <h2 id={accessHeadingId} className={styles.cardTitle}>
                   Informações pessoais e de acesso
                 </h2>
@@ -776,7 +772,6 @@ export function ProfileView() {
           <section className={styles.card} aria-labelledby={appearanceHeadingId}>
             <div className={styles.cardHeader}>
               <div>
-                <p className={styles.cardEyebrow}>PREFERÊNCIAS</p>
                 <h2 id={appearanceHeadingId} className={styles.cardTitle}>
                   Aparência
                 </h2>
@@ -879,7 +874,6 @@ export function ProfileView() {
             >
               <div className={styles.cardHeader}>
                 <div>
-                  <p className={styles.dangerEyebrow}>ZONA DE PERIGO</p>
                   <h2 id={dangerHeadingId} className={styles.cardTitle}>
                     Excluir conta
                   </h2>

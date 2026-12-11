@@ -260,12 +260,13 @@ export function createAgendaService({
     async delete(auth, id) {
       assertCanEditAgenda(auth);
       const current = await findEvent(id);
-      assertUpcoming(lastSlotOf(current));
       await repository.delete(
         id,
         current.schedules.map((schedule) => schedule.id),
       );
-      await warnAssignees(current.schedules, messages.agendaEventCancelled, auth.id);
+      const now = new Date();
+      const upcomingSchedules = current.schedules.filter((schedule) => schedule.scheduleAt > now);
+      await warnAssignees(upcomingSchedules, messages.agendaEventCancelled, auth.id);
     },
   };
 }

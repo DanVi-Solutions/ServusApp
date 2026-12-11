@@ -1,13 +1,15 @@
 "use client";
 
+import { ActionDialog } from "@/components/ui/ActionDialog";
 import { useEffect, useId, useRef, useState } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
+  AlertTriangleIcon,
   CalendarXIcon,
-  CloseIcon,
   ChurchIcon,
+  CloseIcon,
   SwapIcon,
 } from "@/components/ui/icons";
 import {
@@ -48,7 +50,6 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
   const toast = useToast();
 
   const titleId = useId();
-  const warningTitleId = useId();
   const dialogRef = useRef(null);
   const warningDialogRef = useRef(null);
   const closeBtnRef = useRef(null);
@@ -258,55 +259,35 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
         </div>
       </div>
 
-      <dialog
-        ref={warningDialogRef}
-        aria-labelledby={warningTitleId}
-        className={styles.modalDialog}
-      >
-        <div className={styles.modalForm}>
-          <h2 id={warningTitleId} className={styles.modalTitle}>
-            Confirmar substituição?
-          </h2>
-          <p className={styles.modalSubtitle}>
-            Vale conversar com a pessoa antes de colocá-la na escala.
-          </p>
-          {chosen && (
-            <ul className={styles.unavailablePickList}>
-              <li className={styles.unavailablePickItem}>
-                {isUnavailable(chosen) ? (
-                  <CalendarXIcon className={styles.memberUnavailableIcon} />
-                ) : (
-                  <ChurchIcon className={styles.memberWorshipIcon} />
-                )}
-                <span>
-                  <strong>{chosen.credential.name}</strong>{" "}
-                  {chosenReasons.join(" e ")}
-                </span>
-              </li>
-            </ul>
-          )}
-          <div className={styles.modalActions}>
-            <button
-              type="button"
-              autoFocus
-              className={styles.modalCancelButton}
-              onClick={() => warningDialogRef.current?.close()}
-            >
-              Escolher outra pessoa
-            </button>
-            <button
-              type="button"
-              className={styles.modalConfirmButton}
-              onClick={() => {
-                warningDialogRef.current?.close();
-                replace();
-              }}
-            >
-              Colocar mesmo assim
-            </button>
-          </div>
-        </div>
-      </dialog>
+      <ActionDialog
+        dialogRef={warningDialogRef}
+        tone="warning"
+        icon={<AlertTriangleIcon />}
+        title="Confirmar substituição?"
+        subject="Vale conversar com a pessoa antes"
+        facts={
+          chosen
+            ? [
+                {
+                  icon: isUnavailable(chosen) ? <CalendarXIcon /> : <ChurchIcon />,
+                  text: (
+                    <>
+                      <strong>{chosen.credential.name}</strong>{" "}
+                      {chosenReasons.join(" e ")}
+                    </>
+                  ),
+                },
+              ]
+            : []
+        }
+        cancelLabel="Escolher outra pessoa"
+        confirmLabel="Colocar mesmo assim"
+        onConfirm={(event) => {
+          event.preventDefault();
+          warningDialogRef.current?.close();
+          replace();
+        }}
+      />
     </dialog>
   );
 }

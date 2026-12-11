@@ -1,9 +1,10 @@
 "use client";
 
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { QuickActions } from "@/components/ui/QuickActions";
 import {
   useCallback,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -11,15 +12,13 @@ import {
 import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
-  AlertCircleIcon,
-  AlertTriangleIcon,
   ArrowUpRightIcon,
   CheckCircleIcon,
-  CloseIcon,
   LayersIcon,
   PencilIcon,
   PlusIcon,
   TrashIcon,
+  UndoOffIcon,
   UsersIcon,
 } from "@/components/ui/icons";
 import { deleteDepartment } from "@/features/ministries/services/departmentsService";
@@ -80,9 +79,6 @@ export function MinistriesView() {
     () => getDepartmentIds(currentUser),
     [currentUser]
   );
-
-  const deleteTitleId = useId();
-  const deleteDescId = useId();
 
   const deleteDialogRef = useRef(null);
   const announceTimerRef = useRef(null);
@@ -204,7 +200,6 @@ export function MinistriesView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>ESTRUTURA DA EQUIPE</p>
           <h1 className={styles.pageTitle}>Ministérios</h1>
           <p className={styles.pageSubtitle}>
             {userIsAdmin
@@ -216,14 +211,17 @@ export function MinistriesView() {
         </div>
 
         {userIsAdmin && (
-          <button
-            type="button"
-            className={styles.createButton}
-            onClick={handleOpenCreateDrawer}
-          >
-            <PlusIcon />
-            <span>Novo ministério</span>
-          </button>
+          <QuickActions>
+            <button
+              type="button"
+              data-tone="primary"
+              className={styles.createButton}
+              onClick={handleOpenCreateDrawer}
+            >
+              <PlusIcon />
+              <span>Novo ministério</span>
+            </button>
+          </QuickActions>
         )}
       </header>
 
@@ -272,34 +270,7 @@ export function MinistriesView() {
               >
                 <header className={styles.cardHeader}>
                   <div className={styles.cardTopRow}>
-                    <div className={styles.cardTopLead}>
-                      {userIsAdmin ? (
-                        needsGeneralManager ? (
-                          <span
-                            className={styles.pendingIndicator}
-                            title="Aguardando definição de Líder Geral"
-                          >
-                            <span className="visually-hidden">
-                              Aguardando definição de Líder Geral
-                            </span>
-                          </span>
-                        ) : (
-                          <span
-                            className={styles.readyIndicator}
-                            title="Líder Geral definido"
-                          >
-                            <span className="visually-hidden">
-                              Líder Geral definido
-                            </span>
-                          </span>
-                        )
-                      ) : (
-                        <span
-                          className={styles.readyIndicator}
-                          aria-hidden="true"
-                        />
-                      )}
-                    </div>
+                    <h2 className={styles.cardTitle}>{ministry.name}</h2>
 
                     {userIsAdmin ? (
                       <div className={styles.cardTopActions}>
@@ -328,16 +299,15 @@ export function MinistriesView() {
                         <CheckCircleIcon />
                         <span>
                           {isGeneralManager
-                            ? "MINISTÉRIO ATIVO"
-                            : "SEU MINISTÉRIO"}
+                            ? "Ministério ativo"
+                            : "Seu ministério"}
                         </span>
                       </span>
                     ) : isOwnMinistry ? (
-                      <span className={styles.managedBadge}>SEU MINISTÉRIO</span>
+                      <span className={styles.managedBadge}>Seu ministério</span>
                     ) : null}
                   </div>
 
-                  <h2 className={styles.cardTitle}>{ministry.name}</h2>
                   <p className={styles.cardDescription}>
                     {ministry.description || "Sem descrição cadastrada."}
                   </p>
@@ -425,99 +395,34 @@ export function MinistriesView() {
       )}
 
       {userIsAdmin && (
-        <dialog
-          ref={deleteDialogRef}
-          closedby="any"
-          aria-labelledby={deleteTitleId}
-          aria-describedby={deleteDescId}
-          className={styles.confirmDialog}
-          onCancel={(event) => {
-            if (isDeleting) {
-              event.preventDefault();
-            }
-          }}
+        <ActionDialog
+          dialogRef={deleteDialogRef}
+          tone="danger"
+          icon={<TrashIcon />}
+          title="Excluir ministério?"
+          subject={deleteTarget?.name}
+          facts={[
+            deleteTarget?.participantCount > 0
+              ? {
+                  icon: <UsersIcon />,
+                  tone: "danger",
+                  text: (
+                    <>
+                      Tem <strong>{deleteTarget.participantCount}</strong>{" "}
+                      {deleteTarget.participantCount === 1 ? "participante" : "participantes"}:
+                      transfira antes
+                    </>
+                  ),
+                }
+              : { icon: <UsersIcon />, text: "Só sai sem membros nem escalas ligadas" },
+            { icon: <UndoOffIcon />, text: "Não dá para desfazer" },
+          ]}
+          error={deleteError}
+          confirmLabel="Excluir ministério"
+          isBusy={isDeleting}
+          onConfirm={handleDeleteConfirm}
           onClose={handleDeleteDialogClose}
-        >
-          <form className={styles.confirmForm} onSubmit={handleDeleteConfirm}>
-            <div className={styles.confirmHeader}>
-              <div>
-                <p className={styles.confirmEyebrow}>AÇÃO IRREVERSÍVEL</p>
-                <h2 id={deleteTitleId} className={styles.confirmTitle}>
-                  Excluir ministério
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                aria-label="Fechar confirmação"
-                className={styles.confirmCloseBtn}
-                disabled={isDeleting}
-                onClick={() => deleteDialogRef.current?.close("cancel")}
-              >
-                <CloseIcon />
-              </button>
-            </div>
-
-            <div className={styles.confirmBody}>
-              <div className={`${styles.confirmCallout} ${styles.confirmCalloutDanger}`}>
-                <span
-                  className={`${styles.confirmBadge} ${styles.confirmBadgeDanger}`}
-                  aria-hidden="true"
-                >
-                  <AlertTriangleIcon />
-                </span>
-
-                <div>
-                  <h3 className={styles.confirmCalloutTitle}>
-                    Excluir permanentemente &ldquo;{deleteTarget?.name}&rdquo;?
-                  </h3>
-                  <p id={deleteDescId} className={styles.confirmCalloutDesc}>
-                    Esta ação remove o ministério definitivamente e só é permitida
-                    quando não há membros vinculados nem escalas associadas a ele.
-                  </p>
-                  {deleteTarget && deleteTarget.participantCount > 0 && (
-                    <p className={styles.confirmMembersHint}>
-                      Atualmente este ministério possui{" "}
-                      <strong>{deleteTarget.participantCount}</strong>{" "}
-                      {deleteTarget.participantCount === 1
-                        ? "participante vinculado"
-                        : "participantes vinculados"}
-                      . Transfira ou remova os membros antes de excluir.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {deleteError && (
-                <div className={styles.formBannerError} role="alert">
-                  <AlertCircleIcon className={styles.errorIcon} />
-                  <span>{deleteError}</span>
-                </div>
-              )}
-            </div>
-
-            <div className={styles.confirmFooter}>
-              <button
-                type="button"
-                autoFocus
-                className={styles.confirmCancelBtn}
-                disabled={isDeleting}
-                onClick={() => deleteDialogRef.current?.close("cancel")}
-              >
-                Cancelar
-              </button>
-
-              <button
-                type="submit"
-                disabled={isDeleting}
-                aria-busy={isDeleting}
-                className={styles.confirmDangerBtn}
-              >
-                {isDeleting ? "Excluindo..." : "Excluir ministério"}
-              </button>
-            </div>
-          </form>
-        </dialog>
+        />
       )}
     </div>
   );

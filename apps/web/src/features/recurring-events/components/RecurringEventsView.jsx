@@ -1,15 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { QuickActions } from "@/components/ui/QuickActions";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
-  AlertCircleIcon,
-  AlertTriangleIcon,
+  CalendarCheckIcon,
   CalendarIcon,
   ChurchIcon,
   ClockIcon,
+  LayersIcon,
   PencilIcon,
   PlusIcon,
   TrashIcon,
@@ -81,11 +83,6 @@ export function RecurringEventsView() {
     () => canCreateRecurringEvent(currentUser, departments),
     [currentUser, departments]
   );
-
-  const deleteModalTitleId = useId();
-  const deleteModalDescId = useId();
-  const promoteModalTitleId = useId();
-  const promoteModalDescId = useId();
 
   const deleteDialogRef = useRef(null);
   const promoteDialogRef = useRef(null);
@@ -264,7 +261,6 @@ export function RecurringEventsView() {
       <div className={styles.page}>
         <header className={styles.pageHeader}>
           <div className={styles.headerLead}>
-            <p className={styles.pageEyebrow}>PROGRAMAÇÃO FIXA</p>
             <h1 className={styles.pageTitle}>Cultos modelos</h1>
           </div>
         </header>
@@ -288,7 +284,6 @@ export function RecurringEventsView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>PROGRAMAÇÃO FIXA</p>
           <h1 className={styles.pageTitle}>Cultos modelos</h1>
           <p className={styles.pageSubtitle}>
             {canCreate
@@ -298,14 +293,17 @@ export function RecurringEventsView() {
         </div>
 
         {canCreate && (
-          <button
-            type="button"
-            className={styles.createButton}
-            onClick={handleOpenCreateDialog}
-          >
-            <PlusIcon />
-            <span>Novo culto modelo</span>
-          </button>
+          <QuickActions>
+            <button
+              type="button"
+              data-tone="primary"
+              className={styles.createButton}
+              onClick={handleOpenCreateDialog}
+            >
+              <PlusIcon />
+              <span>Novo culto modelo</span>
+            </button>
+          </QuickActions>
         )}
       </header>
 
@@ -473,136 +471,51 @@ export function RecurringEventsView() {
         </section>
       )}
 
-      {/* Native Confirmation Modal (<dialog>): Excluir culto modelo */}
-      <dialog
-        ref={deleteDialogRef}
-        closedby="any"
-        aria-labelledby={deleteModalTitleId}
-        aria-describedby={deleteModalDescId}
-        className={styles.modalDialog}
-        onCancel={(event) => {
-          if (isDeleting) {
-            event.preventDefault();
-          }
-        }}
+      <ActionDialog
+        dialogRef={deleteDialogRef}
+        tone="danger"
+        icon={<TrashIcon />}
+        title="Excluir culto modelo?"
+        subject={pendingDeleteEvent?.name}
+        facts={[
+          { icon: <LayersIcon />, text: "Sai da lista de cultos modelos" },
+          {
+            icon: <CalendarCheckIcon />,
+            tone: "success",
+            text: "As escalas já geradas continuam existindo",
+          },
+        ]}
+        error={deleteError}
+        confirmLabel="Excluir modelo"
+        isBusy={isDeleting}
+        onConfirm={handleDeleteConfirm}
         onClose={handleDeleteDialogClose}
-      >
-        <form className={styles.modalForm} onSubmit={handleDeleteConfirm}>
-          <div className={styles.deleteModalLead}>
-            <span className={styles.deleteModalBadge} aria-hidden="true">
-              <AlertTriangleIcon />
-            </span>
-            <div>
-              <h2 id={deleteModalTitleId} className={styles.modalTitle}>
-                Excluir culto modelo?
-              </h2>
-              <p id={deleteModalDescId} className={styles.modalSubtitle}>
-                O modelo{" "}
-                <strong>
-                  {pendingDeleteEvent ? pendingDeleteEvent.name : ""}
-                </strong>{" "}
-                será removido da lista de cultos modelos. As escalas já geradas
-                por ele continuarão existindo.
-              </p>
-            </div>
-          </div>
+      />
 
-          {deleteError && (
-            <div className={styles.formBannerError} role="alert">
-              <AlertCircleIcon className={styles.errorIcon} />
-              <span>{deleteError}</span>
-            </div>
-          )}
-
-          <div className={styles.modalActions}>
-            <button
-              type="button"
-              autoFocus
-              disabled={isDeleting}
-              className={styles.modalCancelButton}
-              onClick={() => deleteDialogRef.current?.close("cancel")}
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={isDeleting}
-              aria-busy={isDeleting}
-              className={styles.modalDangerButton}
-            >
-              {isDeleting ? "Excluindo..." : "Excluir modelo"}
-            </button>
-          </div>
-        </form>
-      </dialog>
-
-      {/* Native Confirmation Modal (<dialog>): Promover culto modelo */}
-      <dialog
-        ref={promoteDialogRef}
-        closedby="any"
-        aria-labelledby={promoteModalTitleId}
-        aria-describedby={promoteModalDescId}
-        className={styles.modalDialog}
-        onCancel={(event) => {
-          if (isPromoting) {
-            event.preventDefault();
-          }
-        }}
+      <ActionDialog
+        dialogRef={promoteDialogRef}
+        tone="primary"
+        icon={<TrendingUpIcon />}
+        title="Promover para todos?"
+        subject={
+          pendingPromoteEvent?.ministryName
+            ? `${pendingPromoteEvent.name} · ${pendingPromoteEvent.ministryName}`
+            : pendingPromoteEvent?.name
+        }
+        facts={[
+          { icon: <ChurchIcon />, text: "Fica disponível para todos os ministérios" },
+          {
+            icon: <PencilIcon />,
+            tone: "muted",
+            text: "Quem criou não poderá mais editar nem excluir",
+          },
+        ]}
+        error={promoteError}
+        confirmLabel="Promover para todos"
+        isBusy={isPromoting}
+        onConfirm={handlePromoteConfirm}
         onClose={handlePromoteDialogClose}
-      >
-        <form className={styles.modalForm} onSubmit={handlePromoteConfirm}>
-          <div className={styles.deleteModalLead}>
-            <span className={styles.promoteModalBadge} aria-hidden="true">
-              <TrendingUpIcon />
-            </span>
-            <div>
-              <h2 id={promoteModalTitleId} className={styles.modalTitle}>
-                Promover culto modelo para todos?
-              </h2>
-              <p id={promoteModalDescId} className={styles.modalSubtitle}>
-                O modelo{" "}
-                <strong>
-                  {pendingPromoteEvent ? pendingPromoteEvent.name : ""}
-                </strong>{" "}
-                {pendingPromoteEvent?.ministryName
-                  ? `(${pendingPromoteEvent.ministryName}) `
-                  : ""}
-                passará a ficar disponível para{" "}
-                <strong>todos os ministérios</strong> ao criar escalas. Após a
-                promoção, o Líder Geral que o criou não poderá mais editá-lo nem
-                excluí-lo.
-              </p>
-            </div>
-          </div>
-
-          {promoteError && (
-            <div className={styles.formBannerError} role="alert">
-              <AlertCircleIcon className={styles.errorIcon} />
-              <span>{promoteError}</span>
-            </div>
-          )}
-
-          <div className={styles.modalActions}>
-            <button
-              type="button"
-              autoFocus
-              disabled={isPromoting}
-              className={styles.modalCancelButton}
-              onClick={() => promoteDialogRef.current?.close("cancel")}
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={isPromoting}
-              aria-busy={isPromoting}
-              className={styles.modalPrimaryButton}
-            >
-              {isPromoting ? "Promovendo..." : "Promover para todos"}
-            </button>
-          </div>
-        </form>
-      </dialog>
+      />
     </div>
   );
 }

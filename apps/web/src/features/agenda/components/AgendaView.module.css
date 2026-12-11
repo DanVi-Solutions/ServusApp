@@ -10,10 +10,6 @@
   composes: headerLead from "../../recurring-events/components/RecurringEventsView.module.css";
 }
 
-.pageEyebrow {
-  composes: pageEyebrow from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
 .pageTitle {
   composes: pageTitle from "../../recurring-events/components/RecurringEventsView.module.css";
 }
@@ -53,8 +49,6 @@
 .emptyDesc {
   composes: emptyDesc from "../../recurring-events/components/RecurringEventsView.module.css";
 }
-
-
 
 .createDrawer {
   composes: createDrawer from "../../recurring-events/components/RecurringEventsView.module.css";
@@ -172,42 +166,6 @@
   composes: formBannerError from "../../recurring-events/components/RecurringEventsView.module.css";
 }
 
-.modalDialog {
-  composes: modalDialog from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalForm {
-  composes: modalForm from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalTitle {
-  composes: modalTitle from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalSubtitle {
-  composes: modalSubtitle from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.deleteModalLead {
-  composes: deleteModalLead from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.deleteModalBadge {
-  composes: deleteModalBadge from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalActions {
-  composes: modalActions from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalCancelButton {
-  composes: modalCancelButton from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalDangerButton {
-  composes: modalDangerButton from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
 .agendaCard {
   composes: eventCard from "../../schedules/components/MonthlyScheduleView.module.css";
 }
@@ -216,8 +174,12 @@
   composes: eventCardDraft from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
-.dateColumn {
-  composes: eventDateColumn from "../../schedules/components/MonthlyScheduleView.module.css";
+.cardHeader {
+  composes: eventHeader from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.dateTile {
+  composes: eventDateTile from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
 .dateDay {
@@ -228,52 +190,40 @@
   composes: eventMonth from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
-.dateWeekday {
-  composes: eventWeekday from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.cardBody {
-  composes: eventBody from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.dateCornerTag {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0.75rem;
-  display: flex;
-  align-items: center;
-}
-
-@media (min-width: 640px) {
-  .dateCornerTag {
-    display: none;
-  }
-}
-
-.desktopTimingTag {
-  display: contents;
-}
-
-@media (max-width: 639px) {
-  .desktopTimingTag {
-    display: none;
-  }
-}
-
-.cardTopRow {
-  composes: eventTopRow from "../../schedules/components/MonthlyScheduleView.module.css";
+.cardHeading {
+  composes: eventHeading from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
 .cardTitle {
   composes: eventTitle from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
-.draftPill {
-  composes: statusPill statusPillDraft from "../../schedules/components/MonthlyScheduleView.module.css";
+.cardMeta {
+  composes: eventMeta from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
-.statusDot {
-  composes: statusDot from "../../schedules/components/MonthlyScheduleView.module.css";
+.cardMetaTime {
+  composes: eventMetaTime from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.cardChips {
+  composes: eventChips from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.draftPill {
+  composes: eventChip from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.cardIconActions {
+  composes: eventIconActions from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.iconButton {
+  composes: eventIconButton from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.iconButtonDanger {
+  composes: eventIconButton eventIconButtonDanger from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
 .publishButton {
@@ -286,10 +236,6 @@
 
 .editButton {
   composes: cardActionButton cardEditButton from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.deleteButton {
-  composes: cardActionButton cardDeleteButton from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
 .searchWrap {
@@ -307,7 +253,6 @@
 .filterSelect {
   composes: filterSelect from "../../demands/components/DemandsView.module.css";
 }
-
 
 .select {
   composes: select from "../../recurring-events/components/RecurringEventsView.module.css";
@@ -378,14 +323,6 @@
 
 .exportSummary strong {
   color: var(--ink-primary);
-}
-
-@media (max-width: 639px) {
-  .headerActions {
-    display: grid;
-    grid-template-columns: 1fr;
-    width: 100%;
-  }
 }
 
 .timesFieldset {
@@ -712,8 +649,6 @@
   border-radius: 999px;
   font-size: 0.71rem;
   font-weight: 750;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -728,70 +663,46 @@
   box-shadow: inset 0 0 0 1px var(--accent-border-soft);
 }
 
-.liveDot {
-  position: relative;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background-color: currentColor;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .liveDot::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background-color: currentColor;
-    animation: livePulse 1.6s ease-out infinite;
-  }
-}
-
-@keyframes livePulse {
-  from {
-    opacity: 0.6;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(2.6);
-  }
-}
-
-.cardBadges {
-  display: flex;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem;
-}
-
-.cardMeta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.1rem;
-  font-size: 0.84rem;
-  color: var(--ink-secondary);
-}
-
-.cardMetaItem {
+.cardLocation {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.3rem;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
 }
 
-.cardMetaItem svg {
+.cardLocation svg {
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
-  color: var(--ink-muted);
 }
 
 .cardDescription {
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  background-color: var(--surface-callout);
   font-size: 0.84rem;
   line-height: 1.5;
   color: var(--ink-secondary);
 }
 
+.cardFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cardFooter > .actionsBar {
+  margin-inline-start: auto;
+}
+
+@media (max-width: 639px) {
+  .cardFooter > .actionsBar {
+    flex: 1 1 100%;
+  }
+}
 
 .ministryList {
   list-style: none;
@@ -805,9 +716,9 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.26rem 0.65rem;
-  border: 1px solid var(--border-subtle);
+  border: 0;
   border-radius: 999px;
-  background-color: var(--surface-subtle);
+  background-color: var(--surface-chip);
   color: var(--ink-primary);
   font-size: 0.75rem;
   font-weight: 600;
@@ -975,7 +886,6 @@
   color: var(--ink-muted);
 }
 
-
 .dateTimeRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
@@ -1037,7 +947,6 @@
     grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
     align-items: stretch;
   }
-
 }
 
 @media (max-width: 520px) {

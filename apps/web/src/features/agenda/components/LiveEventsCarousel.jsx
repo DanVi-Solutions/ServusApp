@@ -53,7 +53,6 @@ function LiveEventSlide({ event, position, total, onOpenDetail }) {
       aria-label={`${position} de ${total}: ${event.name}`}
     >
       <div className={styles.datePanel}>
-        <span className={styles.glow} aria-hidden="true" />
         <span className={styles.liveLabel}>Agora</span>
         <span className={styles.day}>{event.day}</span>
         <span className={styles.month}>{event.monthShort}</span>

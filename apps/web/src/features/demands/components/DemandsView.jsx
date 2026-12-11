@@ -1,5 +1,7 @@
 "use client";
 
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { QuickActions } from "@/components/ui/QuickActions";
 import {
   useCallback,
   useEffect,
@@ -13,12 +15,10 @@ import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
-  AlertTriangleIcon,
   CalendarIcon,
   CheckCircleIcon,
   CheckIcon,
   ClipboardListIcon,
-  CloseIcon,
   DownloadIcon,
   EyeIcon,
   PencilIcon,
@@ -26,6 +26,7 @@ import {
   RefreshCwIcon,
   SearchIcon,
   TrashIcon,
+  UndoOffIcon,
 } from "@/components/ui/icons";
 import {
   deleteDemand,
@@ -129,8 +130,6 @@ export function DemandsView() {
   const searchInputId = useId();
   const ministryFilterId = useId();
   const assignmentFilterId = useId();
-  const deleteTitleId = useId();
-  const deleteDescId = useId();
 
   const deleteDialogRef = useRef(null);
   const fetchSeqRef = useRef(0);
@@ -443,7 +442,6 @@ export function DemandsView() {
       <div className={styles.page}>
         <header className={styles.pageHeader}>
           <div className={styles.headerLead}>
-            <p className={styles.pageEyebrow}>ORGANIZAÇÃO &amp; TAREFAS</p>
             <h1 className={styles.pageTitle}>Demandas</h1>
             <p className={styles.pageSubtitle}>
               O ministério ativo ({activeMinistry?.name}) não usa a página de
@@ -547,7 +545,6 @@ export function DemandsView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>ORGANIZAÇÃO &amp; TAREFAS</p>
           <h1 className={styles.pageTitle}>Demandas</h1>
           <p className={styles.pageSubtitle}>{pageSubtitle}</p>
         </div>
@@ -581,30 +578,35 @@ export function DemandsView() {
             </div>
           )}
 
-          {canCreateCurrentScope && (
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={handleOpenCreate}
-            >
-              <PlusIcon />
-              <span>Nova demanda</span>
-            </button>
-          )}
+          {(canCreateCurrentScope || canExportDemands) && (
+            <QuickActions>
+              {canCreateCurrentScope && (
+                <button
+                  type="button"
+                  data-tone="primary"
+                  className={styles.primaryButton}
+                  onClick={handleOpenCreate}
+                >
+                  <PlusIcon />
+                  <span>Nova demanda</span>
+                </button>
+              )}
 
-          {canExportDemands && (
-            <button
-              type="button"
-              disabled={isLoading || isExportingDemands}
-              aria-busy={isExportingDemands}
-              className={styles.exportButton}
-              onClick={handleExportDemands}
-            >
-              <DownloadIcon />
-              <span>
-                {isExportingDemands ? "Exportando..." : "Exportar demandas"}
-              </span>
-            </button>
+              {canExportDemands && (
+                <button
+                  type="button"
+                  disabled={isLoading || isExportingDemands}
+                  aria-busy={isExportingDemands}
+                  className={styles.exportButton}
+                  onClick={handleExportDemands}
+                >
+                  <DownloadIcon />
+                  <span>
+                    {isExportingDemands ? "Exportando..." : "Exportar demandas"}
+                  </span>
+                </button>
+              )}
+            </QuickActions>
           )}
         </div>
       </header>
@@ -952,81 +954,22 @@ export function DemandsView() {
         </section>
       )}
 
-      <dialog
-        ref={deleteDialogRef}
-        closedby="any"
-        aria-labelledby={deleteTitleId}
-        aria-describedby={deleteDescId}
-        className={styles.confirmDialog}
-        onCancel={(event) => {
-          if (isDeleting) event.preventDefault();
-        }}
+      <ActionDialog
+        dialogRef={deleteDialogRef}
+        tone="danger"
+        icon={<TrashIcon />}
+        title="Excluir demanda?"
+        subject={deleteTarget?.title}
+        facts={[
+          { icon: <ClipboardListIcon />, text: "Sai das demandas do ministério" },
+          { icon: <UndoOffIcon />, text: "Não dá para desfazer" },
+        ]}
+        error={deleteError}
+        confirmLabel="Excluir demanda"
+        isBusy={isDeleting}
+        onConfirm={handleDeleteConfirm}
         onClose={handleDeleteDialogClose}
-      >
-        <form className={styles.confirmForm} onSubmit={handleDeleteConfirm}>
-          <div className={styles.confirmHeader}>
-            <div>
-              <p className={styles.confirmEyebrow}>AÇÃO IRREVERSÍVEL</p>
-              <h2 id={deleteTitleId} className={styles.confirmTitle}>
-                Excluir demanda
-              </h2>
-            </div>
-
-            <button
-              type="button"
-              aria-label="Fechar confirmação"
-              className={styles.confirmCloseBtn}
-              disabled={isDeleting}
-              onClick={() => deleteDialogRef.current?.close("cancel")}
-            >
-              <CloseIcon />
-            </button>
-          </div>
-
-          <div className={styles.confirmBody}>
-            <div className={styles.confirmCallout}>
-              <span className={styles.confirmBadge} aria-hidden="true">
-                <AlertTriangleIcon />
-              </span>
-              <div>
-                <h3 className={styles.confirmCalloutTitle}>
-                  Excluir &ldquo;{deleteTarget?.title}&rdquo;?
-                </h3>
-                <p id={deleteDescId} className={styles.confirmCalloutDesc}>
-                  Esta demanda será removida permanentemente do ministério.
-                </p>
-              </div>
-            </div>
-
-            {deleteError && (
-              <div className={styles.errorBanner} role="alert">
-                <AlertCircleIcon className={styles.errorIcon} />
-                <span>{deleteError}</span>
-              </div>
-            )}
-          </div>
-
-          <div className={styles.confirmFooter}>
-            <button
-              type="button"
-              autoFocus
-              className={styles.confirmCancelBtn}
-              disabled={isDeleting}
-              onClick={() => deleteDialogRef.current?.close("cancel")}
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={isDeleting}
-              aria-busy={isDeleting}
-              className={styles.confirmDangerBtn}
-            >
-              {isDeleting ? "Excluindo..." : "Excluir demanda"}
-            </button>
-          </div>
-        </form>
-      </dialog>
+      />
     </div>
   );
 }

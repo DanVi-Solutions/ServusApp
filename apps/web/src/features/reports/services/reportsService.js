@@ -398,7 +398,6 @@ export function computeTeamReport({
   });
 
   let breakdownTitle = "Cobertura por ministério";
-  let breakdownEyebrow = "POR MINISTÉRIO";
   let breakdownItems = [];
 
   if (mode === "all") {
@@ -428,7 +427,6 @@ export function computeTeamReport({
       };
     });
   } else {
-    breakdownEyebrow = "NO MINISTÉRIO";
     breakdownTitle = "Participação por membro";
 
     const countsByMember = new Map();
@@ -497,10 +495,8 @@ export function computeTeamReport({
           ? `${totalAssignments} escalação(ões) · ${draftCount} rascunho(s) · ${pendingChangesCount} troca(s)`
           : "Nenhuma escala no período",
     },
-    chartEyebrow: "POR MÊS DO CICLO",
     chartTitle: "Cobertura das escalas",
     monthlyBars,
-    breakdownEyebrow,
     breakdownTitle,
     breakdownItems,
   };
@@ -676,10 +672,8 @@ export function computeMemberReport({
           ? `${upcomingCount} próxima(s) · ${pastCount} realizada(s)`
           : "Aguardando novas escalas",
     },
-    chartEyebrow: "POR MÊS DO CICLO",
     chartTitle: "Escalas por mês",
     monthlyBars,
-    breakdownEyebrow: "DISPONIBILIDADE",
     breakdownTitle: "Turnos semanais",
     breakdownItems,
   };
