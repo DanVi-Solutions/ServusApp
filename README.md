@@ -28,7 +28,7 @@
 
 <br>
 
-<img src="./docs/images/preview-hero.webp" alt="Carrossel das telas do Servus: login, escala do mês, repertório do culto e agenda anual pública" width="100%">
+<img src="./docs/images/preview-hero.webp" alt="Carrossel das telas do Servus: login, escala do mês, agenda anual pública, disponibilidade, repertório musical, demandas e relatórios" width="100%">
 
 </div>
 
