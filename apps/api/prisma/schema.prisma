@@ -109,7 +109,6 @@ model Credential {
   createdDemands         Demand[]               @relation("DemandCreator")
   createdAgendaEvents      AgendaEvent[]             @relation("AgendaEventCreator")
   addedScheduleSongs       ScheduleSong[]            @relation("ScheduleSongAddedBy")
-  googleCalendarConnection GoogleCalendarConnection?
 
   @@map("credential")
 }
@@ -253,7 +252,6 @@ model CredentialSchedule {
   checkInReminderSentAt DateTime?    @map("check_in_reminder_sent_at") @db.Timestamptz(6)
   confirmedAt           DateTime?    @map("confirmed_at") @db.Timestamptz(6)
   checkedInAt           DateTime?    @map("checked_in_at") @db.Timestamptz(6)
-  googleCalendarEventId String?      @map("google_calendar_event_id") @db.VarChar(255)
 
   credential       Credential  @relation(fields: [credentialId], references: [id], onDelete: Restrict)
   credentialChange Credential? @relation("CredentialChange", fields: [credentialChangeId], references: [id], onDelete: SetNull)
@@ -328,23 +326,6 @@ model PushSubscription {
   @@index([credentialId])
   @@index([sessionId])
   @@map("push_subscription")
-}
-
-model GoogleCalendarConnection {
-  id                    String    @id @default(uuid(7)) @db.Uuid
-  credentialId          String    @unique @map("credential_id") @db.Uuid
-  googleEmail           String?   @map("google_email") @db.VarChar(255)
-  calendarId            String    @default("primary") @map("calendar_id") @db.VarChar(255)
-  enabled               Boolean   @default(true)
-  accessTokenEncrypted  String?   @map("access_token_encrypted") @db.Text
-  refreshTokenEncrypted String    @map("refresh_token_encrypted") @db.Text
-  tokenExpiresAt        DateTime? @map("token_expires_at") @db.Timestamptz(6)
-  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  credential Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
-
-  @@map("google_calendar_connection")
 }
 
 model JobMarker {

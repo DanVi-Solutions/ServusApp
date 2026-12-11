@@ -55,7 +55,6 @@ function createTestService({ assignment, validCode = "SERVUS:CI:valid-code-123" 
     departments: {},
     notifier,
     recipients: {},
-    googleCalendar: {},
     system,
   });
 

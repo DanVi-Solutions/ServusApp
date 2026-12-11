@@ -397,8 +397,7 @@ r.delete(
     description: markdown(
       "Remove a conta definitivamente, com seus ministérios, sessões, disponibilidades e participações em escalas.",
       "",
-      "Os eventos futuros que a pessoa tinha no Google Agenda são removidos e o acesso ao Google é revogado. " +
-        "Os líderes de cada escala futura publicada em que ela estava são avisados de que a vaga precisa de outra pessoa.",
+      "Os líderes de cada escala futura publicada em que ela estava são avisados de que a vaga precisa de outra pessoa.",
       "",
       "**Quem pode:**",
       "- a própria pessoa, exceto o administrador;",

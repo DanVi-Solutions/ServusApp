@@ -31,7 +31,6 @@ function serviceWith(schedule) {
     departments: {},
     notifier,
     recipients: { membersOf: jest.fn(async () => []) },
-    googleCalendar: { removeScheduleEventsSafely: jest.fn(async () => {}) },
   });
   return { service, repository, notifier };
 }

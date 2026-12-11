@@ -9,7 +9,6 @@ import {
 } from "../../shared/auth/tokens.js";
 import { AppError } from "../../shared/errors/AppError.js";
 import { isUniqueViolationOn } from "../../shared/errors/prismaErrors.js";
-import { googleCalendarService } from "../google-calendar/google-calendar.service.js";
 import { messages } from "../notifications/notifications.messages.js";
 import { notifier as defaultNotifier } from "../notifications/notifications.notifier.js";
 import { notificationsRepository } from "../notifications/notifications.repository.js";
@@ -40,7 +39,6 @@ export function createCredentialsService({
   generateNumber = generateCredentialNumber,
   notifier = defaultNotifier,
   recipients = notificationsRepository,
-  googleCalendar = googleCalendarService,
   audit = auditLog,
 } = {}) {
   async function findTarget(id) {
@@ -262,7 +260,6 @@ export function createCredentialsService({
       policy.assertCanDelete(auth, target);
 
       const openSchedules = await repository.listOpenUpcomingSchedulesOf(id, new Date());
-      await googleCalendar.forgetCredentialSafely(id);
       await repository.delete(id);
       audit.record("credential.deleted", {
         actorId: auth.id,
@@ -284,7 +281,6 @@ export function createCredentialsService({
       policy.assertCanChangeStatus(auth, target, status);
 
       if (status === "INACTIVE") {
-        await googleCalendar.forgetCredentialSafely(id);
         const deactivated = toPublicCredential(await repository.deactivate(id));
         audit.record("credential.status.changed", {
           actorId: auth.id,

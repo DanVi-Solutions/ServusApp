@@ -39,7 +39,6 @@ São especialmente relevantes os relatos sobre:
 
 - **Acesso:** emissão, validação e recuperação dos códigos de credencial, sessões e tokens;
 - **Permissões:** acesso indevido entre papéis ou entre ministérios;
-- **Integração com o Google Agenda:** fluxo de autorização e armazenamento dos tokens;
 - **Exposição de dados pessoais:** informações de voluntários visíveis para quem não deveria vê-las.
 
 Ficam fora do escopo: ataques de negação de serviço (DoS), spam, engenharia social, testes que afetem dados ou a disponibilidade de instâncias reais em produção e falhas que dependem de acesso físico ao dispositivo da vítima.
@@ -52,8 +51,8 @@ Não tomaremos medidas contra quem pesquisar e reportar falhas de boa-fé, segui
 
 Se você roda uma instância própria:
 
-- Gere segredos aleatórios, fortes e diferentes entre si (no mínimo 32 caracteres) para `JWT_SECRET`, `CREDENTIAL_NUMBER_SECRET` e `GOOGLE_CALENDAR_TOKEN_SECRET`.
-- Use HTTPS. Ele é obrigatório para instalar o PWA, enviar notificações e conectar o Google Agenda.
+- Gere segredos aleatórios, fortes e diferentes entre si (no mínimo 32 caracteres) para `JWT_SECRET` e `CREDENTIAL_NUMBER_SECRET`.
+- Use HTTPS. Ele é obrigatório para instalar o PWA e enviar notificações.
 - Restrinja `CORS_ORIGIN` aos domínios do seu frontend.
 - Defina `TRUST_PROXY` quando a API estiver atrás de um proxy reverso, para que o limite de requisições use o IP real.
 - Mantenha a documentação da API (`DOCS_ENABLED`) desligada em produção. Esse já é o padrão.

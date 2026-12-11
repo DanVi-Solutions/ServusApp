@@ -33,7 +33,6 @@ import {
   updateProfileRequest,
 } from "@/features/profile/services/profileService";
 import { DevicePushCard } from "@/features/notifications/components/DevicePushCard";
-import { GoogleCalendarCard } from "@/features/google-calendar/components/GoogleCalendarCard";
 import {
   computeInitials,
   CREDENTIAL_STATUS,
@@ -872,7 +871,6 @@ export function ProfileView() {
           </section>
 
           {!isAdmin(currentUser) && <DevicePushCard />}
-          {!isAdmin(currentUser) && <GoogleCalendarCard />}
 
           {!isAdmin(currentUser) && (
             <section
