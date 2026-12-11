@@ -34,7 +34,7 @@ flowchart LR
 
     subgraph Backend["Servus API (apps/api)"]
         EXP["Express 5<br/>Segurança, CORS, Rate Limit"]
-        MOD["15 Módulos de Domínio<br/>Routes → Validation → Service/Policy → Repo"]
+        MOD["14 Módulos de Domínio<br/>Routes → Validation → Service/Policy → Repo"]
         JOBS["6 Jobs em Background<br/>Escalas, Agenda, Demandas, Sessões, Notificações, Check-in"]
         DOCS["OpenAPI / Swagger<br/>(/docs gerado via Zod)"]
     end
@@ -45,7 +45,6 @@ flowchart LR
 
     subgraph External["Serviços Externos Opcionais"]
         PUSH["Web Push (VAPID)"]
-        GCAL["Google Calendar API<br/>(OAuth 2.0 + PKCE)"]
         MUSIC["Deezer / LRCLIB / ReccoBeats"]
     end
 
@@ -57,7 +56,6 @@ flowchart LR
     MOD --> PUSH
     JOBS --> PUSH
     PUSH -. "Push notification" .-> SW
-    MOD --> GCAL
     MOD --> MUSIC
 ```
 
@@ -91,9 +89,37 @@ sequenceDiagram
     API-->>U: Novo par accessToken + refreshToken
 ```
 
+### Fluxo de login por QR Code (Desktop ← Celular Principal)
+
+Em computadores, o login pode ser aprovado diretamente pelo **celular principal** sem digitar o código da credencial:
+
+```mermaid
+sequenceDiagram
+    participant DESK as Navegador (Desktop)
+    participant API as Servus API
+    participant DB as PostgreSQL
+    participant CEL as Celular Principal
+
+    DESK->>API: POST /auth/qr-login
+    API->>DB: Salva QrLoginRequest (codeHash, pollTokenHash, TTL 2m)
+    API-->>DESK: Retorna qrCode ("SERVUS:LOGIN:...") + pollToken
+    loop A cada 2s (enquanto aba ativa)
+        DESK->>API: POST /auth/qr-login/status { pollToken }
+        API-->>DESK: status = PENDING
+    end
+    CEL->>API: POST /auth/qr-login/preview { qrCode }
+    API-->>CEL: userAgent do navegador solicitante
+    CEL->>API: POST /auth/qr-login/approve { qrCode }
+    API->>DB: Valida celular principal + limite (4) e aprova pedido
+    DESK->>API: POST /auth/qr-login/status { pollToken }
+    API->>DB: Consome pedido e abre RefreshToken (FOR UPDATE)
+    API-->>DESK: status = APPROVED + session { accessToken, refreshToken }
+```
+
 ### Decisões de segurança importantes
 
 - **Nunca armazena código definitivo em texto puro:** após a ativação, apenas `credentialNumberHash` (SHA-256 com segredo `CREDENTIAL_NUMBER_SECRET`) permanece no banco. O campo `credentialNumberEncrypted` existe apenas enquanto a conta está `PENDING` ou `RECOVERING` para a liderança poder entregar o convite.
 - **Rotação de refresh token:** cada renovação emite um novo token e guarda o hash anterior (`previousTokenHash`) para lidar com chamadas concorrentes com segurança e detectar reuso indevido.
-- **Tokens externos criptografados:** tokens OAuth do Google Agenda são criptografados antes de ir para o PostgreSQL (`accessTokenEncrypted` e `refreshTokenEncrypted`).
-- **Headers de segurança e limite de payload:** `x-powered-by` desativado, middleware `securityHeaders`, corpo JSON limitado a `100kb` e rate limits em camadas.
+- **Controle de dispositivos com lock transacional:** contas não-admin/dev têm limite máximo de **4 sessões ativas**, garantido por transação com `SELECT ... FOR UPDATE` na abertura da sessão (`sessionsRepository.open`), somado à governança exclusiva pelo **celular principal**.
+- **QR Code oficial de check-in criptografado:** o código oficial da igreja (`SERVUS:CI:...`) é armazenado em `system_config` como hash `HMAC-SHA256` e texto cifrado em `AES-256-GCM` (com chave derivada de `CREDENTIAL_NUMBER_SECRET`), validado em tempo constante (`timingSafeEqual`).
+- **Headers de segurança e limite de payload:** `x-powered-by` desativado, middleware `securityHeaders` na API, `Permissions-Policy: camera=(self)` no Next.js para uso restrito da câmera pela própria origem, corpo JSON limitado a `100kb` e rate limits em camadas.

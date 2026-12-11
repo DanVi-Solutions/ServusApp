@@ -81,13 +81,14 @@ nav:
   - Início: index.md
   - Guia de Uso:
       - Primeiros passos: guia-de-uso/primeiros-passos.md
+      - Dispositivos e acesso por QR Code: guia-de-uso/dispositivos-e-acesso.md
       - Tutoriais em vídeo: guia-de-uso/tutoriais-em-video.md
       - Papéis e permissões: guia-de-uso/papeis-e-permissoes.md
       - Escalas e trocas: guia-de-uso/escalas-e-trocas.md
       - Disponibilidade e ausências: guia-de-uso/disponibilidade-e-ausencias.md
       - Agenda anual e recorrentes: guia-de-uso/agenda-e-recorrentes.md
       - Músicas e demandas: guia-de-uso/musicas-e-demandas.md
-      - Notificações e integrações: guia-de-uso/notificacoes-e-integracoes.md
+      - Notificações: guia-de-uso/notificacoes-e-integracoes.md
       - Perguntas frequentes (FAQ): guia-de-uso/faq.md
   - Implantação:
       - Subida com Docker Compose: implantacao/docker-compose.md

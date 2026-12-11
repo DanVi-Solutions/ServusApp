@@ -40,7 +40,7 @@ Em vez de e-mail e senha, cada pessoa cadastrada na igreja recebe um **código d
 ## Primeiro acesso passo a passo
 
 1. **Receba o convite da liderança:** o gerente do seu ministério (ou administrador) cadastra seu nome e entrega seu código temporário de primeiro acesso.
-2. **Acesse o endereço do Servus** no navegador do celular ou computador e informe o código recebido.
+2. **Acesse o endereço do Servus** no navegador do celular ou computador e informe o código recebido *(em computadores, para logins futuros após ativar a conta, também é possível entrar lendo um QR Code com o celular principal)*.
 3. **Complete seus dados iniciais:**
    - Confira ou ajuste seu **nome e sobrenome**;
    - Escolha um **apelido (`@username`)** único (de 3 a 15 caracteres: letras minúsculas, números, `_` ou `.`);
@@ -62,8 +62,8 @@ Em vez de e-mail e senha, cada pessoa cadastrada na igreja recebe um **código d
 2. Sua conta entra em estado de **Recuperação** e a liderança entrega o código temporário gerado.
 3. Entre no Servus com esse código temporário, conclua a recuperação e salve o novo código definitivo gerado para você.
 
-!!! tip "Sessões e dispositivos conectados"
-    Sua sessão permanece conectada por até **30 dias** no dispositivo (com renovação automática). Na tela **Perfil**, você pode consultar todos os dispositivos conectados e encerrar sessões individuais ou desconectar todos os outros aparelhos com um toque.
+!!! tip "Sessões, limite de aparelhos e login por QR Code"
+    Sua sessão permanece conectada por até **30 dias** no dispositivo (com renovação automática) e cada conta comum pode ficar conectada em até **4 dispositivos** ao mesmo tempo. No **celular principal**, toque na sua foto e acesse **Meus dispositivos** para renomear ou desconectar aparelhos e conectar computadores por **QR Code** ([ver guia de dispositivos e acesso](dispositivos-e-acesso.md)).
 
 ---
 

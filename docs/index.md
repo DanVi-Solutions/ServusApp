@@ -79,8 +79,8 @@ hide:
       <span class="svs-pillar-tag">Mobile-first PWA</span>
       <h3>Instalável e com notificações</h3>
       <p>
-        Funciona no navegador e pode ser instalado na tela inicial do celular, com avisos via Web Push
-        e sincronização opcional com o Google Agenda.
+        Funciona no navegador e pode ser instalado na tela inicial do celular, com avisos via Web Push,
+        check-in presencial por QR Code e acesso rápido por QR Code no computador.
       </p>
     </article>
   </section>
@@ -102,7 +102,7 @@ hide:
         <h3>Escalas do mês</h3>
         <p>
           Rascunho e publicação, preenchimento manual, automático ou por auto-inscrição voluntária,
-          confirmação de presença, check-in e exportação da escala em imagem.
+          confirmação de presença, check-in por QR Code no local e exportação da escala em imagem.
         </p>
       </article>
 
@@ -144,10 +144,10 @@ hide:
 
       <article class="svs-card">
         <span class="svs-card-badge svs-card-badge--success">06</span>
-        <h3>Demandas e integrações</h3>
+        <h3>Demandas e notificações</h3>
         <p>
           Tarefas internas por ministério com prazo e múltiplos responsáveis, além de notificações
-          Web Push no dispositivo e sincronização com o Google Agenda.
+          no app, Web Push no dispositivo e gestão de aparelhos conectados.
         </p>
       </article>
     </div>
@@ -316,7 +316,7 @@ hide:
         <span class="svs-chip">Node.js · Express 5</span>
         <span class="svs-chip">Prisma 7 · PostgreSQL 16</span>
         <span class="svs-chip">Zod · OpenAPI</span>
-        <span class="svs-chip">Web Push · Google Agenda</span>
+        <span class="svs-chip">Web Push · QR Code</span>
         <span class="svs-chip">Docker · Turborepo</span>
       </div>
     </div>

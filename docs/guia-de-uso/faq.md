@@ -34,7 +34,7 @@ Verifique três pontos comuns:
 
 - **Janela liberada:** o Servus libera a montagem do próximo ciclo **14 dias antes do fim do mês**, cobrindo da data de hoje até o primeiro domingo de 2 meses à frente. Datas no passado ou além dessa janela ficam bloqueadas.
 - **Conflito de horário (`1h40`):** uma mesma pessoa não pode estar em duas escalas (de qualquer ministério) que comecem a menos de **1h40** uma da outra. Quem está nessa situação aparece por último e bloqueado com *"Já foi escalado no horário"*.
-- **Papel da pessoa:** `Administradores` e `Desenvolvedores` não aparecem na lista de escalação operacional; `Líderes Gerais` só podem escalar a si mesmos.
+- **Papel da pessoa:** `Administradores` e `Desenvolvedores` não aparecem na lista de escalação operacional; `Líderes Gerais` podem ser escalados por si mesmos ou por `Administradores` e `Desenvolvedores`.
 
 ---
 
@@ -62,5 +62,25 @@ Esses dois recursos são **opcionais por ministério** (`hasSongs` e `hasDemands
 
 ---
 
+### Como funciona o check-in por QR Code? Por que não consigo fazer no computador?
+Quando a opção **Exigir QR Code no check-in** está ativada na escala (padrão), é obrigatório confirmar presença antes e ler, entre **10 minutos antes** e as **23:59** do dia, o QR Code oficial exibido na igreja com a **câmera do celular**. Computadores ficam bloqueados para evitar check-in remoto. A leitura acontece localmente no aparelho (nenhuma foto ou vídeo é gravado ou enviado). Caso uma escala específica não exija presença física no templo, a liderança pode desativar essa exigência ao editar a escala.
+
+---
+
+### Apareceu o aviso de limite de 4 dispositivos ao tentar entrar. O que fazer?
+Cada conta comum pode ficar conectada em até **4 aparelhos ao mesmo tempo** (Administradores e Desenvolvedores não têm limite). Para liberar uma vaga, abra o Servus no seu **celular principal**, toque na sua foto, acesse **Meus dispositivos** e desconecte um dos aparelhos antigos. Se não tiver mais acesso ao celular principal, peça à liderança para desconectar suas sessões na tela **Participantes**.
+
+---
+
+### Troquei de celular ou perdi meu celular principal. Como passo o controle para o novo aparelho?
+Ao sair e entrar novamente no Servus pelo **novo celular**, o sistema exibe durante os **primeiros 10 minutos** o aviso **"Novo celular identificado"** perguntando se você quer torná-lo o principal. Você também pode transferir o posto pelo celular principal atual em **Meus dispositivos** (tocando no novo celular → **Tornar principal**). Veja todos os detalhes em [Dispositivos e acesso por QR Code](dispositivos-e-acesso.md).
+
+---
+
+### Como entro no Servus pelo computador sem digitar meu código de credencial?
+Na tela de login no **computador**, clique em **Entrar com QR Code**. No seu **celular principal**, abra **Foto do perfil → Meus dispositivos → Ler QR Code** e aponte a câmera para a tela do computador. Confira o navegador exibido e toque em **Conectar** (o QR Code vale por 2 minutos).
+
+---
+
 ### Posso excluir minha conta?
-Sim. Na tela **Perfil**, qualquer pessoa pode excluir sua própria conta a qualquer momento. Suas escalas futuras serão liberadas (com aviso à liderança) e suas sessões, inscrições de notificação e conexão com o Google Agenda serão removidas.
+Sim. Na tela **Perfil**, qualquer pessoa pode excluir sua própria conta a qualquer momento. Suas escalas futuras serão liberadas (com aviso à liderança) e suas sessões e inscrições de notificação serão removidas.

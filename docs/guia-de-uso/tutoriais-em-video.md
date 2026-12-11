@@ -2,6 +2,9 @@
 
 Prefere aprender assistindo? Aqui estão os vídeos oficiais de demonstração do **Servus**, organizados por perfil de uso na igreja.
 
+!!! note "Novidades a partir da v1.2.0"
+    Os vídeos abaixo demonstram os fluxos principais da plataforma. Recursos adicionados posteriormente — como o **check-in por QR Code**, o **limite de 4 dispositivos**, o **celular principal**, o **login por QR Code no computador** e a **nova identidade visual** — estão detalhados nos guias escritos de [Escalas e trocas](escalas-e-trocas.md) e [Dispositivos e acesso por QR Code](dispositivos-e-acesso.md).
+
 ---
 
 ## Vídeos disponíveis

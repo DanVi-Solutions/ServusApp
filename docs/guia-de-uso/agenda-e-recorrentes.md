@@ -34,6 +34,13 @@ Ao criar ou editar um evento na **Agenda Anual** (função de `Administrador`):
 
 Assim que a data do evento entra na **janela editável de escalas**, o job automático do Servus (`startAgendaJobs`, executado a cada 5 minutos) cria automaticamente as escalas em rascunho para cada ministério vinculado e para cada horário configurado — sem duplicar slots já sincronizados (`syncedSlots`).
 
+### Exclusão de eventos da agenda
+
+A administração também pode excluir eventos da Agenda Anual (incluindo eventos que **já aconteceram**):
+
+- **Eventos futuros:** apaga o evento e as escalas geradas por ele, avisando apenas os voluntários que estavam escalados em datas futuras.
+- **Eventos passados:** apaga o registro e suas escalas sem disparar nenhuma notificação.
+
 ---
 
 ## Eventos recorrentes
