@@ -1,12 +1,12 @@
 # Licença
 
-O **Servus** é distribuído sob a licença **[PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/)**.
+O **Servus** é distribuído sob a licença **[PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)**.
 
 ---
 
 ## Resumo em linguagem simples
 
-*(Este resumo facilita a compreensão, mas em caso de dúvida o texto oficial em `LICENSE.md` no repositório é o que prevalece.)*
+*(Este resumo facilita a compreensão, mas em caso de dúvida o texto oficial em [`LICENSE.md`](https://github.com/DanVi-Solutions/ServusApp/blob/main/LICENSE.md) no repositório é o que prevalece.)*
 
 ### O que é permitido
 - **Usar gratuitamente** para fins não comerciais — incluindo uso pessoal e uso por **igrejas**, ministérios, instituições de ensino e organizações sem fins lucrativos;
