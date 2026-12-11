@@ -19,6 +19,11 @@ const clock = new Intl.DateTimeFormat("pt-BR", {
 
 export const formatClock = (isoDate) => clock.format(new Date(isoDate));
 
+const CHECK_IN_OPENS_BEFORE_MS = 10 * 60 * 1000;
+
+export const checkInOpensAtOf = (scheduleAt) =>
+  new Date(Date.parse(scheduleAt) - CHECK_IN_OPENS_BEFORE_MS).toISOString();
+
 export function attendancePhaseOf({
   assignment,
   scheduleAt,

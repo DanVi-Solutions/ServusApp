@@ -242,7 +242,6 @@ export function SongsView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>REPERTÓRIO DO CULTO</p>
           <h1 className={styles.pageTitle}>Músicas</h1>
           <p className={styles.pageSubtitle}>
             Consulte as músicas e copie as letras selecionadas na escala do

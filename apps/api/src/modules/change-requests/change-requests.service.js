@@ -1,6 +1,5 @@
 import { AppError } from "../../shared/errors/AppError.js";
 import { isUniqueViolationOn } from "../../shared/errors/prismaErrors.js";
-import { googleCalendarService } from "../google-calendar/google-calendar.service.js";
 import { messages } from "../notifications/notifications.messages.js";
 import { schedulesRepository } from "../schedules/schedules.repository.js";
 import { assertFreeAt } from "../schedules/schedules.overlap.js";
@@ -28,7 +27,6 @@ export function createChangeRequestsService({
   repository = changeRequestsRepository,
   schedules = schedulesRepository,
   notifier = defaultNotifier,
-  googleCalendar = googleCalendarService,
 } = {}) {
   async function findOwnAssignment(auth, id) {
     const assignment = await repository.findAssignment(id);
@@ -105,7 +103,6 @@ export function createChangeRequestsService({
     async accept(auth, assignmentId) {
       const assignment = await findRequestAddressedTo(auth, assignmentId);
       assertFreeAt(await overlappingScheduleOf(auth.id, assignment.schedule), "Você");
-      await googleCalendar.removeAssignmentEventSafely(assignmentId);
 
       try {
         if (!(await repository.accept(assignmentId, auth.id))) {
@@ -126,7 +123,6 @@ export function createChangeRequestsService({
           await notifier.discardForEveryone(scheduleId, ["ASSIGNMENT_DECLINED"]);
         }
       });
-      await googleCalendar.syncAssignmentSafely(assignmentId);
       return repository.findAssignment(assignmentId);
     },
 

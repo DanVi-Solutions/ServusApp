@@ -88,7 +88,6 @@ export const changeRequestsRepository = {
         checkInReminderSentAt: null,
         confirmedAt: new Date(),
         checkedInAt: null,
-        googleCalendarEventId: null,
       },
     });
     return count === 1;

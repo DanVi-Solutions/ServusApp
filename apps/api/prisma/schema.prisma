@@ -97,6 +97,7 @@ model Credential {
   availabilities         Availability[]
   departments            CredentialDepartment[] @relation("CredentialDepartments")
   refreshTokens          RefreshToken[]
+  qrLoginRequests        QrLoginRequest[]
   schedules              CredentialSchedule[]
   credentialChanges      CredentialSchedule[]   @relation("CredentialChange")
   requestedTransfers     CredentialDepartment[] @relation("TransferRequestedBy")
@@ -108,7 +109,6 @@ model Credential {
   createdDemands         Demand[]               @relation("DemandCreator")
   createdAgendaEvents      AgendaEvent[]             @relation("AgendaEventCreator")
   addedScheduleSongs       ScheduleSong[]            @relation("ScheduleSongAddedBy")
-  googleCalendarConnection GoogleCalendarConnection?
 
   @@map("credential")
 }
@@ -122,12 +122,29 @@ model RefreshToken {
   expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
   startedAt    DateTime @default(now()) @map("started_at") @db.Timestamptz(6)
   userAgent    String?  @map("user_agent") @db.VarChar(255)
+  primaryAt    DateTime? @map("primary_at") @db.Timestamptz(6)
+  deviceName   String?   @map("device_name") @db.VarChar(40)
 
   credential        Credential         @relation(fields: [credentialId], references: [id], onDelete: Cascade)
   pushSubscriptions PushSubscription[]
 
   @@index([credentialId])
   @@map("refresh_token")
+}
+
+model QrLoginRequest {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  codeHash      String    @unique @map("code_hash") @db.Char(64)
+  pollTokenHash String    @unique @map("poll_token_hash") @db.Char(64)
+  userAgent     String?   @map("user_agent") @db.VarChar(255)
+  credentialId  String?   @map("credential_id") @db.Uuid
+  approvedAt    DateTime? @map("approved_at") @db.Timestamptz(6)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  credential Credential? @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+
+  @@map("qr_login_request")
 }
 
 model Department {
@@ -235,7 +252,6 @@ model CredentialSchedule {
   checkInReminderSentAt DateTime?    @map("check_in_reminder_sent_at") @db.Timestamptz(6)
   confirmedAt           DateTime?    @map("confirmed_at") @db.Timestamptz(6)
   checkedInAt           DateTime?    @map("checked_in_at") @db.Timestamptz(6)
-  googleCalendarEventId String?      @map("google_calendar_event_id") @db.VarChar(255)
 
   credential       Credential  @relation(fields: [credentialId], references: [id], onDelete: Restrict)
   credentialChange Credential? @relation("CredentialChange", fields: [credentialChangeId], references: [id], onDelete: SetNull)
@@ -310,23 +326,6 @@ model PushSubscription {
   @@index([credentialId])
   @@index([sessionId])
   @@map("push_subscription")
-}
-
-model GoogleCalendarConnection {
-  id                    String    @id @default(uuid(7)) @db.Uuid
-  credentialId          String    @unique @map("credential_id") @db.Uuid
-  googleEmail           String?   @map("google_email") @db.VarChar(255)
-  calendarId            String    @default("primary") @map("calendar_id") @db.VarChar(255)
-  enabled               Boolean   @default(true)
-  accessTokenEncrypted  String?   @map("access_token_encrypted") @db.Text
-  refreshTokenEncrypted String    @map("refresh_token_encrypted") @db.Text
-  tokenExpiresAt        DateTime? @map("token_expires_at") @db.Timestamptz(6)
-  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  credential Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
-
-  @@map("google_calendar_connection")
 }
 
 model JobMarker {

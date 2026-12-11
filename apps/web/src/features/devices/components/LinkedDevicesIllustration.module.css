@@ -1,0 +1,76 @@
+.illustration {
+  display: block;
+  width: min(240px, 72%);
+  height: auto;
+}
+
+.blob {
+  fill: var(--accent-soft);
+}
+
+.frame {
+  fill: var(--surface-card);
+  stroke: var(--ink-primary);
+  stroke-width: 2;
+}
+
+.screen {
+  fill: var(--accent-soft);
+}
+
+.phoneScreen {
+  fill: var(--surface-subtle);
+}
+
+.mark {
+  fill: var(--accent);
+}
+
+.notch {
+  fill: var(--ink-primary);
+  opacity: 0.35;
+}
+
+.bracket {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scanLine {
+  fill: var(--accent);
+  animation: scan 2.4s ease-in-out infinite;
+}
+
+.badge {
+  fill: var(--accent);
+  stroke: var(--surface-card);
+  stroke-width: 3;
+}
+
+.badgeCheck {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes scan {
+  0%,
+  100% {
+    transform: translateY(-11px);
+  }
+
+  50% {
+    transform: translateY(11px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scanLine {
+    animation: none;
+  }
+}

@@ -1,8 +1,6 @@
-import { ShieldCheckIcon } from "@/components/ui/icons";
 import { DATA_CONTROLLERS } from "@/features/legal/legalDocuments";
 import {
   ContactEmail,
-  ExternalLink,
   InternalLink,
   LegalList,
   LegalPage,
@@ -14,7 +12,6 @@ export function PrivacyPolicyView() {
   return (
     <LegalPage
       href="/privacidade"
-      eyebrow="TRANSPARÊNCIA E PROTEÇÃO DE DADOS"
       title="Política de Privacidade"
       updatedAt="dezembro de 2026"
       intro={
@@ -95,13 +92,18 @@ export function PrivacyPolicyView() {
           </li>
           <li>
             <strong>Sessões:</strong> o tipo de navegador e dispositivo de cada
-            acesso, para manter você conectado com segurança.
+            acesso, o nome que você der a cada aparelho e quando ele foi usado
+            pela última vez, para manter você conectado com segurança, mostrar
+            seus aparelhos em <strong>Meus dispositivos</strong> e identificar o
+            seu celular principal (o primeiro celular em que você entrou ou o
+            que você escolheu). Ao entrar por QR Code, o Servus guarda por no
+            máximo 2 minutos um pedido com o navegador que exibiu o código,
+            apagado assim que o login termina.
           </li>
         </LegalList>
         <LegalParagraph>
-          O Servus <strong>não</strong> pede CPF, endereço, foto ou a sua
-          localização, e não guarda imagens da câmera. O e-mail só é guardado se
-          você conectar o Google Agenda (veja o item 4).
+          O Servus <strong>não</strong> pede e-mail, CPF, endereço, foto ou a
+          sua localização, e não guarda imagens da câmera.
         </LegalParagraph>
         <LegalParagraph>
           Para manter você conectado e lembrar das suas preferências (como o
@@ -111,61 +113,7 @@ export function PrivacyPolicyView() {
         </LegalParagraph>
       </LegalSection>
 
-      <LegalSection
-        title="4. Integração com o Google Agenda"
-        badge={
-          <>
-            <ShieldCheckIcon />
-            Opcional
-          </>
-        }
-      >
-        <LegalParagraph>
-          Conectar o Google Agenda é opcional. Você pode ativar, pausar ou
-          desconectar a qualquer momento em{" "}
-          <strong>Meu perfil → Google Agenda</strong>.
-        </LegalParagraph>
-        <LegalList>
-          <li>
-            <strong>Permissões pedidas:</strong> ver e editar eventos das suas
-            agendas, usada apenas para criar, atualizar e remover os eventos das
-            suas escalas; e o seu e-mail do Google, usado apenas para mostrar no
-            seu perfil qual conta está conectada.
-          </li>
-          <li>
-            <strong>Quando sincroniza:</strong> o evento é criado na sua agenda
-            principal quando você confirma presença ou se inscreve em uma
-            escala, e é atualizado ou removido quando a escala muda, é
-            cancelada, transferida ou recusada. O Servus não lê, não analisa e
-            não apaga os seus outros eventos.
-          </li>
-          <li>
-            <strong>Uso limitado:</strong> o uso e a transferência, pelo Servus,
-            de informações recebidas das APIs do Google seguem a{" "}
-            <ExternalLink href="https://developers.google.com/terms/api-services-user-data-policy">
-              Política de Dados do Usuário dos Serviços de API do Google
-            </ExternalLink>
-            , incluindo os requisitos de Uso Limitado. Esses dados não são
-            vendidos, não são compartilhados com outras pessoas ou empresas, não
-            são usados para anúncios e não são usados para treinar modelos de
-            inteligência artificial.
-          </li>
-          <li>
-            <strong>Armazenamento e desconexão:</strong> o acesso autorizado
-            pelo Google é guardado de forma criptografada enquanto a conexão
-            estiver ativa. Ao desconectar, o Servus cancela esse acesso junto ao
-            Google e apaga o que estava guardado. Os eventos já criados
-            continuam na sua agenda, e você pode apagá-los quando quiser. Também
-            é possível cancelar o acesso diretamente em{" "}
-            <ExternalLink href="https://myaccount.google.com/permissions">
-              myaccount.google.com/permissions
-            </ExternalLink>
-            .
-          </li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection title="5. Quem pode ver os seus dados">
+      <LegalSection title="4. Quem pode ver os seus dados">
         <LegalList>
           <li>
             <strong>Dentro da igreja:</strong> os seus dados de escala e
@@ -190,7 +138,7 @@ export function PrivacyPolicyView() {
         </LegalList>
       </LegalSection>
 
-      <LegalSection title="6. Serviços usados para funcionar">
+      <LegalSection title="5. Serviços usados para funcionar">
         <LegalParagraph>
           Para funcionar, o Servus depende de alguns serviços de outras
           empresas, que só recebem o necessário para fazer a sua parte:
@@ -221,7 +169,7 @@ export function PrivacyPolicyView() {
         </LegalParagraph>
       </LegalSection>
 
-      <LegalSection title="7. Por quanto tempo guardamos">
+      <LegalSection title="6. Por quanto tempo guardamos">
         <LegalList>
           <li>
             <strong>Escalas:</strong> as escalas de meses anteriores são
@@ -252,7 +200,7 @@ export function PrivacyPolicyView() {
         </LegalList>
       </LegalSection>
 
-      <LegalSection title="8. Como excluir a sua conta">
+      <LegalSection title="7. Como excluir a sua conta">
         <LegalParagraph>
           Você pode excluir a sua conta quando quiser, em{" "}
           <strong>Meu perfil → Excluir conta</strong>. A exclusão é imediata e
@@ -267,11 +215,6 @@ export function PrivacyPolicyView() {
             vagas precisam de outra pessoa.
           </li>
           <li>
-            Se o Google Agenda estiver conectado, os eventos das suas próximas
-            escalas são removidos da sua agenda e o acesso do Servus à sua conta
-            Google é cancelado.
-          </li>
-          <li>
             Eventos, demandas e músicas que você cadastrou continuam no sistema
             para a equipe, mas deixam de ficar ligados ao seu nome.
           </li>
@@ -282,20 +225,20 @@ export function PrivacyPolicyView() {
         </LegalList>
       </LegalSection>
 
-      <LegalSection title="9. Segurança">
+      <LegalSection title="8. Segurança">
         <LegalParagraph>
           O acesso ao Servus é feito por credencial individual, a comunicação
           com o servidor é criptografada e cada pessoa só acessa o que a sua
-          função permite. As credenciais e os acessos ao Google são guardados de
-          forma protegida. O código do Servus é público, mas os dados não: eles
-          ficam em um banco de dados protegido, acessível apenas pelo próprio
-          serviço. Nenhum sistema é totalmente imune a falhas; se acontecer
-          algum incidente que afete os seus dados, os responsáveis pelo Servus
-          vão avisar as pessoas afetadas.
+          função permite. As credenciais são guardadas de forma protegida. O
+          código do Servus é público, mas os dados não: eles ficam em um banco
+          de dados protegido, acessível apenas pelo próprio serviço. Nenhum
+          sistema é totalmente imune a falhas; se acontecer algum incidente que
+          afete os seus dados, os responsáveis pelo Servus vão avisar as pessoas
+          afetadas.
         </LegalParagraph>
       </LegalSection>
 
-      <LegalSection title="10. Menores de idade">
+      <LegalSection title="9. Menores de idade">
         <LegalParagraph>
           Voluntários com menos de 18 anos só devem ser cadastrados com o
           conhecimento e a autorização dos pais ou responsáveis. O Servus guarda
@@ -303,19 +246,18 @@ export function PrivacyPolicyView() {
         </LegalParagraph>
       </LegalSection>
 
-      <LegalSection title="11. Seus direitos">
+      <LegalSection title="10. Seus direitos">
         <LegalParagraph>
           Pela LGPD, você pode saber quais dados seus estão guardados, pedir a
-          correção de dados errados, pedir a exclusão, saber com quem eles são
-          compartilhados e retirar a autorização dada ao Google Agenda. Boa
-          parte disso pode ser feita no próprio Servus, em{" "}
+          correção de dados errados, pedir a exclusão e saber com quem eles são
+          compartilhados. Boa parte disso pode ser feita no próprio Servus, em{" "}
           <strong>Meu perfil</strong> e <strong>Disponibilidade</strong>. Para o
           restante, escreva para <ContactEmail /> ou fale com a liderança do seu
           ministério.
         </LegalParagraph>
       </LegalSection>
 
-      <LegalSection title="12. Mudanças nesta Política">
+      <LegalSection title="11. Mudanças nesta Política">
         <LegalParagraph>
           Esta Política pode ser atualizada quando o Servus mudar. A data da
           última atualização fica sempre no topo desta página.

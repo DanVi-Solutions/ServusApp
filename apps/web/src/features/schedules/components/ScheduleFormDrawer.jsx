@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
+  AlertTriangleIcon,
   CalendarIcon,
   CalendarXIcon,
   CheckIcon,
@@ -46,6 +49,7 @@ import {
   getDepartmentIds,
   isAdmin,
 } from "@/lib/roles";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import { worshipServiceLabel } from "@/lib/worshipServices";
 import { MemberOptionCard } from "./MemberOptionCard";
 import styles from "./MonthlyScheduleView.module.css";
@@ -255,7 +259,6 @@ export function ScheduleFormDrawer({
   const volunteersNeededInputId = useId();
   const volunteersNeededErrorId = useId();
   const drawerDetailsInputId = useId();
-  const unavailableDialogTitleId = useId();
 
   const dialogRef = useRef(null);
   const recurringSelectRef = useRef(null);
@@ -1239,18 +1242,16 @@ export function ScheduleFormDrawer({
       }
 
       notifySchedulesChanged();
-      await closeAnimatedRightDrawer(dialogRef.current);
+      await closeDrawerAfterSave(dialogRef.current);
 
       const uniqueWarnings = [...new Set(collectedWarnings)];
-      const savedMessage =
-        uniqueWarnings.length > 0
-          ? `Escala "${trimmedTitle}" salva (avisos: ${uniqueWarnings.join(", ")}).`
-          : `Alterações salvas na escala "${trimmedTitle}".`;
-      toast.success(
-        removedAssignees.length > 0
-          ? `${savedMessage} ${describeRemovedAssignees(removedAssignees)}`
-          : savedMessage
-      );
+      const notes = [
+        uniqueWarnings.length > 0 ? `Avisos: ${uniqueWarnings.join(", ")}.` : "",
+        removedAssignees.length > 0 ? describeRemovedAssignees(removedAssignees) : "",
+      ].filter(Boolean);
+      if (notes.length > 0) {
+        toast.success(`Escala "${trimmedTitle}" salva. ${notes.join(" ")}`);
+      }
       return;
     }
 
@@ -1454,9 +1455,9 @@ export function ScheduleFormDrawer({
 
     setIsSavingSchedule(false);
     notifySchedulesChanged();
-    await closeAnimatedRightDrawer(dialogRef.current);
 
     if (assignWarningError) {
+      await closeAnimatedRightDrawer(dialogRef.current);
       toast.error(
         `${createdIds.length} ${createdIds.length === 1 ? "escala criada" : "escalas criadas"} para "${targetTitle}", porém: ${assignWarningError}`
       );
@@ -1469,17 +1470,13 @@ export function ScheduleFormDrawer({
     if (firstError) extra.push("algumas falharam");
     if (uniqueWarnings.length > 0) extra.push(`avisos: ${uniqueWarnings.join(", ")}`);
 
-    if (createdIds.length === 1 && payloads.length === 1) {
+    await closeDrawerAfterSave(dialogRef.current, {
+      label: createdIds.length > 1 ? `${createdIds.length} criadas` : "Salvo",
+    });
+
+    if (extra.length > 0) {
       toast.success(
-        extra.length > 0
-          ? `Rascunho "${targetTitle}" adicionado (${extra.join("; ")}).`
-          : `Rascunho "${targetTitle}" adicionado à escala.`
-      );
-    } else {
-      toast.success(
-        `${createdIds.length} ${createdIds.length === 1 ? "escala criada" : "escalas criadas"} como rascunho para "${targetTitle}"${
-          extra.length > 0 ? ` (${extra.join("; ")})` : ""
-        }.`
+        `${createdIds.length} ${createdIds.length === 1 ? "escala criada" : "escalas criadas"} como rascunho para "${targetTitle}" (${extra.join("; ")}).`
       );
     }
   };
@@ -2362,7 +2359,7 @@ export function ScheduleFormDrawer({
           )}
         </div>
 
-        <div className={styles.scheduleDrawerFooter}>
+        <div className={`${styles.scheduleDrawerFooter} ${saveFooterClassName}`}>
           <button
             type="button"
             disabled={isSavingSchedule}
@@ -2371,89 +2368,55 @@ export function ScheduleFormDrawer({
           >
             Cancelar
           </button>
-          <button
-            type="submit"
+          <SaveButton
+            isSaving={isSavingSchedule}
             disabled={!canSubmitForm}
-            aria-busy={isSavingSchedule}
             className={styles.drawerSubmitButton}
           >
             {isEditing ? <CheckIcon /> : <PlusIcon />}
             <span>
-              {isSavingSchedule
-                ? isEditing
-                  ? "Salvando..."
-                  : "Criando..."
-                : isEditing
-                  ? "Salvar alterações"
-                  : totalCreateCount > 1
-                    ? `Criar ${totalCreateCount} rascunhos`
-                    : "Salvar rascunho"}
+              {isEditing
+                ? "Salvar alterações"
+                : totalCreateCount > 1
+                  ? `Criar ${totalCreateCount} rascunhos`
+                  : "Salvar rascunho"}
             </span>
-          </button>
+          </SaveButton>
         </div>
       </form>
 
-      <dialog
-        ref={unavailableDialogRef}
-        aria-labelledby={unavailableDialogTitleId}
-        className={styles.modalDialog}
+      <ActionDialog
+        dialogRef={unavailableDialogRef}
+        tone="warning"
+        icon={<AlertTriangleIcon />}
+        title="Confirmar escalação?"
+        subject={
+          unavailablePicksToConfirm.length === 1
+            ? "Vale conversar com essa pessoa antes"
+            : "Vale conversar com essas pessoas antes"
+        }
+        facts={unavailablePicksToConfirm.map((member) => ({
+          icon: isUnavailableMember(member.availability) ? (
+            <CalendarXIcon />
+          ) : (
+            <ChurchIcon />
+          ),
+          text: (
+            <>
+              <strong>{member.name}</strong>{" "}
+              {attentionReasons(member.availability).join(" e ")}
+            </>
+          ),
+        }))}
+        cancelLabel="Voltar e revisar"
+        confirmLabel="Salvar mesmo assim"
+        onConfirm={(event) => {
+          event.preventDefault();
+          unavailableDialogRef.current?.close();
+          handleScheduleSubmit(null, { acknowledgedUnavailable: true });
+        }}
         onClose={() => setUnavailablePicksToConfirm([])}
-      >
-        <div className={styles.modalForm}>
-          <h2 id={unavailableDialogTitleId} className={styles.modalTitle}>
-            Confirmar escalação?
-          </h2>
-          <p className={styles.modalSubtitle}>
-            {unavailablePicksToConfirm.some((member) =>
-              isUnavailableMember(member.availability)
-            ) && "Você escalou quem informou estar indisponível neste horário. "}
-            {unavailablePicksToConfirm.some((member) =>
-              missesWorship(member.availability)
-            ) &&
-              "Um dos voluntários escalados vai deixar de ir ao próprio horário de culto. "}
-            Vale conversar com{" "}
-            {unavailablePicksToConfirm.length === 1
-              ? "essa pessoa"
-              : "essas pessoas"}{" "}
-            antes de manter a escala.
-          </p>
-          <ul className={styles.unavailablePickList}>
-            {unavailablePicksToConfirm.map((member) => (
-              <li key={member.id} className={styles.unavailablePickItem}>
-                {isUnavailableMember(member.availability) ? (
-                  <CalendarXIcon className={styles.memberUnavailableIcon} />
-                ) : (
-                  <ChurchIcon className={styles.memberWorshipIcon} />
-                )}
-                <span>
-                  <strong>{member.name}</strong>{" "}
-                  {attentionReasons(member.availability).join(" e ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div className={styles.modalActions}>
-            <button
-              type="button"
-              autoFocus
-              className={styles.modalCancelButton}
-              onClick={() => unavailableDialogRef.current?.close()}
-            >
-              Voltar e revisar
-            </button>
-            <button
-              type="button"
-              className={styles.modalConfirmButton}
-              onClick={() => {
-                unavailableDialogRef.current?.close();
-                handleScheduleSubmit(null, { acknowledgedUnavailable: true });
-              }}
-            >
-              Salvar mesmo assim
-            </button>
-          </div>
-        </div>
-      </dialog>
+      />
     </dialog>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
-import { useToast } from "@/components/ui/ToastProvider";
+import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
 import {
   AlertCircleIcon,
   CheckIcon,
@@ -38,6 +38,7 @@ import {
   resolveRoleCode,
   ROLES,
 } from "@/lib/roles";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import styles from "./DemandsView.module.css";
 
 function validateTitle(value) {
@@ -76,7 +77,6 @@ export function DemandFormDrawer({
     activeMinistry,
     notifyDemandsChanged,
   } = usePrivateWorkspace();
-  const toast = useToast();
 
   const isEditing = mode === "edit" && Boolean(demand);
   const userIsAdmin = isAdmin(currentUser);
@@ -425,9 +425,9 @@ export function DemandFormDrawer({
       };
 
       const result = await updateDemand(demand.id, patch);
-      setIsSaving(false);
 
       if (!result.ok || !result.data) {
+        setIsSaving(false);
         const msg =
           result.error || "Não foi possível salvar as alterações da demanda.";
         setFormError(msg);
@@ -436,8 +436,8 @@ export function DemandFormDrawer({
       }
 
       notifyDemandsChanged();
-      await closeAnimatedRightDrawer(dialogRef.current);
-      toast.success("Demanda atualizada com sucesso.");
+      await closeDrawerAfterSave(dialogRef.current);
+      setIsSaving(false);
       return;
     }
 
@@ -448,9 +448,9 @@ export function DemandFormDrawer({
       assigneeIds: selectedAssigneeIds,
       dueAt: dueAtIso,
     });
-    setIsSaving(false);
 
     if (!result.ok || !result.data) {
+      setIsSaving(false);
       const msg = result.error || "Não foi possível criar a demanda.";
       setFormError(msg);
       announce(msg);
@@ -458,8 +458,8 @@ export function DemandFormDrawer({
     }
 
     notifyDemandsChanged();
-    await closeAnimatedRightDrawer(dialogRef.current);
-    toast.success(`Demanda "${result.data.title}" criada com sucesso.`);
+    await closeDrawerAfterSave(dialogRef.current, { label: "Demanda criada" });
+    setIsSaving(false);
   };
 
   const showMinistrySelect =
@@ -812,7 +812,7 @@ export function DemandFormDrawer({
           )}
         </div>
 
-        <div className={styles.drawerFooter}>
+        <div className={`${styles.drawerFooter} ${saveFooterClassName}`}>
           <button
             type="button"
             className={styles.drawerCancelButton}
@@ -821,23 +821,14 @@ export function DemandFormDrawer({
           >
             Cancelar
           </button>
-          <button
-            type="submit"
-            className={styles.drawerSubmitButton}
+          <SaveButton
+            isSaving={isSaving}
             disabled={isSaving}
-            aria-busy={isSaving}
+            className={styles.drawerSubmitButton}
           >
             {isEditing ? <CheckIcon /> : <PlusIcon />}
-            <span>
-              {isSaving
-                ? isEditing
-                  ? "Salvando..."
-                  : "Criando..."
-                : isEditing
-                  ? "Salvar alterações"
-                  : "Criar demanda"}
-            </span>
-          </button>
+            <span>{isEditing ? "Salvar alterações" : "Criar demanda"}</span>
+          </SaveButton>
         </div>
       </form>
     </dialog>

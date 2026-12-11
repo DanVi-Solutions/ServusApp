@@ -772,6 +772,25 @@ export function CopyIcon({ className }) {
   );
 }
 
+export function MessageCircleIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+    </svg>
+  );
+}
+
 export function RefreshCwIcon({ className }) {
   return (
     <svg
@@ -1346,6 +1365,27 @@ export function QrCodeIcon({ className }) {
       <path d="M16 12h1" />
       <path d="M21 12v.01" />
       <path d="M12 21v-1" />
+    </svg>
+  );
+}
+
+export function UndoOffIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 7v5h5" />
+      <path d="M3.5 12a9 9 0 1 0 2.6-6.4L3 8.5" />
+      <path d="m3 21 18-18" />
     </svg>
   );
 }

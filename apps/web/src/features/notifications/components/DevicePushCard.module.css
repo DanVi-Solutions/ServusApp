@@ -6,10 +6,6 @@
   composes: cardHeader from "../../profile/components/ProfileView.module.css";
 }
 
-.eyebrow {
-  composes: cardEyebrow from "../../profile/components/ProfileView.module.css";
-}
-
 .title {
   composes: cardTitle from "../../profile/components/ProfileView.module.css";
 }

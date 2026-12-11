@@ -819,7 +819,6 @@ export function AvailabilityView() {
       <div className={styles.page}>
         <header className={styles.pageHeader}>
           <div className={styles.headerLead}>
-            <p className={styles.pageEyebrow}>PLANEJAMENTO PESSOAL</p>
             <h1 className={styles.pageTitle}>Disponibilidade</h1>
           </div>
         </header>
@@ -848,7 +847,6 @@ export function AvailabilityView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>PLANEJAMENTO PESSOAL</p>
           <h1 className={styles.pageTitle}>Minha disponibilidade</h1>
           <p className={styles.pageSubtitle}>
             Informe quando você costuma estar disponível para servir.
@@ -1057,7 +1055,6 @@ export function AvailabilityView() {
           >
             <div className={styles.exceptionsTopRow}>
               <div>
-                <p className={styles.exceptionsEyebrow}>EXCEÇÕES</p>
                 <h2 id={exceptionsHeadingId} className={styles.sectionTitle}>
                   Datas ou períodos indisponíveis
                 </h2>

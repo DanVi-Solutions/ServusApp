@@ -12,7 +12,6 @@ import { formatMoment } from "../../shared/time/formatting.js";
 import { conflictsWithWorship } from "../../shared/time/worshipServices.js";
 import { localDateOf, weekdayAndPeriodOf } from "../../shared/time/zonedTime.js";
 import { departmentsRepository } from "../departments/departments.repository.js";
-import { googleCalendarService } from "../google-calendar/google-calendar.service.js";
 import { messages } from "../notifications/notifications.messages.js";
 import { notifier as defaultNotifier } from "../notifications/notifications.notifier.js";
 import { notificationsRepository } from "../notifications/notifications.repository.js";
@@ -141,7 +140,6 @@ export function createSchedulesService({
   departments = departmentsRepository,
   notifier = defaultNotifier,
   recipients = notificationsRepository,
-  googleCalendar = googleCalendarService,
   system = systemService,
 } = {}) {
   async function findSchedule(id) {
@@ -335,7 +333,6 @@ export function createSchedulesService({
       if (!assignment.confirmedAt || assignment.changeStatus !== "NONE") await repository.confirmPresence(assignmentId);
       await notifier.discardAboutSchedule(auth.id, assignment.schedule.id, ["CHANGE_REQUEST_REJECTED"]);
       await resolveDeclinedNotice(assignment.schedule.id);
-      await googleCalendar.syncAssignmentSafely(assignmentId);
       return withCheckInWindow(await repository.findOwnAssignment(assignmentId, auth.id));
     },
 
@@ -352,7 +349,6 @@ export function createSchedulesService({
         throw AppError.conflict("Você já avisou que não vai participar. Os líderes do ministério vão escolher alguém");
       }
 
-      await googleCalendar.removeAssignmentEventSafely(assignmentId);
       if (!(await repository.markDeclined(assignmentId))) throw AppError.conflict("A participação mudou. Atualize a página");
 
       const { schedule } = assignment;
@@ -427,7 +423,6 @@ export function createSchedulesService({
         throw error;
       }
       await notifier.discardAboutSchedule(auth.id, id, ["SELF_SIGNUP_OPENED"]);
-      await googleCalendar.syncScheduleAssignmentSafely(id, auth.id);
       return repository.findById(id);
     },
 
@@ -526,15 +521,6 @@ export function createSchedulesService({
       });
       let updated = await repository.update(id, changes);
       const timeChanged = updated.scheduleAt.getTime() !== current.scheduleAt.getTime();
-      const unpublished = current.published && !updated.published;
-      if (timeChanged || unpublished) {
-        await googleCalendar.removeScheduleEventsSafely(id);
-      } else if (
-        updated.published &&
-        (current.name !== updated.name || current.description !== updated.description)
-      ) {
-        await googleCalendar.updateScheduleEventsSafely(id);
-      }
       let removedAssignees = [];
       if (timeChanged) {
         await repository.resetAfterReschedule(id);
@@ -548,7 +534,6 @@ export function createSchedulesService({
     async delete(auth, id) {
       const schedule = await findManageableSchedule(auth, id);
       assertCanDeleteSchedule(auth, schedule);
-      await googleCalendar.removeScheduleEventsSafely(id);
       await repository.delete(id);
       if (schedule.published && schedule.scheduleAt > new Date()) {
         await notifier.to(assigneeIdsOf(schedule), messages.scheduleCancelled(schedule), { except: auth.id });
@@ -604,7 +589,6 @@ export function createSchedulesService({
       assertCanAddToSchedule(auth, substitute);
       assertFreeAt(await overlappingScheduleOf(substituteId, schedule), "A pessoa escolhida");
 
-      await googleCalendar.removeAssignmentEventSafely(declined.id);
       try {
         await repository.replaceAssignment(declined.id, substituteId);
       } catch (error) {
@@ -646,7 +630,6 @@ export function createSchedulesService({
       if (targetRole) {
         assertCanRemoveFromSchedule(auth, targetRole);
       }
-      await googleCalendar.removeScheduleAssignmentEventSafely(id, credentialId);
       if (!(await repository.removeAssignment(id, credentialId))) {
         throw AppError.notFound("A pessoa não está nesta escala");
       }

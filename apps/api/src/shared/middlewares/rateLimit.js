@@ -36,6 +36,21 @@ export const authLogoutRateLimit = createLimiter(
   "Muitas solicitações de saída. Tente novamente em alguns minutos.",
 );
 
+export const qrLoginStartRateLimit = createLimiter(
+  20,
+  "Muitos QR Codes de login gerados. Tente novamente em alguns minutos.",
+);
+
+export const qrLoginStatusRateLimit = createLimiter(
+  400,
+  "Muitas consultas ao login por QR Code. Tente novamente em alguns minutos.",
+);
+
+export const qrLoginApproveRateLimit = createLimiter(
+  30,
+  "Muitas tentativas de conectar dispositivos. Tente novamente em alguns minutos.",
+);
+
 export const publicReadRateLimit = createLimiter(300, "Muitas requisições. Tente novamente em alguns minutos.");
 
 export const musicCatalogRateLimit = createLimiter(
@@ -51,16 +66,6 @@ export const pushTestRateLimit = createLimiter(
 export const pushSubscriptionRateLimit = createLimiter(
   30,
   "Muitas alterações de inscrição de notificação. Tente novamente em alguns minutos.",
-);
-
-export const oauthAuthUrlRateLimit = createLimiter(
-  20,
-  "Muitas solicitações de conexão com Google Agenda. Tente novamente em alguns minutos.",
-);
-
-export const oauthCallbackRateLimit = createLimiter(
-  30,
-  "Muitas tentativas de autenticação externa. Tente novamente em alguns minutos.",
 );
 
 export const checkInRateLimit = createLimiter(

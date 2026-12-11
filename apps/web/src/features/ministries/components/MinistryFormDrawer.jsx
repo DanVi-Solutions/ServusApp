@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
-import { useToast } from "@/components/ui/ToastProvider";
+import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
 import { AlertCircleIcon, CloseIcon } from "@/components/ui/icons";
 import {
   createDepartment,
@@ -15,6 +15,7 @@ import {
   setupRightDrawerOutsideCollapse,
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import styles from "./MinistriesView.module.css";
 
 function validateMinistryName(value) {
@@ -36,7 +37,6 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
     refreshParticipants,
     notifySchedulesChanged,
   } = usePrivateWorkspace();
-  const toast = useToast();
 
   const isEditingMinistry = mode === "edit" && Boolean(ministry);
   const existingSongsDepartment = departments.find(
@@ -176,9 +176,9 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
 
       setIsCreating(true);
       const result = await updateDepartment(ministry.id, patch);
-      setIsCreating(false);
 
       if (!result.ok || !result.data) {
+        setIsCreating(false);
         if (
           result.status === 409 &&
           !String(result.error ?? "")
@@ -204,8 +204,8 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
         refreshParticipants({ silent: true }),
       ]);
       notifySchedulesChanged();
-      await closeAnimatedRightDrawer(dialogRef.current);
-      toast.success(`Ministério "${result.data.name}" atualizado com sucesso.`);
+      await closeDrawerAfterSave(dialogRef.current);
+      setIsCreating(false);
       return;
     }
 
@@ -216,9 +216,9 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
       hasDemands: ministryHasDemands,
       hasSongs: ministryHasSongs,
     });
-    setIsCreating(false);
 
     if (!result.ok || !result.data) {
+      setIsCreating(false);
       if (
         result.status === 409 &&
         !String(result.error ?? "")
@@ -243,8 +243,8 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
       refreshParticipants({ silent: true }),
     ]);
     notifySchedulesChanged();
-    await closeAnimatedRightDrawer(dialogRef.current);
-    toast.success(`Ministério "${result.data.name}" criado com sucesso.`);
+    await closeDrawerAfterSave(dialogRef.current, { label: "Ministério criado" });
+    setIsCreating(false);
   };
 
   return (
@@ -451,7 +451,7 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
           )}
         </div>
 
-        <div className={styles.drawerFooter}>
+        <div className={`${styles.drawerFooter} ${saveFooterClassName}`}>
           <button
             type="button"
             className={styles.drawerCancelButton}
@@ -460,20 +460,13 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
           >
             Cancelar
           </button>
-          <button
-            type="submit"
-            className={styles.drawerSubmitButton}
+          <SaveButton
+            isSaving={isCreating}
             disabled={isCreating}
-            aria-busy={isCreating}
+            className={styles.drawerSubmitButton}
           >
-            {isCreating
-              ? isEditingMinistry
-                ? "Salvando..."
-                : "Criando..."
-              : isEditingMinistry
-                ? "Salvar alterações"
-                : "Criar ministério"}
-          </button>
+            {isEditingMinistry ? "Salvar alterações" : "Criar ministério"}
+          </SaveButton>
         </div>
       </form>
     </dialog>

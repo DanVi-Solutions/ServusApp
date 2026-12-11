@@ -50,7 +50,7 @@ O **Servus** é um aplicativo web (PWA) para igrejas organizarem seus ministéri
 | **Disponibilidade** | Rotina por turno (manhã, tarde, noite), culto de domingo preferido e períodos de ausência.                                                     |
 | **Músicas**         | Repertório de cada culto com busca de faixas, prévia de áudio, tom, BPM e letras.                                                              |
 | **Demandas**        | Tarefas internas por ministério, com prazo e responsável.                                                                                      |
-| **Integrações**     | Notificações no dispositivo (Web Push) e sincronização opcional com o Google Agenda.                                                           |
+| **Integrações**     | Notificações no dispositivo (Web Push).                                                                                                        |
 
 O acesso se adapta ao papel de cada pessoa: administração, liderança geral, gerentes de ministério, responsáveis de escala e voluntários.
 

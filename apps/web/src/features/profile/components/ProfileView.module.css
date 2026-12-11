@@ -23,15 +23,6 @@
   min-width: 0;
 }
 
-.pageEyebrow {
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-  margin-block-end: 0.35rem;
-}
-
 .pageTitle {
   font-size: clamp(1.65rem, 2.2vw, 2.05rem);
   font-weight: 700;
@@ -158,13 +149,6 @@
   font-weight: 650;
 }
 
-.accessDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background-color: currentColor;
-}
-
 .cardsColumn {
   display: flex;
   flex-direction: column;
@@ -187,15 +171,6 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-}
-
-.cardEyebrow {
-  font-size: 0.67rem;
-  font-weight: 650;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-  margin-block-end: 0.24rem;
 }
 
 .cardTitle {
@@ -501,15 +476,6 @@
 .dangerCard {
   border-color: var(--status-danger-border-card);
   background-color: var(--status-danger-bg);
-}
-
-.dangerEyebrow {
-  font-size: 0.67rem;
-  font-weight: 700;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  color: var(--status-danger-ink);
-  margin-block-end: 0.24rem;
 }
 
 .dangerActions {

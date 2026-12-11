@@ -26,35 +26,29 @@ const openSchedule = {
 };
 
 function serviceWith(openSchedules) {
-  const calls = [];
   const repository = {
     findById: jest.fn(async () => volunteer),
     listOpenUpcomingSchedulesOf: jest.fn(async () => openSchedules),
-    delete: jest.fn(async () => calls.push("delete")),
+    delete: jest.fn(async () => {}),
   };
   const notifier = {
     to: jest.fn(async () => {}),
     safely: jest.fn(async (task) => task()),
   };
-  const googleCalendar = {
-    forgetCredentialSafely: jest.fn(async () => calls.push("forget-google")),
-  };
   const service = createCredentialsService({
     repository,
     notifier,
     recipients: { scheduleManagersOf: jest.fn(async () => ["leader-1"]) },
-    googleCalendar,
   });
-  return { service, repository, notifier, googleCalendar, calls };
+  return { service, repository, notifier };
 }
 
 describe("account deletion", () => {
   test("a volunteer with upcoming schedules can delete their own account", async () => {
-    const { service, repository, calls } = serviceWith([openSchedule]);
+    const { service, repository } = serviceWith([openSchedule]);
 
     await expect(service.delete(volunteer, volunteer.id)).resolves.toBeUndefined();
     expect(repository.delete).toHaveBeenCalledWith(volunteer.id);
-    expect(calls).toEqual(["forget-google", "delete"]);
   });
 
   test("the leaders of each open schedule are told the spot needs someone else", async () => {

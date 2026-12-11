@@ -12,6 +12,8 @@ import {
   KeyIcon,
   LogOutIcon,
   RefreshCwIcon,
+  ShieldCheckIcon,
+  UsersIcon,
 } from "@/components/ui/icons";
 import {
   checkUsernameAvailability,
@@ -33,6 +35,7 @@ import {
   PHONE_USAGE_HELP,
   validatePhone,
 } from "@/lib/phone";
+import actionStyles from "@/components/ui/ActionDialog.module.css";
 import styles from "./CredentialOnboardingModal.module.css";
 
 function getMinistryWelcomeTitle(credential) {
@@ -52,6 +55,18 @@ function getMinistryWelcomeTitle(credential) {
     return "Boas-vindas aos seus ministérios!";
   }
   return "Boas-vindas ao ministério!";
+}
+
+function DialogHero({ icon }) {
+  return (
+    <div className={actionStyles.hero} aria-hidden="true">
+      <span className={actionStyles.orbit} />
+      <span className={actionStyles.spark} />
+      <span className={actionStyles.spark} />
+      <span className={actionStyles.spark} />
+      <span className={actionStyles.heroIcon}>{icon}</span>
+    </div>
+  );
 }
 
 function CredentialOnboardingContent({
@@ -257,8 +272,6 @@ function CredentialOnboardingContent({
     onClearCancelGuard();
     onStepChange("reveal-code");
 
-    toast.success("Código gerado! Copie e confirme para concluir o acesso.");
-
     window.requestAnimationFrame(() => {
       stepTwoHeadingRef.current?.focus();
     });
@@ -279,7 +292,6 @@ function CredentialOnboardingContent({
       copyTimerRef.current = window.setTimeout(() => {
         setCopied(false);
       }, 2200);
-      toast.success("Novo código copiado para a área de transferência.");
     } else {
       toast.error(
         `Não foi possível copiar automaticamente. Código: ${activeCode}`
@@ -383,37 +395,33 @@ function CredentialOnboardingContent({
     ? credential.departments.filter((d) => d?.name)
     : [];
 
+  const isRevealingCode =
+    (mode === "first-access" && step === "reveal-code") ||
+    (mode === "recovery" && Boolean(activeCode));
+
   return (
-    <>
+    <div className={actionStyles.form}>
       {mode === "first-access" && (
-        <nav
-          aria-label="Progresso do primeiro acesso"
-          className={styles.progressBar}
-        >
-          <ol className={styles.progressList}>
+        <nav aria-label="Progresso do primeiro acesso" className={styles.steps}>
+          <ol className={styles.stepList}>
             <li
               aria-current={step === "confirm-info" ? "step" : undefined}
-              className={`${styles.progressStep} ${
-                step === "confirm-info"
-                  ? styles.progressStepActive
-                  : styles.progressStepDone
-              }`}
+              className={styles.step}
+              data-state={step === "confirm-info" ? "active" : "done"}
             >
-              <span className={styles.stepDot} aria-hidden="true">
-                {step === "reveal-code" ? <CheckIcon /> : "1"}
+              <span className={styles.stepBar} aria-hidden="true" />
+              <span className={styles.stepLabel}>
+                {step === "reveal-code" && <CheckIcon />}
+                Seus dados
               </span>
-              <span>Confirmar informações</span>
             </li>
             <li
               aria-current={step === "reveal-code" ? "step" : undefined}
-              className={`${styles.progressStep} ${
-                step === "reveal-code" ? styles.progressStepActive : ""
-              }`}
+              className={styles.step}
+              data-state={step === "reveal-code" ? "active" : "pending"}
             >
-              <span className={styles.stepDot} aria-hidden="true">
-                2
-              </span>
-              <span>Novo código</span>
+              <span className={styles.stepBar} aria-hidden="true" />
+              <span className={styles.stepLabel}>Novo código</span>
             </li>
           </ol>
         </nav>
@@ -423,51 +431,43 @@ function CredentialOnboardingContent({
         <form
           method="POST"
           noValidate
-          className={styles.modalForm}
+          className={styles.stage}
           onSubmit={handleFirstAccessSubmit}
         >
-          <div className={styles.modalHeader}>
-            <p className={styles.eyebrow}>PRIMEIRO ACESSO AO SISTEMA</p>
-            <h2 id={headingId} className={styles.title}>
-              {getMinistryWelcomeTitle(credential)}
-            </h2>
-            <p className={styles.subtitle}>
-              Confirme suas informações abaixo para ativar sua conta e gerar seu
-              novo código de acesso.
-            </p>
-          </div>
+          <DialogHero icon={<UsersIcon />} />
+          <p className={styles.eyebrow}>Primeiro acesso</p>
+          <h2 id={headingId} className={actionStyles.title}>
+            {getMinistryWelcomeTitle(credential)}
+          </h2>
+          <p className={styles.subtitle}>
+            Confirme suas informações para ativar sua conta e gerar seu novo
+            código de acesso.
+          </p>
 
-          <div className={styles.modalBody}>
-            <div className={styles.welcomeContextCard}>
-              <div className={styles.contextItem}>
-                <span className={styles.contextLabel}>
-                  {departments.length > 1 ? "Ministérios" : "Ministério"}
-                </span>
-                {departments.length > 0 ? (
-                  <div className={styles.ministryChips}>
-                    {departments.map((dept) => (
-                      <span key={dept.id} className={styles.ministryChip}>
-                        {dept.name}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <span className={styles.contextValue}>
-                    {isDeveloper(credential)
-                      ? "Acesso Global"
-                      : "Administração Geral"}
-                  </span>
-                )}
-              </div>
-            </div>
+          <ul
+            className={styles.ministryChips}
+            aria-label={departments.length > 1 ? "Ministérios" : "Ministério"}
+          >
+            {departments.length > 0 ? (
+              departments.map((dept) => (
+                <li key={dept.id} className={styles.ministryChip}>
+                  <UsersIcon />
+                  {dept.name}
+                </li>
+              ))
+            ) : (
+              <li className={styles.ministryChip}>
+                <ShieldCheckIcon />
+                {isDeveloper(credential) ? "Acesso Global" : "Administração Geral"}
+              </li>
+            )}
+          </ul>
 
+          <div className={styles.fields}>
             <div className={styles.fieldGroup}>
-              <div className={styles.fieldLabelRow}>
-                <label htmlFor={nameInputId} className={styles.fieldLabel}>
-                  Nome e sobrenome
-                </label>
-                <span className={styles.requiredTag}>Obrigatório</span>
-              </div>
+              <label htmlFor={nameInputId} className={styles.fieldLabel}>
+                Nome e sobrenome
+              </label>
               <input
                 ref={nameInputRef}
                 id={nameInputId}
@@ -505,12 +505,9 @@ function CredentialOnboardingContent({
             </div>
 
             <div className={styles.fieldGroup}>
-              <div className={styles.fieldLabelRow}>
-                <label htmlFor={usernameInputId} className={styles.fieldLabel}>
-                  Apelido
-                </label>
-                <span className={styles.requiredTag}>Obrigatório</span>
-              </div>
+              <label htmlFor={usernameInputId} className={styles.fieldLabel}>
+                Apelido
+              </label>
               <input
                 ref={usernameInputRef}
                 id={usernameInputId}
@@ -564,20 +561,17 @@ function CredentialOnboardingContent({
 
             {asksForPhone(credential) && (
               <div className={styles.fieldGroup}>
-                <div className={styles.fieldLabelRow}>
-                  <span className={styles.fieldLabelWithHelp}>
-                    <label htmlFor={phoneInputId} className={styles.fieldLabel}>
-                      Número de telefone
-                    </label>
-                    <HelpHint
-                      label="Por que pedimos o seu telefone?"
-                      title="Por que pedimos o seu telefone?"
-                    >
-                      {PHONE_USAGE_HELP}
-                    </HelpHint>
-                  </span>
-                  <span className={styles.requiredTag}>Obrigatório</span>
-                </div>
+                <span className={styles.fieldLabelWithHelp}>
+                  <label htmlFor={phoneInputId} className={styles.fieldLabel}>
+                    Número de telefone
+                  </label>
+                  <HelpHint
+                    label="Por que pedimos o seu telefone?"
+                    title="Por que pedimos o seu telefone?"
+                  >
+                    {PHONE_USAGE_HELP}
+                  </HelpHint>
+                </span>
                 <input
                   ref={phoneInputRef}
                   id={phoneInputId}
@@ -614,23 +608,16 @@ function CredentialOnboardingContent({
                 <span>{formError}</span>
               </div>
             )}
-
-            <p
-              id={guardNoticeId}
-              className={`${styles.guardNotice} ${
-                cancelGuardNotice ? styles.guardNoticeVisible : ""
-              }`}
-              aria-live="polite"
-            >
-              {cancelGuardNotice ||
-                "Confirme suas informações para continuar."}
-            </p>
           </div>
 
-          <div className={styles.modalFooterBetween}>
+          <p id={guardNoticeId} className={styles.guardNotice} aria-live="polite">
+            {cancelGuardNotice}
+          </p>
+
+          <div className={styles.actions}>
             <button
               type="button"
-              className={styles.secondaryButton}
+              className={actionStyles.cancelButton}
               disabled={isSubmitting}
               onClick={onAbortLogout}
             >
@@ -640,13 +627,11 @@ function CredentialOnboardingContent({
 
             <button
               type="submit"
-              className={styles.primaryButton}
+              className={actionStyles.confirmButton}
               disabled={isSubmitting}
               aria-busy={isSubmitting}
             >
-              <span>
-                {isSubmitting ? "Confirmando..." : "Confirmar"}
-              </span>
+              <span>{isSubmitting ? "Confirmando..." : "Continuar"}</span>
               <ArrowRightIcon />
             </button>
           </div>
@@ -654,24 +639,23 @@ function CredentialOnboardingContent({
       )}
 
       {mode === "recovery" && recoveryError && !activeCode && (
-        <div className={styles.modalForm}>
-          <div className={styles.modalHeader}>
-            <p className={styles.eyebrow}>RECUPERAÇÃO DE ACESSO</p>
-            <h2
-              ref={recoveryHeadingRef}
-              tabIndex={-1}
-              id={recoveryHeadingId}
-              className={styles.title}
-            >
-              Não foi possível gerar seu novo código
-            </h2>
-            <p className={styles.subtitle}>{recoveryError}</p>
-          </div>
+        <div className={styles.stage}>
+          <DialogHero icon={<AlertTriangleIcon />} />
+          <p className={styles.eyebrow}>Recuperação de acesso</p>
+          <h2
+            ref={recoveryHeadingRef}
+            tabIndex={-1}
+            id={recoveryHeadingId}
+            className={`${actionStyles.title} ${styles.focusableTitle}`}
+          >
+            Não foi possível gerar seu novo código
+          </h2>
+          <p className={styles.subtitle}>{recoveryError}</p>
 
-          <div className={styles.modalFooterBetween}>
+          <div className={styles.actions}>
             <button
               type="button"
-              className={styles.secondaryButton}
+              className={actionStyles.cancelButton}
               onClick={onAbortLogout}
             >
               <LogOutIcon />
@@ -680,7 +664,7 @@ function CredentialOnboardingContent({
 
             <button
               type="button"
-              className={styles.primaryButton}
+              className={actionStyles.confirmButton}
               onClick={onRetryRecovery}
             >
               <RefreshCwIcon />
@@ -690,152 +674,124 @@ function CredentialOnboardingContent({
         </div>
       )}
 
-      {((mode === "first-access" && step === "reveal-code") ||
-        (mode === "recovery" && Boolean(activeCode))) && (
-        <div className={styles.modalForm}>
-          <div className={styles.modalHeader}>
-            {mode === "recovery" && (
-              <p className={styles.eyebrow}>RECUPERAÇÃO CONCLUÍDA</p>
-            )}
-            <h2
-              ref={mode === "recovery" ? recoveryHeadingRef : stepTwoHeadingRef}
-              tabIndex={-1}
-              id={mode === "recovery" ? recoveryHeadingId : stepTwoHeadingId}
-              className={styles.title}
+      {isRevealingCode && (
+        <div className={styles.stage}>
+          <DialogHero icon={<KeyIcon />} />
+          {mode === "recovery" && (
+            <p className={styles.eyebrow}>Recuperação concluída</p>
+          )}
+          <h2
+            ref={mode === "recovery" ? recoveryHeadingRef : stepTwoHeadingRef}
+            tabIndex={-1}
+            id={mode === "recovery" ? recoveryHeadingId : stepTwoHeadingId}
+            className={`${actionStyles.title} ${styles.focusableTitle}`}
+          >
+            Seu novo código de acesso
+          </h2>
+          <p className={styles.subtitle}>
+            {mode === "recovery"
+              ? "Copie e guarde este código. Ao entrar, o código temporário deixa de valer."
+              : "Copie e guarde este código. Ao entrar, sua conta é ativada e o código inicial deixa de valer."}
+          </p>
+
+          <div className={styles.ticket}>
+            <span className={styles.ticketLabel}>
+              <KeyIcon />
+              Novo código
+            </span>
+            <button
+              ref={copyButtonRef}
+              type="button"
+              className={styles.ticketCopy}
+              data-copied={copied || undefined}
+              onClick={handleCopy}
             >
-              Seu novo código de acesso
-            </h2>
-            <p className={styles.subtitle}>
-              {mode === "recovery"
-                ? "Copie e guarde este código antes de acessar o sistema. Ao confirmar sua entrada, o código temporário será substituído."
-                : "Copie e guarde este código antes de acessar o sistema. Ao confirmar sua entrada, sua conta será ativada e o código inicial será substituído."}
+              {copied ? <CheckIcon /> : <CopyIcon />}
+              <span aria-live="polite">{copied ? "Copiado" : "Copiar"}</span>
+            </button>
+            <p className={styles.ticketCode}>{activeCode}</p>
+          </div>
+
+          <div className={styles.warning}>
+            <AlertTriangleIcon />
+            <p>
+              Ao clicar em <strong>Acessar o sistema</strong>, o código anterior
+              deixa de valer e <strong>somente você saberá este novo código</strong>.
+              Anote-o em um lugar seguro.
             </p>
           </div>
 
-          <div className={styles.modalBody}>
-            <div className={styles.codeCard}>
-              <div className={styles.codeCardTop}>
-                <span className={styles.codeLabel}>
-                  <KeyIcon />
-                  <span>Novo código</span>
-                </span>
+          <div className={styles.confirmBox}>
+            <label htmlFor={confirmCheckboxId} className={styles.confirmRow}>
+              <input
+                ref={confirmCheckboxRef}
+                id={confirmCheckboxId}
+                type="checkbox"
+                checked={confirmed}
+                disabled={isActivating || isRefreshingCode}
+                aria-invalid={confirmError ? "true" : "false"}
+                aria-describedby={
+                  [
+                    confirmError ? confirmErrorId : "",
+                    cancelGuardNotice ? guardNoticeId : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+                }
+                className={styles.checkbox}
+                onChange={(event) => {
+                  setConfirmed(event.currentTarget.checked);
+                  if (event.currentTarget.checked) {
+                    setConfirmError("");
+                    onClearCancelGuard();
+                  }
+                }}
+              />
+              <span>Confirmo que copiei ou anotei meu novo código de acesso.</span>
+            </label>
+
+            {confirmError && (
+              <div id={confirmErrorId} className={styles.errorMsg}>
+                <AlertCircleIcon className={styles.errorIcon} />
+                <span>{confirmError}</span>
+              </div>
+            )}
+
+            {commitError && (
+              <div className={styles.formBannerError} role="alert">
+                <AlertCircleIcon className={styles.errorIcon} />
+                <span className={styles.bannerErrorText}>{commitError}</span>
                 <button
-                  ref={copyButtonRef}
                   type="button"
-                  className={`${styles.copyButton} ${
-                    copied ? styles.copyButtonSuccess : ""
-                  }`}
-                  onClick={handleCopy}
+                  className={styles.refreshCodeButton}
+                  disabled={isRefreshingCode || isActivating}
+                  onClick={handleRegeneratePreviewCode}
                 >
-                  {copied ? <CheckIcon /> : <CopyIcon />}
-                  <span>{copied ? "Copiado" : "Copiar código"}</span>
+                  {isRefreshingCode ? "Gerando..." : "Gerar outro código"}
                 </button>
               </div>
-              <p className={styles.codeValue}>{activeCode}</p>
-            </div>
+            )}
 
-            <div className={styles.securityCallout}>
-              <span className={styles.calloutIcon} aria-hidden="true">
-                <AlertTriangleIcon />
-              </span>
-              <div className={styles.calloutBody}>
-                <p className={styles.calloutTitle}>
-                  Guarde este código com segurança
-                </p>
-                <p className={styles.calloutText}>
-                  Ao clicar em <strong>Acessar o sistema</strong>, seu código
-                  anterior deixará de ser válido e{" "}
-                  <strong>somente você saberá este novo código</strong>. Anote-o
-                  em um lugar seguro.
-                </p>
-              </div>
-            </div>
-
-            <div className={styles.confirmBox}>
-              <div className={styles.checkboxRow}>
-                <input
-                  ref={confirmCheckboxRef}
-                  id={confirmCheckboxId}
-                  type="checkbox"
-                  checked={confirmed}
-                  disabled={isActivating || isRefreshingCode}
-                  aria-invalid={confirmError ? "true" : "false"}
-                  aria-describedby={
-                    [
-                      confirmError ? confirmErrorId : "",
-                      cancelGuardNotice ? guardNoticeId : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ") || undefined
-                  }
-                  className={styles.checkbox}
-                  onChange={(event) => {
-                    setConfirmed(event.currentTarget.checked);
-                    if (event.currentTarget.checked) {
-                      setConfirmError("");
-                      onClearCancelGuard();
-                    }
-                  }}
-                />
-                <label
-                  htmlFor={confirmCheckboxId}
-                  className={styles.checkboxLabel}
-                >
-                  Confirmo que copiei ou anotei meu novo código de acesso.
-                </label>
-              </div>
-
-              {confirmError && (
-                <div id={confirmErrorId} className={styles.errorMsg}>
-                  <AlertCircleIcon className={styles.errorIcon} />
-                  <span>{confirmError}</span>
-                </div>
-              )}
-
-              {commitError && (
-                <div className={styles.formBannerError} role="alert">
-                  <AlertCircleIcon className={styles.errorIcon} />
-                  <span className={styles.bannerErrorText}>{commitError}</span>
-                  <button
-                    type="button"
-                    className={styles.refreshCodeButton}
-                    disabled={isRefreshingCode || isActivating}
-                    onClick={handleRegeneratePreviewCode}
-                  >
-                    {isRefreshingCode ? "Gerando..." : "Gerar outro código"}
-                  </button>
-                </div>
-              )}
-
-              <p
-                id={guardNoticeId}
-                className={`${styles.guardNotice} ${
-                  cancelGuardNotice ? styles.guardNoticeVisible : ""
-                }`}
-                aria-live="polite"
-              >
-                {cancelGuardNotice ||
-                  "Confirme que anotou o código antes de acessar o sistema."}
-              </p>
-            </div>
+            <p id={guardNoticeId} className={styles.guardNotice} aria-live="polite">
+              {cancelGuardNotice}
+            </p>
           </div>
 
-          <div className={styles.modalFooter}>
+          <div className={styles.actions}>
             <button
               type="button"
-              className={styles.primaryButton}
+              className={actionStyles.confirmButton}
               disabled={!confirmed || isActivating || isRefreshingCode}
               aria-busy={isActivating}
               onClick={handleEnterSystem}
             >
-              <span>
-                {isActivating ? "Ativando acesso..." : "Acessar o sistema"}
-              </span>
+              <span>{isActivating ? "Ativando acesso..." : "Acessar o sistema"}</span>
+              {!isActivating && <ArrowRightIcon />}
             </button>
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -936,7 +892,8 @@ export function CredentialOnboardingModal({
       ref={dialogRef}
       closedby="none"
       aria-labelledby={activeTitleId}
-      className={styles.dialog}
+      data-tone={mode === "recovery" && recoveryError && !recoveryCode ? "warning" : undefined}
+      className={`${actionStyles.dialog} ${styles.dialog}`}
       onCancel={handleCancel}
     >
       {isOpen && (

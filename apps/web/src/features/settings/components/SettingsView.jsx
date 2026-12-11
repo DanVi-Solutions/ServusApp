@@ -14,7 +14,7 @@ import {
   ShieldCheckIcon,
   WrenchIcon,
 } from "@/components/ui/icons";
-import { generateQrMatrix } from "@/features/schedules/utils/qrCode";
+import { generateQrMatrix } from "@/lib/qrCode";
 import {
   fetchCheckInQr,
   fetchSystemConfig,
@@ -316,11 +316,6 @@ export function SettingsView() {
 
   const formattedUpdatedAt = formatUpdatedAt(updatedAt);
   const formattedQrUpdatedAt = formatUpdatedAt(qrUpdatedAt);
-  const headerEyebrow = userIsDeveloper
-    ? "DESENVOLVEDOR"
-    : userCanRotateQr
-      ? "ADMINISTRAÇÃO"
-      : "LIDERANÇA GERAL";
   const headerSubtitle = userIsDeveloper
     ? "Gerencie opções globais do sistema e o QR Code oficial de check-in."
     : userCanRotateQr
@@ -331,7 +326,6 @@ export function SettingsView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>{headerEyebrow}</p>
           <h1 className={styles.pageTitle}>Configurações</h1>
           <p className={styles.pageSubtitle}>{headerSubtitle}</p>
         </div>
@@ -365,7 +359,6 @@ export function SettingsView() {
         >
           <div className={styles.cardHeader}>
             <div>
-              <p className={styles.cardEyebrow}>CONTROLE DE ACESSO</p>
               <h2 id={maintenanceHeadingId} className={styles.cardTitle}>
                 Modo de manutenção
               </h2>
@@ -493,7 +486,6 @@ export function SettingsView() {
       <section className={styles.card} aria-labelledby={qrHeadingId}>
         <div className={styles.cardHeader}>
           <div>
-            <p className={styles.cardEyebrow}>VALIDAÇÃO PRESENCIAL</p>
             <h2 id={qrHeadingId} className={styles.cardTitle}>
               QR Code de check-in
             </h2>
