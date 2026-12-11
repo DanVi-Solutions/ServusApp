@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.1.0...v1.2.0) (2026-12-11)
+
+
+### Funcionalidades
+
+* adiciona limite e controle de dispositivos conectados aos usuários ([879e224](https://github.com/DanVi-Solutions/ServusApp/commit/879e224a9d8c96a6f6724c04197c3093d596bb91))
+* adicionando a funcionalidade de confirmar presença por QR Code ([d774a92](https://github.com/DanVi-Solutions/ServusApp/commit/d774a9206bef1fb487b291bebf66a6ea9ced912c))
+
+
+### Correções
+
+* problemas do front quanto a liberação do admin e dev escalar papeis abaixo deles ([d472528](https://github.com/DanVi-Solutions/ServusApp/commit/d472528b0e548c72c9cbbe9f9e814983f4670178))
+* retirando a funcionalidade do google agendas no projeto ([d73f8c9](https://github.com/DanVi-Solutions/ServusApp/commit/d73f8c9c942be01fde028bc253fb892363fdb2a9))
+* retirando a funcionalidade do google agendas no projeto ([16c1054](https://github.com/DanVi-Solutions/ServusApp/commit/16c1054490eb3f16692434dd75e8450fd64b4ec3))
+
 ## [1.1.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.0.0...v1.1.0) (2026-12-09)
 
 
