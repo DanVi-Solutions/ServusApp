@@ -50,9 +50,14 @@ r.patch(
   "/config",
   {
     summary: "Atualizar configurações do sistema",
-    description: markdown("Liga ou desliga o modo de manutenção global do sistema."),
+    description: markdown(
+      "Liga ou desliga o modo de manutenção global do sistema.",
+      "",
+      "Ao **ligar**, todas as sessões de quem não é desenvolvedor são encerradas na hora, inclusive em " +
+        "dispositivos que não estão em uso. Ao desligar, essas pessoas precisam entrar de novo.",
+    ),
     body: updateSystemConfigBody,
-    responses: { 200: res.systemConfig },
+    responses: { 200: res.systemConfigUpdate },
   },
   controller.updateConfig,
 );

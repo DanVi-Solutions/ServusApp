@@ -124,7 +124,7 @@ describe("DEVELOPER role and hierarchy", () => {
 });
 
 describe("SystemService and Maintenance Mode", () => {
-  function createMockSystem(initial = false) {
+  function createMockSystem(initial = false, { openSessions = 0 } = {}) {
     let state = { maintenanceMode: initial, updatedAt: null };
     const repository = {
       async getConfig() {
@@ -135,7 +135,11 @@ describe("SystemService and Maintenance Mode", () => {
         return state;
       },
     };
-    return createSystemService({ repository });
+    const sessions = {
+      endAllExceptDevelopers: jest.fn(async () => openSessions),
+    };
+    const service = createSystemService({ repository, sessions, audit: { record() {} } });
+    return Object.assign(service, { sessions });
   }
 
   test("only DEVELOPER can read or update system config while status is public", async () => {
@@ -155,6 +159,41 @@ describe("SystemService and Maintenance Mode", () => {
     expect(updated.maintenanceMode).toBe(true);
     expect(updated.updatedAt).toBeInstanceOf(Date);
     await expect(service.getStatus()).resolves.toEqual({ maintenanceMode: true });
+  });
+
+  test("turning maintenance on ends every non-developer session, turning it off ends none", async () => {
+    const service = createMockSystem(false, { openSessions: 7 });
+    const dev = makeActor(ROLES.DEVELOPER);
+
+    const enabled = await service.updateConfig(dev, { maintenanceMode: true });
+    expect(enabled).toMatchObject({ maintenanceMode: true, closedSessions: 7 });
+    expect(service.sessions.endAllExceptDevelopers).toHaveBeenCalledTimes(1);
+
+    const disabled = await service.updateConfig(dev, { maintenanceMode: false });
+    expect(disabled).toMatchObject({ maintenanceMode: false, closedSessions: 0 });
+    expect(service.sessions.endAllExceptDevelopers).toHaveBeenCalledTimes(1);
+  });
+
+  test("sessions are ended only after maintenance is on, so nobody can sign in again in between", async () => {
+    const calls = [];
+    const service = createSystemService({
+      repository: {
+        async setMaintenanceMode(maintenanceMode) {
+          calls.push("maintenance");
+          return { maintenanceMode, updatedAt: new Date() };
+        },
+      },
+      sessions: {
+        async endAllExceptDevelopers() {
+          calls.push("end-sessions");
+          return 0;
+        },
+      },
+      audit: { record() {} },
+    });
+
+    await service.updateConfig(makeActor(ROLES.DEVELOPER), { maintenanceMode: true });
+    expect(calls).toEqual(["maintenance", "end-sessions"]);
   });
 
   test("authService blocks login and refresh for non-developers during maintenance mode", async () => {
@@ -283,6 +322,33 @@ describe("SystemService and Maintenance Mode", () => {
     expect(refreshedDev.accessToken).toEqual(expect.any(String));
   });
 
+  test("refresh with a session ended by maintenance reports maintenance instead of an invalid session", async () => {
+    let maintenance = true;
+    const auth = createAuthService({
+      repository: {
+        async findRefreshToken() {
+          return null;
+        },
+        async findSessionByPreviousRefreshToken() {
+          return null;
+        },
+      },
+      system: {
+        async isMaintenanceMode() {
+          return maintenance;
+        },
+      },
+    });
+
+    await expect(auth.refresh({ refreshToken: "ended-by-maintenance" })).rejects.toMatchObject({
+      statusCode: 503,
+      details: { code: "MAINTENANCE_MODE" },
+    });
+
+    maintenance = false;
+    await expect(auth.refresh({ refreshToken: "ended-by-maintenance" })).rejects.toMatchObject({ statusCode: 401 });
+  });
+
   test("authenticate middleware blocks active non-developer sessions during maintenance mode", async () => {
     const dev = makeActor(ROLES.DEVELOPER, "dev-auth-id");
     const admin = makeActor(ROLES.ADMINISTRATOR, "admin-auth-id");
@@ -307,6 +373,28 @@ describe("SystemService and Maintenance Mode", () => {
       await expect(authenticate(devReq, {}, next)).resolves.toBeUndefined();
       expect(next).toHaveBeenCalledTimes(1);
       expect(devReq.auth).toMatchObject({ id: dev.id, role: ROLES.DEVELOPER, sessionId: "session-1" });
+    } finally {
+      findAuthSpy.mockRestore();
+      sessionSpy.mockRestore();
+      maintSpy.mockRestore();
+    }
+  });
+
+  test("authenticate middleware reports maintenance to a non-developer whose session was ended by it", async () => {
+    const admin = makeActor(ROLES.ADMINISTRATOR, "admin-ended-id");
+    const findAuthSpy = jest.spyOn(credentialsRepository, "findAuthById").mockResolvedValue(admin);
+    const sessionSpy = jest.spyOn(sessionsRepository, "isOpen").mockResolvedValue(false);
+    const maintSpy = jest.spyOn(systemService, "isMaintenanceMode").mockResolvedValue(true);
+
+    try {
+      const req = { headers: { authorization: `Bearer mock-jwt:${admin.id}` } };
+      await expect(authenticate(req, {}, () => {})).rejects.toMatchObject({
+        statusCode: 503,
+        details: { code: "MAINTENANCE_MODE" },
+      });
+
+      maintSpy.mockResolvedValue(false);
+      await expect(authenticate(req, {}, () => {})).rejects.toMatchObject({ statusCode: 401 });
     } finally {
       findAuthSpy.mockRestore();
       sessionSpy.mockRestore();

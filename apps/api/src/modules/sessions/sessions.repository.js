@@ -1,4 +1,5 @@
 import { prisma } from "../../config/database.js";
+import { ROLES } from "../../shared/auth/roles.js";
 
 const notExpired = () => ({ expiresAt: { gt: new Date() } });
 
@@ -64,6 +65,13 @@ export const sessionsRepository = {
   async endAll(credentialId, { except } = {}) {
     const { count } = await prisma.refreshToken.deleteMany({
       where: { credentialId, ...(except && { id: { not: except } }) },
+    });
+    return count;
+  },
+
+  async endAllExceptDevelopers() {
+    const { count } = await prisma.refreshToken.deleteMany({
+      where: { credential: { role: { not: ROLES.DEVELOPER } } },
     });
     return count;
   },

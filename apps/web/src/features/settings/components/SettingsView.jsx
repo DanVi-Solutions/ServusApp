@@ -44,6 +44,12 @@ function formatUpdatedAt(isoString) {
   }).format(date);
 }
 
+function describeClosedSessions(count) {
+  if (!count) return "Nenhuma sessão estava aberta.";
+  if (count === 1) return "1 sessão foi encerrada.";
+  return `${count} sessões foram encerradas.`;
+}
+
 export function SettingsView() {
   const router = useRouter();
   const toast = useToast();
@@ -217,8 +223,8 @@ export function SettingsView() {
     broadcastWorkspaceSync();
 
     const successMsg = savedValue
-      ? "Modo de manutenção ativado. Novos logins foram bloqueados."
-      : "Modo de manutenção desativado. O acesso ao sistema foi liberado.";
+      ? `Modo de manutenção ativado. ${describeClosedSessions(result.data.closedSessions)}`
+      : "Modo de manutenção desativado. Os usuários já podem entrar novamente.";
     announce(successMsg);
     toast.success(successMsg);
   };
@@ -391,9 +397,10 @@ export function SettingsView() {
                   Ativar modo de manutenção
                 </label>
                 <p id={maintenanceHintId} className={styles.switchHint}>
-                  Quando ligado e salvo, nenhum usuário (incluindo
-                  administradores) consegue fazer login ou permanecer
-                  autenticado até que esta opção seja desligada.
+                  Ao salvar ligado, todos os usuários são desconectados na
+                  hora, inclusive administradores e quem não está usando o app.
+                  Ninguém consegue entrar até a manutenção ser desligada, e
+                  todos precisarão entrar novamente.
                 </p>
               </div>
 
@@ -441,7 +448,7 @@ export function SettingsView() {
               <span>
                 Alteração pendente:{" "}
                 {draftMaintenanceMode
-                  ? "o sistema entrará em modo de manutenção"
+                  ? "o sistema entrará em manutenção e todos, exceto desenvolvedores, serão desconectados"
                   : "o acesso ao sistema será liberado"}{" "}
                 após clicar em &ldquo;Salvar alterações&rdquo;.
               </span>

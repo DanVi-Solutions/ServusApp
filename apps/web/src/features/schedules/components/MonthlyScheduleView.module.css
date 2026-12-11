@@ -26,10 +26,6 @@
 }
 
 .headerActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem;
   flex: 0 1 auto;
   max-width: 100%;
 }

@@ -31,6 +31,7 @@ import {
   previewQrLogin,
   renameDevice,
   transferPrimaryDevice,
+  usesPrimaryDevice,
 } from "@/features/devices/services/devicesService";
 import {
   DEVICE_KIND,
@@ -127,7 +128,12 @@ function DeviceIcon({ kind }) {
   return kind === DEVICE_KIND.COMPUTER ? <MonitorIcon /> : <SmartphoneIcon />;
 }
 
-function DevicesUnavailable({ onDesktop = false, primaryName = null }) {
+function DevicesUnavailable({
+  onDesktop = false,
+  primaryName = null,
+  hasPrimaryDevice = true,
+}) {
+  const managingPhone = hasPrimaryDevice ? "celular principal" : "celular";
   return (
     <div className={styles.page}>
       <section className={styles.blockedCard}>
@@ -139,10 +145,10 @@ function DevicesUnavailable({ onDesktop = false, primaryName = null }) {
             </h1>
             <p className={styles.blockedText}>
               Computadores não gerenciam dispositivos. Para conectar ou
-              desconectar aparelhos, use o seu celular principal.
+              desconectar aparelhos, use o seu {managingPhone}.
             </p>
             <ol className={styles.blockedSteps}>
-              <li>Abra o Servus no celular principal.</li>
+              <li>Abra o Servus no {managingPhone}.</li>
               <li>
                 Toque na sua foto e em <strong>Meus dispositivos</strong>.
               </li>
@@ -262,8 +268,11 @@ export function DevicesView() {
   }, []);
 
   const maxDevices = deviceLimitFor(currentUser);
+  const hasPrimaryDevice = usesPrimaryDevice(currentUser);
 
-  if (isMobile === false) return <DevicesUnavailable onDesktop />;
+  if (isMobile === false) {
+    return <DevicesUnavailable onDesktop hasPrimaryDevice={hasPrimaryDevice} />;
+  }
   if (blocked) return <DevicesUnavailable {...blocked} />;
 
   const currentDevice = devices.find((device) => device.current);
@@ -529,7 +538,11 @@ export function DevicesView() {
         introText="Aponte o celular para o QR Code na tela de login."
         scanHint="Aponte para o QR Code na tela de login."
         busyLabel="Lendo QR Code..."
-        desktopMessage="Computadores não conectam dispositivos. Use seu celular principal."
+        desktopMessage={
+          hasPrimaryDevice
+            ? "Computadores não conectam dispositivos. Use seu celular principal."
+            : "Computadores não conectam dispositivos. Use o Servus no celular."
+        }
         acceptsCode={isServusLoginQr}
         invalidCodeMessage="Esse não é um QR Code de login do Servus."
         onDetected={handleDetected}
@@ -750,7 +763,9 @@ export function DevicesView() {
                   <span>Editar nome</span>
                 </button>
               )}
-              {selectedDevice.mobile && !selectedDevice.current && (
+              {hasPrimaryDevice &&
+                selectedDevice.mobile &&
+                !selectedDevice.current && (
                 <button
                   type="button"
                   className={styles.primaryButton}
