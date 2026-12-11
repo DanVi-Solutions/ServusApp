@@ -43,6 +43,11 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
     (dept) =>
       Boolean(dept?.hasSongs) && (!isEditingMinistry || dept.id !== ministry?.id)
   );
+  const existingLiturgyDepartment = departments.find(
+    (dept) =>
+      Boolean(dept?.hasLiturgy) &&
+      (!isEditingMinistry || dept.id !== ministry?.id)
+  );
 
   const drawerTitleId = useId();
   const nameInputId = useId();
@@ -52,6 +57,8 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
   const demandsHintId = useId();
   const songsSwitchId = useId();
   const songsHintId = useId();
+  const liturgySwitchId = useId();
+  const liturgyHintId = useId();
 
   const dialogRef = useRef(null);
   const nameInputRef = useRef(null);
@@ -70,6 +77,9 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
   );
   const [ministryHasSongs, setMinistryHasSongs] = useState(() =>
     isEditingMinistry ? Boolean(ministry.hasSongs) : false
+  );
+  const [ministryHasLiturgy, setMinistryHasLiturgy] = useState(() =>
+    isEditingMinistry ? Boolean(ministry.hasLiturgy) : false
   );
   const [nameError, setNameError] = useState("");
   const [createFormError, setCreateFormError] = useState("");
@@ -168,6 +178,9 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
       if (ministryHasSongs !== Boolean(ministry.hasSongs)) {
         patch.hasSongs = ministryHasSongs;
       }
+      if (ministryHasLiturgy !== Boolean(ministry.hasLiturgy)) {
+        patch.hasLiturgy = ministryHasLiturgy;
+      }
 
       if (Object.keys(patch).length === 0) {
         await closeAnimatedRightDrawer(dialogRef.current);
@@ -215,6 +228,7 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
       description: trimmedDescription,
       hasDemands: ministryHasDemands,
       hasSongs: ministryHasSongs,
+      hasLiturgy: ministryHasLiturgy,
     });
     setIsCreating(false);
 
@@ -430,6 +444,47 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
                 className={styles.switchInput}
                 onChange={(event) => {
                   setMinistryHasSongs(event.currentTarget.checked);
+                  if (createFormError) setCreateFormError("");
+                }}
+              />
+            </div>
+          </div>
+
+          <div
+            className={`${styles.switchCard} ${
+              ministryHasLiturgy ? styles.switchCardActive : ""
+            } ${
+              Boolean(existingLiturgyDepartment) && !ministryHasLiturgy
+                ? styles.switchCardDisabled
+                : ""
+            }`}
+          >
+            <div className={styles.switchHeaderRow}>
+              <div className={styles.switchLead}>
+                <label htmlFor={liturgySwitchId} className={styles.switchTitle}>
+                  Gerenciar liturgia dos cultos
+                </label>
+                <p id={liturgyHintId} className={styles.switchHint}>
+                  {existingLiturgyDepartment && !ministryHasLiturgy
+                    ? `O ministério "${existingLiturgyDepartment.name}" já é o responsável pela liturgia dos cultos. Desative a opção lá antes de habilitar aqui.`
+                    : "Define este ministério (ex.: Produção) como responsável por programar os blocos e controlar o timer da liturgia dos cultos."}
+                </p>
+              </div>
+
+              <input
+                id={liturgySwitchId}
+                type="checkbox"
+                role="switch"
+                name="hasLiturgy"
+                checked={ministryHasLiturgy}
+                disabled={
+                  isCreating ||
+                  (Boolean(existingLiturgyDepartment) && !ministryHasLiturgy)
+                }
+                aria-describedby={liturgyHintId}
+                className={styles.switchInput}
+                onChange={(event) => {
+                  setMinistryHasLiturgy(event.currentTarget.checked);
                   if (createFormError) setCreateFormError("");
                 }}
               />

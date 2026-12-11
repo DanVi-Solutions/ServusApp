@@ -26,6 +26,15 @@ export function createDepartmentsService({
     }
   }
 
+  async function assertSingleLiturgyDepartment(excludeId = null) {
+    const existing = await repository.findLiturgyDepartment();
+    if (existing && existing.id !== excludeId) {
+      throw AppError.conflict(
+        `O ministério "${existing.name}" já é o responsável pela liturgia dos cultos. Desative a opção lá primeiro.`,
+      );
+    }
+  }
+
   async function translateNameConflict(operation) {
     try {
       return await operation();
@@ -33,6 +42,9 @@ export function createDepartmentsService({
       if (isUniqueViolationOn(error, "department_name")) throw AppError.conflict("Já existe um ministério com esse nome");
       if (isUniqueViolationOn(error, "department_single_has_songs")) {
         throw AppError.conflict("Já existe um ministério definido como responsável pelas músicas dos cultos.");
+      }
+      if (isUniqueViolationOn(error, "department_single_has_liturgy")) {
+        throw AppError.conflict("Já existe um ministério definido como responsável pela liturgia dos cultos.");
       }
       throw error;
     }
@@ -80,6 +92,9 @@ export function createDepartmentsService({
       if (data.hasSongs === true) {
         await assertSingleSongsDepartment();
       }
+      if (data.hasLiturgy === true) {
+        await assertSingleLiturgyDepartment();
+      }
       return translateNameConflict(() => repository.create(data));
     },
 
@@ -88,6 +103,9 @@ export function createDepartmentsService({
       assertCanUpdate(auth, id);
       if (data.hasSongs === true) {
         await assertSingleSongsDepartment(id);
+      }
+      if (data.hasLiturgy === true) {
+        await assertSingleLiturgyDepartment(id);
       }
       return translateNameConflict(() => repository.update(id, data));
     },

@@ -21,6 +21,7 @@ import {
   ChevronDownIcon,
   ChurchIcon,
   ClipboardListIcon,
+  ClockIcon,
   CloseIcon,
   LayersIcon,
   LogOutIcon,
@@ -124,6 +125,11 @@ const NAV_ITEMS = [
     href: "/songs",
     label: "Músicas",
     icon: MusicIcon,
+  },
+  {
+    href: "/liturgy",
+    label: "Liturgia",
+    icon: ClockIcon,
   },
   {
     href: "/participants",

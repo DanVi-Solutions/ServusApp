@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { ROLE_LIST } from "../../shared/auth/roles.js";
 
-const department = z.object({ id: z.uuid(), name: z.string(), hasSongs: z.boolean().optional() });
+const department = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  hasSongs: z.boolean().optional(),
+  hasLiturgy: z.boolean().optional(),
+});
 const person = z.object({
   id: z.uuid(),
   name: z.string(),

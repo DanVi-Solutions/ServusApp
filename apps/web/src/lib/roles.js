@@ -108,6 +108,24 @@ export function hasDemandManagementRole(entityOrRole) {
   return isAtLeast(resolveRoleCode(entityOrRole), ROLES.DEPARTMENT_MANAGER);
 }
 
+export function canManageLiturgy(entity, departments = null) {
+  if (!entity) return false;
+  if (isAtLeast(entity, ROLES.GENERAL_MANAGER)) return true;
+  const userDepartments = Array.isArray(entity.departments)
+    ? entity.departments
+    : [];
+  if (userDepartments.some((dept) => Boolean(dept?.hasLiturgy))) {
+    return true;
+  }
+  if (Array.isArray(departments)) {
+    const userIds = new Set(getDepartmentIds(entity));
+    return departments.some(
+      (dept) => Boolean(dept?.hasLiturgy) && userIds.has(dept.id)
+    );
+  }
+  return false;
+}
+
 export function getRoleLabel(entityOrRole) {
   const code = resolveRoleCode(entityOrRole);
   return ROLE_LABELS[code] || "Participante";

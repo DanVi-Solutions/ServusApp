@@ -51,6 +51,13 @@ enum DemandStatus {
   COMPLETED
 }
 
+enum LiturgyTimerStatus {
+  IDLE
+  RUNNING
+  PAUSED
+  FINISHED
+}
+
 enum NotificationType {
   SCHEDULE_ASSIGNED
   SCHEDULE_UNASSIGNED
@@ -134,6 +141,7 @@ model Department {
   description String? @db.VarChar(255)
   hasDemands  Boolean @default(false) @map("has_demands")
   hasSongs    Boolean @default(false) @map("has_songs")
+  hasLiturgy  Boolean @default(false) @map("has_liturgy")
 
   credentials     CredentialDepartment[]     @relation("DepartmentCredentials")
   transfersFrom   CredentialDepartment[]     @relation("TransferFrom")
@@ -180,6 +188,7 @@ model Schedule {
   credentials   CredentialSchedule[]
   notifications Notification[]
   songs         ScheduleSong[]
+  liturgy       Liturgy?
 
   department     Department      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   recurringEvent RecurringEvent? @relation(fields: [recurringEventId], references: [id], onDelete: SetNull)
@@ -433,4 +442,38 @@ model ScheduleSong {
 
   @@index([scheduleId, position])
   @@map("schedule_song")
+}
+
+model Liturgy {
+  id                  String             @id @default(uuid(7)) @db.Uuid
+  scheduleId          String             @unique @map("schedule_id") @db.Uuid
+  published           Boolean            @default(false)
+  timerStatus         LiturgyTimerStatus @default(IDLE) @map("timer_status")
+  activeBlockId       String?            @map("active_block_id") @db.Uuid
+  blockStartedAt      DateTime?          @map("block_started_at") @db.Timestamptz(6)
+  blockElapsedSeconds Int                @default(0) @map("block_elapsed_seconds")
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  schedule Schedule       @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  blocks   LiturgyBlock[]
+
+  @@map("liturgy")
+}
+
+model LiturgyBlock {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  liturgyId       String   @map("liturgy_id") @db.Uuid
+  position        Int      @default(0) @db.SmallInt
+  title           String   @db.VarChar(120)
+  durationSeconds Int      @map("duration_seconds")
+  responsible     String?  @db.VarChar(80)
+  notes           String?  @db.VarChar(255)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  liturgy Liturgy @relation(fields: [liturgyId], references: [id], onDelete: Cascade)
+
+  @@index([liturgyId, position])
+  @@map("liturgy_block")
 }

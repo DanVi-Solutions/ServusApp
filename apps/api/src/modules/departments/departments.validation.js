@@ -29,11 +29,16 @@ const hasSongs = z.boolean().meta({
   description: "Indica se os membros do ministério podem gerenciar as músicas dos cultos.",
 });
 
+const hasLiturgy = z.boolean().meta({
+  description: "Indica se os membros do ministério podem gerenciar a liturgia e o timer dos cultos.",
+});
+
 export const createBody = z.object({
   name,
   description: description.optional(),
   hasDemands: hasDemands.optional(),
   hasSongs: hasSongs.optional(),
+  hasLiturgy: hasLiturgy.optional(),
 });
 
 export const updateBody = z
@@ -44,12 +49,14 @@ export const updateBody = z
     }),
     hasDemands: hasDemands.optional(),
     hasSongs: hasSongs.optional(),
+    hasLiturgy: hasLiturgy.optional(),
   })
   .refine(
     (data) =>
       data.name !== undefined ||
       data.description !== undefined ||
       data.hasDemands !== undefined ||
-      data.hasSongs !== undefined,
-    "Informe name, description, hasDemands e/ou hasSongs",
+      data.hasSongs !== undefined ||
+      data.hasLiturgy !== undefined,
+    "Informe name, description, hasDemands, hasSongs e/ou hasLiturgy",
   );

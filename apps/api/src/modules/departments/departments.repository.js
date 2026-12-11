@@ -6,6 +6,7 @@ const departmentSelect = {
   description: true,
   hasDemands: true,
   hasSongs: true,
+  hasLiturgy: true,
   _count: { select: { credentials: { where: { pending: false, credential: { role: { not: "DEVELOPER" } } } } } },
 };
 
@@ -39,6 +40,13 @@ export const departmentsRepository = {
   async findSongsDepartment() {
     return prisma.department.findFirst({
       where: { hasSongs: true },
+      select: { id: true, name: true },
+    });
+  },
+
+  async findLiturgyDepartment() {
+    return prisma.department.findFirst({
+      where: { hasLiturgy: true },
       select: { id: true, name: true },
     });
   },

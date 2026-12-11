@@ -6,7 +6,7 @@ import {
   temporaryCredentialExpiresAt,
 } from "../../shared/auth/credentialNumberHash.js";
 
-const departmentRef = { select: { id: true, name: true, hasDemands: true, hasSongs: true } };
+const departmentRef = { select: { id: true, name: true, hasDemands: true, hasSongs: true, hasLiturgy: true } };
 
 const credentialSelect = {
   id: true,

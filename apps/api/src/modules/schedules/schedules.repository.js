@@ -24,7 +24,7 @@ const ownAssignmentSelect = {
       name: true,
       description: true,
       scheduleAt: true,
-      department: { select: { id: true, name: true, hasSongs: true } },
+      department: { select: { id: true, name: true, hasSongs: true, hasLiturgy: true } },
     },
   },
 };
@@ -61,7 +61,7 @@ const scheduleSummarySelect = {
   recurringEventId: true,
   agendaEventId: true,
   agendaSlot: true,
-  department: { select: { id: true, name: true, hasSongs: true } },
+  department: { select: { id: true, name: true, hasSongs: true, hasLiturgy: true } },
   _count: { select: { credentials: true, songs: true } },
 };
 
