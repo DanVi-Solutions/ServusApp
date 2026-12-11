@@ -8,6 +8,8 @@
 
 <h3>Escalas, agenda e ministérios da sua igreja em um só lugar.</h3>
 
+<p>🇧🇷 <strong>Português</strong> · <a href="./README.en.md">🇺🇸 English</a></p>
+
 <p>
   <a href="https://github.com/DanVi-Solutions/ServusApp/releases/latest"><img src="https://img.shields.io/github/v/release/DanVi-Solutions/ServusApp?label=vers%C3%A3o" alt="Versão"></a>
   <a href="https://github.com/DanVi-Solutions/ServusApp/actions/workflows/build.yml"><img src="https://github.com/DanVi-Solutions/ServusApp/actions/workflows/build.yml/badge.svg" alt="Build"></a>
