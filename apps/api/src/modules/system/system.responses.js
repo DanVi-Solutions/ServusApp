@@ -15,6 +15,12 @@ export const systemConfig = z.object({
   }),
 });
 
+export const endedSessions = z.object({
+  ended: z.number().int().nonnegative().meta({
+    description: "Quantidade de sessões encerradas, sem contar a de quem fez a requisição.",
+  }),
+});
+
 export const checkInQr = z.object({
   code: z.string().meta({
     description: "Código oficial atual exibido no QR Code de check-in da igreja.",

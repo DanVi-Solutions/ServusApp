@@ -312,6 +312,28 @@ export function SwapIcon({ className }) {
   );
 }
 
+export function LoopIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4.12 10.61A8 8 0 0 1 18.93 8" />
+      <path d="M19.76 4.91 18.93 8l-3.09-.83" />
+      <path d="M19.88 13.39A8 8 0 0 1 5.07 16" />
+      <path d="M4.24 19.09 5.07 16l3.09.83" />
+    </svg>
+  );
+}
+
 export function CheckIcon({ className }) {
   return (
     <svg
