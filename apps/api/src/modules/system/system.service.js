@@ -35,9 +35,15 @@ export function createSystemService({
     async updateConfig(auth, { maintenanceMode }) {
       assertIsDeveloper(auth);
       const updated = await repository.setMaintenanceMode(maintenanceMode);
-      const closedSessions = maintenanceMode ? await sessions.endAllExceptDevelopers() : 0;
-      audit.record("system.maintenance.updated", { actorId: auth.id, maintenanceMode, closedSessions });
-      return { ...updated, closedSessions };
+      audit.record("system.maintenance.updated", { actorId: auth.id, maintenanceMode });
+      return updated;
+    },
+
+    async endAllSessions(auth) {
+      assertIsDeveloper(auth);
+      const ended = await sessions.endEveryoneExcept(auth.sessionId);
+      audit.record("system.sessions.ended_all", { actorId: auth.id, ended });
+      return { ended };
     },
 
     async getCheckInQr(auth) {

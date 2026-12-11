@@ -136,7 +136,7 @@ describe("SystemService and Maintenance Mode", () => {
       },
     };
     const sessions = {
-      endAllExceptDevelopers: jest.fn(async () => openSessions),
+      endEveryoneExcept: jest.fn(async () => openSessions),
     };
     const service = createSystemService({ repository, sessions, audit: { record() {} } });
     return Object.assign(service, { sessions });
@@ -161,39 +161,28 @@ describe("SystemService and Maintenance Mode", () => {
     await expect(service.getStatus()).resolves.toEqual({ maintenanceMode: true });
   });
 
-  test("turning maintenance on ends every non-developer session, turning it off ends none", async () => {
+  test("turning maintenance on or off never ends sessions", async () => {
     const service = createMockSystem(false, { openSessions: 7 });
     const dev = makeActor(ROLES.DEVELOPER);
 
-    const enabled = await service.updateConfig(dev, { maintenanceMode: true });
-    expect(enabled).toMatchObject({ maintenanceMode: true, closedSessions: 7 });
-    expect(service.sessions.endAllExceptDevelopers).toHaveBeenCalledTimes(1);
-
-    const disabled = await service.updateConfig(dev, { maintenanceMode: false });
-    expect(disabled).toMatchObject({ maintenanceMode: false, closedSessions: 0 });
-    expect(service.sessions.endAllExceptDevelopers).toHaveBeenCalledTimes(1);
+    await expect(service.updateConfig(dev, { maintenanceMode: true })).resolves.toEqual({
+      maintenanceMode: true,
+      updatedAt: expect.any(Date),
+    });
+    await service.updateConfig(dev, { maintenanceMode: false });
+    expect(service.sessions.endEveryoneExcept).not.toHaveBeenCalled();
   });
 
-  test("sessions are ended only after maintenance is on, so nobody can sign in again in between", async () => {
-    const calls = [];
-    const service = createSystemService({
-      repository: {
-        async setMaintenanceMode(maintenanceMode) {
-          calls.push("maintenance");
-          return { maintenanceMode, updatedAt: new Date() };
-        },
-      },
-      sessions: {
-        async endAllExceptDevelopers() {
-          calls.push("end-sessions");
-          return 0;
-        },
-      },
-      audit: { record() {} },
-    });
+  test("only a developer can end every session, and their own session stays open", async () => {
+    const service = createMockSystem(false, { openSessions: 12 });
+    const dev = { ...makeActor(ROLES.DEVELOPER), sessionId: "dev-session" };
+    const admin = { ...makeActor(ROLES.ADMINISTRATOR), sessionId: "admin-session" };
 
-    await service.updateConfig(makeActor(ROLES.DEVELOPER), { maintenanceMode: true });
-    expect(calls).toEqual(["maintenance", "end-sessions"]);
+    await expect(service.endAllSessions(admin)).rejects.toMatchObject({ statusCode: 403 });
+    expect(service.sessions.endEveryoneExcept).not.toHaveBeenCalled();
+
+    await expect(service.endAllSessions(dev)).resolves.toEqual({ ended: 12 });
+    expect(service.sessions.endEveryoneExcept).toHaveBeenCalledWith("dev-session");
   });
 
   test("authService blocks login and refresh for non-developers during maintenance mode", async () => {

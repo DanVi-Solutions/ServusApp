@@ -18,7 +18,7 @@ export const systemRouter = createDocumentedRouter({
     "Status operacional e configurações globais do sistema.",
     "",
     "A consulta pública `/system/status` informa se o sistema está em manutenção. As rotas `/system/config` " +
-      "são restritas à conta `DEVELOPER`. `GET /system/check-in-qr` permite que `GENERAL_MANAGER` ou acima " +
+      "e `POST /system/sessions/end-all` são restritas à conta `DEVELOPER`. `GET /system/check-in-qr` permite que `GENERAL_MANAGER` ou acima " +
       "consultem o QR Code oficial de check-in, enquanto `POST /system/check-in-qr/rotate` é restrita a `ADMINISTRATOR` e `DEVELOPER`.",
   ),
 });
@@ -50,16 +50,27 @@ r.patch(
   "/config",
   {
     summary: "Atualizar configurações do sistema",
-    description: markdown(
-      "Liga ou desliga o modo de manutenção global do sistema.",
-      "",
-      "Ao **ligar**, todas as sessões de quem não é desenvolvedor são encerradas na hora, inclusive em " +
-        "dispositivos que não estão em uso. Ao desligar, essas pessoas precisam entrar de novo.",
-    ),
+    description: markdown("Liga ou desliga o modo de manutenção global do sistema."),
     body: updateSystemConfigBody,
-    responses: { 200: res.systemConfigUpdate },
+    responses: { 200: res.systemConfig },
   },
   controller.updateConfig,
+);
+
+r.post(
+  "/sessions/end-all",
+  {
+    summary: "Encerrar todas as sessões",
+    description: markdown(
+      "Desconecta **todas as pessoas de todos os dispositivos**, inclusive outros desenvolvedores e aparelhos " +
+        "que não estão em uso. Só a sessão de quem fez a requisição continua aberta. Cada pessoa precisa entrar " +
+        "de novo com o código de acesso.",
+      "",
+      "**Quem pode:** `DEVELOPER`.",
+    ),
+    responses: { 200: res.endedSessions },
+  },
+  controller.endAllSessions,
 );
 
 r.get(

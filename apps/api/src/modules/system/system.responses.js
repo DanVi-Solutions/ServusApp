@@ -15,11 +15,9 @@ export const systemConfig = z.object({
   }),
 });
 
-export const systemConfigUpdate = systemConfig.extend({
-  closedSessions: z.number().int().nonnegative().meta({
-    description:
-      "Sessões encerradas por esta atualização. Ao ligar a manutenção, todas as sessões de quem não é " +
-      "desenvolvedor são encerradas; ao desligar, é sempre `0`.",
+export const endedSessions = z.object({
+  ended: z.number().int().nonnegative().meta({
+    description: "Quantidade de sessões encerradas, sem contar a de quem fez a requisição.",
   }),
 });
 

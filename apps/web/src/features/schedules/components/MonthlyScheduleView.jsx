@@ -13,6 +13,7 @@ import {
 import {
   AlertCircleIcon,
   ArrowRightIcon,
+  BellIcon,
   CalendarCheckIcon,
   CalendarDaysIcon,
   CalendarIcon,
@@ -151,6 +152,52 @@ const getServerMobileSnapshot = () => null;
 const scheduleMoment = (event) =>
   `${event.day} ${event.monthShort}, ${event.time}`;
 
+function describeAbsenceSubject(target) {
+  if (!target?.scheduleAt) return target?.title;
+  const { dateIso, time } = extractDateAndTimeInZone(target.scheduleAt, APP_TIME_ZONE);
+  const { day, monthShort } = formatScheduleDateDisplay(dateIso);
+  return `${target.title} · ${scheduleMoment({ day, monthShort, time })}`;
+}
+
+function describeAbsenceModal({ requiresSubstitute, substituteName }) {
+  const substituteFacts = [
+    {
+      icon: <SendIcon />,
+      text: substituteName ? (
+        <>
+          <strong>{substituteName}</strong> recebe o pedido
+        </>
+      ) : (
+        "A pessoa indicada recebe o pedido"
+      ),
+    },
+    { icon: <CheckCircleIcon />, tone: "success", text: "Se aceitar, fica com sua vaga" },
+  ];
+
+  if (requiresSubstitute) {
+    return {
+      tone: "primary",
+      icon: <SwapIcon />,
+      title: "Quem fica no seu lugar?",
+      action: "Enviar pedido",
+      facts: substituteFacts,
+    };
+  }
+
+  return {
+    tone: "warning",
+    icon: <CalendarXIcon />,
+    title: "Não vai conseguir ir?",
+    action: substituteName ? "Enviar pedido" : "Avisar que não vou",
+    facts: substituteName
+      ? substituteFacts
+      : [
+          { icon: <BellIcon />, text: "Os líderes do ministério são avisados" },
+          { icon: <ClockIcon />, tone: "muted", text: "Você segue na escala até alguém assumir" },
+        ],
+  };
+}
+
 function describeConfirmModal(modal) {
   const event = modal?.event;
   const attendance = modal?.attendance;
@@ -180,11 +227,6 @@ function describeConfirmModal(modal) {
         action: "Inscrever-me",
         facts: [
           { icon: <CheckCircleIcon />, tone: "success", text: "Sua presença já entra confirmada" },
-          {
-            icon: <CalendarXIcon />,
-            tone: "muted",
-            text: "Não vai poder? Use “Não conseguirei participar”",
-          },
         ],
       };
     case "delete":
@@ -848,7 +890,6 @@ export function MonthlyScheduleView() {
 
   const searchInputId = useId();
   const scopeSelectId = useId();
-  const modalTitleId = useId();
 
   const absenceDialogRef = useRef(null);
   const confirmDialogRef = useRef(null);
@@ -1402,6 +1443,12 @@ export function MonthlyScheduleView() {
 
   const absenceRequiresSubstitute =
     absenceTargetSchedule?.changeStatus === "DECLINED";
+  const absenceModalContent = describeAbsenceModal({
+    requiresSubstitute: absenceRequiresSubstitute,
+    substituteName: substituteCandidates?.find(
+      (candidate) => candidate.credential.id === suggestedSubstituteId
+    )?.credential.name,
+  });
 
   const handleAbsenceSubmit = async (event) => {
     event.preventDefault();
@@ -2729,143 +2776,75 @@ export function MonthlyScheduleView() {
         )}
       </section>
 
-      {/* Modal: Indicar substituto (POST /change-requests) */}
-      <dialog
-        ref={absenceDialogRef}
-        closedby="any"
-        aria-labelledby={modalTitleId}
-        className={`${styles.modalDialog} ${styles.substituteModal}`}
-        onCancel={(event) => {
-          if (isSubmittingAbsence) {
-            event.preventDefault();
-          }
-        }}
+      <ActionDialog
+        dialogRef={absenceDialogRef}
+        className={styles.absenceDialog}
+        tone={absenceModalContent.tone}
+        icon={absenceModalContent.icon}
+        title={absenceModalContent.title}
+        subject={describeAbsenceSubject(absenceTargetSchedule)}
+        facts={absenceModalContent.facts}
+        error={absenceFormError}
+        cancelLabel="Voltar"
+        confirmLabel={absenceModalContent.action}
+        confirmIcon={suggestedSubstituteId ? <SendIcon /> : null}
+        isBusy={isSubmittingAbsence}
+        confirmDisabled={absenceRequiresSubstitute && !suggestedSubstituteId}
+        onConfirm={handleAbsenceSubmit}
         onClose={handleAbsenceDialogClose}
       >
-        <form
-          className={styles.modalForm}
-          noValidate
-          onSubmit={handleAbsenceSubmit}
-        >
-          <h2 id={modalTitleId} className={styles.modalTitle}>
-            {absenceRequiresSubstitute
-              ? "Indicar substituto"
-              : "Não conseguirei participar"}
-          </h2>
-          {absenceRequiresSubstitute ? (
-            <p className={styles.modalSubtitle}>
-              Escolha alguém do ministério para assumir sua vaga em{" "}
-              <strong>
-                {absenceTargetSchedule?.title} (
-                {absenceTargetSchedule?.fullDateLabel},{" "}
-                {absenceTargetSchedule?.time})
-              </strong>
-              . A pessoa recebe o pedido e, se aceitar, fica com a vaga.
+        <fieldset className={`${styles.memberFieldset} ${styles.absencePicker}`}>
+          <legend className={styles.fieldsetLegendRow}>
+            <span>Indicar alguém</span>
+            {absenceRequiresSubstitute ? (
+              <span className={styles.requiredTag}>Obrigatório</span>
+            ) : (
+              <span className={styles.optionalTag}>Opcional</span>
+            )}
+          </legend>
+
+          {substituteCandidates === null ? (
+            <p className={styles.recurringEmptyNote}>Carregando pessoas...</p>
+          ) : substituteCandidates.length === 0 ? (
+            <p className={styles.recurringEmptyNote}>
+              Ninguém do ministério está livre agora.
             </p>
           ) : (
-            <p className={styles.modalSubtitle}>
-              Você avisa que não vai participar de{" "}
-              <strong>
-                {absenceTargetSchedule?.title} (
-                {absenceTargetSchedule?.fullDateLabel},{" "}
-                {absenceTargetSchedule?.time})
-              </strong>
-              . Se quiser, indique alguém do ministério para assumir: essa pessoa
-              recebe o pedido. Sem indicação, você continua na escala até os
-              líderes do ministério escolherem outra pessoa.
-            </p>
-          )}
-
-          <fieldset className={styles.memberFieldset}>
-            <legend className={styles.fieldsetLegendRow}>
-              <span>Indicar substituto</span>
-              {absenceRequiresSubstitute ? (
-                <span className={styles.requiredTag}>Obrigatório</span>
-              ) : (
-                <span className={styles.optionalTag}>Opcional</span>
-              )}
-            </legend>
-
-            {substituteCandidates === null ? (
-              <p className={styles.recurringEmptyNote}>Carregando pessoas...</p>
-            ) : substituteCandidates.length === 0 ? (
-              <p className={styles.recurringEmptyNote}>
-                Não há outros participantes disponíveis neste ministério agora.
-                Os líderes do ministério serão avisados.
-              </p>
-            ) : (
-              <div
-                className={`${styles.memberSelectorGrid} ${styles.substitutePickerGrid}`}
-              >
-                {substituteCandidates.map((candidate) => (
-                  <MemberOptionCard
-                    key={candidate.credential.id}
-                    type="radio"
-                    name="substitute"
-                    value={candidate.credential.id}
-                    initials={computeInitials(candidate.credential.name)}
-                    displayName={candidate.credential.name}
-                    handle={
-                      candidate.credential.username
-                        ? `@${candidate.credential.username}`
-                        : ""
-                    }
-                    availability={candidate}
-                    checked={suggestedSubstituteId === candidate.credential.id}
-                    onChange={() =>
-                      setSuggestedSubstituteId(candidate.credential.id)
-                    }
-                  />
-                ))}
-              </div>
-            )}
-
-            {!absenceRequiresSubstitute && suggestedSubstituteId && (
-              <button
-                type="button"
-                className={styles.substituteClearButton}
-                onClick={() => setSuggestedSubstituteId("")}
-              >
-                Não indicar ninguém
-              </button>
-            )}
-          </fieldset>
-
-          {absenceFormError && (
-            <div className={styles.formBannerError} role="alert">
-              <AlertCircleIcon className={styles.fieldErrorIcon} />
-              <span>{absenceFormError}</span>
+            <div className={styles.absencePickerList}>
+              {substituteCandidates.map((candidate) => (
+                <MemberOptionCard
+                  key={candidate.credential.id}
+                  type="radio"
+                  name="substitute"
+                  value={candidate.credential.id}
+                  initials={computeInitials(candidate.credential.name)}
+                  displayName={candidate.credential.name}
+                  handle={
+                    candidate.credential.username
+                      ? `@${candidate.credential.username}`
+                      : ""
+                  }
+                  availability={candidate}
+                  checked={suggestedSubstituteId === candidate.credential.id}
+                  onChange={() =>
+                    setSuggestedSubstituteId(candidate.credential.id)
+                  }
+                />
+              ))}
             </div>
           )}
 
-          <div className={styles.modalActions}>
+          {!absenceRequiresSubstitute && suggestedSubstituteId && (
             <button
               type="button"
-              autoFocus
-              disabled={isSubmittingAbsence}
-              className={styles.modalCancelButton}
-              onClick={() => absenceDialogRef.current?.close("cancel")}
+              className={styles.substituteClearButton}
+              onClick={() => setSuggestedSubstituteId("")}
             >
-              Voltar
+              Não indicar ninguém
             </button>
-            <button
-              type="submit"
-              disabled={
-                isSubmittingAbsence ||
-                (absenceRequiresSubstitute && !suggestedSubstituteId)
-              }
-              aria-busy={isSubmittingAbsence}
-              className={styles.modalConfirmButton}
-            >
-              {isSubmittingAbsence
-                ? "Enviando..."
-                : suggestedSubstituteId
-                  ? "Enviar pedido de substituição"
-                  : "Avisar que não vou"}
-            </button>
-          </div>
-        </form>
-      </dialog>
+          )}
+        </fieldset>
+      </ActionDialog>
 
       <ActionDialog
         dialogRef={confirmDialogRef}

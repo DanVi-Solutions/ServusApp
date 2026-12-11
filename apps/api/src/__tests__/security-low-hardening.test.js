@@ -186,7 +186,6 @@ describe("Security hardening (low-priority controls)", () => {
           updatedAt: new Date(),
         })),
       },
-      sessions: { endAllExceptDevelopers: jest.fn(async () => 3) },
     });
     await systemSvc.updateConfig(dev, { maintenanceMode: true });
 
@@ -225,7 +224,7 @@ describe("Security hardening (low-priority controls)", () => {
       },
       {
         event: "system.maintenance.updated",
-        details: { actorId: "dev-1", maintenanceMode: true, closedSessions: 3 },
+        details: { actorId: "dev-1", maintenanceMode: true },
       },
     ]);
   });
