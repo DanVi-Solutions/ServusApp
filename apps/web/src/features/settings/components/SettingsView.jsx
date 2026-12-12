@@ -9,6 +9,7 @@ import {
   AlertTriangleIcon,
   CheckIcon,
   DownloadIcon,
+  LogOutIcon,
   QrCodeIcon,
   RefreshCwIcon,
   ShieldCheckIcon,
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/icons";
 import { generateQrMatrix } from "@/lib/qrCode";
 import {
+  endAllSessions,
   fetchCheckInQr,
   fetchSystemConfig,
   rotateCheckInQr,
@@ -30,9 +32,17 @@ import {
   canRotateCheckInQr,
   isDeveloper,
 } from "@/lib/roles";
+import { TypedConfirmDialog } from "./TypedConfirmDialog";
 import styles from "./SettingsView.module.css";
 
 const ROTATE_CONFIRM_WORD = "REDEFINIR";
+const END_SESSIONS_CONFIRM_PHRASE = "ENCERRAR TODAS AS SESSÕES";
+
+function describeEndedSessions(count) {
+  if (!count) return "Nenhuma outra sessão estava aberta.";
+  if (count === 1) return "1 sessão foi encerrada.";
+  return `${count} sessões foram encerradas.`;
+}
 
 function formatUpdatedAt(isoString) {
   if (!isoString) return "";
@@ -58,13 +68,13 @@ export function SettingsView() {
   const maintenanceSwitchId = useId();
   const maintenanceHintId = useId();
   const qrHeadingId = useId();
-  const rotateModalTitleId = useId();
-  const rotateConfirmInputId = useId();
-  const rotateErrorId = useId();
+  const endSessionsHeadingId = useId();
 
   const announceTimerRef = useRef(null);
   const rotateDialogRef = useRef(null);
   const rotateInputRef = useRef(null);
+  const endSessionsDialogRef = useRef(null);
+  const endSessionsInputRef = useRef(null);
 
   const userCanAccessSettings = canAccessSettings(currentUser);
   const userCanRotateQr = canRotateCheckInQr(currentUser);
@@ -84,9 +94,10 @@ export function SettingsView() {
   const [qrLoadError, setQrLoadError] = useState("");
   const [exportingKind, setExportingKind] = useState("");
 
-  const [rotateConfirmText, setRotateConfirmText] = useState("");
   const [rotateError, setRotateError] = useState("");
   const [isRotatingQr, setIsRotatingQr] = useState(false);
+  const [endSessionsError, setEndSessionsError] = useState("");
+  const [isEndingSessions, setIsEndingSessions] = useState(false);
 
   useEffect(() => {
     if (currentUser?.id && !userCanAccessSettings) {
@@ -254,9 +265,7 @@ export function SettingsView() {
     const dialog = rotateDialogRef.current;
     if (!dialog || dialog.open) return;
 
-    setRotateConfirmText("");
     setRotateError("");
-    setIsRotatingQr(false);
     dialog.returnValue = "";
     dialog.showModal();
     window.requestAnimationFrame(() => {
@@ -264,25 +273,8 @@ export function SettingsView() {
     });
   };
 
-  const handleRotateDialogClose = () => {
-    const dialog = rotateDialogRef.current;
-    if (dialog) {
-      dialog.returnValue = "";
-    }
-    setRotateConfirmText("");
-    setRotateError("");
-    setIsRotatingQr(false);
-  };
-
-  const handleConfirmRotate = async (event) => {
-    event.preventDefault();
+  const handleConfirmRotate = async () => {
     if (!userCanRotateQr || isRotatingQr) return;
-
-    if (rotateConfirmText.trim().toUpperCase() !== ROTATE_CONFIRM_WORD) {
-      setRotateError(`Digite ${ROTATE_CONFIRM_WORD} para confirmar a redefinição.`);
-      rotateInputRef.current?.focus();
-      return;
-    }
 
     setIsRotatingQr(true);
     setRotateError("");
@@ -306,6 +298,40 @@ export function SettingsView() {
 
     const msg =
       "Novo QR Code gerado. Imprima e substitua o cartaz exibido na igreja.";
+    announce(msg);
+    toast.success(msg);
+  };
+
+  const openEndSessionsModal = () => {
+    if (!userIsDeveloper || isEndingSessions) return;
+    const dialog = endSessionsDialogRef.current;
+    if (!dialog || dialog.open) return;
+
+    setEndSessionsError("");
+    dialog.returnValue = "";
+    dialog.showModal();
+    window.requestAnimationFrame(() => {
+      endSessionsInputRef.current?.focus();
+    });
+  };
+
+  const handleConfirmEndSessions = async () => {
+    if (!userIsDeveloper || isEndingSessions) return;
+
+    setIsEndingSessions(true);
+    setEndSessionsError("");
+    const result = await endAllSessions();
+    setIsEndingSessions(false);
+
+    if (!result.ok || !result.data) {
+      const errMsg = result.error || "Não foi possível encerrar as sessões.";
+      setEndSessionsError(errMsg);
+      toast.error(errMsg);
+      return;
+    }
+
+    endSessionsDialogRef.current?.close("confirm");
+    const msg = `${describeEndedSessions(result.data.ended)} Todos precisarão entrar de novo.`;
     announce(msg);
     toast.success(msg);
   };
@@ -477,6 +503,43 @@ export function SettingsView() {
               >
                 <CheckIcon />
                 <span>{isSaving ? "Salvando..." : "Salvar alterações"}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {userIsDeveloper && (
+        <section
+          className={styles.card}
+          aria-labelledby={endSessionsHeadingId}
+        >
+          <div className={styles.cardHeader}>
+            <div>
+              <h2 id={endSessionsHeadingId} className={styles.cardTitle}>
+                Sessões
+              </h2>
+              <p className={styles.cardSubtitle}>
+                Desconecta todas as pessoas de todos os aparelhos, inclusive
+                quem não está usando o app agora. Cada uma precisará entrar de
+                novo com o código de acesso. Só este aparelho continua
+                conectado.
+              </p>
+            </div>
+            <LogOutIcon className={styles.cardCornerIcon} />
+          </div>
+
+          <div className={styles.cardFooter}>
+            <div />
+            <div className={styles.footerActions}>
+              <button
+                type="button"
+                className={styles.dangerOutlineButton}
+                disabled={isEndingSessions}
+                onClick={openEndSessionsModal}
+              >
+                <LogOutIcon />
+                <span>Encerrar todas as sessões</span>
               </button>
             </div>
           </div>
@@ -662,92 +725,37 @@ export function SettingsView() {
       </section>
 
       {userCanRotateQr && (
-        <dialog
-          ref={rotateDialogRef}
-          closedby="any"
-          aria-labelledby={rotateModalTitleId}
-          className={styles.confirmDialog}
-          onCancel={(event) => {
-            if (isRotatingQr) event.preventDefault();
-          }}
-          onClose={handleRotateDialogClose}
-        >
-          <form
-            className={styles.modalForm}
-            noValidate
-            onSubmit={handleConfirmRotate}
-          >
-            <div className={styles.modalHeader}>
-              <span className={styles.modalWarningBadge} aria-hidden="true">
-                <AlertTriangleIcon />
-              </span>
-              <div>
-                <h2 id={rotateModalTitleId} className={styles.modalTitle}>
-                  Redefinir QR Code de check-in?
-                </h2>
-                <p className={styles.modalSubtitle}>
-                  O QR Code atual será invalidado imediatamente. Qualquer cartaz
-                  impresso com o código antigo deixará de validar a presença dos
-                  voluntários na hora.
-                </p>
-              </div>
-            </div>
+        <TypedConfirmDialog
+          dialogRef={rotateDialogRef}
+          inputRef={rotateInputRef}
+          title="Redefinir QR Code de check-in?"
+          description="O QR Code atual será invalidado imediatamente. Qualquer cartaz impresso com o código antigo deixará de validar a presença dos voluntários na hora."
+          phrase={ROTATE_CONFIRM_WORD}
+          icon={<RefreshCwIcon />}
+          confirmLabel="Confirmar redefinição"
+          busyLabel="Redefinindo..."
+          isBusy={isRotatingQr}
+          error={rotateError}
+          onConfirm={handleConfirmRotate}
+          onClearError={() => setRotateError("")}
+        />
+      )}
 
-            <div className={styles.fieldGroup}>
-              <label htmlFor={rotateConfirmInputId} className={styles.fieldLabel}>
-                Digite <strong>{ROTATE_CONFIRM_WORD}</strong> para confirmar
-              </label>
-              <input
-                ref={rotateInputRef}
-                id={rotateConfirmInputId}
-                type="text"
-                value={rotateConfirmText}
-                placeholder={ROTATE_CONFIRM_WORD}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                aria-invalid={rotateError ? "true" : "false"}
-                aria-describedby={rotateError ? rotateErrorId : undefined}
-                className={`${styles.input} ${
-                  rotateError ? styles.inputError : ""
-                }`}
-                onChange={(event) => {
-                  setRotateConfirmText(event.currentTarget.value);
-                  if (rotateError) setRotateError("");
-                }}
-              />
-              {rotateError && (
-                <div id={rotateErrorId} className={styles.errorMsg}>
-                  <AlertCircleIcon className={styles.errorIcon} />
-                  <span>{rotateError}</span>
-                </div>
-              )}
-            </div>
-
-            <div className={styles.modalActions}>
-              <button
-                type="button"
-                disabled={isRotatingQr}
-                className={styles.secondaryButton}
-                onClick={() => rotateDialogRef.current?.close("cancel")}
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={isRotatingQr}
-                aria-busy={isRotatingQr}
-                className={styles.modalDangerButton}
-              >
-                <RefreshCwIcon />
-                <span>
-                  {isRotatingQr ? "Redefinindo..." : "Confirmar redefinição"}
-                </span>
-              </button>
-            </div>
-          </form>
-        </dialog>
+      {userIsDeveloper && (
+        <TypedConfirmDialog
+          dialogRef={endSessionsDialogRef}
+          inputRef={endSessionsInputRef}
+          title="Encerrar todas as sessões?"
+          description="Todas as pessoas serão desconectadas de todos os aparelhos na hora, inclusive administradores, outros desenvolvedores e quem não está usando o app. Só este aparelho continua conectado."
+          phrase={END_SESSIONS_CONFIRM_PHRASE}
+          icon={<LogOutIcon />}
+          confirmLabel="Encerrar sessões"
+          busyLabel="Encerrando..."
+          isBusy={isEndingSessions}
+          error={endSessionsError}
+          onConfirm={handleConfirmEndSessions}
+          onClearError={() => setEndSessionsError("")}
+        />
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import {
   assertPrimaryDevice,
   findPrimarySession,
   isMobileUserAgent,
+  usesPrimaryDevice,
 } from "../../shared/auth/primaryDevice.js";
 import { isDeveloper } from "../../shared/auth/roles.js";
 import { AppError } from "../../shared/errors/AppError.js";
@@ -45,8 +46,23 @@ export function createSessionsService({
     const session = openSessions.find((item) => item.id === auth.sessionId);
     if (!session) throw sessionNotFound();
 
-    const primary = findPrimarySession(openSessions);
     const mobile = isMobileUserAgent(session.userAgent);
+    if (!usesPrimaryDevice(auth)) {
+      return {
+        session,
+        primary: null,
+        summary: {
+          id: session.id,
+          mobile,
+          primary: false,
+          primaryUserAgent: null,
+          primaryDeviceName: null,
+          canBecomePrimary: false,
+        },
+      };
+    }
+
+    const primary = findPrimarySession(openSessions);
     const isPrimary = primary?.id === session.id;
     const justSignedIn = now().getTime() - new Date(session.startedAt).getTime() < PRIMARY_CLAIM_WINDOW_MS;
     return {
@@ -75,7 +91,7 @@ export function createSessionsService({
         .map((session) => ({
           ...toDevice(session),
           current: session.id === auth.sessionId,
-          primary: session.id === primary.id,
+          primary: session.id === primary?.id,
         }))
         .sort(byMostRecentActivity);
     },
@@ -85,6 +101,7 @@ export function createSessionsService({
     },
 
     async claimPrimary(auth) {
+      if (!usesPrimaryDevice(auth)) return;
       const { session, primary, summary } = await describeCurrent(auth);
       if (summary.primary) return;
       if (!summary.mobile) throw AppError.unprocessable(ONLY_PHONES_MESSAGE, { code: "NOT_A_PHONE" });
@@ -95,6 +112,7 @@ export function createSessionsService({
     },
 
     async transferPrimary(auth, sessionId) {
+      if (!usesPrimaryDevice(auth)) return;
       const { openSessions, primary } = await assertPrimaryDevice(auth, repository);
       if (sessionId === primary.id) return;
 

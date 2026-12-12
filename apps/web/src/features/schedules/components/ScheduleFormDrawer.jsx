@@ -17,7 +17,6 @@ import {
   AlertTriangleIcon,
   CalendarIcon,
   CalendarXIcon,
-  CheckIcon,
   ChurchIcon,
   CloseIcon,
   PlusIcon,
@@ -59,6 +58,8 @@ import {
 import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import { worshipServiceLabel } from "@/lib/worshipServices";
 import { MemberOptionCard } from "./MemberOptionCard";
+import actionStyles from "@/components/ui/ActionDialog.module.css";
+import formStyles from "./ScheduleFormDrawer.module.css";
 import styles from "./MonthlyScheduleView.module.css";
 
 const MAX_DATE_SLOTS = 31;
@@ -2264,33 +2265,30 @@ export function ScheduleFormDrawer({
         {liveAnnouncement}
       </div>
 
-      <div className={styles.scheduleDrawerHeader}>
-        <div>
-          <p className={styles.scheduleDrawerEyebrow}>PLANEJAMENTO</p>
-          <h2 id={drawerTitleId} className={styles.scheduleDrawerTitle}>
-            {isEditing
-              ? "Editar escala"
-              : isRecurringCreate || totalCreateCount > 1
-                ? "Adicionar escalas"
-                : "Adicionar à escala"}
-          </h2>
-          {!isEditing && scheduleWindow?.lastEditableDay && (
-            <p className={styles.scheduleDrawerWindowNote}>
-              (Escalas podem ser criadas até{" "}
-              {formatIsoDatePtBr(scheduleWindow.lastEditableDay)})
-            </p>
-          )}
-        </div>
-
+      <div className={formStyles.header}>
         <button
           type="button"
           aria-label="Fechar formulário de escala"
           disabled={isSavingSchedule}
-          className={styles.drawerCloseButton}
+          className={actionStyles.closeButton}
           onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
         >
           <CloseIcon />
         </button>
+
+        <h2 id={drawerTitleId} className={actionStyles.title}>
+          {isEditing
+            ? "Editar escala"
+            : isRecurringCreate || totalCreateCount > 1
+              ? "Adicionar escalas"
+              : "Adicionar à escala"}
+        </h2>
+        {!isEditing && scheduleWindow?.lastEditableDay && (
+          <p className={formStyles.windowNote}>
+            Criação liberada até{" "}
+            {formatIsoDatePtBr(scheduleWindow.lastEditableDay)}
+          </p>
+        )}
       </div>
 
       <form
@@ -2796,13 +2794,11 @@ export function ScheduleFormDrawer({
           )}
         </div>
 
-        <div
-          className={`${styles.scheduleDrawerFooter} ${saveFooterClassName}`}
-        >
+        <div className={`${formStyles.footer} ${saveFooterClassName}`}>
           <button
             type="button"
             disabled={isSavingSchedule}
-            className={styles.drawerCancelButton}
+            className={actionStyles.cancelButton}
             onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
           >
             Cancelar
@@ -2810,9 +2806,8 @@ export function ScheduleFormDrawer({
           <SaveButton
             isSaving={isSavingSchedule}
             disabled={!canSubmitForm}
-            className={styles.drawerSubmitButton}
+            className={actionStyles.confirmButton}
           >
-            {isEditing ? <CheckIcon /> : <PlusIcon />}
             <span>
               {isEditing
                 ? "Salvar alterações"

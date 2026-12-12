@@ -27,3 +27,9 @@ export function rotateCheckInQr() {
     method: "POST",
   });
 }
+
+export function endAllSessions() {
+  return apiRequest("/system/sessions/end-all", {
+    method: "POST",
+  });
+}

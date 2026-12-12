@@ -9,6 +9,10 @@ export function deviceLimitFor(user) {
   return isAdmin(user) ? null : MAX_DEVICES;
 }
 
+export function usesPrimaryDevice(user) {
+  return !isAdmin(user);
+}
+
 export function deviceDisplayName(userAgent, deviceName) {
   return deviceName || describeDevice(userAgent).name;
 }

@@ -1,5 +1,6 @@
 import { auditLog } from "../../shared/audit/auditLog.js";
 import { AppError } from "../../shared/errors/AppError.js";
+import { sessionsRepository } from "../sessions/sessions.repository.js";
 import { matchesCheckInQrCode } from "./check-in-qr.js";
 import { assertCanViewCheckInQr, assertIsAdmin, assertIsDeveloper } from "./system.policy.js";
 import { systemRepository } from "./system.repository.js";
@@ -10,7 +11,11 @@ export const MAINTENANCE_ERROR_MESSAGE =
 export const createMaintenanceError = () =>
   AppError.serviceUnavailable(MAINTENANCE_ERROR_MESSAGE, { code: "MAINTENANCE_MODE" });
 
-export function createSystemService({ repository = systemRepository, audit = auditLog } = {}) {
+export function createSystemService({
+  repository = systemRepository,
+  sessions = sessionsRepository,
+  audit = auditLog,
+} = {}) {
   return {
     async getStatus() {
       const config = await repository.getConfig();
@@ -32,6 +37,13 @@ export function createSystemService({ repository = systemRepository, audit = aud
       const updated = await repository.setMaintenanceMode(maintenanceMode);
       audit.record("system.maintenance.updated", { actorId: auth.id, maintenanceMode });
       return updated;
+    },
+
+    async endAllSessions(auth) {
+      assertIsDeveloper(auth);
+      const ended = await sessions.endEveryoneExcept(auth.sessionId);
+      audit.record("system.sessions.ended_all", { actorId: auth.id, ended });
+      return { ended };
     },
 
     async getCheckInQr(auth) {

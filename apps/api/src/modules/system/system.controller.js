@@ -14,6 +14,10 @@ export function createSystemController(service = systemService) {
       res.json(await service.updateConfig(req.auth, req.validated.body));
     },
 
+    async endAllSessions(req, res) {
+      res.json(await service.endAllSessions(req.auth));
+    },
+
     async getCheckInQr(req, res) {
       res.json(await service.getCheckInQr(req.auth));
     },

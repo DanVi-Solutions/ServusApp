@@ -21,11 +21,11 @@ export async function authenticate(req, res, next) {
     payload.sid ? sessionsRepository.isOpen(payload.sid, payload.sub) : false,
   ]);
   if (!credential) throw AppError.unauthorized("Credencial não encontrada");
-  if (!sessionIsOpen) throw AppError.unauthorized("Sessão encerrada");
-  if (credential.status === "INACTIVE") throw AppError.forbidden("Credencial inativa");
   if (!isDeveloper(credential) && (await systemService.isMaintenanceMode())) {
     throw createMaintenanceError();
   }
+  if (!sessionIsOpen) throw AppError.unauthorized("Sessão encerrada");
+  if (credential.status === "INACTIVE") throw AppError.forbidden("Credencial inativa");
 
   req.auth = { ...credential, sessionId: payload.sid };
   next();
