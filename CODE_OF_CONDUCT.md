@@ -1,5 +1,7 @@
 # Código de Conduta
 
+🇧🇷 **Português** · [🇺🇸 English](./docs/i18n/en/CODE_OF_CONDUCT.md)
+
 ## Nosso compromisso
 
 Nós, mantenedores e participantes do **Servus**, nos comprometemos a fazer da participação na nossa comunidade uma experiência livre de assédio para todas as pessoas, independentemente de idade, corpo, deficiência visível ou invisível, etnia, características sexuais, identidade e expressão de gênero, nível de experiência, escolaridade, condição socioeconômica, nacionalidade, aparência, raça, casta, cor, religião ou orientação sexual.
