@@ -61,6 +61,8 @@ export function TermsOfUseView() {
             entrar em um quinto, desconecte um deles por lá. Você pode passar o
             posto para outro celular, pelo celular principal ou ao entrar em um
             celular novo; computadores nunca são o dispositivo principal.
+            Administradores não têm celular principal: qualquer celular em que
+            estejam conectados gerencia os aparelhos.
           </li>
           <li>
             Ao entrar por QR Code, só aprove no celular principal a conexão de

@@ -418,3 +418,59 @@ describe("primary device", () => {
     expect(sessions.rename).not.toHaveBeenCalledWith(olderDesktop.id, ana.id, "Meu PC");
   });
 });
+
+describe("administrators and developers have no primary device", () => {
+  const secondPhone = sessionOn("sess-iphone", IPHONE_USER_AGENT, "2026-12-05T10:00:00Z");
+  const desktop = sessionOn("sess-desktop", DESKTOP_USER_AGENT, "2026-11-20T10:00:00Z");
+
+  test.each(["ADMINISTRATOR", "DEVELOPER"])("every %s phone manages devices and none is marked primary", async (role) => {
+    const leader = { ...ana, id: "cred-leader", role };
+    const asLeader = (session) => ({ ...leader, sessionId: session.id });
+    const sessions = inMemorySessions([desktop, primaryPhone, secondPhone]);
+    const service = createSessionsService({ repository: sessions, audit: silentAudit });
+    const { service: qrLogin } = qrSetup({ existing: [desktop, primaryPhone, secondPhone], credential: leader });
+    const { qrCode } = await qrLogin.start({ userAgent: DESKTOP_USER_AGENT });
+
+    for (const phone of [primaryPhone, secondPhone]) {
+      const devices = await service.listMine(asLeader(phone));
+      expect(devices).toHaveLength(3);
+      expect(devices.some((device) => device.primary)).toBe(false);
+      await expect(qrLogin.preview(asLeader(phone), { qrCode })).resolves.toMatchObject({
+        userAgent: DESKTOP_USER_AGENT,
+      });
+    }
+
+    await service.endMine(asLeader(secondPhone), desktop.id);
+    expect(sessions.end).toHaveBeenCalledWith(desktop.id, leader.id);
+  });
+
+  test("their computers still cannot manage devices", async () => {
+    const admin = { ...ana, id: "cred-admin", role: "ADMINISTRATOR" };
+    const sessions = inMemorySessions([desktop, primaryPhone]);
+    const service = createSessionsService({ repository: sessions, audit: silentAudit });
+
+    await expect(service.listMine({ ...admin, sessionId: desktop.id })).rejects.toMatchObject({
+      statusCode: 422,
+      details: { code: "NOT_A_PHONE" },
+    });
+  });
+
+  test("they are never offered to become primary and claiming or transferring does nothing", async () => {
+    const admin = { ...ana, id: "cred-admin", role: "ADMINISTRATOR" };
+    const sessions = inMemorySessions([primaryPhone, secondPhone]);
+    const service = createSessionsService({
+      repository: sessions,
+      audit: silentAudit,
+      now: () => new Date(secondPhone.startedAt.getTime() + 60_000),
+    });
+
+    await expect(service.current({ ...admin, sessionId: secondPhone.id })).resolves.toMatchObject({
+      mobile: true,
+      primary: false,
+      canBecomePrimary: false,
+    });
+    await service.claimPrimary({ ...admin, sessionId: secondPhone.id });
+    await service.transferPrimary({ ...admin, sessionId: primaryPhone.id }, secondPhone.id);
+    expect(sessions.makePrimary).not.toHaveBeenCalled();
+  });
+});

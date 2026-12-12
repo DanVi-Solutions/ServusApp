@@ -33,6 +33,10 @@ export const sessionsRouter = createDocumentedRouter({
       "recebem `403` (`details.code = NOT_PRIMARY_DEVICE`, com `details.primaryUserAgent`). Se o principal sair, o " +
       "celular conectado há mais tempo assume.",
     "",
+    "**Administradores e developers não têm celular principal:** qualquer celular deles vê e desconecta os outros " +
+      "dispositivos e aprova login por QR Code. Computadores deles recebem `422` (`details.code = NOT_A_PHONE`). " +
+      "Para eles, `primary` é sempre `false` e as rotas de tornar principal não fazem nada.",
+    "",
     "Ao entrar em um celular novo, o app pergunta se a pessoa quer torná-lo o principal (`GET /sessions/current` " +
       "e `POST /sessions/current/primary`).",
     "",
@@ -50,7 +54,7 @@ r.get(
       "Retorna as sessões abertas da pessoa logada, da usada mais recentemente para a mais antiga. `current: true` " +
         "marca o dispositivo que fez esta requisição e `primary: true`, o celular principal.",
       "",
-      "**Quem pode:** o celular principal da pessoa logada.",
+      "**Quem pode:** o celular principal da pessoa logada; para administradores e developers, qualquer celular.",
     ),
     statuses: null,
     responses: { 200: res.mySessions, 403: notPrimaryDevice },
