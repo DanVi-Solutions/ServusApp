@@ -64,6 +64,7 @@ export function createAuthService({
       const tokenHash = hashToken(refreshToken);
       const stored = await repository.findRefreshToken(tokenHash);
       if (!stored) {
+        if (await system.isMaintenanceMode()) throw createMaintenanceError();
         const reused = await repository.findSessionByPreviousRefreshToken?.(tokenHash);
         if (reused) {
           const elapsedMs = reused.rotatedAt
