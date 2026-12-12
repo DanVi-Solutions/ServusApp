@@ -148,6 +148,7 @@ export function ScheduleTeam({ members, isDraft, capacity, onReplace }) {
             <li
               key={member.id}
               data-tone={member.tone}
+              data-has-action={member.canReplace ? "true" : undefined}
               className={styles.member}
               style={{ "--i": index }}
             >
@@ -156,7 +157,11 @@ export function ScheduleTeam({ members, isDraft, capacity, onReplace }) {
               </span>
               <span className={styles.memberText}>
                 <span className={styles.memberName}>{member.name}</span>
-                <span className={styles.memberStatus}>{member.label}</span>
+                <span className={styles.memberStatus}>
+                  <span className={styles.memberStatusLabel}>
+                    {member.label}
+                  </span>
+                </span>
               </span>
               {member.canReplace && (
                 <button

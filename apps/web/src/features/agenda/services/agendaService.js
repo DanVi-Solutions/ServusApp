@@ -3,12 +3,19 @@ import { hasEnded } from "@/lib/eventTiming";
 import {
   buildIsoDateTimeInZone,
   extractDateAndTimeInZone,
-  formatScheduleDateDisplay,
+  formatMultiDayRangeDisplay,
 } from "@/features/schedules/utils/scheduleDates";
 
-export function formatTimesLabel(times) {
-  if (times.length <= 1) return times[0] ?? "";
-  return `${times.slice(0, -1).join(", ")} e ${times.at(-1)}`;
+export function formatTimesLabel(timesOrStart, endTime) {
+  if (Array.isArray(timesOrStart)) {
+    const first = timesOrStart[0] || "";
+    const second = endTime || "";
+    return first && second ? `${first} – ${second}` : timesOrStart.join(" • ");
+  }
+  const start = String(timesOrStart ?? "").trim();
+  const end = String(endTime ?? "").trim();
+  if (start && end) return `${start} – ${end}`;
+  return start;
 }
 
 export function getAgendaWindow() {
@@ -16,15 +23,16 @@ export function getAgendaWindow() {
 }
 
 export function getPublicAgenda() {
-  return apiRequest("/agenda/public", { auth: false });
+  return apiRequest("/agenda/public");
 }
 
 export function listAgendaEvents({ year } = {}) {
-  return apiRequest(year ? `/agenda?year=${year}` : "/agenda");
+  const query = year ? `?year=${encodeURIComponent(year)}` : "";
+  return apiRequest(`/agenda${query}`);
 }
 
 export function getAgendaEvent(id) {
-  return apiRequest(`/agenda/${id}`);
+  return apiRequest(`/agenda/${encodeURIComponent(id)}`);
 }
 
 export function createAgendaEvent(body) {
@@ -32,46 +40,85 @@ export function createAgendaEvent(body) {
 }
 
 export function updateAgendaEvent(id, patch) {
-  return apiRequest(`/agenda/${id}`, { method: "PATCH", body: patch });
+  return apiRequest(`/agenda/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: patch,
+  });
 }
 
 export function deleteAgendaEvent(id) {
-  return apiRequest(`/agenda/${id}`, { method: "DELETE" });
+  return apiRequest(`/agenda/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export function formatAgendaEventForUi(apiEvent, now = new Date()) {
-  if (!apiEvent) return null;
-  const startsAtLocal = extractDateAndTimeInZone(apiEvent.startsAt);
-  const dateIso = apiEvent.date || startsAtLocal.dateIso;
-  const times = Array.isArray(apiEvent.times) && apiEvent.times.length > 0 ? apiEvent.times : [startsAtLocal.time];
-  const display = formatScheduleDateDisplay(dateIso);
-  const firstSlotAt = buildIsoDateTimeInZone(dateIso, times[0]);
-  const lastSlotAt = buildIsoDateTimeInZone(dateIso, times.at(-1));
-  const departments = Array.isArray(apiEvent.departments) ? apiEvent.departments : [];
+  const dateIso =
+    apiEvent.date || extractDateAndTimeInZone(apiEvent.startsAt).dateIso || "";
+  const endDateIso =
+    apiEvent.endDate ||
+    extractDateAndTimeInZone(apiEvent.endsAt).dateIso ||
+    dateIso;
+  const startTime =
+    apiEvent.startTime ||
+    (Array.isArray(apiEvent.times) ? apiEvent.times[0] : "") ||
+    extractDateAndTimeInZone(apiEvent.startsAt).time ||
+    "";
+  const endTime =
+    apiEvent.endTime || extractDateAndTimeInZone(apiEvent.endsAt).time || "";
+
+  const startsAt =
+    apiEvent.startsAt ||
+    apiEvent.firstSlotAt ||
+    (dateIso && startTime ? buildIsoDateTimeInZone(dateIso, startTime) : "");
+  const endsAt =
+    apiEvent.endsAt ||
+    apiEvent.lastSlotAt ||
+    (endDateIso && endTime ? buildIsoDateTimeInZone(endDateIso, endTime) : "");
+
+  const times =
+    Array.isArray(apiEvent.times) && apiEvent.times.length > 0
+      ? apiEvent.times
+      : startTime
+        ? [startTime]
+        : [];
+
+  const display = formatMultiDayRangeDisplay(dateIso, endDateIso);
+  const nowMs = now instanceof Date ? now.getTime() : Date.now();
+  const isPast = endsAt
+    ? Date.parse(endsAt) <= nowMs
+    : apiEvent.lastSlotAt
+      ? hasEnded(apiEvent.lastSlotAt, nowMs)
+      : false;
 
   return {
-    id: apiEvent.id,
-    name: apiEvent.name || "",
-    description: apiEvent.description || "",
-    location: apiEvent.location || "",
-    startsAt: apiEvent.startsAt,
+    ...apiEvent,
+    name: apiEvent.name ?? "",
+    description: apiEvent.description ?? "",
+    location: apiEvent.location ?? "",
     dateIso,
-    monthKey: dateIso.slice(0, 7),
-    time: times[0],
+    endDateIso,
+    monthKey: dateIso ? dateIso.slice(0, 7) : "",
+    endMonthKey: endDateIso ? endDateIso.slice(0, 7) : "",
+    isMultiDay: Boolean(
+      apiEvent.isMultiDay ?? (endDateIso && dateIso && endDateIso > dateIso),
+    ),
+    startTime,
+    endTime,
     times,
-    timesLabel: formatTimesLabel(times),
-    day: display.day,
+    timesLabel: formatTimesLabel(startTime, endTime),
+    startsAt,
+    endsAt,
+    firstSlotAt: apiEvent.firstSlotAt || startsAt,
+    lastSlotAt: apiEvent.lastSlotAt || endsAt,
+    day: display.dayLabel,
+    dayLabel: display.dayLabel,
     monthShort: display.monthShort,
-    weekdayShort: display.weekdayShort,
-    weekdayFull: display.weekdayFull,
+    weekdayFull: display.weekdayLabel,
+    weekdayRangeLabel: display.weekdayLabel,
     fullDateLabel: display.fullDateLabel,
-    departments,
-    departmentIds: departments.map((department) => department.id),
-    published: Boolean(apiEvent.published),
-    advanceSchedulesByOneHour: Boolean(apiEvent.advanceSchedulesByOneHour),
-    firstSlotAt,
-    lastSlotAt,
-    isPast: hasEnded(lastSlotAt, now.getTime()),
-    createdBy: apiEvent.createdBy ?? null,
+    isPast,
+    departments: apiEvent.departments ?? [],
+    departmentIds:
+      apiEvent.departmentIds ??
+      (apiEvent.departments ?? []).map((department) => department.id),
   };
 }

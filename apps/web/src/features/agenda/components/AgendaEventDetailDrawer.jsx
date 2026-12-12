@@ -82,7 +82,6 @@ function StaffingOverview({ event }) {
   const departments = event.departments.filter(
     (department) => department.staffing,
   );
-  const showTime = event.times.length > 1;
   const headingId = useId();
 
   return (
@@ -91,19 +90,35 @@ function StaffingOverview({ event }) {
         Situação das escalas
       </h3>
       <ul className={styles.staffingList}>
-        {departments.map((department) => (
-          <li key={department.id} className={styles.staffingCard}>
-            <div className={styles.staffingHeader}>
-              <span className={styles.staffingName}>{department.name}</span>
-              <StaffingChip status={department.staffing.status}>
-                {STAFFING_LABEL[department.staffing.status]}
-              </StaffingChip>
-            </div>
-            {department.staffing.slots.map((slot) => (
-              <StaffingSlot key={slot.time} slot={slot} showTime={showTime} />
-            ))}
-          </li>
-        ))}
+        {departments.map((department) => {
+          const showTime =
+            Boolean(event.isMultiDay) || department.staffing.slots.length > 1;
+          return (
+            <li key={department.id} className={styles.staffingCard}>
+              <div className={styles.staffingHeader}>
+                <span className={styles.staffingName}>{department.name}</span>
+                <StaffingChip status={department.staffing.status}>
+                  {STAFFING_LABEL[department.staffing.status]}
+                </StaffingChip>
+              </div>
+              {department.staffing.slots.length === 0 ? (
+                <p className={styles.emptyNote}>
+                  {department.staffing.status === STAFFING.EMPTY
+                    ? "Nenhuma subescala criada ainda."
+                    : EMPTY_SLOT_NOTE[department.staffing.status]}
+                </p>
+              ) : (
+                department.staffing.slots.map((slot) => (
+                  <StaffingSlot
+                    key={slot.scheduleId || slot.time}
+                    slot={slot}
+                    showTime={showTime}
+                  />
+                ))
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -194,7 +209,8 @@ export function AgendaEventDetailDrawer({
 
   const { event, songSets } = detail;
   const canEdit = Boolean(onEdit) && !event.isPast;
-  const songsPageListsEvent = event.dateIso >= getTodayIsoInZone(APP_TIME_ZONE);
+  const songsPageListsEvent =
+    (event.endDateIso || event.dateIso) >= getTodayIsoInZone(APP_TIME_ZONE);
 
   const renderSongsLink = (set) => (
     <button

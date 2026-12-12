@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
 import { ActionDialog } from "@/components/ui/ActionDialog";
 import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
@@ -112,11 +119,20 @@ function validateVolunteersNeededValue(value) {
 
 const CANDIDATES_DEBOUNCE = 300;
 
+function defaultScheduleEndTime(startTime) {
+  const normalized = normalizeWallTime(startTime);
+  if (!normalized) return "21:00";
+  const [hours, minutes] = normalized.split(":").map(Number);
+  const total = hours * 60 + minutes + 120;
+  if (total >= 24 * 60) return "23:59";
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 function findNearestDateForModel(
   weekdayCodeOrLabel,
   safeTimes,
   baseTodayIso,
-  windowObj
+  windowObj,
 ) {
   const targetWeekday = resolveWeekdayIndex(weekdayCodeOrLabel);
   const startParts = parseIsoDateParts(baseTodayIso);
@@ -125,7 +141,7 @@ function findNearestDateForModel(
   const maxDate = windowObj?.lastEditableDay || "";
   for (let offset = 0; offset <= 21; offset += 1) {
     const probe = new Date(
-      Date.UTC(startParts.year, startParts.month - 1, startParts.day + offset)
+      Date.UTC(startParts.year, startParts.month - 1, startParts.day + offset),
     );
     if (probe.getUTCDay() !== targetWeekday) continue;
 
@@ -149,7 +165,8 @@ const isUnavailableMember = (availability) =>
 
 const missesWorship = (availability) => Boolean(availability?.worshipConflict);
 
-const isBookedNearby = (member) => Boolean(member.availability?.scheduleConflict);
+const isBookedNearby = (member) =>
+  Boolean(member.availability?.scheduleConflict);
 
 const listFormatter = new Intl.ListFormat("pt-BR", {
   style: "long",
@@ -158,7 +175,7 @@ const listFormatter = new Intl.ListFormat("pt-BR", {
 
 const describeRemovedAssignees = (removedAssignees) => {
   const names = listFormatter.format(
-    removedAssignees.map((removed) => removed.credential.name)
+    removedAssignees.map((removed) => removed.credential.name),
   );
   const reason =
     removedAssignees.length === 1
@@ -222,11 +239,11 @@ export function ScheduleFormDrawer({
   const userIsAdmin = isAdmin(currentUser);
   const userDepartmentIds = useMemo(
     () => getDepartmentIds(currentUser),
-    [currentUser]
+    [currentUser],
   );
   const assignableDepartments = useMemo(
     () => getAssignableDepartments(currentUser, departments),
-    [currentUser, departments]
+    [currentUser, departments],
   );
   const activeMinistryId =
     activeMinistry?.id && !activeMinistry.isGlobal
@@ -249,7 +266,9 @@ export function ScheduleFormDrawer({
   const drawerTitleErrorId = useId();
   const drawerDateInputId = useId();
   const drawerDateErrorId = useId();
+  const drawerEndDateInputId = useId();
   const drawerTimeInputId = useId();
+  const drawerEndTimeInputId = useId();
   const drawerTimeErrorId = useId();
   const datesErrorId = useId();
   const timesErrorId = useId();
@@ -264,7 +283,9 @@ export function ScheduleFormDrawer({
   const recurringSelectRef = useRef(null);
   const titleInputRef = useRef(null);
   const dateInputRef = useRef(null);
+  const endDateInputRef = useRef(null);
   const timeInputRef = useRef(null);
+  const endTimeInputRef = useRef(null);
   const dateSlotInputRefs = useRef(new Map());
   const timeSlotInputRefs = useRef(new Map());
   const volunteersNeededInputRef = useRef(null);
@@ -285,16 +306,32 @@ export function ScheduleFormDrawer({
   const [recurringError, setRecurringError] = useState("");
 
   const [formTitle, setFormTitle] = useState(() =>
-    isEditing ? event.title || "" : ""
+    isEditing ? event.title || "" : "",
   );
   const [formDateIso, setFormDateIso] = useState(() =>
-    isEditing ? event.dateIso || "" : ""
+    isEditing ? event.dateIso || "" : "",
+  );
+  const [formEndDateIso, setFormEndDateIso] = useState(() =>
+    isEditing ? event.endDateIso || event.dateIso || "" : "",
+  );
+  const [formEndDateTouched, setFormEndDateTouched] = useState(() =>
+    Boolean(isEditing && event?.isMultiDay),
   );
   const [formTime, setFormTime] = useState(() =>
-    isEditing ? event.time || "19:00" : "19:00"
+    isEditing ? event.time || "19:00" : "19:00",
+  );
+  const [formEndTime, setFormEndTime] = useState(() =>
+    isEditing
+      ? event.endTime || defaultScheduleEndTime(event.time || "19:00")
+      : "21:00",
+  );
+  const [formEndTimeTouched, setFormEndTimeTouched] = useState(() =>
+    Boolean(isEditing && event?.endTime),
   );
   const [dateSlots, setDateSlots] = useState(() => [{ id: 1, value: "" }]);
-  const [timeSlots, setTimeSlots] = useState(() => [{ id: 2, value: "19:00" }]);
+  const [timeSlots, setTimeSlots] = useState(() => [
+    { id: 2, value: "19:00", endValue: "21:00" },
+  ]);
 
   const [formMinistryId, setFormMinistryId] = useState(() => {
     if (isEditing) {
@@ -310,43 +347,50 @@ export function ScheduleFormDrawer({
       : assignable[0]?.id || "";
   });
   const [formSelfSignup, setFormSelfSignup] = useState(() =>
-    isEditing ? Boolean(event.selfSignup) : false
+    isEditing ? Boolean(event.selfSignup) : false,
   );
   const [formRequireCheckInQr, setFormRequireCheckInQr] = useState(() =>
-    isEditing ? event.requireCheckInQr !== false : true
+    isEditing ? event.requireCheckInQr !== false : true,
   );
   const [formVolunteersNeeded, setFormVolunteersNeeded] = useState(() =>
-    isEditing && event.volunteersNeeded ? String(event.volunteersNeeded) : "1"
+    isEditing && event.volunteersNeeded ? String(event.volunteersNeeded) : "1",
   );
   const [pickedMemberIds, setSelectedMemberIds] = useState(() =>
-    isEditing ? (event.assignments || []).map((person) => person.memberId) : []
+    isEditing ? (event.assignments || []).map((person) => person.memberId) : [],
   );
   const [formDetails, setFormDetails] = useState(() =>
-    isEditing ? event.details || "" : ""
+    isEditing ? event.details || "" : "",
   );
   const [availableMemberMeta, setAvailableMemberMeta] = useState({});
   const assignedMemberIds = useMemo(
     () =>
       new Set(
-        isEditing ? (event.assignments || []).map((person) => person.memberId) : []
+        isEditing
+          ? (event.assignments || []).map((person) => person.memberId)
+          : [],
       ),
-    [event, isEditing]
+    [event, isEditing],
   );
   const selectedMemberIds = useMemo(
     () =>
       pickedMemberIds.filter(
         (id) =>
-          assignedMemberIds.has(id) || !availableMemberMeta[id]?.scheduleConflict
+          assignedMemberIds.has(id) ||
+          !availableMemberMeta[id]?.scheduleConflict,
       ),
-    [assignedMemberIds, availableMemberMeta, pickedMemberIds]
+    [assignedMemberIds, availableMemberMeta, pickedMemberIds],
   );
   const isMovingSchedule =
-    isEditing && (formDateIso !== event.dateIso || formTime !== event.time);
+    isEditing &&
+    (formDateIso !== event.dateIso ||
+      formEndDateIso !== (event.endDateIso || event.dateIso) ||
+      formTime !== event.time ||
+      formEndTime !== (event.endTime || ""));
   const [unavailablePicksToConfirm, setUnavailablePicksToConfirm] = useState(
-    []
+    [],
   );
   const [isLoadingAvailableMembers, setIsLoadingAvailableMembers] = useState(
-    () => Boolean(isEditing && event?.id)
+    () => Boolean(isEditing && event?.id),
   );
 
   const [dirtyFields, setDirtyFields] = useState({
@@ -445,15 +489,24 @@ export function ScheduleFormDrawer({
     if (scheduleWindow?.editableFrom) {
       return extractDateAndTimeInZone(
         scheduleWindow.editableFrom,
-        APP_TIME_ZONE
+        APP_TIME_ZONE,
       ).dateIso;
     }
     return getTodayIsoInZone(APP_TIME_ZONE);
   }, [scheduleWindow]);
 
   const isRecurringCreate = !isEditing && scheduleMode === "recurring";
-  const isMultiDate = !isEditing && dateSlots.length > 1;
-  const isMultiTime = !isEditing && timeSlots.length > 1;
+  const isEditingMultiDay = Boolean(isEditing && event?.isMultiDay);
+  const resolvedSpecificEndDate = formEndDateIso || formDateIso;
+  const isMultiDaySpecific = Boolean(
+    !isEditing &&
+    !isRecurringCreate &&
+    formDateIso &&
+    resolvedSpecificEndDate > formDateIso,
+  );
+  const isMultiDayForm = isEditingMultiDay || isMultiDaySpecific;
+  const isMultiDate = isRecurringCreate ? dateSlots.length > 1 : isMultiDayForm;
+  const isMultiTime = isRecurringCreate && timeSlots.length > 1;
 
   const selectableRecurringEvents = useMemo(() => {
     if (!recurringEvents.length) return [];
@@ -475,9 +528,9 @@ export function ScheduleFormDrawer({
   const selectedRecurringEvent = useMemo(
     () =>
       selectableRecurringEvents.find(
-        (item) => item.id === selectedRecurringId
+        (item) => item.id === selectedRecurringId,
       ) || null,
-    [selectableRecurringEvents, selectedRecurringId]
+    [selectableRecurringEvents, selectedRecurringId],
   );
 
   const availableRecurringDepartments = useMemo(() => {
@@ -492,9 +545,7 @@ export function ScheduleFormDrawer({
           : selectedRecurringEvent.departmentId
             ? [selectedRecurringEvent.departmentId]
             : [];
-      return scopedIds.includes(activeDepartment.id)
-        ? [activeDepartment]
-        : [];
+      return scopedIds.includes(activeDepartment.id) ? [activeDepartment] : [];
     }
     if (selectedRecurringEvent.isGeneral) return assignableDepartments;
     const scopedIds =
@@ -532,7 +583,7 @@ export function ScheduleFormDrawer({
         return availableRecurringDepartments.map((dept) => dept.id);
       }
       return availableRecurringDepartments.some(
-        (dept) => dept.id === recurringTargetDeptId
+        (dept) => dept.id === recurringTargetDeptId,
       )
         ? [recurringTargetDeptId]
         : [];
@@ -584,19 +635,28 @@ export function ScheduleFormDrawer({
     return map;
   }, [availableMemberMeta, event, isEditing, participants]);
 
-  const candidatesDateIso = isEditing ? formDateIso : dateSlots[0]?.value || "";
+  const candidatesDateIso = isRecurringCreate
+    ? dateSlots[0]?.value || ""
+    : formDateIso;
   const candidateTimes = useMemo(() => {
-    if (isEditing) {
+    if (!isRecurringCreate) {
       const normalized = normalizeWallTime(formTime);
       return normalized ? [normalized] : [];
     }
     const valid = [
       ...new Set(
-        timeSlots.map((slot) => normalizeWallTime(slot.value)).filter(Boolean)
+        timeSlots.map((slot) => normalizeWallTime(slot.value)).filter(Boolean),
       ),
     ];
     return valid.length > 0 ? valid : ["19:00"];
-  }, [formTime, isEditing, timeSlots]);
+  }, [formTime, isRecurringCreate, timeSlots]);
+
+  const candidateEndsAt = useMemo(() => {
+    if (isRecurringCreate || isMultiDayForm || !candidatesDateIso) return "";
+    const endNorm = normalizeWallTime(formEndTime);
+    if (!endNorm) return "";
+    return buildIsoDateTimeInZone(candidatesDateIso, endNorm, APP_TIME_ZONE);
+  }, [candidatesDateIso, formEndTime, isMultiDayForm, isRecurringCreate]);
 
   const candidateScheduleAts = useMemo(() => {
     if (!showMemberSelector || !singleMemberMinistryId || !candidatesDateIso) {
@@ -606,9 +666,9 @@ export function ScheduleFormDrawer({
       ...new Set(
         candidateTimes
           .map((time) =>
-            buildIsoDateTimeInZone(candidatesDateIso, time, APP_TIME_ZONE)
+            buildIsoDateTimeInZone(candidatesDateIso, time, APP_TIME_ZONE),
           )
-          .filter(Boolean)
+          .filter(Boolean),
       ),
     ];
   }, [
@@ -631,9 +691,10 @@ export function ScheduleFormDrawer({
           getScheduleCandidates({
             departmentId: singleMemberMinistryId,
             scheduleAt,
+            endsAt: candidateEndsAt || undefined,
             scheduleId: editingScheduleId,
-          })
-        )
+          }),
+        ),
       );
       if (!active) return;
       setIsLoadingAvailableMembers(false);
@@ -659,7 +720,8 @@ export function ScheduleFormDrawer({
               available: hasWeeklyAvailability && !isUnavailable,
               worshipConflict:
                 Boolean(prev.worshipConflict) || Boolean(item.worshipConflict),
-              worshipService: prev.worshipService ?? item.worshipService ?? null,
+              worshipService:
+                prev.worshipService ?? item.worshipService ?? null,
               scheduleConflict:
                 prev.scheduleConflict ?? item.scheduleConflict ?? null,
             });
@@ -674,7 +736,12 @@ export function ScheduleFormDrawer({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [candidateScheduleAtsKey, editingScheduleId, singleMemberMinistryId]);
+  }, [
+    candidateEndsAt,
+    candidateScheduleAtsKey,
+    editingScheduleId,
+    singleMemberMinistryId,
+  ]);
 
   const visibleMembers = useMemo(() => {
     if (!singleMemberMinistryId) return [];
@@ -683,7 +750,7 @@ export function ScheduleFormDrawer({
       (member) =>
         member.status !== CREDENTIAL_STATUS.INACTIVE &&
         member.departmentIds?.includes(singleMemberMinistryId) &&
-        canAssignMemberToSchedule(currentUser, member)
+        canAssignMemberToSchedule(currentUser, member),
     );
 
     const byId = new Map();
@@ -746,7 +813,7 @@ export function ScheduleFormDrawer({
       (a, b) =>
         Number(isBookedNearby(a)) - Number(isBookedNearby(b)) ||
         availabilityRank(a.availability) - availabilityRank(b.availability) ||
-        a.name.localeCompare(b.name, "pt-BR")
+        a.name.localeCompare(b.name, "pt-BR"),
     );
   }, [
     availableMemberMeta,
@@ -781,29 +848,55 @@ export function ScheduleFormDrawer({
 
   const populateSlotsFromModel = (template, windowObj) => {
     if (!template) return;
-    const rawTimes =
-      Array.isArray(template.times) && template.times.length > 0
-        ? template.times
-        : template.time
-          ? [template.time]
-          : [];
-    const normalizedTimes = [
-      ...new Set(rawTimes.map(normalizeWallTime).filter(Boolean)),
-    ].sort();
-    const safeTimes = normalizedTimes.length > 0 ? normalizedTimes : ["19:00"];
+    const rawSlots =
+      Array.isArray(template.slots) && template.slots.length > 0
+        ? template.slots.map((slot) => ({
+            startTime: normalizeWallTime(slot?.startTime),
+            endTime:
+              normalizeWallTime(slot?.endTime) ||
+              defaultScheduleEndTime(slot?.startTime),
+          }))
+        : (Array.isArray(template.times) && template.times.length > 0
+            ? template.times
+            : template.time
+              ? [template.time]
+              : []
+          ).map((t) => {
+            const startTime = normalizeWallTime(t);
+            return {
+              startTime,
+              endTime: defaultScheduleEndTime(startTime),
+            };
+          });
+
+    const seen = new Map();
+    for (const s of rawSlots) {
+      if (s.startTime) seen.set(s.startTime, s);
+    }
+    const sortedSlots = [...seen.values()].sort((a, b) =>
+      a.startTime.localeCompare(b.startTime),
+    );
+    const safeSlots =
+      sortedSlots.length > 0
+        ? sortedSlots
+        : [{ startTime: "19:00", endTime: "21:00" }];
+    const safeTimes = safeSlots.map((s) => s.startTime);
 
     const nearestDateIso = findNearestDateForModel(
       template.weekdayCode || template.weekday,
       safeTimes,
       todayIso,
-      windowObj
+      windowObj,
     );
 
     const nextDateSlots = [{ id: nextSlotId(), value: nearestDateIso }];
-    const nextTimeSlots = safeTimes.slice(0, MAX_TIME_SLOTS).map((timeVal) => ({
-      id: nextSlotId(),
-      value: timeVal,
-    }));
+    const nextTimeSlots = safeSlots
+      .slice(0, MAX_TIME_SLOTS)
+      .map((slotItem) => ({
+        id: nextSlotId(),
+        value: slotItem.startTime,
+        endValue: slotItem.endTime,
+      }));
 
     setDateSlots(nextDateSlots);
     setTimeSlots(nextTimeSlots);
@@ -816,7 +909,7 @@ export function ScheduleFormDrawer({
     setDrawerFormError("");
 
     const template = selectableRecurringEvents.find(
-      (item) => item.id === recurringId
+      (item) => item.id === recurringId,
     );
     if (!template) return;
 
@@ -835,14 +928,14 @@ export function ScheduleFormDrawer({
 
     if (selectableRecurringEvents.length > 0) {
       const currentMatch = selectableRecurringEvents.find(
-        (item) => item.id === selectedRecurringId
+        (item) => item.id === selectedRecurringId,
       );
       const defaultTemplate =
         currentMatch ||
         selectableRecurringEvents.find(
           (item) =>
             item.departmentId === activeMinistryId ||
-            item.departmentIds?.includes(activeMinistryId)
+            item.departmentIds?.includes(activeMinistryId),
         ) ||
         selectableRecurringEvents[0];
       applyRecurringSelection(defaultTemplate.id);
@@ -851,10 +944,65 @@ export function ScheduleFormDrawer({
 
   const handleSwitchToSpecificMode = () => {
     setScheduleMode("specific");
-    setDateSlots([{ id: nextSlotId(), value: "" }]);
-    setTimeSlots([{ id: nextSlotId(), value: "19:00" }]);
+    setFormDateIso("");
+    setFormEndDateIso("");
+    setFormEndDateTouched(false);
+    setFormTime("19:00");
+    setFormEndTime("21:00");
+    setFormEndTimeTouched(false);
     setSelectedMemberIds([]);
     resetScheduleFormValidation();
+  };
+
+  const handleSpecificStartDateChange = (nextDate) => {
+    setFormDateIso(nextDate);
+    if (
+      !formEndDateTouched ||
+      !formEndDateIso ||
+      (nextDate && formEndDateIso < nextDate)
+    ) {
+      setFormEndDateIso(nextDate);
+    }
+    setDirtyFields((prev) => ({ ...prev, dateIso: true }));
+    if (fieldErrors.dateIso || fieldErrors.dates) {
+      setFieldErrors((prev) => ({ ...prev, dateIso: "", dates: "" }));
+    }
+    if (drawerFormError) setDrawerFormError("");
+  };
+
+  const handleSpecificEndDateChange = (nextEndDate) => {
+    setFormEndDateIso(nextEndDate);
+    setFormEndDateTouched(Boolean(nextEndDate && nextEndDate !== formDateIso));
+    if (fieldErrors.dateIso || fieldErrors.dates || fieldErrors.time) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        dateIso: "",
+        dates: "",
+        time: "",
+      }));
+    }
+    if (drawerFormError) setDrawerFormError("");
+  };
+
+  const handleSpecificStartTimeChange = (nextTime) => {
+    setFormTime(nextTime);
+    if (!formEndTimeTouched && !isMultiDayForm) {
+      setFormEndTime(defaultScheduleEndTime(nextTime));
+    }
+    setDirtyFields((prev) => ({ ...prev, time: true }));
+    if (fieldErrors.time) {
+      setFieldErrors((prev) => ({ ...prev, time: "" }));
+    }
+    if (drawerFormError) setDrawerFormError("");
+  };
+
+  const handleSpecificEndTimeChange = (nextEndTime) => {
+    setFormEndTime(nextEndTime);
+    setFormEndTimeTouched(true);
+    if (fieldErrors.time) {
+      setFieldErrors((prev) => ({ ...prev, time: "" }));
+    }
+    if (drawerFormError) setDrawerFormError("");
   };
 
   const handleAddDateSlot = () => {
@@ -873,7 +1021,9 @@ export function ScheduleFormDrawer({
 
   const handleUpdateDateSlot = (slotId, nextValue) => {
     setDateSlots((prev) =>
-      prev.map((slot) => (slot.id === slotId ? { ...slot, value: nextValue } : slot))
+      prev.map((slot) =>
+        slot.id === slotId ? { ...slot, value: nextValue } : slot,
+      ),
     );
     if (fieldErrors.dates) {
       setFieldErrors((prev) => ({ ...prev, dates: "" }));
@@ -892,7 +1042,7 @@ export function ScheduleFormDrawer({
   const handleAddTimeSlot = () => {
     if (timeSlots.length >= MAX_TIME_SLOTS) return;
     const newId = nextSlotId();
-    setTimeSlots((prev) => [...prev, { id: newId, value: "" }]);
+    setTimeSlots((prev) => [...prev, { id: newId, value: "", endValue: "" }]);
     if (fieldErrors.times) {
       setFieldErrors((prev) => ({ ...prev, times: "" }));
     }
@@ -902,9 +1052,25 @@ export function ScheduleFormDrawer({
     });
   };
 
-  const handleUpdateTimeSlot = (slotId, nextValue) => {
+  const handleUpdateTimeSlot = (slotId, nextValue, field = "value") => {
     setTimeSlots((prev) =>
-      prev.map((slot) => (slot.id === slotId ? { ...slot, value: nextValue } : slot))
+      prev.map((slot) => {
+        if (slot.id !== slotId) return slot;
+        if (field === "value") {
+          const prevDefault = slot.value
+            ? defaultScheduleEndTime(slot.value)
+            : "";
+          const shouldAutoEnd = !slot.endValue || slot.endValue === prevDefault;
+          return {
+            ...slot,
+            value: nextValue,
+            endValue: shouldAutoEnd
+              ? defaultScheduleEndTime(nextValue)
+              : slot.endValue,
+          };
+        }
+        return { ...slot, [field]: nextValue };
+      }),
     );
     if (fieldErrors.times) {
       setFieldErrors((prev) => ({ ...prev, times: "" }));
@@ -924,7 +1090,7 @@ export function ScheduleFormDrawer({
     setSelectedMemberIds((prev) =>
       prev.includes(member.id)
         ? prev.filter((id) => id !== member.id)
-        : [...prev, member.id]
+        : [...prev, member.id],
     );
   };
 
@@ -938,7 +1104,7 @@ export function ScheduleFormDrawer({
       errorMessage = validateDateIsoValue(
         formDateIso,
         todayIso,
-        scheduleWindow
+        scheduleWindow,
       );
     } else if (field === "time") {
       errorMessage = validateTimeValue(formTime);
@@ -947,7 +1113,7 @@ export function ScheduleFormDrawer({
     }
 
     setFieldErrors((prev) =>
-      prev[field] === errorMessage ? prev : { ...prev, [field]: errorMessage }
+      prev[field] === errorMessage ? prev : { ...prev, [field]: errorMessage },
     );
     if (errorMessage) {
       announce(errorMessage);
@@ -987,42 +1153,51 @@ export function ScheduleFormDrawer({
 
   const validateTimeSlotsList = () => {
     const seenTimes = new Set();
-    const validTimes = [];
+    const validSlots = [];
 
     for (const slot of timeSlots) {
       const normalized = normalizeWallTime(slot.value);
-      if (!normalized) {
+      const normalizedEnd = normalizeWallTime(slot.endValue);
+      if (!normalized || !normalizedEnd) {
         return {
-          error: "Informe todos os horários no formato HH:mm.",
+          error:
+            "Informe início e término de todos os horários no formato HH:mm.",
           focusSlotId: slot.id,
-          times: [],
+          slots: [],
+        };
+      }
+      if (normalizedEnd <= normalized) {
+        return {
+          error: `O término (${normalizedEnd}) deve ser após o início (${normalized}).`,
+          focusSlotId: slot.id,
+          slots: [],
         };
       }
       if (seenTimes.has(normalized)) {
         return {
           error: `O horário ${normalized} foi adicionado mais de uma vez.`,
           focusSlotId: slot.id,
-          times: [],
+          slots: [],
         };
       }
       seenTimes.add(normalized);
-      validTimes.push(normalized);
+      validSlots.push({ startTime: normalized, endTime: normalizedEnd });
     }
 
-    if (validTimes.length === 0) {
+    if (validSlots.length === 0) {
       return {
         error: "Adicione ao menos um horário para a escala.",
         focusSlotId: timeSlots[0]?.id ?? null,
-        times: [],
+        slots: [],
       };
     }
 
-    return { error: "", focusSlotId: null, times: validTimes };
+    return { error: "", focusSlotId: null, slots: validSlots };
   };
 
   const handleScheduleSubmit = async (
     submitEvent,
-    { acknowledgedUnavailable = false } = {}
+    { acknowledgedUnavailable = false } = {},
   ) => {
     submitEvent?.preventDefault();
     if (isSavingSchedule) return;
@@ -1031,14 +1206,43 @@ export function ScheduleFormDrawer({
 
     if (isEditing && event) {
       const effectiveDateIso = isFromAgenda ? event.dateIso : formDateIso;
+      const effectiveEndDateIso = isFromAgenda
+        ? event.endDateIso || event.dateIso
+        : isEditingMultiDay
+          ? formEndDateIso || effectiveDateIso
+          : effectiveDateIso;
       const nextTitleError = validateTitleValue(formTitle);
-      const nextDateError = isFromAgenda
+      let nextDateError = isFromAgenda
         ? ""
         : validateDateIsoValue(effectiveDateIso, todayIso, scheduleWindow);
-      const nextTimeError = validateTimeValue(formTime);
-      const nextVolError = formSelfSignup
-        ? validateVolunteersNeededValue(formVolunteersNeeded)
-        : "";
+      if (!nextDateError && !isFromAgenda && isEditingMultiDay) {
+        if (!effectiveEndDateIso || effectiveEndDateIso <= effectiveDateIso) {
+          nextDateError =
+            "Um evento de vários dias precisa terminar em uma data posterior ao início.";
+        } else if (
+          scheduleWindow?.lastEditableDay &&
+          effectiveEndDateIso > scheduleWindow.lastEditableDay
+        ) {
+          nextDateError = `A data final deve estar dentro do período liberado (até ${formatIsoDatePtBr(scheduleWindow.lastEditableDay)}).`;
+        }
+      }
+
+      let nextTimeError = validateTimeValue(formTime);
+      if (!nextTimeError && !normalizeWallTime(formEndTime)) {
+        nextTimeError = "Informe o horário de término no formato HH:mm.";
+      }
+      if (
+        !nextTimeError &&
+        effectiveEndDateIso === effectiveDateIso &&
+        normalizeWallTime(formEndTime) <= normalizeWallTime(formTime)
+      ) {
+        nextTimeError =
+          "No mesmo dia, o horário de término deve ser posterior ao início.";
+      }
+      const nextVolError =
+        !isEditingMultiDay && formSelfSignup
+          ? validateVolunteersNeededValue(formVolunteersNeeded)
+          : "";
 
       setDirtyFields((prev) => ({
         ...prev,
@@ -1074,10 +1278,15 @@ export function ScheduleFormDrawer({
       const scheduleAt = buildIsoDateTimeInZone(
         effectiveDateIso,
         formTime,
-        APP_TIME_ZONE
+        APP_TIME_ZONE,
       );
-      if (!scheduleAt) {
-        const msg = "Não foi possível montar a data e o horário informados.";
+      const endsAt = buildIsoDateTimeInZone(
+        effectiveEndDateIso,
+        formEndTime,
+        APP_TIME_ZONE,
+      );
+      if (!scheduleAt || !endsAt) {
+        const msg = "Não foi possível montar as datas e horários informados.";
         const errorKey = isFromAgenda ? "time" : "dateIso";
         setFieldErrors((prev) => ({ ...prev, [errorKey]: msg }));
         (isFromAgenda ? timeInputRef : dateInputRef).current?.focus();
@@ -1103,16 +1312,17 @@ export function ScheduleFormDrawer({
       }
 
       const alreadyAssignedIds = new Set(
-        (event.assignments || []).map((person) => person.memberId)
+        (event.assignments || []).map((person) => person.memberId),
       );
-      const unavailablePicks = formSelfSignup
-        ? []
-        : visibleMembers.filter(
-            (member) =>
-              selectedMemberIds.includes(member.id) &&
-              !alreadyAssignedIds.has(member.id) &&
-              needsAttention(member.availability)
-          );
+      const unavailablePicks =
+        isEditingMultiDay || formSelfSignup
+          ? []
+          : visibleMembers.filter(
+              (member) =>
+                selectedMemberIds.includes(member.id) &&
+                !alreadyAssignedIds.has(member.id) &&
+                needsAttention(member.availability),
+            );
       if (unavailablePicks.length > 0 && !acknowledgedUnavailable) {
         setUnavailablePicksToConfirm(unavailablePicks);
         unavailableDialogRef.current?.showModal();
@@ -1130,30 +1340,43 @@ export function ScheduleFormDrawer({
       const prevScheduleTime = buildIsoDateTimeInZone(
         event.dateIso,
         event.time,
-        APP_TIME_ZONE
+        APP_TIME_ZONE,
       );
       if (scheduleAt !== prevScheduleTime) {
         patch.scheduleAt = scheduleAt;
+      }
+
+      const prevEndsAt = event.endsAt
+        ? buildIsoDateTimeInZone(
+            event.endDateIso || event.dateIso,
+            event.endTime || defaultScheduleEndTime(event.time),
+            APP_TIME_ZONE,
+          )
+        : "";
+      if (endsAt !== prevEndsAt) {
+        patch.endsAt = endsAt;
       }
 
       if (trimmedDetails !== (event.details || "").trim()) {
         patch.description = trimmedDetails || null;
       }
 
-      if (formSelfSignup !== Boolean(event.selfSignup)) {
-        patch.selfSignup = formSelfSignup;
-        patch.volunteersNeeded = formSelfSignup
-          ? Number(formVolunteersNeeded)
-          : null;
-      } else if (
-        formSelfSignup &&
-        Number(formVolunteersNeeded) !== event.volunteersNeeded
-      ) {
-        patch.volunteersNeeded = Number(formVolunteersNeeded);
-      }
+      if (!isEditingMultiDay) {
+        if (formSelfSignup !== Boolean(event.selfSignup)) {
+          patch.selfSignup = formSelfSignup;
+          patch.volunteersNeeded = formSelfSignup
+            ? Number(formVolunteersNeeded)
+            : null;
+        } else if (
+          formSelfSignup &&
+          Number(formVolunteersNeeded) !== event.volunteersNeeded
+        ) {
+          patch.volunteersNeeded = Number(formVolunteersNeeded);
+        }
 
-      if (formRequireCheckInQr !== (event.requireCheckInQr !== false)) {
-        patch.requireCheckInQr = formRequireCheckInQr;
+        if (formRequireCheckInQr !== (event.requireCheckInQr !== false)) {
+          patch.requireCheckInQr = formRequireCheckInQr;
+        }
       }
 
       setIsSavingSchedule(true);
@@ -1177,17 +1400,17 @@ export function ScheduleFormDrawer({
       let assignmentError = "";
       const removedAssignees = updatedSchedule?.removedAssignees ?? [];
       const removedIds = new Set(
-        removedAssignees.map((removed) => removed.credential.id)
+        removedAssignees.map((removed) => removed.credential.id),
       );
 
-      if (!formSelfSignup) {
+      if (!isEditingMultiDay && !formSelfSignup) {
         const currentIds = new Set(
           (event.assignments || [])
             .map((a) => a.memberId)
-            .filter((id) => !removedIds.has(id))
+            .filter((id) => !removedIds.has(id)),
         );
         const targetIds = new Set(
-          selectedMemberIds.filter((id) => !removedIds.has(id))
+          selectedMemberIds.filter((id) => !removedIds.has(id)),
         );
         const toAdd = [...targetIds].filter(
           (id) =>
@@ -1195,7 +1418,7 @@ export function ScheduleFormDrawer({
             canAssignMemberToSchedule(currentUser, {
               id,
               role: roleByMemberId.get(id),
-            })
+            }),
         );
         const toRemove = [...currentIds].filter(
           (id) =>
@@ -1203,15 +1426,15 @@ export function ScheduleFormDrawer({
             canAssignMemberToSchedule(currentUser, {
               id,
               role: roleByMemberId.get(id),
-            })
+            }),
         );
 
         const ops = [
           ...toAdd.map((credentialId) =>
-            assignCredentialToSchedule(event.id, credentialId)
+            assignCredentialToSchedule(event.id, credentialId),
           ),
           ...toRemove.map((credentialId) =>
-            unassignCredentialFromSchedule(event.id, credentialId)
+            unassignCredentialFromSchedule(event.id, credentialId),
           ),
         ];
 
@@ -1246,8 +1469,12 @@ export function ScheduleFormDrawer({
 
       const uniqueWarnings = [...new Set(collectedWarnings)];
       const notes = [
-        uniqueWarnings.length > 0 ? `Avisos: ${uniqueWarnings.join(", ")}.` : "",
-        removedAssignees.length > 0 ? describeRemovedAssignees(removedAssignees) : "",
+        uniqueWarnings.length > 0
+          ? `Avisos: ${uniqueWarnings.join(", ")}.`
+          : "",
+        removedAssignees.length > 0
+          ? describeRemovedAssignees(removedAssignees)
+          : "",
       ].filter(Boolean);
       if (notes.length > 0) {
         toast.success(`Escala "${trimmedTitle}" salva. ${notes.join(" ")}`);
@@ -1293,54 +1520,146 @@ export function ScheduleFormDrawer({
       targetDetails = formDetails.trim();
     }
 
-    const datesCheck = validateDateSlotsList();
-    setDirtyFields((prev) => ({ ...prev, dates: true }));
-    setFieldErrors((prev) => ({ ...prev, dates: datesCheck.error }));
-    if (datesCheck.error) {
-      announce(datesCheck.error);
-      if (datesCheck.focusSlotId !== null) {
-        dateSlotInputRefs.current.get(datesCheck.focusSlotId)?.focus();
-      }
-      return;
-    }
-
-    const timesCheck = validateTimeSlotsList();
-    setDirtyFields((prev) => ({ ...prev, times: true }));
-    setFieldErrors((prev) => ({ ...prev, times: timesCheck.error }));
-    if (timesCheck.error) {
-      announce(timesCheck.error);
-      if (timesCheck.focusSlotId !== null) {
-        timeSlotInputRefs.current.get(timesCheck.focusSlotId)?.focus();
-      }
-      return;
-    }
-
     const schedulePairs = [];
-    for (const dateIso of datesCheck.dates) {
-      for (const time of timesCheck.times) {
-        const scheduleAt = buildIsoDateTimeInZone(dateIso, time, APP_TIME_ZONE);
-        if (!scheduleAt) {
-          const msg = `Não foi possível montar a data ${formatIsoDatePtBr(dateIso)} às ${time}.`;
-          setFieldErrors((prev) => ({ ...prev, dates: msg }));
-          announce(msg);
-          return;
+    if (isRecurringCreate) {
+      const datesCheck = validateDateSlotsList();
+      setDirtyFields((prev) => ({ ...prev, dates: true }));
+      setFieldErrors((prev) => ({ ...prev, dates: datesCheck.error }));
+      if (datesCheck.error) {
+        announce(datesCheck.error);
+        if (datesCheck.focusSlotId !== null) {
+          dateSlotInputRefs.current.get(datesCheck.focusSlotId)?.focus();
         }
-        if (
-          scheduleWindow &&
-          !isScheduleAtInsideWindow(scheduleAt, scheduleWindow)
-        ) {
-          const msg = `Data/horário (${formatIsoDatePtBr(dateIso)} às ${time}) fora do período liberado (até ${formatIsoDatePtBr(scheduleWindow.lastEditableDay)}).`;
-          setFieldErrors((prev) => ({ ...prev, dates: msg }));
-          announce(msg);
-          return;
-        }
-        schedulePairs.push({ dateIso, time, scheduleAt });
+        return;
       }
+
+      const timesCheck = validateTimeSlotsList();
+      setDirtyFields((prev) => ({ ...prev, times: true }));
+      setFieldErrors((prev) => ({ ...prev, times: timesCheck.error }));
+      if (timesCheck.error) {
+        announce(timesCheck.error);
+        if (timesCheck.focusSlotId !== null) {
+          timeSlotInputRefs.current.get(timesCheck.focusSlotId)?.focus();
+        }
+        return;
+      }
+
+      for (const dateIso of datesCheck.dates) {
+        for (const slot of timesCheck.slots) {
+          const scheduleAt = buildIsoDateTimeInZone(
+            dateIso,
+            slot.startTime,
+            APP_TIME_ZONE,
+          );
+          const endsAt = buildIsoDateTimeInZone(
+            dateIso,
+            slot.endTime,
+            APP_TIME_ZONE,
+          );
+          if (!scheduleAt || !endsAt) {
+            const msg = `Não foi possível montar a data ${formatIsoDatePtBr(dateIso)} às ${slot.startTime}.`;
+            setFieldErrors((prev) => ({ ...prev, dates: msg }));
+            announce(msg);
+            return;
+          }
+          if (
+            scheduleWindow &&
+            !isScheduleAtInsideWindow(scheduleAt, scheduleWindow)
+          ) {
+            const msg = `Data/horário (${formatIsoDatePtBr(dateIso)} às ${slot.startTime}) fora do período liberado (até ${formatIsoDatePtBr(scheduleWindow.lastEditableDay)}).`;
+            setFieldErrors((prev) => ({ ...prev, dates: msg }));
+            announce(msg);
+            return;
+          }
+          schedulePairs.push({
+            dateIso,
+            time: slot.startTime,
+            scheduleAt,
+            endsAt,
+          });
+        }
+      }
+    } else {
+      const effectiveEndDate = formEndDateIso || formDateIso;
+      let nextDateError = validateDateIsoValue(
+        formDateIso,
+        todayIso,
+        scheduleWindow,
+      );
+      if (!nextDateError && effectiveEndDate < formDateIso) {
+        nextDateError = "A data final não pode ser anterior à data de início.";
+      } else if (
+        !nextDateError &&
+        scheduleWindow?.lastEditableDay &&
+        effectiveEndDate > scheduleWindow.lastEditableDay
+      ) {
+        nextDateError = `A data final deve estar dentro do período liberado (até ${formatIsoDatePtBr(scheduleWindow.lastEditableDay)}).`;
+      }
+      setDirtyFields((prev) => ({ ...prev, dateIso: true }));
+      setFieldErrors((prev) => ({ ...prev, dateIso: nextDateError }));
+      if (nextDateError) {
+        announce(nextDateError);
+        dateInputRef.current?.focus();
+        return;
+      }
+
+      let nextTimeError = validateTimeValue(formTime);
+      if (!nextTimeError && !normalizeWallTime(formEndTime)) {
+        nextTimeError = "Informe o horário de término no formato HH:mm.";
+      }
+      if (
+        !nextTimeError &&
+        effectiveEndDate === formDateIso &&
+        normalizeWallTime(formEndTime) <= normalizeWallTime(formTime)
+      ) {
+        nextTimeError =
+          "No mesmo dia, o horário de término deve ser posterior ao início.";
+      }
+      setDirtyFields((prev) => ({ ...prev, time: true }));
+      setFieldErrors((prev) => ({ ...prev, time: nextTimeError }));
+      if (nextTimeError) {
+        announce(nextTimeError);
+        timeInputRef.current?.focus();
+        return;
+      }
+
+      const scheduleAt = buildIsoDateTimeInZone(
+        formDateIso,
+        formTime,
+        APP_TIME_ZONE,
+      );
+      const endsAt = buildIsoDateTimeInZone(
+        effectiveEndDate,
+        formEndTime,
+        APP_TIME_ZONE,
+      );
+      if (!scheduleAt || !endsAt) {
+        const msg = "Não foi possível montar as datas e horários informados.";
+        setFieldErrors((prev) => ({ ...prev, dateIso: msg }));
+        announce(msg);
+        return;
+      }
+      if (
+        scheduleWindow &&
+        !isScheduleAtInsideWindow(scheduleAt, scheduleWindow)
+      ) {
+        const msg = `Data/horário fora do período liberado (até ${formatIsoDatePtBr(scheduleWindow.lastEditableDay)}).`;
+        setFieldErrors((prev) => ({ ...prev, dateIso: msg }));
+        announce(msg);
+        return;
+      }
+      schedulePairs.push({
+        dateIso: formDateIso,
+        time: formTime,
+        scheduleAt,
+        endsAt,
+      });
     }
 
-    const nextVolError = formSelfSignup
-      ? validateVolunteersNeededValue(formVolunteersNeeded)
-      : "";
+    const nextVolError =
+      !isMultiDayForm && formSelfSignup
+        ? validateVolunteersNeededValue(formVolunteersNeeded)
+        : "";
     setDirtyFields((prev) => ({ ...prev, volunteersNeeded: true }));
     setFieldErrors((prev) => ({ ...prev, volunteersNeeded: nextVolError }));
     if (nextVolError) {
@@ -1350,12 +1669,12 @@ export function ScheduleFormDrawer({
     }
 
     const canAssignSelectedMembers =
-      showMemberSelector && selectedMemberIds.length > 0;
+      showMemberSelector && !isMultiDayForm && selectedMemberIds.length > 0;
     const unavailablePicks = canAssignSelectedMembers
       ? visibleMembers.filter(
           (member) =>
             selectedMemberIds.includes(member.id) &&
-            needsAttention(member.availability)
+            needsAttention(member.availability),
         )
       : [];
     if (unavailablePicks.length > 0 && !acknowledgedUnavailable) {
@@ -1371,10 +1690,13 @@ export function ScheduleFormDrawer({
           departmentId,
           name: targetTitle,
           scheduleAt: pair.scheduleAt,
+          endsAt: pair.endsAt,
           description: targetDetails,
-          selfSignup: Boolean(formSelfSignup),
-          requireCheckInQr: Boolean(formRequireCheckInQr),
-          ...(formSelfSignup
+          selfSignup: isMultiDayForm ? false : Boolean(formSelfSignup),
+          requireCheckInQr: isMultiDayForm
+            ? true
+            : Boolean(formRequireCheckInQr),
+          ...(!isMultiDayForm && formSelfSignup
             ? { volunteersNeeded: Number(formVolunteersNeeded) }
             : {}),
           ...(isRecurringCreate && selectedRecurringEvent
@@ -1406,7 +1728,7 @@ export function ScheduleFormDrawer({
         notifySchedulesChanged();
         await closeAnimatedRightDrawer(dialogRef.current);
         toast.success(
-          `Nenhuma escala nova criada (${skippedCount} já existia(m)).`
+          `Nenhuma escala nova criada (${skippedCount} já existia(m)).`,
         );
         return;
       }
@@ -1427,7 +1749,7 @@ export function ScheduleFormDrawer({
           canAssignMemberToSchedule(currentUser, {
             id,
             role: roleByMemberId.get(id),
-          })
+          }),
         )
       : [];
 
@@ -1435,8 +1757,8 @@ export function ScheduleFormDrawer({
       for (const createdId of createdIds) {
         const assignResults = await Promise.all(
           assignableSelectedIds.map((credentialId) =>
-            assignCredentialToSchedule(createdId, credentialId)
-          )
+            assignCredentialToSchedule(createdId, credentialId),
+          ),
         );
         for (const res of assignResults) {
           if (!res.ok && !assignWarningError) {
@@ -1459,7 +1781,7 @@ export function ScheduleFormDrawer({
     if (assignWarningError) {
       await closeAnimatedRightDrawer(dialogRef.current);
       toast.error(
-        `${createdIds.length} ${createdIds.length === 1 ? "escala criada" : "escalas criadas"} para "${targetTitle}", porém: ${assignWarningError}`
+        `${createdIds.length} ${createdIds.length === 1 ? "escala criada" : "escalas criadas"} para "${targetTitle}", porém: ${assignWarningError}`,
       );
       return;
     }
@@ -1468,7 +1790,8 @@ export function ScheduleFormDrawer({
     const extra = [];
     if (skippedCount > 0) extra.push(`${skippedCount} já existente(s)`);
     if (firstError) extra.push("algumas falharam");
-    if (uniqueWarnings.length > 0) extra.push(`avisos: ${uniqueWarnings.join(", ")}`);
+    if (uniqueWarnings.length > 0)
+      extra.push(`avisos: ${uniqueWarnings.join(", ")}`);
 
     await closeDrawerAfterSave(dialogRef.current, {
       label: createdIds.length > 1 ? `${createdIds.length} criadas` : "Salvo",
@@ -1476,7 +1799,7 @@ export function ScheduleFormDrawer({
 
     if (extra.length > 0) {
       toast.success(
-        `${createdIds.length} ${createdIds.length === 1 ? "escala criada" : "escalas criadas"} como rascunho para "${targetTitle}" (${extra.join("; ")}).`
+        `${createdIds.length} ${createdIds.length === 1 ? "escala criada" : "escalas criadas"} como rascunho para "${targetTitle}" (${extra.join("; ")}).`,
       );
     }
   };
@@ -1484,10 +1807,12 @@ export function ScheduleFormDrawer({
   const totalCreateCount = useMemo(() => {
     if (isEditing) return 1;
     const deptCount = Math.max(1, resolvedCreateDepartmentIds.length);
+    if (!isRecurringCreate) return deptCount;
     return dateSlots.length * timeSlots.length * deptCount;
   }, [
     dateSlots.length,
     isEditing,
+    isRecurringCreate,
     resolvedCreateDepartmentIds.length,
     timeSlots.length,
   ]);
@@ -1571,7 +1896,9 @@ export function ScheduleFormDrawer({
       <div className={styles.drawerField}>
         <div className={styles.fieldLabelRow}>
           <span className={styles.drawerLabel}>
-            {timeSlots.length > 1 ? "Horários" : "Horário"}
+            {timeSlots.length > 1
+              ? "Horários (início – fim)"
+              : "Horário (início – fim)"}
           </span>
           <span className={styles.requiredTag}>Obrigatório</span>
         </div>
@@ -1579,27 +1906,58 @@ export function ScheduleFormDrawer({
         <div className={styles.slotList}>
           {timeSlots.map((slot, index) => (
             <div key={slot.id} className={styles.slotRow}>
-              <input
-                ref={(el) => {
-                  if (el) {
-                    timeSlotInputRefs.current.set(slot.id, el);
-                  } else {
-                    timeSlotInputRefs.current.delete(slot.id);
+              <div
+                className={styles.drawerTwoCol}
+                style={{ flex: 1, minWidth: 0 }}
+              >
+                <input
+                  ref={(el) => {
+                    if (el) {
+                      timeSlotInputRefs.current.set(slot.id, el);
+                    } else {
+                      timeSlotInputRefs.current.delete(slot.id);
+                    }
+                  }}
+                  type="time"
+                  aria-label={`Horário início ${index + 1}`}
+                  value={slot.value}
+                  required
+                  aria-invalid={fieldErrors.times ? "true" : "false"}
+                  aria-describedby={
+                    fieldErrors.times ? timesErrorId : undefined
                   }
-                }}
-                type="time"
-                aria-label={`Horário ${index + 1}`}
-                value={slot.value}
-                required
-                aria-invalid={fieldErrors.times ? "true" : "false"}
-                aria-describedby={fieldErrors.times ? timesErrorId : undefined}
-                className={`${styles.drawerInput} ${styles.slotInput} ${
-                  fieldErrors.times ? styles.drawerInputError : ""
-                }`}
-                onChange={(e) =>
-                  handleUpdateTimeSlot(slot.id, e.currentTarget.value)
-                }
-              />
+                  className={`${styles.drawerInput} ${styles.slotInput} ${
+                    fieldErrors.times ? styles.drawerInputError : ""
+                  }`}
+                  onChange={(e) =>
+                    handleUpdateTimeSlot(
+                      slot.id,
+                      e.currentTarget.value,
+                      "value",
+                    )
+                  }
+                />
+                <input
+                  type="time"
+                  aria-label={`Horário término ${index + 1}`}
+                  value={slot.endValue ?? ""}
+                  required
+                  aria-invalid={fieldErrors.times ? "true" : "false"}
+                  aria-describedby={
+                    fieldErrors.times ? timesErrorId : undefined
+                  }
+                  className={`${styles.drawerInput} ${styles.slotInput} ${
+                    fieldErrors.times ? styles.drawerInputError : ""
+                  }`}
+                  onChange={(e) =>
+                    handleUpdateTimeSlot(
+                      slot.id,
+                      e.currentTarget.value,
+                      "endValue",
+                    )
+                  }
+                />
+              </div>
               {timeSlots.length > 1 && (
                 <button
                   type="button"
@@ -1772,8 +2130,8 @@ export function ScheduleFormDrawer({
           <p className={styles.switchHint}>
             {totalCreateCount > 1 ? (
               <>
-                No check-in, os voluntários precisarão ler o QR Code oficial
-                da igreja pela câmera do celular. Esta opção será aplicada a{" "}
+                No check-in, os voluntários precisarão ler o QR Code oficial da
+                igreja pela câmera do celular. Esta opção será aplicada a{" "}
                 <strong>todas as {totalCreateCount} escalas</strong> criadas.
               </>
             ) : (
@@ -1796,6 +2154,15 @@ export function ScheduleFormDrawer({
   );
 
   const renderMemberSelectorSection = () => {
+    if (isMultiDayForm) {
+      return (
+        <p className={styles.recurringEmptyNote}>
+          Evento de vários dias: após salvar, adicione as subescalas de cada dia
+          com seus respectivos horários e membros diretamente no card do evento.
+        </p>
+      );
+    }
+
     if (formSelfSignup) return null;
 
     if (isMultiDate) {
@@ -1864,7 +2231,9 @@ export function ScheduleFormDrawer({
                   handle={member.handle}
                   availability={member.availability}
                   checked={isSelected}
-                  conflictTag={leavesOnSave ? "Sai da escala ao salvar" : undefined}
+                  conflictTag={
+                    leavesOnSave ? "Sai da escala ao salvar" : undefined
+                  }
                   onChange={() => handleToggleMember(member)}
                 />
               );
@@ -2000,7 +2369,12 @@ export function ScheduleFormDrawer({
                       {selectableRecurringEvents.map((item) => (
                         <option key={item.id} value={item.id}>
                           {item.name} — {item.weekday} (
-                          {(item.times || [item.time]).join(", ")})
+                          {Array.isArray(item.slots) && item.slots.length > 0
+                            ? item.slots
+                                .map((s) => `${s.startTime}–${s.endTime}`)
+                                .join(", ")
+                            : (item.times || [item.time]).join(", ")}
+                          )
                         </option>
                       ))}
                     </select>
@@ -2140,15 +2514,63 @@ export function ScheduleFormDrawer({
                 )}
               </div>
 
-              {isEditing ? (
-                <div className={styles.drawerTwoCol}>
+              <div className={styles.drawerTwoCol}>
+                <div className={styles.drawerField}>
+                  <div className={styles.fieldLabelRow}>
+                    <label
+                      htmlFor={drawerDateInputId}
+                      className={styles.drawerLabel}
+                    >
+                      {!isEditing || isEditingMultiDay ? "Data início" : "Data"}
+                    </label>
+                    <span
+                      className={
+                        isFromAgenda ? styles.optionalTag : styles.requiredTag
+                      }
+                    >
+                      {isFromAgenda ? "Somente leitura" : "Obrigatório"}
+                    </span>
+                  </div>
+                  <input
+                    ref={dateInputRef}
+                    id={drawerDateInputId}
+                    name="dateIso"
+                    type="date"
+                    value={isFromAgenda ? event.dateIso : formDateIso}
+                    min={isEditing ? undefined : todayIso}
+                    max={scheduleWindow?.lastEditableDay || undefined}
+                    required={!isFromAgenda}
+                    disabled={isFromAgenda || isSavingSchedule}
+                    title={
+                      isFromAgenda
+                        ? "A data de escalas da Agenda Anual só pode ser alterada na aba Agenda."
+                        : undefined
+                    }
+                    aria-invalid={fieldErrors.dateIso ? "true" : "false"}
+                    aria-describedby={
+                      fieldErrors.dateIso ? drawerDateErrorId : undefined
+                    }
+                    className={`${styles.drawerInput} ${
+                      fieldErrors.dateIso ? styles.drawerInputError : ""
+                    }`}
+                    onChange={(e) => {
+                      if (isFromAgenda) return;
+                      handleSpecificStartDateChange(e.currentTarget.value);
+                    }}
+                    onBlur={() => {
+                      if (!isFromAgenda) handleFieldBlur("dateIso");
+                    }}
+                  />
+                </div>
+
+                {(!isEditing || isEditingMultiDay) && (
                   <div className={styles.drawerField}>
                     <div className={styles.fieldLabelRow}>
                       <label
-                        htmlFor={drawerDateInputId}
+                        htmlFor={drawerEndDateInputId}
                         className={styles.drawerLabel}
                       >
-                        Data
+                        Data fim
                       </label>
                       <span
                         className={
@@ -2159,108 +2581,121 @@ export function ScheduleFormDrawer({
                       </span>
                     </div>
                     <input
-                      ref={dateInputRef}
-                      id={drawerDateInputId}
-                      name="dateIso"
+                      ref={endDateInputRef}
+                      id={drawerEndDateInputId}
+                      name="endDateIso"
                       type="date"
-                      value={isFromAgenda ? event.dateIso : formDateIso}
-                      min={todayIso}
+                      value={
+                        isFromAgenda
+                          ? event.endDateIso || event.dateIso
+                          : formEndDateIso
+                      }
+                      min={formDateIso || (isEditing ? undefined : todayIso)}
                       max={scheduleWindow?.lastEditableDay || undefined}
                       required={!isFromAgenda}
                       disabled={isFromAgenda || isSavingSchedule}
-                      title={
-                        isFromAgenda
-                          ? "A data de escalas da Agenda Anual só pode ser alterada na aba Agenda."
-                          : undefined
-                      }
                       aria-invalid={fieldErrors.dateIso ? "true" : "false"}
-                      aria-describedby={
-                        fieldErrors.dateIso ? drawerDateErrorId : undefined
-                      }
                       className={`${styles.drawerInput} ${
                         fieldErrors.dateIso ? styles.drawerInputError : ""
                       }`}
                       onChange={(e) => {
                         if (isFromAgenda) return;
-                        const val = e.currentTarget.value;
-                        setFormDateIso(val);
-                        setDirtyFields((prev) => ({ ...prev, dateIso: true }));
-                        if (
-                          fieldErrors.dateIso &&
-                          !validateDateIsoValue(val, todayIso, scheduleWindow)
-                        ) {
-                          setFieldErrors((prev) => ({ ...prev, dateIso: "" }));
-                        }
-                      }}
-                      onBlur={() => {
-                        if (!isFromAgenda) handleFieldBlur("dateIso");
+                        handleSpecificEndDateChange(e.currentTarget.value);
                       }}
                     />
-                    {fieldErrors.dateIso && (
-                      <div
-                        id={drawerDateErrorId}
-                        className={styles.fieldErrorMsg}
-                      >
-                        <AlertCircleIcon className={styles.fieldErrorIcon} />
-                        <span>{fieldErrors.dateIso}</span>
-                      </div>
-                    )}
                   </div>
+                )}
+              </div>
 
-                  <div className={styles.drawerField}>
-                    <div className={styles.fieldLabelRow}>
-                      <label
-                        htmlFor={drawerTimeInputId}
-                        className={styles.drawerLabel}
-                      >
-                        Horário
-                      </label>
-                      <span className={styles.requiredTag}>Obrigatório</span>
-                    </div>
-                    <input
-                      ref={timeInputRef}
-                      id={drawerTimeInputId}
-                      name="time"
-                      type="time"
-                      value={formTime}
-                      required
-                      aria-invalid={fieldErrors.time ? "true" : "false"}
-                      aria-describedby={
-                        fieldErrors.time ? drawerTimeErrorId : undefined
-                      }
-                      className={`${styles.drawerInput} ${
-                        fieldErrors.time ? styles.drawerInputError : ""
-                      }`}
-                      onChange={(e) => {
-                        const val = e.currentTarget.value;
-                        setFormTime(val);
-                        setDirtyFields((prev) => ({ ...prev, time: true }));
-                        if (fieldErrors.time && !validateTimeValue(val)) {
-                          setFieldErrors((prev) => ({ ...prev, time: "" }));
-                        }
-                      }}
-                      onBlur={() => handleFieldBlur("time")}
-                    />
-                    {fieldErrors.time && (
-                      <div
-                        id={drawerTimeErrorId}
-                        className={styles.fieldErrorMsg}
-                      >
-                        <AlertCircleIcon className={styles.fieldErrorIcon} />
-                        <span>{fieldErrors.time}</span>
-                      </div>
-                    )}
-                  </div>
+              {fieldErrors.dateIso && (
+                <div id={drawerDateErrorId} className={styles.fieldErrorMsg}>
+                  <AlertCircleIcon className={styles.fieldErrorIcon} />
+                  <span>{fieldErrors.dateIso}</span>
                 </div>
-              ) : (
-                renderSlotsInputs()
+              )}
+
+              <div className={styles.drawerTwoCol}>
+                <div className={styles.drawerField}>
+                  <div className={styles.fieldLabelRow}>
+                    <label
+                      htmlFor={drawerTimeInputId}
+                      className={styles.drawerLabel}
+                    >
+                      Horário início
+                    </label>
+                    <span className={styles.requiredTag}>Obrigatório</span>
+                  </div>
+                  <input
+                    ref={timeInputRef}
+                    id={drawerTimeInputId}
+                    name="time"
+                    type="time"
+                    value={formTime}
+                    required
+                    aria-invalid={fieldErrors.time ? "true" : "false"}
+                    aria-describedby={
+                      fieldErrors.time ? drawerTimeErrorId : undefined
+                    }
+                    className={`${styles.drawerInput} ${
+                      fieldErrors.time ? styles.drawerInputError : ""
+                    }`}
+                    onChange={(e) =>
+                      handleSpecificStartTimeChange(e.currentTarget.value)
+                    }
+                    onBlur={() => handleFieldBlur("time")}
+                  />
+                </div>
+
+                <div className={styles.drawerField}>
+                  <div className={styles.fieldLabelRow}>
+                    <label
+                      htmlFor={drawerEndTimeInputId}
+                      className={styles.drawerLabel}
+                    >
+                      Horário fim
+                    </label>
+                    <span className={styles.requiredTag}>Obrigatório</span>
+                  </div>
+                  <input
+                    ref={endTimeInputRef}
+                    id={drawerEndTimeInputId}
+                    name="endTime"
+                    type="time"
+                    value={formEndTime}
+                    required
+                    aria-invalid={fieldErrors.time ? "true" : "false"}
+                    aria-describedby={
+                      fieldErrors.time ? drawerTimeErrorId : undefined
+                    }
+                    className={`${styles.drawerInput} ${
+                      fieldErrors.time ? styles.drawerInputError : ""
+                    }`}
+                    onChange={(e) =>
+                      handleSpecificEndTimeChange(e.currentTarget.value)
+                    }
+                  />
+                </div>
+              </div>
+
+              {fieldErrors.time && (
+                <div id={drawerTimeErrorId} className={styles.fieldErrorMsg}>
+                  <AlertCircleIcon className={styles.fieldErrorIcon} />
+                  <span>{fieldErrors.time}</span>
+                </div>
+              )}
+
+              {!isEditing && isMultiDayForm && (
+                <p className={styles.switchHint}>
+                  Evento de vários dias: horário início na data inicial e
+                  horário fim na data final.
+                </p>
               )}
 
               {isFromAgenda && (
                 <p className={styles.switchHint}>
                   Escala vinculada à Agenda Anual
-                  {event?.agendaSlot ? ` (evento às ${event.agendaSlot})` : ""}. A
-                  data só pode ser alterada na aba Agenda.
+                  {event?.agendaSlot ? ` (evento às ${event.agendaSlot})` : ""}.
+                  A data só pode ser alterada na aba Agenda.
                 </p>
               )}
 
@@ -2283,7 +2718,9 @@ export function ScheduleFormDrawer({
                         : styles.requiredTag
                     }
                   >
-                    {isSpecificMinistryLocked ? "Somente leitura" : "Obrigatório"}
+                    {isSpecificMinistryLocked
+                      ? "Somente leitura"
+                      : "Obrigatório"}
                   </span>
                 </div>
 
@@ -2291,7 +2728,7 @@ export function ScheduleFormDrawer({
                   <div className={styles.readonlyScopeBox}>
                     <strong className={styles.readonlyScopeValue}>
                       {assignableDepartments.find(
-                        (d) => d.id === effectiveFormMinistryId
+                        (d) => d.id === effectiveFormMinistryId,
                       )?.name ||
                         activeDepartment?.name ||
                         event?.ministryName ||
@@ -2323,8 +2760,8 @@ export function ScheduleFormDrawer({
                 )}
               </div>
 
-              {renderSelfSignupSection()}
-              {renderRequireCheckInQrSection()}
+              {!isMultiDayForm && renderSelfSignupSection()}
+              {!isMultiDayForm && renderRequireCheckInQrSection()}
               {renderMemberSelectorSection()}
 
               <div className={styles.drawerField}>
@@ -2359,7 +2796,9 @@ export function ScheduleFormDrawer({
           )}
         </div>
 
-        <div className={`${styles.scheduleDrawerFooter} ${saveFooterClassName}`}>
+        <div
+          className={`${styles.scheduleDrawerFooter} ${saveFooterClassName}`}
+        >
           <button
             type="button"
             disabled={isSavingSchedule}

@@ -160,6 +160,7 @@ model Department {
   recurringEvents RecurringEventDepartment[]
   demands         Demand[]
   agendaEvents    AgendaEventDepartment[]
+  reportSnapshots MonthlyReportSnapshot[]
 
   @@map("department")
 }
@@ -186,6 +187,9 @@ model Schedule {
   id                     String    @id @default(uuid(7)) @db.Uuid
   name                   String    @db.VarChar(80)
   scheduleAt             DateTime  @map("schedule_at") @db.Timestamptz(6)
+  endsAt                 DateTime  @map("ends_at") @db.Timestamptz(6)
+  isMultiDay             Boolean   @default(false) @map("is_multi_day")
+  parentScheduleId       String?   @map("parent_schedule_id") @db.Uuid
   departmentId           String    @map("department_id") @db.Uuid
   published              Boolean   @default(false)
   description            String?   @db.VarChar(255)
@@ -201,6 +205,8 @@ model Schedule {
   notifications Notification[]
   songs         ScheduleSong[]
 
+  parentSchedule Schedule?       @relation("ScheduleSubSchedules", fields: [parentScheduleId], references: [id], onDelete: Cascade)
+  subSchedules   Schedule[]      @relation("ScheduleSubSchedules")
   department     Department      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   recurringEvent RecurringEvent? @relation(fields: [recurringEventId], references: [id], onDelete: SetNull)
   agendaEvent    AgendaEvent?    @relation(fields: [agendaEventId], references: [id], onDelete: SetNull)
@@ -208,6 +214,7 @@ model Schedule {
   @@unique([recurringEventId, departmentId, scheduleAt])
   @@unique([agendaEventId, departmentId, agendaSlot])
   @@index([departmentId, scheduleAt])
+  @@index([parentScheduleId, scheduleAt])
   @@index([recurringEventId])
   @@map("schedule")
 }
@@ -220,6 +227,7 @@ model RecurringEvent {
   isGlobal    Boolean  @default(false) @map("is_global")
   createdById String?  @map("created_by_id") @db.Uuid
   times       String[] @db.VarChar(5)
+  endTimes    String[] @default([]) @map("end_times") @db.VarChar(5)
 
   createdBy   Credential?                @relation("CreatedRecurringEvents", fields: [createdById], references: [id], onDelete: SetNull)
   departments RecurringEventDepartment[]
@@ -386,6 +394,7 @@ model AgendaEvent {
   description String?  @db.VarChar(255)
   location    String?  @db.VarChar(120)
   startsAt    DateTime @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime @map("ends_at") @db.Timestamptz(6)
   times       String[] @db.VarChar(5)
   published                 Boolean  @default(false)
   advanceSchedulesByOneHour Boolean  @default(false) @map("advance_schedules_by_one_hour")
@@ -439,4 +448,28 @@ model ScheduleSong {
 
   @@index([scheduleId, position])
   @@map("schedule_song")
+}
+
+model MonthlyReportSnapshot {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  departmentId         String   @map("department_id") @db.Uuid
+  yearMonth            String   @map("year_month") @db.Char(7)
+  schedulesCount       Int      @default(0) @map("schedules_count")
+  publishedSchedules   Int      @default(0) @map("published_schedules")
+  filledSchedules      Int      @default(0) @map("filled_schedules")
+  totalAssignments     Int      @default(0) @map("total_assignments")
+  confirmedAssignments Int      @default(0) @map("confirmed_assignments")
+  checkedInAssignments Int      @default(0) @map("checked_in_assignments")
+  declinedAssignments  Int      @default(0) @map("declined_assignments")
+  pendingChanges       Int      @default(0) @map("pending_changes")
+  noShowAssignments    Int      @default(0) @map("no_show_assignments")
+  activeMembersCount   Int      @default(0) @map("active_members_count")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@unique([departmentId, yearMonth])
+  @@index([yearMonth])
+  @@map("monthly_report_snapshot")
 }

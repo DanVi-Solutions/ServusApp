@@ -24,7 +24,9 @@ const scheduleSongSelect = {
 };
 
 const stripDeveloper = (person) =>
-  person && person.role !== "DEVELOPER" ? { id: person.id, name: person.name } : null;
+  person && person.role !== "DEVELOPER"
+    ? { id: person.id, name: person.name }
+    : null;
 
 export function toScheduleSong(row) {
   if (!row) return null;
@@ -41,7 +43,9 @@ export function toUpcomingWorshipSchedule(row) {
     name: row.name,
     description: row.description ?? null,
     scheduleAt: row.scheduleAt,
-    department: row.department ? { id: row.department.id, name: row.department.name } : null,
+    department: row.department
+      ? { id: row.department.id, name: row.department.name }
+      : null,
     songs: Array.isArray(row.songs) ? row.songs.map(toScheduleSong) : [],
   };
 }
@@ -62,10 +66,14 @@ export const songsRepository = {
         name: true,
         description: true,
         scheduleAt: true,
+        endsAt: true,
+        isMultiDay: true,
         published: true,
         departmentId: true,
         department: { select: { id: true, name: true, hasSongs: true } },
-        credentials: { select: { credentialId: true, changeStatus: true, confirmedAt: true } },
+        credentials: {
+          select: { credentialId: true, changeStatus: true, confirmedAt: true },
+        },
       },
     });
   },
@@ -74,7 +82,8 @@ export const songsRepository = {
     const rows = await prisma.schedule.findMany({
       where: {
         published: true,
-        scheduleAt: { gte: from },
+        isMultiDay: false,
+        endsAt: { gte: from },
         department: { hasSongs: true },
       },
       select: {
@@ -82,6 +91,8 @@ export const songsRepository = {
         name: true,
         description: true,
         scheduleAt: true,
+        endsAt: true,
+        parentScheduleId: true,
         department: { select: { id: true, name: true } },
         songs: {
           select: scheduleSongSelect,
@@ -91,7 +102,11 @@ export const songsRepository = {
       orderBy: [{ scheduleAt: "asc" }, { department: { name: "asc" } }],
       take: limit,
     });
-    return rows.map(toUpcomingWorshipSchedule);
+    return rows.map((row) => ({
+      ...toUpcomingWorshipSchedule(row),
+      endsAt: row.endsAt,
+      parentScheduleId: row.parentScheduleId ?? null,
+    }));
   },
 
   async listSongsByScheduleId(scheduleId) {
@@ -156,7 +171,12 @@ export const songsRepository = {
     return this.listSongsByScheduleId(scheduleId);
   },
 
-  async copySongsToSchedule({ sourceScheduleId, targetScheduleId, mode = "replace", addedById }) {
+  async copySongsToSchedule({
+    sourceScheduleId,
+    targetScheduleId,
+    mode = "replace",
+    addedById,
+  }) {
     await prisma.$transaction(async (tx) => {
       const sourceSongs = await tx.scheduleSong.findMany({
         where: { scheduleId: sourceScheduleId },
@@ -165,7 +185,9 @@ export const songsRepository = {
 
       let basePosition = 0;
       if (mode === "replace") {
-        await tx.scheduleSong.deleteMany({ where: { scheduleId: targetScheduleId } });
+        await tx.scheduleSong.deleteMany({
+          where: { scheduleId: targetScheduleId },
+        });
       } else {
         const last = await tx.scheduleSong.findFirst({
           where: { scheduleId: targetScheduleId },

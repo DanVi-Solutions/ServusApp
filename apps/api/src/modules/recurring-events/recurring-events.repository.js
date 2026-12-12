@@ -1,4 +1,5 @@
 import { prisma } from "../../config/database.js";
+import { defaultEndTimeOf } from "../../shared/time/zonedTime.js";
 
 const eventSelect = {
   id: true,
@@ -6,6 +7,7 @@ const eventSelect = {
   description: true,
   weekday: true,
   times: true,
+  endTimes: true,
   isGlobal: true,
   createdById: true,
   departments: {
@@ -16,14 +18,24 @@ const eventSelect = {
 
 function toRecurringEvent(row) {
   if (!row) return null;
-  const departments = (row.departments || []).map((entry) => entry.department).filter(Boolean);
-  const singleDepartment = !row.isGlobal && departments.length === 1 ? departments[0] : null;
+  const departments = (row.departments || [])
+    .map((entry) => entry.department)
+    .filter(Boolean);
+  const singleDepartment =
+    !row.isGlobal && departments.length === 1 ? departments[0] : null;
+  const endTimes = Array.isArray(row.endTimes) ? row.endTimes : [];
+  const slots = (row.times || []).map((startTime, index) => ({
+    startTime,
+    endTime: endTimes[index] || defaultEndTimeOf(startTime),
+  }));
   return {
     id: row.id,
     name: row.name,
     description: row.description,
     weekday: row.weekday,
     times: row.times,
+    endTimes: slots.map((slot) => slot.endTime),
+    slots,
     isGlobal: Boolean(row.isGlobal),
     createdById: row.createdById ?? null,
     departments,
@@ -36,7 +48,14 @@ export const recurringEventsRepository = {
   async list({ departmentIds = null } = {}) {
     const rows = await prisma.recurringEvent.findMany({
       where: departmentIds
-        ? { OR: [{ isGlobal: true }, { departments: { some: { departmentId: { in: departmentIds } } } }] }
+        ? {
+            OR: [
+              { isGlobal: true },
+              {
+                departments: { some: { departmentId: { in: departmentIds } } },
+              },
+            ],
+          }
         : undefined,
       select: eventSelect,
       orderBy: [{ weekday: "asc" }, { name: "asc" }],
@@ -45,10 +64,20 @@ export const recurringEventsRepository = {
   },
 
   async findById(id) {
-    return toRecurringEvent(await prisma.recurringEvent.findUnique({ where: { id }, select: eventSelect }));
+    return toRecurringEvent(
+      await prisma.recurringEvent.findUnique({
+        where: { id },
+        select: eventSelect,
+      }),
+    );
   },
 
-  async create({ departmentIds = [], isGlobal = false, createdById = null, ...data }) {
+  async create({
+    departmentIds = [],
+    isGlobal = false,
+    createdById = null,
+    ...data
+  }) {
     const row = await prisma.recurringEvent.create({
       data: {
         ...data,
@@ -56,7 +85,9 @@ export const recurringEventsRepository = {
         createdById: createdById ?? null,
         ...(!isGlobal &&
           departmentIds.length > 0 && {
-            departments: { create: departmentIds.map((departmentId) => ({ departmentId })) },
+            departments: {
+              create: departmentIds.map((departmentId) => ({ departmentId })),
+            },
           }),
       },
       select: eventSelect,
@@ -65,7 +96,13 @@ export const recurringEventsRepository = {
   },
 
   async update(id, data) {
-    return toRecurringEvent(await prisma.recurringEvent.update({ where: { id }, data, select: eventSelect }));
+    return toRecurringEvent(
+      await prisma.recurringEvent.update({
+        where: { id },
+        data,
+        select: eventSelect,
+      }),
+    );
   },
 
   async promote(id) {
@@ -85,16 +122,24 @@ export const recurringEventsRepository = {
   },
 
   async listAllDepartmentIds() {
-    const departments = await prisma.department.findMany({ select: { id: true } });
+    const departments = await prisma.department.findMany({
+      select: { id: true },
+    });
     return departments.map((department) => department.id);
   },
 
   findDepartments(ids) {
-    return prisma.department.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+    return prisma.department.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true },
+    });
   },
 
   async createSchedules(schedules) {
-    const { count } = await prisma.schedule.createMany({ data: schedules, skipDuplicates: true });
+    const { count } = await prisma.schedule.createMany({
+      data: schedules,
+      skipDuplicates: true,
+    });
     return count;
   },
 };

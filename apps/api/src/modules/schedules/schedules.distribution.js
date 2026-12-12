@@ -1,6 +1,6 @@
 import { conflictsWithWorship } from "../../shared/time/worshipServices.js";
 import { localDateOf } from "../../shared/time/zonedTime.js";
-import { overlaps } from "./schedules.overlap.js";
+import { intervalOf, overlaps } from "./schedules.overlap.js";
 
 const dayKey = (credentialId, day) => `${credentialId}|${day}`;
 
@@ -27,23 +27,35 @@ function shuffle(items, random) {
 
 const scarcity = (slot) => slot.candidates.length - slot.needed;
 
-const mostConstrainedFirst = (a, b) => scarcity(a) - scarcity(b) || a.scheduleAt - b.scheduleAt;
+const mostConstrainedFirst = (a, b) =>
+  scarcity(a) - scarcity(b) || a.scheduleAt - b.scheduleAt;
 
-export function distribute(slots, { existingAssignments, upcomingLoad, random = Math.random }) {
+export function distribute(
+  slots,
+  { existingAssignments, upcomingLoad, random = Math.random },
+) {
   const commitmentsPerDay = new Map();
-  const commitmentTimes = new Map();
+  const commitmentIntervals = new Map();
   const load = new Map(upcomingLoad);
 
-  const addCommitment = (credentialId, scheduleAt) => {
+  const addCommitment = (credentialId, scheduleAt, endsAt) => {
     const key = dayKey(credentialId, localDateOf(scheduleAt));
     commitmentsPerDay.set(key, (commitmentsPerDay.get(key) ?? 0) + 1);
-    commitmentTimes.set(credentialId, [...(commitmentTimes.get(credentialId) ?? []), scheduleAt]);
+    commitmentIntervals.set(credentialId, [
+      ...(commitmentIntervals.get(credentialId) ?? []),
+      intervalOf({ scheduleAt, endsAt }),
+    ]);
   };
-  const isBusyAt = (credentialId, scheduleAt) =>
-    (commitmentTimes.get(credentialId) ?? []).some((committedAt) => overlaps(committedAt, scheduleAt));
-  existingAssignments.forEach((a) => addCommitment(a.credentialId, a.scheduleAt));
+  const isBusyAt = (credentialId, target) =>
+    (commitmentIntervals.get(credentialId) ?? []).some((committed) =>
+      overlaps(committed, target),
+    );
+  existingAssignments.forEach((a) =>
+    addCommitment(a.credentialId, a.scheduleAt, a.endsAt),
+  );
 
-  const sameDayCount = (credentialId, day) => commitmentsPerDay.get(dayKey(credentialId, day)) ?? 0;
+  const sameDayCount = (credentialId, day) =>
+    commitmentsPerDay.get(dayKey(credentialId, day)) ?? 0;
 
   const picksBySlot = new Map();
 
@@ -56,11 +68,15 @@ export function distribute(slots, { existingAssignments, upcomingLoad, random = 
       const options = pool.filter(
         (candidate) =>
           !picks.some((pick) => pick.credential.id === candidate.id) &&
-          !isBusyAt(candidate.id, slot.scheduleAt),
+          !isBusyAt(candidate.id, {
+            scheduleAt: slot.scheduleAt,
+            endsAt: slot.endsAt,
+          }),
       );
       if (options.length === 0) break;
 
-      const missesWorship = (candidate) => Number(conflictsWithWorship(slot.scheduleAt, candidate.worshipService));
+      const missesWorship = (candidate) =>
+        Number(conflictsWithWorship(slot.scheduleAt, candidate.worshipService));
       options.sort(
         (a, b) =>
           missesWorship(a) - missesWorship(b) ||
@@ -74,7 +90,7 @@ export function distribute(slots, { existingAssignments, upcomingLoad, random = 
         sameDayConflict: sameDayCount(chosen.id, day) > 0,
         worshipConflict: missesWorship(chosen) === 1,
       });
-      addCommitment(chosen.id, slot.scheduleAt);
+      addCommitment(chosen.id, slot.scheduleAt, slot.endsAt);
       load.set(chosen.id, (load.get(chosen.id) ?? 0) + 1);
     }
 

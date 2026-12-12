@@ -39,7 +39,14 @@ function startOfTodayInAppZone(now = new Date()) {
       }, {});
 
   const nowParts = readParts(now);
-  const utcMidnight = Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day, 0, 0, 0);
+  const utcMidnight = Date.UTC(
+    nowParts.year,
+    nowParts.month - 1,
+    nowParts.day,
+    0,
+    0,
+    0,
+  );
   const zonedAtUtcMidnight = readParts(new Date(utcMidnight));
   const asUtc = Date.UTC(
     zonedAtUtcMidnight.year,
@@ -66,7 +73,9 @@ export function canActorManageScheduleSongs(auth, schedule) {
   if (isAdmin(auth)) return true;
   if (!participatesIn(auth, schedule.departmentId)) return false;
   if (isAtLeast(auth.role, ROLES.DEPARTMENT_MANAGER)) return true;
-  return (schedule.credentials || []).some((entry) => isConfirmedAssignment(entry, auth.id));
+  return (schedule.credentials || []).some((entry) =>
+    isConfirmedAssignment(entry, auth.id),
+  );
 }
 
 export function createSongsService({
@@ -86,6 +95,12 @@ export function createSongsService({
       );
     }
 
+    if (schedule.isMultiDay) {
+      throw AppError.unprocessable(
+        "Eventos de vários dias não recebem músicas diretamente: adicione o repertório nas subescalas de cada dia",
+      );
+    }
+
     if (isAdmin(auth)) {
       return schedule;
     }
@@ -102,9 +117,15 @@ export function createSongsService({
       throw AppError.notFound("Escala não encontrada");
     }
 
-    const myEntry = (schedule.credentials || []).find((entry) => entry.credentialId === auth.id);
+    const myEntry = (schedule.credentials || []).find(
+      (entry) => entry.credentialId === auth.id,
+    );
 
-    if (!myEntry || myEntry.changeStatus === "DECLINED" || myEntry.changeStatus === "REQUESTED") {
+    if (
+      !myEntry ||
+      myEntry.changeStatus === "DECLINED" ||
+      myEntry.changeStatus === "REQUESTED"
+    ) {
       throw AppError.forbidden(
         "Somente membros escalados e confirmados neste dia e horário ou líderes a partir de Gerente do Ministério podem gerenciar as músicas deste culto",
       );
@@ -185,16 +206,34 @@ export function createSongsService({
       return repository.updateSong(songId, {
         ...(payload.title !== undefined && { title: payload.title.trim() }),
         ...(payload.artist !== undefined && { artist: payload.artist.trim() }),
-        ...(payload.album !== undefined && { album: cleanOptionalText(payload.album) }),
-        ...(payload.coverUrl !== undefined && { coverUrl: cleanOptionalText(payload.coverUrl) }),
-        ...(payload.deezerTrackId !== undefined && { deezerTrackId: cleanOptionalText(payload.deezerTrackId) }),
-        ...(payload.deezerLink !== undefined && { deezerLink: cleanOptionalText(payload.deezerLink) }),
-        ...(payload.durationSeconds !== undefined && { durationSeconds: payload.durationSeconds }),
-        ...(payload.musicalKey !== undefined && { musicalKey: cleanOptionalText(payload.musicalKey) }),
+        ...(payload.album !== undefined && {
+          album: cleanOptionalText(payload.album),
+        }),
+        ...(payload.coverUrl !== undefined && {
+          coverUrl: cleanOptionalText(payload.coverUrl),
+        }),
+        ...(payload.deezerTrackId !== undefined && {
+          deezerTrackId: cleanOptionalText(payload.deezerTrackId),
+        }),
+        ...(payload.deezerLink !== undefined && {
+          deezerLink: cleanOptionalText(payload.deezerLink),
+        }),
+        ...(payload.durationSeconds !== undefined && {
+          durationSeconds: payload.durationSeconds,
+        }),
+        ...(payload.musicalKey !== undefined && {
+          musicalKey: cleanOptionalText(payload.musicalKey),
+        }),
         ...(payload.bpm !== undefined && { bpm: payload.bpm }),
-        ...(payload.notes !== undefined && { notes: cleanOptionalText(payload.notes) }),
-        ...(payload.lyrics !== undefined && { lyrics: cleanOptionalText(payload.lyrics) }),
-        ...(payload.lyricsSource !== undefined && { lyricsSource: cleanOptionalText(payload.lyricsSource) }),
+        ...(payload.notes !== undefined && {
+          notes: cleanOptionalText(payload.notes),
+        }),
+        ...(payload.lyrics !== undefined && {
+          lyrics: cleanOptionalText(payload.lyrics),
+        }),
+        ...(payload.lyricsSource !== undefined && {
+          lyricsSource: cleanOptionalText(payload.lyricsSource),
+        }),
       });
     },
 
@@ -203,9 +242,13 @@ export function createSongsService({
       const currentSongs = await repository.listSongsByScheduleId(scheduleId);
       const currentIds = currentSongs.map((song) => song.id);
       const currentSet = new Set(currentIds);
-      const allMatch = songIds.length === currentIds.length && songIds.every((id) => currentSet.has(id));
+      const allMatch =
+        songIds.length === currentIds.length &&
+        songIds.every((id) => currentSet.has(id));
       if (!allMatch) {
-        throw AppError.unprocessable("A lista enviada não corresponde às músicas atuais desta escala");
+        throw AppError.unprocessable(
+          "A lista enviada não corresponde às músicas atuais desta escala",
+        );
       }
       return repository.reorderSongs(scheduleId, songIds);
     },
@@ -216,27 +259,38 @@ export function createSongsService({
       await repository.removeSong(scheduleId, songId);
     },
 
-    async copySet(auth, targetScheduleId, { sourceScheduleId, mode = "replace" }) {
+    async copySet(
+      auth,
+      targetScheduleId,
+      { sourceScheduleId, mode = "replace" },
+    ) {
       await findAuthorizedScheduleOrThrow(auth, targetScheduleId);
 
       if (sourceScheduleId === targetScheduleId) {
-        throw AppError.unprocessable("Escolha uma escala de destino diferente da origem");
+        throw AppError.unprocessable(
+          "Escolha uma escala de destino diferente da origem",
+        );
       }
 
-      const source = await repository.findScheduleForSongAccess(sourceScheduleId);
+      const source =
+        await repository.findScheduleForSongAccess(sourceScheduleId);
       if (!source || !source.department?.hasSongs) {
         throw AppError.notFound("Escala de origem não encontrada");
       }
       const canReadDraftSource =
         isAdmin(auth) ||
-        (isAtLeast(auth.role, ROLES.SCHEDULER_MANAGER) && participatesIn(auth, source.departmentId));
+        (isAtLeast(auth.role, ROLES.SCHEDULER_MANAGER) &&
+          participatesIn(auth, source.departmentId));
       if (!source.published && !canReadDraftSource) {
         throw AppError.notFound("Escala de origem não encontrada");
       }
 
-      const sourceSongs = await repository.listSongsByScheduleId(sourceScheduleId);
+      const sourceSongs =
+        await repository.listSongsByScheduleId(sourceScheduleId);
       if (sourceSongs.length === 0) {
-        throw AppError.unprocessable("A escala de origem não possui músicas para copiar");
+        throw AppError.unprocessable(
+          "A escala de origem não possui músicas para copiar",
+        );
       }
 
       return repository.copySongsToSchedule({

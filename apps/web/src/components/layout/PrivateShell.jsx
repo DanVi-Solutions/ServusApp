@@ -74,10 +74,7 @@ import {
   listRecurringEvents,
 } from "@/features/recurring-events/services/recurringEventsService";
 import { fetchSystemConfig } from "@/features/settings/services/systemService";
-import {
-  subscribeMaintenance,
-  subscribeUnauthorized,
-} from "@/lib/apiClient";
+import { subscribeMaintenance, subscribeUnauthorized } from "@/lib/apiClient";
 import { ServusLockup } from "@/components/brand/ServusLockup";
 import { WorkspaceRibbons } from "@/components/layout/WorkspaceRibbons";
 import {
@@ -89,6 +86,7 @@ import { isMobileDevice } from "@/lib/deviceCamera";
 import { resetWorkspaceRibbonsIntro } from "@/lib/workspaceRibbons";
 import { dismissHiddenModalDialogs } from "@/lib/rightDrawer";
 import {
+  canAccessReports,
   canAccessSettings,
   canListCredentials,
   canSeeRecurringEvents,
@@ -185,7 +183,7 @@ function saveActiveMinistryId(userId, ministryId) {
   try {
     window.localStorage.setItem(
       ACTIVE_MINISTRY_STORAGE_KEY,
-      JSON.stringify({ userId, ministryId })
+      JSON.stringify({ userId, ministryId }),
     );
   } catch {
     // Ignore storage access failures
@@ -205,10 +203,10 @@ function mapDepartmentToMinistryUi(dept, index, allParticipants = []) {
   const deptMembers = allParticipants.filter(
     (person) =>
       person.status !== CREDENTIAL_STATUS.INACTIVE &&
-      person.departmentIds?.includes(dept.id)
+      person.departmentIds?.includes(dept.id),
   );
   const generalManagers = deptMembers.filter(
-    (person) => person.roleCode === ROLES.GENERAL_MANAGER
+    (person) => person.roleCode === ROLES.GENERAL_MANAGER,
   );
   const hasGeneralManager = generalManagers.length > 0;
   const leaderHandle = hasGeneralManager
@@ -294,7 +292,6 @@ function SidebarContent({
           </Link>
           {closeButton}
         </div>
-
 
         <nav className={styles.navList} aria-label="Navegação principal">
           {navItems.map((item) => {
@@ -392,7 +389,8 @@ export function PrivateShell({ children }) {
   const [knownCredentialNumbers, setKnownCredentialNumbers] = useState({});
   const [currentUser, setCurrentUser] = useState(CURRENT_USER);
   const [recurringEvents, setRecurringEvents] = useState([]);
-  const [isLoadingRecurringEvents, setIsLoadingRecurringEvents] = useState(false);
+  const [isLoadingRecurringEvents, setIsLoadingRecurringEvents] =
+    useState(false);
   const [recurringEventsError, setRecurringEventsError] = useState("");
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [unsavedChangesNoticeState, setUnsavedChangesNoticeState] =
@@ -402,7 +400,7 @@ export function PrivateShell({ children }) {
     (notice) => {
       setUnsavedChangesNoticeState(notice ? { pathname, notice } : null);
     },
-    [pathname]
+    [pathname],
   );
 
   const unsavedChangesNotice =
@@ -468,9 +466,7 @@ export function PrivateShell({ children }) {
         !("roleCode" in userOverrideOrOptions) &&
         !("id" in userOverrideOrOptions);
       const userOverride = isOptionsObj ? undefined : userOverrideOrOptions;
-      const options = isOptionsObj
-        ? userOverrideOrOptions
-        : maybeOptions || {};
+      const options = isOptionsObj ? userOverrideOrOptions : maybeOptions || {};
       const silent = Boolean(options.silent);
 
       const actor = userOverride || currentUserRef.current;
@@ -514,12 +510,12 @@ export function PrivateShell({ children }) {
 
       if (!silent && !hasLoaded) {
         setParticipantsError(
-          result.error || "Não foi possível carregar os participantes."
+          result.error || "Não foi possível carregar os participantes.",
         );
       }
       return participantsRef.current;
     },
-    []
+    [],
   );
 
   const refreshRecurringEvents = useCallback(
@@ -533,9 +529,7 @@ export function PrivateShell({ children }) {
         !("roleCode" in userOverrideOrOptions) &&
         !("id" in userOverrideOrOptions);
       const userOverride = isOptionsObj ? undefined : userOverrideOrOptions;
-      const options = isOptionsObj
-        ? userOverrideOrOptions
-        : maybeOptions || {};
+      const options = isOptionsObj ? userOverrideOrOptions : maybeOptions || {};
       const silent = Boolean(options.silent);
 
       const actor = userOverride || currentUserRef.current;
@@ -579,12 +573,12 @@ export function PrivateShell({ children }) {
 
       if (!silent && !hasLoaded) {
         setRecurringEventsError(
-          result.error || "Não foi possível carregar os cultos modelos."
+          result.error || "Não foi possível carregar os cultos modelos.",
         );
       }
       return recurringEventsRef.current;
     },
-    []
+    [],
   );
 
   const refreshCurrentUser = useCallback(async () => {
@@ -684,7 +678,7 @@ export function PrivateShell({ children }) {
           setParticipantsError("");
         } else {
           setParticipantsError(
-            credsRes.error || "Não foi possível carregar os participantes."
+            credsRes.error || "Não foi possível carregar os participantes.",
           );
         }
       }
@@ -701,7 +695,7 @@ export function PrivateShell({ children }) {
           setRecurringEventsError("");
         } else {
           setRecurringEventsError(
-            recRes.error || "Não foi possível carregar os cultos modelos."
+            recRes.error || "Não foi possível carregar os cultos modelos.",
           );
         }
       }
@@ -722,7 +716,8 @@ export function PrivateShell({ children }) {
             userDepts.find((dept) => dept.id === savedMinistryId) ||
             userDepts[0];
           const fullDept =
-            loadedDepts.find((dept) => dept.id === initialDept.id) || initialDept;
+            loadedDepts.find((dept) => dept.id === initialDept.id) ||
+            initialDept;
           setActiveMinistry({
             id: fullDept.id,
             code: computeMinistryCode(fullDept.name),
@@ -799,9 +794,9 @@ export function PrivateShell({ children }) {
   const ministries = useMemo(
     () =>
       departments.map((dept, index) =>
-        mapDepartmentToMinistryUi(dept, index, participants)
+        mapDepartmentToMinistryUi(dept, index, participants),
       ),
-    [departments, participants]
+    [departments, participants],
   );
 
   const addMinistry = useCallback((item) => {
@@ -810,21 +805,24 @@ export function PrivateShell({ children }) {
     setDepartments((prev) => [...prev, item]);
   }, []);
 
-  const addParticipant = useCallback((item) => {
-    const formatted = item?.roleCode ? item : formatCredentialForUi(item);
-    if (!formatted) return;
-    partJsonRef.current = "";
-    if (item?.credentialNumber) {
-      rememberCredentialNumber(formatted.id, item.credentialNumber);
-    }
-    setParticipants((prev) => {
-      const exists = prev.some((entry) => entry.id === formatted.id);
-      const next = exists
-        ? prev.map((entry) => (entry.id === formatted.id ? formatted : entry))
-        : [...prev, formatted];
-      return next.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-    });
-  }, [rememberCredentialNumber]);
+  const addParticipant = useCallback(
+    (item) => {
+      const formatted = item?.roleCode ? item : formatCredentialForUi(item);
+      if (!formatted) return;
+      partJsonRef.current = "";
+      if (item?.credentialNumber) {
+        rememberCredentialNumber(formatted.id, item.credentialNumber);
+      }
+      setParticipants((prev) => {
+        const exists = prev.some((entry) => entry.id === formatted.id);
+        const next = exists
+          ? prev.map((entry) => (entry.id === formatted.id ? formatted : entry))
+          : [...prev, formatted];
+        return next.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+      });
+    },
+    [rememberCredentialNumber],
+  );
 
   const updateParticipant = useCallback(
     (id, patch) => {
@@ -835,7 +833,11 @@ export function PrivateShell({ children }) {
       setParticipants((prev) =>
         prev.map((item) => {
           if (item.id !== id) return item;
-          if (patch?.roleCode || patch?.status || Array.isArray(patch?.departments)) {
+          if (
+            patch?.roleCode ||
+            patch?.status ||
+            Array.isArray(patch?.departments)
+          ) {
             const mergedRaw = {
               id: item.id,
               name: patch.name ?? item.name,
@@ -856,10 +858,10 @@ export function PrivateShell({ children }) {
             return formatCredentialForUi(mergedRaw) || item;
           }
           return { ...item, ...patch };
-        })
+        }),
       );
     },
-    [rememberCredentialNumber]
+    [rememberCredentialNumber],
   );
 
   const deleteParticipant = useCallback((id) => {
@@ -930,7 +932,7 @@ export function PrivateShell({ children }) {
       userDepts.length > 0
         ? userDepts.map(
             (uDept) =>
-              departments.find((dept) => dept.id === uDept.id) || uDept
+              departments.find((dept) => dept.id === uDept.id) || uDept,
           )
         : departments;
 
@@ -958,7 +960,7 @@ export function PrivateShell({ children }) {
 
   const hasMusicDepartment = useMemo(
     () => departments.some((dept) => Boolean(dept?.hasSongs)),
-    [departments]
+    [departments],
   );
 
   const visibleNavItems = useMemo(
@@ -981,9 +983,12 @@ export function PrivateShell({ children }) {
         if (item.href === "/availability") {
           return !isAdmin(currentUser);
         }
+        if (item.href === "/reports") {
+          return canAccessReports(currentUser);
+        }
         return true;
       }),
-    [currentUser, hasMusicDepartment, resolvedActiveMinistry?.hasDemands]
+    [currentUser, hasMusicDepartment, resolvedActiveMinistry?.hasDemands],
   );
 
   const canSwitchActiveMinistry = useMemo(() => {
@@ -1095,7 +1100,7 @@ export function PrivateShell({ children }) {
       refreshDepartments,
       refreshParticipants,
       refreshRecurringEvents,
-    ]
+    ],
   );
 
   useEffect(() => {
@@ -1234,7 +1239,7 @@ export function PrivateShell({ children }) {
       });
       syncWorkspaceData();
     },
-    [syncWorkspaceData]
+    [syncWorkspaceData],
   );
 
   const closeWorkspaceDrawer = useCallback((instanceKey) => {
@@ -1280,7 +1285,7 @@ export function PrivateShell({ children }) {
         saveActiveMinistryId(currentUserId, nextMinistry.id);
       }
     },
-    [currentUserId]
+    [currentUserId],
   );
 
   const handleSignOut = async () => {
@@ -1319,7 +1324,9 @@ export function PrivateShell({ children }) {
     if (!CSS.supports("scroll-initial-target", "nearest")) {
       scroller.scrollTo({ left: scroller.offsetWidth, behavior: "instant" });
       await new Promise((resolve) => {
-        window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
+        window.requestAnimationFrame(() =>
+          window.requestAnimationFrame(resolve),
+        );
       });
     }
 
@@ -1345,7 +1352,7 @@ export function PrivateShell({ children }) {
           setIsDrawerExpanded(true);
         }
       },
-      { root: dialog, threshold: [visibleThreshold, 1] }
+      { root: dialog, threshold: [visibleThreshold, 1] },
     );
 
     observer.observe(sheet);
@@ -1356,7 +1363,7 @@ export function PrivateShell({ children }) {
         const sheetWidth = Math.max(1, sheet.offsetWidth);
         const ratio = Math.max(
           0,
-          Math.min(1, 1 - scroller.scrollLeft / sheetWidth)
+          Math.min(1, 1 - scroller.scrollLeft / sheetWidth),
         );
         dialog.style.setProperty("--drawer-backdrop", String(ratio));
       };
@@ -1556,9 +1563,7 @@ export function PrivateShell({ children }) {
                   {currentUser.initials}
                 </span>
                 <span className={styles.profileInfo}>
-                  <span className={styles.profileName}>
-                    {currentUser.name}
-                  </span>
+                  <span className={styles.profileName}>{currentUser.name}</span>
                   <span className={styles.profileRole}>
                     {currentUser.roleLabel}
                   </span>
@@ -1643,7 +1648,10 @@ export function PrivateShell({ children }) {
           {isDeveloper(currentUser) && maintenanceMode && (
             <div className={styles.maintenanceNotice} role="status">
               <div className={styles.maintenanceNoticeInner}>
-                <span className={styles.maintenanceNoticeIcon} aria-hidden="true">
+                <span
+                  className={styles.maintenanceNoticeIcon}
+                  aria-hidden="true"
+                >
                   <AlertTriangleIcon />
                 </span>
                 <p className={styles.maintenanceNoticeText}>
@@ -1651,7 +1659,10 @@ export function PrivateShell({ children }) {
                   estão bloqueados para todos os demais usuários.
                 </p>
                 {pathname !== "/settings" && (
-                  <Link href="/settings" className={styles.maintenanceNoticeLink}>
+                  <Link
+                    href="/settings"
+                    className={styles.maintenanceNoticeLink}
+                  >
                     Gerenciar em Configurações
                   </Link>
                 )}
@@ -1660,9 +1671,16 @@ export function PrivateShell({ children }) {
           )}
 
           {unsavedChangesNotice && (
-            <div className={styles.unsavedNotice} role="status" aria-live="polite">
+            <div
+              className={styles.unsavedNotice}
+              role="status"
+              aria-live="polite"
+            >
               <div className={styles.maintenanceNoticeInner}>
-                <span className={styles.maintenanceNoticeIcon} aria-hidden="true">
+                <span
+                  className={styles.maintenanceNoticeIcon}
+                  aria-hidden="true"
+                >
                   <AlertTriangleIcon />
                 </span>
                 <p className={styles.maintenanceNoticeText}>

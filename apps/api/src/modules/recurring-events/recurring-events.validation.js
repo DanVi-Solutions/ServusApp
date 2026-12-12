@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { uuidParam } from "../../shared/http/schemas.js";
-import { WEEKDAYS } from "../../shared/time/zonedTime.js";
+import { WEEKDAYS, defaultEndTimeOf } from "../../shared/time/zonedTime.js";
 
 const name = z
   .string()
@@ -12,28 +12,46 @@ const name = z
     example: "Culto de domingo",
   });
 
-const description = z
-  .string()
-  .trim()
-  .max(255, "Descrição muito longa")
-  .meta({
-    description: "Descrição. Também é copiada para as escalas geradas.",
-  });
+const description = z.string().trim().max(255, "Descrição muito longa").meta({
+  description: "Descrição. Também é copiada para as escalas geradas.",
+});
 
 const weekday = z
   .enum(WEEKDAYS, "Dia da semana inválido")
   .meta({ description: "Dia da semana em que o evento acontece" });
 
-const times = z
-  .array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use o formato HH:mm"))
+const wallTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use o formato HH:mm");
+
+const slotSchema = z
+  .object({
+    startTime: wallTime,
+    endTime: wallTime,
+  })
+  .refine((slot) => slot.endTime > slot.startTime, {
+    message: "O horário de término deve ser posterior ao início",
+    path: ["endTime"],
+  });
+
+const slotsArray = z
+  .array(slotSchema)
+  .min(1, "Informe ao menos um horário")
+  .max(10, "Informe no máximo 10 horários")
+  .refine(
+    (items) =>
+      new Set(items.map((item) => item.startTime)).size === items.length,
+    "Existem horários de início repetidos",
+  )
+  .transform((items) =>
+    [...items].sort((a, b) => a.startTime.localeCompare(b.startTime)),
+  );
+
+const legacyTimes = z
+  .array(wallTime)
   .min(1, "Informe ao menos um horário")
   .max(10)
-  .transform((values) => [...new Set(values)].sort())
-  .meta({
-    description:
-      "Horários de início, no formato HH:mm e no fuso do sistema. Repetidos são ignorados.",
-    example: ["08:00", "10:00", "18:00"],
-  });
+  .transform((values) => [...new Set(values)].sort());
 
 const departmentIds = z
   .array(z.uuid("ID inválido"))
@@ -43,12 +61,38 @@ const departmentIds = z
 
 export const idParams = z.object({ id: uuidParam("ID do evento recorrente") });
 
-export const createBody = z.object({
-  name,
-  description: description.optional(),
-  weekday,
-  times,
-});
+function normalizeCreateOrUpdateTimes(data) {
+  const { slots, times, ...rest } = data;
+  if (slots) {
+    return {
+      ...rest,
+      times: slots.map((slot) => slot.startTime),
+      endTimes: slots.map((slot) => slot.endTime),
+    };
+  }
+  if (times) {
+    return {
+      ...rest,
+      times,
+      endTimes: times.map((time) => defaultEndTimeOf(time)),
+    };
+  }
+  return rest;
+}
+
+export const createBody = z
+  .object({
+    name,
+    description: description.optional(),
+    weekday,
+    slots: slotsArray.optional(),
+    times: legacyTimes.optional(),
+  })
+  .refine((data) => Boolean(data.slots || data.times), {
+    message: "Informe ao menos um horário",
+    path: ["slots"],
+  })
+  .transform(normalizeCreateOrUpdateTimes);
 
 export const updateBody = z
   .object({
@@ -58,12 +102,14 @@ export const updateBody = z
       .optional()
       .meta({ description: "Envie `null` para apagar." }),
     weekday: weekday.optional(),
-    times: times.optional(),
+    slots: slotsArray.optional(),
+    times: legacyTimes.optional(),
   })
   .refine(
     (data) => Object.values(data).some((value) => value !== undefined),
     "Informe ao menos um campo",
-  );
+  )
+  .transform(normalizeCreateOrUpdateTimes);
 
 export const applyBody = z
   .object({
