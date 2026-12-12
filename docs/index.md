@@ -29,7 +29,7 @@ hide:
 
       <div class="svs-actions">
         <a class="svs-btn svs-btn--primary" href="guia-de-uso/primeiros-passos/">Começar pelo Guia de Uso</a>
-        <a class="svs-btn svs-btn--secondary" href="implantacao/docker-compose/">Implantar na sua igreja</a>
+        <a class="svs-btn svs-btn--secondary" href="implantacao/docker-compose/">Como implantar o projeto</a>
         <a class="svs-btn svs-btn--secondary" href="https://github.com/DanVi-Solutions/ServusApp" target="_blank" rel="noopener">Ver no GitHub</a>
       </div>
     </div>
@@ -37,9 +37,12 @@ hide:
     <div class="svs-hero-stage" data-hero-stage>
       <div class="svs-stage-deck">
         <div class="svs-stage-card" data-stage-card data-pos="front">
-          <img src="assets/images/preview-schedules.png" alt="Escala do mês no Servus">
+          <img src="assets/images/preview-login.png" alt="Tela de login no Servus">
         </div>
         <div class="svs-stage-card" data-stage-card data-pos="right" aria-hidden="true">
+          <img src="assets/images/preview-schedules.png" alt="Escala do mês no Servus">
+        </div>
+        <div class="svs-stage-card" data-stage-card data-pos="back" aria-hidden="true">
           <img src="assets/images/preview-songs.png" alt="Repertório do culto no Servus">
         </div>
         <div class="svs-stage-card" data-stage-card data-pos="left" aria-hidden="true">
@@ -48,7 +51,8 @@ hide:
       </div>
 
       <div class="svs-stage-controls" role="tablist" aria-label="Telas em destaque">
-        <button type="button" class="svs-stage-tab is-active" role="tab" aria-selected="true" aria-label="Escala do mês" title="Escala do mês" data-stage-tab></button>
+        <button type="button" class="svs-stage-tab is-active" role="tab" aria-selected="true" aria-label="Tela de login" title="Tela de login" data-stage-tab></button>
+        <button type="button" class="svs-stage-tab" role="tab" aria-selected="false" aria-label="Escala do mês" title="Escala do mês" data-stage-tab></button>
         <button type="button" class="svs-stage-tab" role="tab" aria-selected="false" aria-label="Repertório do culto" title="Repertório do culto" data-stage-tab></button>
         <button type="button" class="svs-stage-tab" role="tab" aria-selected="false" aria-label="Agenda anual" title="Agenda anual" data-stage-tab></button>
       </div>
@@ -79,8 +83,8 @@ hide:
       <span class="svs-pillar-tag">Mobile-first PWA</span>
       <h3>Instalável e com notificações</h3>
       <p>
-        Funciona no navegador e pode ser instalado na tela inicial do celular, com avisos via Web Push
-        e sincronização opcional com o Google Agenda.
+        Funciona no navegador e pode ser instalado na tela inicial do celular, com avisos via Web Push,
+        check-in presencial por QR Code e acesso rápido por QR Code no computador.
       </p>
     </article>
   </section>
@@ -102,7 +106,7 @@ hide:
         <h3>Escalas do mês</h3>
         <p>
           Rascunho e publicação, preenchimento manual, automático ou por auto-inscrição voluntária,
-          confirmação de presença, check-in e exportação da escala em imagem.
+          confirmação de presença, check-in por QR Code no local e exportação da escala em imagem.
         </p>
       </article>
 
@@ -144,10 +148,10 @@ hide:
 
       <article class="svs-card">
         <span class="svs-card-badge svs-card-badge--success">06</span>
-        <h3>Demandas e integrações</h3>
+        <h3>Demandas e notificações</h3>
         <p>
           Tarefas internas por ministério com prazo e múltiplos responsáveis, além de notificações
-          Web Push no dispositivo e sincronização com o Google Agenda.
+          no app, Web Push no dispositivo e gestão de aparelhos conectados.
         </p>
       </article>
     </div>
@@ -165,43 +169,101 @@ hide:
     </div>
 
     <div class="svs-gallery">
-      <figure class="svs-shot">
+      <figure class="svs-shot svs-shot--featured">
         <div class="svs-shot-media">
-          <img src="assets/images/preview-schedules.png" alt="Tela de escala do mês no Servus">
+          <img src="assets/images/preview-schedules.png" alt="Tela de escala do mês no Servus" loading="lazy">
         </div>
         <figcaption class="svs-shot-body">
           <h3>Escala do mês</h3>
-          <p>Visão consolidada por ministério com status de confirmação, substituições e vagas abertas.</p>
+          <p>
+            Próxima escala em destaque, confirmação de presença, check-in por QR Code no local,
+            equipe expansível por culto, vagas abertas e filtros rápidos por ministério.
+          </p>
+          <a class="svs-shot-link" href="guia-de-uso/escalas-e-trocas/">Explorar guia de escalas →</a>
         </figcaption>
       </figure>
 
       <figure class="svs-shot">
         <div class="svs-shot-media">
-          <img src="assets/images/preview-songs.png" alt="Tela de repertório do culto no Servus">
+          <img src="assets/images/preview-login.png" alt="Tela de entrada com código de credencial e QR Code no Servus" loading="lazy">
         </div>
         <figcaption class="svs-shot-body">
-          <h3>Repertório do culto</h3>
-          <p>Ordem das músicas, tom, BPM, prévia de áudio e letras integradas diretamente à escala.</p>
+          <h3>Entrada sem senha e QR Code</h3>
+          <p>
+            Acesso por código de credencial individual ou aprovação rápida pelo celular principal
+            diretamente na tela de login do computador.
+          </p>
+          <a class="svs-shot-link" href="guia-de-uso/primeiros-passos/">Ver primeiros passos →</a>
         </figcaption>
       </figure>
 
       <figure class="svs-shot">
         <div class="svs-shot-media">
-          <img src="assets/images/preview-agenda.png" alt="Tela de agenda anual pública no Servus">
+          <img src="assets/images/preview-agenda.png" alt="Tela de agenda anual pública no Servus" loading="lazy">
         </div>
         <figcaption class="svs-shot-body">
           <h3>Agenda anual pública</h3>
-          <p>Programação aberta para toda a igreja consultar datas, horários e locais sem precisar de login.</p>
+          <p>
+            Calendário mensal interativo sem necessidade de login para toda a igreja acompanhar
+            cultos, conferências e eventos do ano.
+          </p>
+          <a class="svs-shot-link" href="guia-de-uso/agenda-e-recorrentes/">Ver agenda anual →</a>
         </figcaption>
       </figure>
 
       <figure class="svs-shot">
         <div class="svs-shot-media">
-          <img src="assets/images/preview-availability.png" alt="Tela de minha disponibilidade no Servus">
+          <img src="assets/images/preview-availability.png" alt="Tela de minha disponibilidade no Servus" loading="lazy">
         </div>
         <figcaption class="svs-shot-body">
           <h3>Minha disponibilidade</h3>
-          <p>Configuração rápida de turnos disponíveis, culto de domingo preferido e ausências futuras.</p>
+          <p>
+            Grade semanal por turno (manhã, tarde, noite ou dia inteiro), escolha do culto de domingo
+            preferido e registro de ausências futuras.
+          </p>
+          <a class="svs-shot-link" href="guia-de-uso/disponibilidade-e-ausencias/">Ver disponibilidade →</a>
+        </figcaption>
+      </figure>
+
+      <figure class="svs-shot">
+        <div class="svs-shot-media">
+          <img src="assets/images/preview-songs.png" alt="Tela de repertório do culto no Servus" loading="lazy">
+        </div>
+        <figcaption class="svs-shot-body">
+          <h3>Repertório musical</h3>
+          <p>
+            Setlist completo de cada culto com busca no catálogo, prévia de áudio, tom, BPM,
+            letras integradas e consulta aos próximos setlists.
+          </p>
+          <a class="svs-shot-link" href="guia-de-uso/musicas-e-demandas/">Ver repertório →</a>
+        </figcaption>
+      </figure>
+
+      <figure class="svs-shot">
+        <div class="svs-shot-media">
+          <img src="assets/images/preview-demands.png" alt="Tela de demandas do ministério no Servus" loading="lazy">
+        </div>
+        <figcaption class="svs-shot-body">
+          <h3>Demandas do ministério</h3>
+          <p>
+            Painel de tarefas internas com filtros por andamento, responsáveis atribuídos,
+            prazos de entrega e conclusão em um clique.
+          </p>
+          <a class="svs-shot-link" href="guia-de-uso/musicas-e-demandas/#demandas-tarefas-do-ministerio">Ver demandas →</a>
+        </figcaption>
+      </figure>
+
+      <figure class="svs-shot">
+        <div class="svs-shot-media">
+          <img src="assets/images/preview-reports.png" alt="Tela de relatórios de participação no Servus" loading="lazy">
+        </div>
+        <figcaption class="svs-shot-body">
+          <h3>Relatórios de participação</h3>
+          <p>
+            Taxa de confirmação, disponibilidade semanal, distribuição de turnos e volume mensal
+            de escalas para voluntários e liderança.
+          </p>
+          <a class="svs-shot-link" href="guia-de-uso/escalas-e-trocas/#relatorios-de-participacao">Ver relatórios →</a>
         </figcaption>
       </figure>
     </div>
@@ -316,7 +378,7 @@ hide:
         <span class="svs-chip">Node.js · Express 5</span>
         <span class="svs-chip">Prisma 7 · PostgreSQL 16</span>
         <span class="svs-chip">Zod · OpenAPI</span>
-        <span class="svs-chip">Web Push · Google Agenda</span>
+        <span class="svs-chip">Web Push · QR Code</span>
         <span class="svs-chip">Docker · Turborepo</span>
       </div>
     </div>

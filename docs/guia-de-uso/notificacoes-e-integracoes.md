@@ -1,6 +1,6 @@
-# Notificações e integrações
+# Notificações
 
-Para que ninguém esqueça de uma escala ou perca um pedido de troca, o Servus combina **notificações dentro do aplicativo**, **Web Push no celular/desktop** e **sincronização automática com o Google Agenda**.
+Para que ninguém esqueça de uma escala ou perca um pedido de troca, o Servus combina **notificações dentro do aplicativo** e **Web Push no celular/desktop**.
 
 ---
 
@@ -45,24 +45,4 @@ Mesmo com o navegador fechado, o Servus pode entregar avisos diretamente na barr
 !!! note "Requisitos para Web Push"
     - A instância precisa rodar sobre **HTTPS** (em desenvolvimento local, `localhost` também é permitido).
     - No **iPhone / iPad**, é obrigatório instalar o Servus na **Tela de Início** pelo Safari antes de ativar as notificações.
-    - A inscrição fica vinculada à sessão atual: ao encerrar a sessão ou sair do dispositivo, o envio de push para aquele aparelho é interrompido automaticamente.
-
----
-
-## Sincronização com o Google Agenda
-
-Cada voluntário pode conectar sua conta Google para que suas escalas publicadas apareçam automaticamente na sua agenda pessoal.
-
-### Como conectar
-
-1. Abra a tela **Perfil** no Servus.
-2. Na seção **Google Agenda**, clique em **Conectar Google Agenda**.
-3. Faça login na sua conta Google e autorize o acesso aos eventos do calendário (`calendar.events`).
-4. Ao retornar para o Servus, a sincronização ficará ativa imediatamente.
-
-### O que é sincronizado
-
-- Quando você é **escalado em um evento publicado**, o Servus cria o evento na sua agenda (`<Nome do evento> — <Ministério>`), com duração padrão configurável (padrão: 2 horas).
-- Quando a escala muda de horário, nome ou descrição, o evento no Google Agenda é **atualizado automaticamente**.
-- Quando você é removido, recusa ou conclui uma troca com outro colega, o evento é **removido da sua agenda** (e criado na agenda do substituto, se ele também tiver o Google Agenda conectado).
-- Você pode **pausar/reativar** a sincronização ou **desconectar** sua conta Google a qualquer momento no **Perfil** (o que revoga os tokens junto ao Google).
+    - A inscrição fica vinculada à sessão atual: ao encerrar a sessão ou desconectar o aparelho em **[Meus dispositivos](dispositivos-e-acesso.md)**, o envio de push para aquele dispositivo é interrompido automaticamente.

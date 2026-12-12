@@ -19,13 +19,15 @@ Cada domínio de negócio vive em `apps/api/src/modules/<modulo>/` seguindo uma 
 | `*.repository.js` | Acesso exclusivo ao banco de dados via Prisma Client. |
 | `__tests__/*.test.js` | Testes unitários e de integração do módulo. |
 
-### Os 15 módulos montados (`src/routes.js`)
+### Os 14 módulos montados (`src/routes.js`)
 
-`auth` · `sessions` · `credentials` · `departments` · `availabilities` · `unavailabilities` · `recurring-events` · `agenda` · `schedules` · `demands` · `songs` · `change-requests` · `notifications` · `google-calendar` · `system`
+`auth` · `sessions` · `credentials` · `departments` · `availabilities` · `unavailabilities` · `recurring-events` · `agenda` · `schedules` · `demands` · `songs` · `change-requests` · `notifications` · `system`
 
-### Infraestrutura compartilhada (`src/shared/`)
+### Infraestrutura compartilhada (`src/shared/`) e helpers de domínio
 
-- `auth/`: hierarquia `roles.js`, assinatura/verificação de tokens (`tokens.js`), hash de códigos (`credentialNumberHash.js`), sessão e verificação de acesso a ministérios.
+- `auth/`: hierarquia `roles.js`, assinatura/verificação de tokens (`tokens.js`), hash de códigos (`credentialNumberHash.js`), sessão, limite de dispositivos (`deviceLimit.js`, `MAX_DEVICES = 4`), governança de celular principal (`primaryDevice.js`, `PRIMARY_CLAIM_WINDOW_MS = 10 min`, detecção de User-Agent móvel) e verificação de acesso a ministérios.
+- `modules/auth/qr-login.{service,repository}.js`: emissão, pré-visualização, aprovação pelo celular principal e polling do login por QR Code (`SERVUS:LOGIN:`, TTL 2 min).
+- `modules/system/check-in-qr.js`: geração, cifragem (`AES-256-GCM`), hash (`HMAC-SHA256`) e comparação em tempo constante (`timingSafeEqual`) do QR Code oficial de check-in (`SERVUS:CI:`).
 - `docs/`: `createDocumentedRouter`, gerador OpenAPI a partir dos schemas Zod e montagem do Swagger UI em `/docs`.
 - `errors/`: classe `AppError`, tradução de erros Prisma (`P2002` → 409, `P2025` → 404, `P2003` → 409) e `errorHandler` global.
 - `middlewares/`: `authenticate`, `validate`, `rateLimit` e `securityHeaders`.
@@ -43,7 +45,7 @@ Ao iniciar o servidor, **6 rotinas periódicas** são registradas (e encerradas 
 | :-- | :------ | :-------: | :------------ |
 | **Limpeza de escalas** | `schedules.cleanup.js` | 1 hora | Apaga escalas pertencentes a ciclos anteriores (`scheduleWindow().purgeBefore`). |
 | **Limpeza de demandas** | `demands.cleanup.js` | 1 hora | Remove demandas com status `COMPLETED` concluídas há mais de **15 dias**. |
-| **Limpeza de sessões** | `sessions.cleanup.js` | 1 hora | Remove registros de `RefreshToken` expirados. |
+| **Limpeza de sessões** | `sessions.cleanup.js` | 1 hora | Remove registros expirados de `RefreshToken` e `QrLoginRequest`. |
 | **Agenda anual** | `agenda.jobs.js` | 5 minutos | Converte eventos publicados que entraram na janela editável em escalas por ministério/horário (respeitando `advanceSchedulesByOneHour`) e purga eventos de ciclos passados. |
 | **Notificações** | `notifications.jobs.js` (`startNotificationJobs`) | 5 minutos | 1) Anuncia abertura de novo ciclo de escalas; 2) Envia lembrete mensal de disponibilidade (7 dias antes do fim do mês, a partir das 9h); 3) Avisa líderes e `SCHEDULER_MANAGER` (`scheduleManagersOf`) sobre presenças não confirmadas no início da escala; 4) Envia lembretes 24h antes da escala; 5) Limpa notificações antigas (lidas > 15d, após escala > 24h, qualquer uma > 60d). |
 | **Lembrete de check-in** | `notifications.jobs.js` (`startCheckInReminderJob`) | **1 minuto** | Envia `CHECK_IN_REMINDER` quando a janela de check-in abre (**10 minutos antes** da escala, `CHECK_IN_OPENS_BEFORE`) para quem ainda não fez check-in, gravando `checkInReminderSentAt`. |
@@ -59,6 +61,7 @@ O schema completo está em `apps/api/prisma/schema.prisma`. Todas as chaves prim
 ```mermaid
 erDiagram
     Credential ||--o{ RefreshToken : "possui sessões"
+    Credential ||--o{ QrLoginRequest : "login QR"
     Credential ||--o{ CredentialDepartment : "participa"
     Department ||--o{ CredentialDepartment : "contém"
     Credential ||--o{ Availability : "turnos semanais"
@@ -66,7 +69,6 @@ erDiagram
     Credential ||--o{ Notification : "recebe"
     Credential ||--o{ PushSubscription : "inscreve"
     RefreshToken ||--o{ PushSubscription : "vincula"
-    Credential ||--o| GoogleCalendarConnection : "conecta"
 
     Department ||--o{ Schedule : "possui"
     RecurringEvent ||--o{ RecurringEventDepartment : "aplica em"
@@ -89,10 +91,13 @@ erDiagram
 ### Principais entidades auxiliares
 
 - **`Credential.phone`**: campo opcional (`VarChar(20)`) retornado **apenas** nos schemas de resposta da própria conta (`ownCredential`, `ownCredentialWithNumber`, `ownCredentialWithOptionalNumber`). Administradores e desenvolvedores não informam telefone.
+- **`RefreshToken`**: além dos tokens rotacionados (`tokenHash`, `previousTokenHash`, `rotatedAt`), armazena `primaryAt` (controle do celular principal) e `deviceName` (`VarChar(40)`).
+- **`QrLoginRequest`**: armazena pedidos temporários de login por QR Code (`codeHash`, `pollTokenHash`, `userAgent`, `credentialId`, `approvedAt`, `expiresAt`).
 - **`JobMarker`**: chave/valor persistente que marca ciclos já anunciados pelos jobs automáticos.
-- **`SystemConfig`**: registro singleton (`id = "default"`) que armazena `maintenanceMode`.
+- **`SystemConfig`**: registro singleton (`id = "default"`) que armazena `maintenanceMode`, `checkInCodeHash`, `checkInCodeEncrypted` e `checkInCodeUpdatedAt`.
+- **`Schedule.requireCheckInQr`**: booleano (padrão `true`) que define se o check-in daquela escala exige leitura do QR Code oficial pela câmera do celular.
 - **`CredentialDepartment`**: além do vínculo `credentialId + departmentId`, controla transferências pendentes (`pending`, `transferFromDepartmentId`, `transferRequestedById`).
-- **`CredentialSchedule`**: armazena `changeStatus` (`NONE`, `REQUESTED`, `REJECTED`, `DECLINED`), `credentialChangeId`, `confirmedAt`, `checkedInAt`, `reminderSentAt`, `checkInReminderSentAt` e `googleCalendarEventId`.
+- **`CredentialSchedule`**: armazena `changeStatus` (`NONE`, `REQUESTED`, `REJECTED`, `DECLINED`), `credentialChangeId`, `confirmedAt`, `checkedInAt`, `reminderSentAt` e `checkInReminderSentAt`.
 - **`NotificationType.CHECK_IN_REMINDER`**: notificação disparada na abertura da janela de check-in (10 minutos antes da escala).
 
 ---
