@@ -7,6 +7,7 @@ const eventSelect = {
   description: true,
   location: true,
   startsAt: true,
+  endsAt: true,
   times: true,
   published: true,
   advanceSchedulesByOneHour: true,
@@ -14,7 +15,10 @@ const eventSelect = {
   updatedAt: true,
   createdBy: { select: { id: true, name: true } },
   departments: {
-    select: { syncedSlots: true, department: { select: { id: true, name: true } } },
+    select: {
+      syncedSlots: true,
+      department: { select: { id: true, name: true } },
+    },
     orderBy: { department: { name: "asc" } },
   },
   schedules: {
@@ -22,6 +26,9 @@ const eventSelect = {
       id: true,
       name: true,
       scheduleAt: true,
+      endsAt: true,
+      isMultiDay: true,
+      parentScheduleId: true,
       agendaSlot: true,
       published: true,
       department: { select: { id: true, name: true, hasSongs: true } },
@@ -41,7 +48,9 @@ const eventSelect = {
 
 const eventDetailSelect = {
   ...eventSelect,
-  schedules: { select: { ...eventSelect.schedules.select, songs: songSetSelect } },
+  schedules: {
+    select: { ...eventSelect.schedules.select, songs: songSetSelect },
+  },
 };
 
 function toAgendaEvent(row) {
@@ -49,7 +58,10 @@ function toAgendaEvent(row) {
   const { departments, schedules, ...event } = row;
   return {
     ...event,
-    departments: departments.map(({ department, syncedSlots }) => ({ ...department, syncedSlots })),
+    departments: departments.map(({ department, syncedSlots }) => ({
+      ...department,
+      syncedSlots,
+    })),
     schedules: schedules.map(({ credentials, ...schedule }) => ({
       ...schedule,
       songs: schedule.songs ?? [],
@@ -62,7 +74,11 @@ function toAgendaEvent(row) {
 export const agendaRepository = {
   async list({ from, until, publishedOnly }) {
     const rows = await prisma.agendaEvent.findMany({
-      where: { startsAt: { gte: from, lt: until }, ...(publishedOnly && { published: true }) },
+      where: {
+        endsAt: { gte: from },
+        startsAt: { lt: until },
+        ...(publishedOnly && { published: true }),
+      },
       select: eventSelect,
       orderBy: [{ startsAt: "asc" }, { name: "asc" }],
     });
@@ -71,61 +87,134 @@ export const agendaRepository = {
 
   listPublished({ from, until }) {
     return prisma.agendaEvent.findMany({
-      where: { published: true, startsAt: { gte: from, lt: until } },
-      select: { id: true, name: true, description: true, location: true, startsAt: true, times: true },
+      where: {
+        published: true,
+        endsAt: { gte: from },
+        startsAt: { lt: until },
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        location: true,
+        startsAt: true,
+        endsAt: true,
+        times: true,
+      },
       orderBy: [{ startsAt: "asc" }, { name: "asc" }],
     });
   },
 
   async findById(id) {
-    return toAgendaEvent(await prisma.agendaEvent.findUnique({ where: { id }, select: eventSelect }));
+    return toAgendaEvent(
+      await prisma.agendaEvent.findUnique({
+        where: { id },
+        select: eventSelect,
+      }),
+    );
   },
 
   async findDetailById(id) {
-    return toAgendaEvent(await prisma.agendaEvent.findUnique({ where: { id }, select: eventDetailSelect }));
+    return toAgendaEvent(
+      await prisma.agendaEvent.findUnique({
+        where: { id },
+        select: eventDetailSelect,
+      }),
+    );
   },
 
   async create({ departmentIds, ...data }) {
     const row = await prisma.agendaEvent.create({
-      data: { ...data, departments: { create: departmentIds.map((departmentId) => ({ departmentId })) } },
+      data: {
+        ...data,
+        departments: {
+          create: departmentIds.map((departmentId) => ({ departmentId })),
+        },
+      },
       select: { id: true },
     });
     return row.id;
   },
 
-  async update(id, { data, addDepartmentIds, removeDepartmentIds, dropScheduleIds, moves, scheduleTimeUpdates = [], syncedSlotsByDepartment }) {
+  async update(
+    id,
+    {
+      data,
+      addDepartmentIds,
+      removeDepartmentIds,
+      dropScheduleIds,
+      moves,
+      scheduleTimeUpdates = [],
+      syncedSlotsByDepartment,
+    },
+  ) {
     await prisma.$transaction(async (tx) => {
       if (dropScheduleIds.length > 0) {
-        await tx.schedule.deleteMany({ where: { id: { in: dropScheduleIds } } });
+        await tx.schedule.deleteMany({
+          where: { id: { in: dropScheduleIds } },
+        });
       }
       for (const move of moves) {
-        await tx.credentialSchedule.deleteMany({ where: { scheduleId: move.id } });
+        await tx.credentialSchedule.deleteMany({
+          where: { scheduleId: move.id },
+        });
         await tx.notification.deleteMany({ where: { scheduleId: move.id } });
         await tx.schedule.update({
           where: { id: move.id },
-          data: { scheduleAt: move.scheduleAt, published: false, attendanceNoticeSentAt: null },
+          data: {
+            scheduleAt: move.scheduleAt,
+            ...(move.endsAt && { endsAt: move.endsAt }),
+            ...(move.isMultiDay !== undefined && {
+              isMultiDay: move.isMultiDay,
+            }),
+            ...(move.agendaSlot !== undefined && {
+              agendaSlot: move.agendaSlot,
+            }),
+            published: false,
+            attendanceNoticeSentAt: null,
+          },
         });
       }
       for (const update of scheduleTimeUpdates) {
         await tx.schedule.update({
           where: { id: update.id },
-          data: { scheduleAt: update.scheduleAt, attendanceNoticeSentAt: null },
+          data: {
+            scheduleAt: update.scheduleAt,
+            ...(update.endsAt && { endsAt: update.endsAt }),
+            ...(update.isMultiDay !== undefined && {
+              isMultiDay: update.isMultiDay,
+            }),
+            ...(update.agendaSlot !== undefined && {
+              agendaSlot: update.agendaSlot,
+            }),
+            attendanceNoticeSentAt: null,
+          },
         });
       }
       if (removeDepartmentIds.length > 0) {
         await tx.agendaEventDepartment.deleteMany({
-          where: { agendaEventId: id, departmentId: { in: removeDepartmentIds } },
+          where: {
+            agendaEventId: id,
+            departmentId: { in: removeDepartmentIds },
+          },
         });
       }
-      for (const [departmentId, syncedSlots] of Object.entries(syncedSlotsByDepartment)) {
+      for (const [departmentId, syncedSlots] of Object.entries(
+        syncedSlotsByDepartment,
+      )) {
         await tx.agendaEventDepartment.update({
-          where: { agendaEventId_departmentId: { agendaEventId: id, departmentId } },
+          where: {
+            agendaEventId_departmentId: { agendaEventId: id, departmentId },
+          },
           data: { syncedSlots },
         });
       }
       if (addDepartmentIds.length > 0) {
         await tx.agendaEventDepartment.createMany({
-          data: addDepartmentIds.map((departmentId) => ({ agendaEventId: id, departmentId })),
+          data: addDepartmentIds.map((departmentId) => ({
+            agendaEventId: id,
+            departmentId,
+          })),
           skipDuplicates: true,
         });
       }
@@ -146,12 +235,26 @@ export const agendaRepository = {
 
   listSchedulingCandidates({ from, until }) {
     return prisma.agendaEventDepartment.findMany({
-      where: { agendaEvent: { published: true, startsAt: { gte: from, lt: until } } },
+      where: {
+        agendaEvent: {
+          published: true,
+          endsAt: { gte: from },
+          startsAt: { lt: until },
+        },
+      },
       select: {
         departmentId: true,
         syncedSlots: true,
         agendaEvent: {
-          select: { id: true, name: true, description: true, startsAt: true, times: true, advanceSchedulesByOneHour: true },
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            startsAt: true,
+            endsAt: true,
+            times: true,
+            advanceSchedulesByOneHour: true,
+          },
         },
       },
     });
@@ -160,10 +263,19 @@ export const agendaRepository = {
   async createSchedules(schedules, syncedSlotUpdates) {
     if (schedules.length === 0) return 0;
     return prisma.$transaction(async (tx) => {
-      const { count } = await tx.schedule.createMany({ data: schedules, skipDuplicates: true });
-      for (const { agendaEventId, departmentId, syncedSlots } of syncedSlotUpdates) {
+      const { count } = await tx.schedule.createMany({
+        data: schedules,
+        skipDuplicates: true,
+      });
+      for (const {
+        agendaEventId,
+        departmentId,
+        syncedSlots,
+      } of syncedSlotUpdates) {
         await tx.agendaEventDepartment.update({
-          where: { agendaEventId_departmentId: { agendaEventId, departmentId } },
+          where: {
+            agendaEventId_departmentId: { agendaEventId, departmentId },
+          },
           data: { syncedSlots },
         });
       }
@@ -172,7 +284,9 @@ export const agendaRepository = {
   },
 
   async deleteBefore(date) {
-    const { count } = await prisma.agendaEvent.deleteMany({ where: { startsAt: { lt: date } } });
+    const { count } = await prisma.agendaEvent.deleteMany({
+      where: { endsAt: { lt: date } },
+    });
     return count;
   },
 };

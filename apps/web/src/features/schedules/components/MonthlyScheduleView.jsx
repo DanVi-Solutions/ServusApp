@@ -154,7 +154,10 @@ const scheduleMoment = (event) =>
 
 function describeAbsenceSubject(target) {
   if (!target?.scheduleAt) return target?.title;
-  const { dateIso, time } = extractDateAndTimeInZone(target.scheduleAt, APP_TIME_ZONE);
+  const { dateIso, time } = extractDateAndTimeInZone(
+    target.scheduleAt,
+    APP_TIME_ZONE,
+  );
   const { day, monthShort } = formatScheduleDateDisplay(dateIso);
   return `${target.title} · ${scheduleMoment({ day, monthShort, time })}`;
 }
@@ -171,7 +174,11 @@ function describeAbsenceModal({ requiresSubstitute, substituteName }) {
         "A pessoa indicada recebe o pedido"
       ),
     },
-    { icon: <CheckCircleIcon />, tone: "success", text: "Se aceitar, fica com sua vaga" },
+    {
+      icon: <CheckCircleIcon />,
+      tone: "success",
+      text: "Se aceitar, fica com sua vaga",
+    },
   ];
 
   if (requiresSubstitute) {
@@ -193,7 +200,11 @@ function describeAbsenceModal({ requiresSubstitute, substituteName }) {
       ? substituteFacts
       : [
           { icon: <BellIcon />, text: "Os líderes do ministério são avisados" },
-          { icon: <ClockIcon />, tone: "muted", text: "Você segue na escala até alguém assumir" },
+          {
+            icon: <ClockIcon />,
+            tone: "muted",
+            text: "Você segue na escala até alguém assumir",
+          },
         ],
   };
 }
@@ -210,7 +221,9 @@ function describeConfirmModal(modal) {
         title: "Fazer check-in?",
         action: "Fazer check-in",
         subject: attendance && `${attendance.title} · ${attendance.time}`,
-        facts: [{ icon: <MapPinIcon />, text: "Faça quando já estiver no local" }],
+        facts: [
+          { icon: <MapPinIcon />, text: "Faça quando já estiver no local" },
+        ],
       };
     case "confirm-presence":
       return {
@@ -226,7 +239,11 @@ function describeConfirmModal(modal) {
         title: "Inscrever-se na escala?",
         action: "Inscrever-me",
         facts: [
-          { icon: <CheckCircleIcon />, tone: "success", text: "Sua presença já entra confirmada" },
+          {
+            icon: <CheckCircleIcon />,
+            tone: "success",
+            text: "Sua presença já entra confirmada",
+          },
         ],
       };
     case "delete":
@@ -237,7 +254,10 @@ function describeConfirmModal(modal) {
         action: "Excluir escala",
         subject: event && `${event.title} · ${scheduleMoment(event)}`,
         facts: [
-          { icon: <UsersIcon />, text: "As participações da equipe também saem" },
+          {
+            icon: <UsersIcon />,
+            text: "As participações da equipe também saem",
+          },
           { icon: <UndoOffIcon />, text: "Não dá para desfazer" },
         ],
       };
@@ -257,7 +277,11 @@ function describeConfirmModal(modal) {
               </>
             ),
           },
-          { icon: <PlusIcon />, tone: "muted", text: "Você pode adicioná-la de novo depois" },
+          {
+            icon: <PlusIcon />,
+            tone: "muted",
+            text: "Você pode adicioná-la de novo depois",
+          },
         ],
       };
     case "publish-all":
@@ -268,7 +292,10 @@ function describeConfirmModal(modal) {
         action: "Publicar todas",
         subject: `${modal.count} em rascunho`,
         facts: [
-          { icon: <CalendarCheckIcon />, text: "Só as que estão no período liberado" },
+          {
+            icon: <CalendarCheckIcon />,
+            text: "Só as que estão no período liberado",
+          },
           { icon: <UsersIcon />, text: "A equipe passa a ver as escalas" },
         ],
       };
@@ -279,7 +306,12 @@ function describeConfirmModal(modal) {
         title: "Publicar escala?",
         action: "Publicar escala",
         subject: event && `${event.title} · ${scheduleMoment(event)}`,
-        facts: [{ icon: <UsersIcon />, text: "Os participantes do ministério passam a ver" }],
+        facts: [
+          {
+            icon: <UsersIcon />,
+            text: "Os participantes do ministério passam a ver",
+          },
+        ],
       };
   }
 }
@@ -292,7 +324,11 @@ const SCOPE_FROM_LINK = new Set(["my-scales", "open-signup", "all-ministries"]);
 
 function attentionReasonOf(event, nowMs) {
   if (!event.published || Date.parse(event.scheduleAt) <= nowMs) return "";
-  if (event.assignments.some((person) => CHANGE_IN_PROGRESS.has(person.changeStatus))) {
+  if (
+    event.assignments.some((person) =>
+      CHANGE_IN_PROGRESS.has(person.changeStatus),
+    )
+  ) {
     return "substituição em andamento";
   }
   if (event.selfSignup && event.freeSlots > 0) return "aguardando inscrições";
@@ -330,7 +366,9 @@ function describeHeroAttendance(schedule, nowMs, isMobileDevice) {
   });
   const target = { ...schedule, phase };
   const opensAt = schedule.checkIn ? formatClock(schedule.checkIn.opensAt) : "";
-  const closesAt = schedule.checkIn ? formatClock(schedule.checkIn.closesAt) : "";
+  const closesAt = schedule.checkIn
+    ? formatClock(schedule.checkIn.closesAt)
+    : "";
 
   switch (phase) {
     case ATTENDANCE_PHASE.SUBSTITUTION_REQUESTED:
@@ -398,7 +436,7 @@ function doesEventMatchSearch(event, normalizedQuery) {
     event.title,
     event.ministryName,
     ...(event.assignments || []).map(
-      (person) => `${person.name} ${person.handle ?? ""}`
+      (person) => `${person.name} ${person.handle ?? ""}`,
     ),
   ]
     .map(normalizeText)
@@ -641,7 +679,9 @@ function EventSongsSection({
               <button
                 type="button"
                 className={styles.eventSongsAddBtn}
-                onClick={() => onOpenAddSong(eventItem, () => onExpand(sectionId))}
+                onClick={() =>
+                  onOpenAddSong(eventItem, () => onExpand(sectionId))
+                }
               >
                 <PlusIcon />
                 <span>Adicionar música</span>
@@ -668,7 +708,8 @@ function EventSongsSection({
               const isTouchDragged =
                 isBeingDragged && Boolean(draggingSong?.isTouch);
               const isHoldingForDrag = touchHoldingKey === rowKey;
-              const isDropTarget = dragOverSongKey === rowKey && !isBeingDragged;
+              const isDropTarget =
+                dragOverSongKey === rowKey && !isBeingDragged;
 
               return (
                 <li
@@ -872,15 +913,15 @@ export function MonthlyScheduleView() {
   const isManagementOnly = isAtLeast(currentUser, ROLES.GENERAL_MANAGER);
   const userDepartmentIds = useMemo(
     () => getDepartmentIds(currentUser),
-    [currentUser]
+    [currentUser],
   );
   const userManagedDepartments = useMemo(
     () => getAssignableDepartments(currentUser, departments),
-    [currentUser, departments]
+    [currentUser, departments],
   );
   const canManageAny = useMemo(
     () => canManageAnySchedule(currentUser, departments),
-    [currentUser, departments]
+    [currentUser, departments],
   );
   const canExportSchedule = hasScheduleManagementRole(currentUser);
   const activeMinistryId =
@@ -917,7 +958,9 @@ export function MonthlyScheduleView() {
       ? "my-scales"
       : "all-ministries";
   const [scopeFilter, setScopeFilter] = useState(() => {
-    const linkedScope = new URLSearchParams(window.location.search).get("scope");
+    const linkedScope = new URLSearchParams(window.location.search).get(
+      "scope",
+    );
     return linkedScope && SCOPE_FROM_LINK.has(linkedScope) && !userIsAdmin
       ? linkedScope
       : defaultScopeFilter;
@@ -934,7 +977,7 @@ export function MonthlyScheduleView() {
   const isMobileDevice = useSyncExternalStore(
     subscribeNoop,
     detectMobileDevice,
-    getServerMobileSnapshot
+    getServerMobileSnapshot,
   );
   const [checkInModalTarget, setCheckInModalTarget] = useState(null);
 
@@ -967,18 +1010,21 @@ export function MonthlyScheduleView() {
 
     const openMap = new Map(
       (openRes.ok && Array.isArray(openRes.data) ? openRes.data : []).map(
-        (item) => [item.id, item]
-      )
+        (item) => [item.id, item],
+      ),
     );
 
     const hydratedRaw = await Promise.all(
       listRes.data.map(async (summary) => {
-        if ((summary.assignedCount ?? 0) === 0 && (summary.songsCount ?? 0) === 0) {
+        if (
+          (summary.assignedCount ?? 0) === 0 &&
+          (summary.songsCount ?? 0) === 0
+        ) {
           return { ...summary, assignments: [], songs: [] };
         }
         const detailRes = await getScheduleById(summary.id);
         return detailRes.ok && detailRes.data ? detailRes.data : summary;
-      })
+      }),
     );
 
     const formattedEvents = hydratedRaw
@@ -1055,7 +1101,7 @@ export function MonthlyScheduleView() {
       }
       return true;
     },
-    [fetchAllScheduleState]
+    [fetchAllScheduleState],
   );
 
   useEffect(() => {
@@ -1135,21 +1181,23 @@ export function MonthlyScheduleView() {
     () =>
       events.filter(
         (item) =>
+          !item.parentScheduleId &&
           item.statusTone === "draft" &&
           canManageScheduleOf(currentUser, item.ministryId) &&
           (!isGeneralManager ||
             !activeMinistryId ||
             item.ministryId === activeMinistryId) &&
           (!scheduleWindow ||
-            isScheduleAtInsideWindow(item.scheduleAt, scheduleWindow))
+            isScheduleAtInsideWindow(item.scheduleAt, scheduleWindow)),
       ),
-    [activeMinistryId, currentUser, events, isGeneralManager, scheduleWindow]
+    [activeMinistryId, currentUser, events, isGeneralManager, scheduleWindow],
   );
 
   const autoAssignableSchedules = useMemo(
     () =>
       events.filter(
         (item) =>
+          !item.isMultiDay &&
           !item.selfSignup &&
           item.assignedCount === 0 &&
           Date.parse(item.scheduleAt) > nowMs &&
@@ -1158,7 +1206,7 @@ export function MonthlyScheduleView() {
             !activeMinistryId ||
             item.ministryId === activeMinistryId) &&
           (!scheduleWindow ||
-            isScheduleAtInsideWindow(item.scheduleAt, scheduleWindow))
+            isScheduleAtInsideWindow(item.scheduleAt, scheduleWindow)),
       ),
     [
       activeMinistryId,
@@ -1167,7 +1215,7 @@ export function MonthlyScheduleView() {
       isGeneralManager,
       nowMs,
       scheduleWindow,
-    ]
+    ],
   );
 
   const pendingReceivedRequest = changeRequests.received?.[0] || null;
@@ -1177,22 +1225,22 @@ export function MonthlyScheduleView() {
       new Map(
         (changeRequests.received || [])
           .filter((request) => request?.schedule?.id)
-          .map((request) => [request.schedule.id, request])
+          .map((request) => [request.schedule.id, request]),
       ),
-    [changeRequests.received]
+    [changeRequests.received],
   );
 
   const rejectedRequest = useMemo(() => {
     const rejected = (changeRequests.sent || []).find(
       (request) =>
         request?.changeStatus === "REJECTED" &&
-        Date.parse(request.schedule?.scheduleAt) > nowMs
+        Date.parse(request.schedule?.scheduleAt) > nowMs,
     );
     if (!rejected) return null;
 
     const { dateIso, time } = extractDateAndTimeInZone(
       rejected.schedule.scheduleAt,
-      APP_TIME_ZONE
+      APP_TIME_ZONE,
     );
     return {
       substituteName: rejected.credentialChange?.name || "A pessoa indicada",
@@ -1214,14 +1262,15 @@ export function MonthlyScheduleView() {
       new Map(
         (changeRequests.sent || [])
           .filter((req) => req?.id)
-          .map((req) => [req.id, req])
+          .map((req) => [req.id, req]),
       ),
-    [changeRequests.sent]
+    [changeRequests.sent],
   );
 
   const myAssignmentById = useMemo(
-    () => new Map(myAssignments.map((assignment) => [assignment.id, assignment])),
-    [myAssignments]
+    () =>
+      new Map(myAssignments.map((assignment) => [assignment.id, assignment])),
+    [myAssignments],
   );
 
   const nextUserSchedule = useMemo(() => {
@@ -1244,7 +1293,7 @@ export function MonthlyScheduleView() {
 
     const { dateIso, time } = extractDateAndTimeInZone(
       first.schedule.scheduleAt,
-      APP_TIME_ZONE
+      APP_TIME_ZONE,
     );
     const dateInfo = formatScheduleDateDisplay(dateIso);
     const matchingSent = sentChangeByAssignmentId.get(first.id);
@@ -1276,18 +1325,31 @@ export function MonthlyScheduleView() {
     (event) =>
       Boolean(
         event.selfSignup &&
-          event.published &&
-          Date.parse(event.scheduleAt) > nowMs &&
-          typeof event.volunteersNeeded === "number" &&
-          event.assignedCount < event.volunteersNeeded
+        event.published &&
+        Date.parse(event.scheduleAt) > nowMs &&
+        typeof event.volunteersNeeded === "number" &&
+        event.assignedCount < event.volunteersNeeded,
       ),
-    [nowMs]
+    [nowMs],
   );
 
-  const filteredEvents = useMemo(() => {
+  const subSchedulesByParentId = useMemo(() => {
+    const map = new Map();
+    for (const ev of events) {
+      if (!ev.parentScheduleId) continue;
+      if (!map.has(ev.parentScheduleId)) map.set(ev.parentScheduleId, []);
+      map.get(ev.parentScheduleId).push(ev);
+    }
+    for (const list of map.values()) {
+      list.sort(compareScheduleEvents);
+    }
+    return map;
+  }, [events]);
+
+  const { filteredEvents, filteredSubSchedulesByParentId } = useMemo(() => {
     const query = normalizeText(searchQuery);
 
-    return events.filter((event) => {
+    const matchesDepartmentScope = (event) => {
       if (isGeneralManager) {
         if (activeMinistryId && event.ministryId !== activeMinistryId) {
           return false;
@@ -1298,24 +1360,64 @@ export function MonthlyScheduleView() {
           : userDepartmentIds.includes(event.ministryId);
         if (!belongsToActiveMinistry) return false;
       }
-
-      if (scopeFilter === "my-scales") {
-        const isAssigned = event.assignments.some(
-          (person) => person.memberId === currentUser.id
-        );
-        const wasIndicated = receivedRequestByScheduleId.has(event.id);
-        if (!isAssigned && !wasIndicated && !hasOpenSelfSignupSlots(event)) {
-          return false;
-        }
-      } else if (scopeFilter === "open-signup") {
-        if (!hasOpenSelfSignupSlots(event)) return false;
-      } else if (userIsAdmin && scopeFilter.startsWith("dept:")) {
+      if (userIsAdmin && scopeFilter.startsWith("dept:")) {
         const deptId = scopeFilter.slice(5);
         if (event.ministryId !== deptId) return false;
       }
+      return true;
+    };
 
-      return doesEventMatchSearch(event, query);
-    });
+    const matchesVolunteerScope = (event) => {
+      if (scopeFilter === "my-scales") {
+        const isAssigned = event.assignments.some(
+          (person) => person.memberId === currentUser.id,
+        );
+        const wasIndicated = receivedRequestByScheduleId.has(event.id);
+        return isAssigned || wasIndicated || hasOpenSelfSignupSlots(event);
+      }
+      if (scopeFilter === "open-signup") {
+        return hasOpenSelfSignupSlots(event);
+      }
+      return true;
+    };
+
+    const subsMap = new Map();
+    const topEvents = [];
+
+    for (const event of events) {
+      if (event.parentScheduleId) continue;
+      if (!matchesDepartmentScope(event)) continue;
+
+      if (!event.isMultiDay) {
+        if (
+          matchesVolunteerScope(event) &&
+          doesEventMatchSearch(event, query)
+        ) {
+          topEvents.push(event);
+        }
+        continue;
+      }
+
+      const allSubs = subSchedulesByParentId.get(event.id) || [];
+      const parentSearchMatch = doesEventMatchSearch(event, query);
+      const matchingSubs = allSubs.filter(
+        (sub) =>
+          matchesVolunteerScope(sub) &&
+          (parentSearchMatch || doesEventMatchSearch(sub, query)),
+      );
+      subsMap.set(event.id, matchingSubs);
+
+      if (scopeFilter === "my-scales" || scopeFilter === "open-signup") {
+        if (matchingSubs.length > 0) topEvents.push(event);
+      } else if (parentSearchMatch || matchingSubs.length > 0) {
+        topEvents.push(event);
+      }
+    }
+
+    return {
+      filteredEvents: topEvents,
+      filteredSubSchedulesByParentId: subsMap,
+    };
   }, [
     activeMinistryId,
     currentUser.id,
@@ -1325,12 +1427,16 @@ export function MonthlyScheduleView() {
     receivedRequestByScheduleId,
     scopeFilter,
     searchQuery,
+    subSchedulesByParentId,
     userDepartmentIds,
     userIsAdmin,
   ]);
 
   const { orderedEvents, firstPastIndex } = useMemo(() => {
-    const isDone = (event) => hasEnded(event.scheduleAt, nowMs);
+    const isDone = (event) =>
+      event.endsAt
+        ? Date.parse(event.endsAt) <= nowMs
+        : hasEnded(event.scheduleAt, nowMs);
     const upcoming = filteredEvents.filter((event) => !isDone(event));
     const done = filteredEvents.filter(isDone);
     return {
@@ -1338,7 +1444,6 @@ export function MonthlyScheduleView() {
       firstPastIndex: done.length > 0 ? upcoming.length : Infinity,
     };
   }, [filteredEvents, nowMs]);
-
 
   const canResolveDeclinesOf = (ministryId) => {
     if (userIsAdmin) return true;
@@ -1353,9 +1458,13 @@ export function MonthlyScheduleView() {
     Date.parse(eventItem.scheduleAt) > nowMs &&
     canResolveDeclinesOf(eventItem.ministryId)
       ? eventItem.assignments
-          .filter((person) => person.changeStatus === "DECLINED")
+          .filter(
+            (person) =>
+              person.changeStatus === "DECLINED" &&
+              person.memberId !== currentUser?.id,
+          )
           .map((person) => ({ event: eventItem, person }))
-      : []
+      : [],
   );
   const nextDeclineToResolve = declinesToResolve[0] ?? null;
 
@@ -1371,11 +1480,11 @@ export function MonthlyScheduleView() {
     getSubstituteCandidates(absenceAssignmentId).then((res) => {
       if (!active) return;
       setSubstituteCandidates(
-        res.ok && Array.isArray(res.data) ? res.data : []
+        res.ok && Array.isArray(res.data) ? res.data : [],
       );
       if (!res.ok) {
         setAbsenceFormError(
-          res.error || "Não foi possível carregar quem pode substituir você."
+          res.error || "Não foi possível carregar quem pode substituir você.",
         );
       }
     });
@@ -1412,7 +1521,7 @@ export function MonthlyScheduleView() {
     linkedAbsenceIdRef.current = "";
     const { dateIso, time } = extractDateAndTimeInZone(
       assignment.schedule.scheduleAt,
-      APP_TIME_ZONE
+      APP_TIME_ZONE,
     );
     handleOpenAbsenceModal({
       assignmentId: assignment.id,
@@ -1427,7 +1536,6 @@ export function MonthlyScheduleView() {
       checkIn: assignment.checkIn ?? null,
     });
   }, [myAssignments]);
-
 
   const handleAbsenceDialogClose = () => {
     const dialog = absenceDialogRef.current;
@@ -1446,7 +1554,7 @@ export function MonthlyScheduleView() {
   const absenceModalContent = describeAbsenceModal({
     requiresSubstitute: absenceRequiresSubstitute,
     substituteName: substituteCandidates?.find(
-      (candidate) => candidate.credential.id === suggestedSubstituteId
+      (candidate) => candidate.credential.id === suggestedSubstituteId,
     )?.credential.name,
   });
 
@@ -1472,13 +1580,13 @@ export function MonthlyScheduleView() {
         res.error ||
           (suggestedSubstituteId
             ? "Não foi possível enviar o pedido de substituição."
-            : "Não foi possível avisar que você não vai participar.")
+            : "Não foi possível avisar que você não vai participar."),
       );
       return;
     }
 
     const chosen = substituteCandidates?.find(
-      (candidate) => candidate.credential.id === suggestedSubstituteId
+      (candidate) => candidate.credential.id === suggestedSubstituteId,
     );
     absenceDialogRef.current?.close("confirm");
     await refreshSchedules();
@@ -1486,7 +1594,7 @@ export function MonthlyScheduleView() {
     toast.success(
       chosen
         ? `Pedido enviado para ${chosen.credential.name}.`
-        : "Pronto! Os líderes do ministério foram avisados e vão escolher alguém para o seu lugar."
+        : "Pronto! Os líderes do ministério foram avisados e vão escolher alguém para o seu lugar.",
     );
   };
 
@@ -1499,7 +1607,7 @@ export function MonthlyScheduleView() {
 
     if (!res.ok) {
       toast.error(
-        res.error || "Não foi possível cancelar o pedido de substituição."
+        res.error || "Não foi possível cancelar o pedido de substituição.",
       );
       return;
     }
@@ -1509,10 +1617,9 @@ export function MonthlyScheduleView() {
     toast.success(
       fullDateLabel
         ? `Participação mantida na escala de ${fullDateLabel}.`
-        : "Pedido de substituição cancelado."
+        : "Pedido de substituição cancelado.",
     );
   };
-
 
   const renderAttendanceActions = (target, variant) => {
     const isHero = variant === "hero";
@@ -1561,7 +1668,10 @@ export function MonthlyScheduleView() {
               type="button"
               className={primaryClass}
               onClick={() =>
-                openConfirmModal({ type: "confirm-presence", attendance: target })
+                openConfirmModal({
+                  type: "confirm-presence",
+                  attendance: target,
+                })
               }
             >
               <CheckCircleIcon />
@@ -1577,7 +1687,10 @@ export function MonthlyScheduleView() {
               type="button"
               className={primaryClass}
               onClick={() =>
-                openConfirmModal({ type: "confirm-presence", attendance: target })
+                openConfirmModal({
+                  type: "confirm-presence",
+                  attendance: target,
+                })
               }
             >
               <CheckCircleIcon />
@@ -1662,9 +1775,34 @@ export function MonthlyScheduleView() {
 
   const openEditScheduleDrawer = (eventItem) => {
     if (!eventItem) return;
+    if (eventItem.parentScheduleId) {
+      const parent = events.find(
+        (item) => item.id === eventItem.parentScheduleId,
+      );
+      if (parent) {
+        openWorkspaceDrawer("sub-schedule-form", {
+          mode: "edit",
+          parentSchedule: parent,
+          subSchedule: eventItem,
+          existingSubSchedules: subSchedulesByParentId.get(parent.id) || [],
+          scheduleWindow,
+        });
+        return;
+      }
+    }
     openWorkspaceDrawer("schedule-form", {
       mode: "edit",
       event: eventItem,
+      scheduleWindow,
+    });
+  };
+
+  const openCreateSubScheduleDrawer = (parentEvent) => {
+    if (!parentEvent) return;
+    openWorkspaceDrawer("sub-schedule-form", {
+      mode: "create",
+      parentSchedule: parentEvent,
+      existingSubSchedules: subSchedulesByParentId.get(parentEvent.id) || [],
       scheduleWindow,
     });
   };
@@ -1706,7 +1844,9 @@ export function MonthlyScheduleView() {
 
       if (!res.ok) {
         setIsConfirmingAction(false);
-        setConfirmError(res.error || "Não foi possível confirmar sua presença.");
+        setConfirmError(
+          res.error || "Não foi possível confirmar sua presença.",
+        );
         return;
       }
 
@@ -1726,7 +1866,9 @@ export function MonthlyScheduleView() {
 
       if (!res.ok) {
         setIsConfirmingAction(false);
-        setConfirmError(res.error || "Não foi possível realizar sua inscrição.");
+        setConfirmError(
+          res.error || "Não foi possível realizar sua inscrição.",
+        );
         return;
       }
 
@@ -1799,7 +1941,7 @@ export function MonthlyScheduleView() {
 
     if (confirmModal.type === "publish-all") {
       const results = await Promise.all(
-        draftEvents.map((item) => updateSchedule(item.id, { published: true }))
+        draftEvents.map((item) => updateSchedule(item.id, { published: true })),
       );
       setIsConfirmingAction(false);
 
@@ -1814,23 +1956,27 @@ export function MonthlyScheduleView() {
       if (failed.length > 0) {
         setConfirmError(
           failed[0].error ||
-            `Não foi possível publicar ${failed.length} escala(s).`
+            `Não foi possível publicar ${failed.length} escala(s).`,
         );
         return;
       }
 
       confirmDialogRef.current?.close("confirm");
       toast.success(
-        `Todas as ${publishedCount} escala(s) pendentes foram publicadas.`
+        `Todas as ${publishedCount} escala(s) pendentes foram publicadas.`,
       );
       return;
     }
 
-    if (confirmModal.type === "delete-song" && confirmModal.event && confirmModal.song) {
+    if (
+      confirmModal.type === "delete-song" &&
+      confirmModal.event &&
+      confirmModal.song
+    ) {
       const targetTitle = confirmModal.song.title;
       const res = await removeSongFromSchedule(
         confirmModal.event.id,
-        confirmModal.song.id
+        confirmModal.song.id,
       );
       setIsConfirmingAction(false);
 
@@ -1848,7 +1994,9 @@ export function MonthlyScheduleView() {
   };
 
   const toggleSongsSection = (scheduleId) => {
-    setExpandedSongsScheduleId((prev) => (prev === scheduleId ? "" : scheduleId));
+    setExpandedSongsScheduleId((prev) =>
+      prev === scheduleId ? "" : scheduleId,
+    );
   };
 
   const handleReorderScheduleSongs = async (eventItem, fromIndex, toIndex) => {
@@ -1877,22 +2025,22 @@ export function MonthlyScheduleView() {
 
     setEvents((prev) =>
       prev.map((item) =>
-        item.id === eventItem.id ? { ...item, songs: reordered } : item
-      )
+        item.id === eventItem.id ? { ...item, songs: reordered } : item,
+      ),
     );
     setReorderingSongScheduleId(eventItem.id);
 
     const res = await reorderSongsInSchedule(
       eventItem.id,
-      reordered.map((song) => song.id)
+      reordered.map((song) => song.id),
     );
     setReorderingSongScheduleId("");
 
     if (!res.ok) {
       setEvents((prev) =>
         prev.map((item) =>
-          item.id === eventItem.id ? { ...item, songs: previousSongs } : item
-        )
+          item.id === eventItem.id ? { ...item, songs: previousSongs } : item,
+        ),
       );
       toast.error(res.error || "Não foi possível reordenar as músicas.");
       return;
@@ -1904,8 +2052,11 @@ export function MonthlyScheduleView() {
   };
 
   const songManageableSchedules = useMemo(
-    () => events.filter((item) => canManageScheduleSongs(currentUser, item)),
-    [currentUser, events]
+    () =>
+      events.filter(
+        (item) => !item.isMultiDay && canManageScheduleSongs(currentUser, item),
+      ),
+    [currentUser, events],
   );
 
   const nextUserFullEvent = useMemo(
@@ -1913,14 +2064,14 @@ export function MonthlyScheduleView() {
       nextUserSchedule
         ? events.find((ev) => ev.id === nextUserSchedule.scheduleId) || null
         : null,
-    [events, nextUserSchedule]
+    [events, nextUserSchedule],
   );
 
   const renderEventSongsSection = (
     eventItem,
-    { sectionId = eventItem.id } = {}
+    { sectionId = eventItem.id } = {},
   ) => {
-    if (!eventItem?.departmentHasSongs) return null;
+    if (eventItem?.isMultiDay || !eventItem?.departmentHasSongs) return null;
 
     const canManageEventSongs = canManageScheduleSongs(currentUser, eventItem);
     const eventSongs = Array.isArray(eventItem.songs) ? eventItem.songs : [];
@@ -1983,6 +2134,475 @@ export function MonthlyScheduleView() {
     );
   };
 
+  const renderLeafCard = (event, { isPastCard, isSubSchedule = false }) => {
+    const isPublished = event.statusTone === "published";
+    const myEventAssignment = event.assignments.find(
+      (person) => person.memberId === currentUser.id,
+    );
+    const isUserScheduled = Boolean(myEventAssignment);
+    const myChangeRequest = myEventAssignment
+      ? sentChangeByAssignmentId.get(myEventAssignment.id) || null
+      : null;
+    const myChangeStatus =
+      myChangeRequest?.changeStatus ||
+      myEventAssignment?.changeStatus ||
+      "NONE";
+    const canManageThis = canManageScheduleOf(currentUser, event.ministryId);
+    const isInEditableWindow =
+      !scheduleWindow ||
+      isScheduleAtInsideWindow(event.scheduleAt, scheduleWindow);
+    const isMemberOfDepartment = userDepartmentIds.includes(event.ministryId);
+    const isUpcoming = Date.parse(event.scheduleAt) > nowMs;
+    const canDeleteSchedule =
+      canManageThis &&
+      (!event.agendaEventId || event.parentScheduleId || isManagementOnly) &&
+      (isInEditableWindow || isAtLeast(currentUser, ROLES.DEPARTMENT_MANAGER));
+    const receivedRequest = receivedRequestByScheduleId.get(event.id) ?? null;
+    const canSelfAct =
+      !userIsAdmin &&
+      isMemberOfDepartment &&
+      isPublished &&
+      event.selfSignup &&
+      isUpcoming;
+    const myAttendance =
+      isPublished && myEventAssignment
+        ? (() => {
+            const assignment = {
+              ...myEventAssignment,
+              changeStatus: myChangeStatus,
+            };
+            const checkIn =
+              myAssignmentById.get(myEventAssignment.id)?.checkIn ?? null;
+            return {
+              assignmentId: myEventAssignment.id,
+              scheduleId: event.id,
+              ministryId: event.ministryId,
+              ministryName: event.ministryName,
+              title: event.title,
+              fullDateLabel: event.fullDateLabel,
+              time: event.time,
+              scheduleAt: event.scheduleAt,
+              changeStatus: myChangeStatus,
+              checkIn,
+              requireCheckInQr: event.requireCheckInQr !== false,
+              phase: attendancePhaseOf({
+                assignment,
+                scheduleAt: event.scheduleAt,
+                checkIn,
+                nowMs,
+              }),
+            };
+          })()
+        : null;
+    const attentionReason = attentionReasonOf(event, nowMs);
+    const myAttendanceActions = myAttendance
+      ? renderAttendanceActions(myAttendance, "card")
+      : null;
+    const hasFreeSlots =
+      typeof event.volunteersNeeded === "number" &&
+      event.assignedCount < event.volunteersNeeded;
+
+    const cardClassName = isSubSchedule
+      ? `${styles.multiDaySubCard} ${
+          isUserScheduled && isPublished ? styles.multiDaySubCardAssigned : ""
+        } ${isPastCard ? styles.multiDaySubCardPast : ""}`
+      : `${styles.eventCard} ${
+          !isPublished
+            ? styles.eventCardDraft
+            : isUserScheduled
+              ? styles.eventCardAssigned
+              : ""
+        } ${isPastCard ? styles.eventCardPast : ""}`;
+
+    return (
+      <article
+        key={event.id}
+        data-user-scheduled={isUserScheduled ? "true" : undefined}
+        className={cardClassName}
+      >
+        <header className={styles.eventHeader}>
+          <div className={styles.eventDateTile}>
+            <span className={styles.eventDay}>
+              {event.dayLabel || event.day}
+            </span>
+            <span className={styles.eventMonth}>{event.monthShort}</span>
+            {attentionReason && (
+              <span
+                role="img"
+                aria-label={`Precisa de atenção: ${attentionReason}`}
+                title={attentionReason}
+                className={`${styles.attentionIndicator} ${styles.eventTileAttention}`}
+              />
+            )}
+            {!isSubSchedule && event.agendaEventId && (
+              <span
+                role="img"
+                aria-label="Evento da Agenda Anual"
+                title="Evento da Agenda Anual"
+                className={styles.eventAgendaBadge}
+              >
+                <CalendarDaysIcon />
+              </span>
+            )}
+          </div>
+
+          <div
+            className={`${styles.eventHeading} ${isSubSchedule ? styles.eventHeadingSub : ""}`}
+          >
+            {!isSubSchedule && (
+              <h3 className={styles.eventTitle}>{event.title}</h3>
+            )}
+            <p
+              className={`${styles.eventMeta} ${isSubSchedule ? styles.eventMetaSub : ""}`}
+            >
+              <span
+                className={`${styles.eventMetaTime} ${isSubSchedule ? styles.eventMetaTimeSub : ""}`}
+              >
+                <ClockIcon />
+                {event.time}
+              </span>
+              <span>{event.weekdayRangeLabel || event.weekdayFull}</span>
+            </p>
+            {(!isSubSchedule ||
+              (isUserScheduled && isPublished) ||
+              event.selfSignup) && (
+              <div className={styles.eventChips}>
+                {!isSubSchedule && (
+                  <span className={styles.eventMinistryChip}>
+                    <UsersIcon />
+                    {event.ministryName}
+                  </span>
+                )}
+                {isUserScheduled && isPublished && (
+                  <span
+                    className={`${styles.eventChip} ${styles.eventChipAccent}`}
+                  >
+                    Sua escala
+                  </span>
+                )}
+                {!isSubSchedule && !isPublished && (
+                  <span className={styles.eventChip}>{event.statusLabel}</span>
+                )}
+                {event.selfSignup && (
+                  <span className={styles.eventChip}>
+                    <UserPlusIcon />
+                    Inscrição voluntária
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {(canDeleteSchedule || (canManageThis && isInEditableWindow)) && (
+            <div className={styles.eventIconActions}>
+              {canDeleteSchedule && (
+                <button
+                  type="button"
+                  aria-label={`Excluir ${isSubSchedule ? `subescala de ${event.fullDateLabel}` : event.title}`}
+                  title="Excluir"
+                  className={`${styles.eventIconButton} ${styles.eventIconButtonDanger}`}
+                  onClick={() => openConfirmModal({ type: "delete", event })}
+                >
+                  <TrashIcon />
+                </button>
+              )}
+              {canManageThis && isInEditableWindow && (
+                <button
+                  type="button"
+                  aria-label={`Editar ${isSubSchedule ? `subescala de ${event.fullDateLabel}` : event.title}`}
+                  title="Editar"
+                  className={styles.eventIconButton}
+                  onClick={() => openEditScheduleDrawer(event)}
+                >
+                  <PencilIcon />
+                </button>
+              )}
+            </div>
+          )}
+        </header>
+
+        {event.details && (
+          <div className={styles.eventDetailsNote}>
+            <InfoCircleIcon className={styles.factIcon} />
+            <span>{event.details}</span>
+          </div>
+        )}
+
+        {event.assignments.length === 0 ? (
+          <p className={styles.emptyAssignmentsHint}>
+            <UsersIcon />
+            <span>
+              {event.selfSignup
+                ? "Nenhuma inscrição voluntária ainda"
+                : "Ninguém escalado ainda"}
+            </span>
+          </p>
+        ) : (
+          <ScheduleTeam
+            members={event.assignments.map((person) => {
+              const status = isPublished
+                ? attendanceStatusOf(person)
+                : DRAFT_STATUS;
+              return {
+                id: person.id,
+                name: person.name,
+                initials: person.initials,
+                tone: status.tone,
+                label: status.label,
+                canReplace:
+                  REPLACEABLE_STATUSES.has(person.changeStatus) &&
+                  isUpcoming &&
+                  canResolveDeclinesOf(event.ministryId),
+                person,
+              };
+            })}
+            isDraft={!isPublished}
+            capacity={event.selfSignup ? event.volunteersNeeded || null : null}
+            onReplace={(member) =>
+              openWorkspaceDrawer("replace-declined", {
+                event,
+                person: member.person,
+              })
+            }
+          />
+        )}
+
+        {renderEventSongsSection(event, { sectionId: event.id })}
+
+        {myAttendance?.phase === ATTENDANCE_PHASE.CHECK_IN_OPEN &&
+          myAttendance.requireCheckInQr !== false &&
+          isMobileDevice === false && (
+            <div className={styles.desktopCheckInNotice} role="status">
+              <SmartphoneIcon className={styles.desktopCheckInIcon} />
+              <span>
+                Check-in indisponível no computador: acesse pelo celular para
+                ler o QR Code da igreja com a câmera.
+              </span>
+            </div>
+          )}
+
+        {((receivedRequest && isUpcoming) ||
+          (canSelfAct && !isUserScheduled && !event.signedUp && hasFreeSlots) ||
+          myAttendanceActions ||
+          (!isSubSchedule &&
+            canManageThis &&
+            isInEditableWindow &&
+            !isPublished)) && (
+          <div className={styles.eventActionsBar}>
+            {receivedRequest && isUpcoming && (
+              <button
+                type="button"
+                className={`${styles.cardActionButton} ${styles.cardSignupButton}`}
+                onClick={() =>
+                  openWorkspaceDrawer("substitution", {
+                    request: receivedRequest,
+                  })
+                }
+              >
+                <SwapIcon />
+                <span>Substituir</span>
+              </button>
+            )}
+            {canSelfAct &&
+              !isUserScheduled &&
+              !event.signedUp &&
+              hasFreeSlots && (
+                <button
+                  type="button"
+                  className={`${styles.cardActionButton} ${styles.cardSignupButton}`}
+                  onClick={() => openConfirmModal({ type: "sign-up", event })}
+                >
+                  <UserPlusIcon />
+                  <span>Inscrever-me</span>
+                </button>
+              )}
+
+            {myAttendanceActions}
+
+            {!isSubSchedule &&
+              canManageThis &&
+              isInEditableWindow &&
+              !isPublished && (
+                <button
+                  type="button"
+                  className={`${styles.cardActionButton} ${styles.cardPublishButton}`}
+                  onClick={() =>
+                    openConfirmModal({ type: "publish-one", event })
+                  }
+                >
+                  <SendIcon />
+                  <span>Publicar</span>
+                </button>
+              )}
+          </div>
+        )}
+      </article>
+    );
+  };
+
+  const renderMultiDayCard = (topEvent, { isPast }) => {
+    const isPublished = topEvent.statusTone === "published";
+    const canManageThis = canManageScheduleOf(currentUser, topEvent.ministryId);
+    const isInEditableWindow =
+      !scheduleWindow ||
+      isScheduleAtInsideWindow(topEvent.scheduleAt, scheduleWindow);
+    const canDeleteParent =
+      canManageThis &&
+      (!topEvent.agendaEventId || isManagementOnly) &&
+      (isInEditableWindow || isAtLeast(currentUser, ROLES.DEPARTMENT_MANAGER));
+    const visibleSubs = filteredSubSchedulesByParentId.get(topEvent.id) || [];
+    const parentHasUser =
+      isPublished &&
+      visibleSubs.some((sub) =>
+        sub.assignments.some((p) => p.memberId === currentUser.id),
+      );
+
+    return (
+      <article
+        data-user-scheduled={parentHasUser ? "true" : undefined}
+        className={`${styles.eventCard} ${
+          !isPublished
+            ? styles.eventCardDraft
+            : parentHasUser
+              ? styles.eventCardAssigned
+              : ""
+        } ${isPast ? styles.eventCardPast : ""}`}
+      >
+        <header className={styles.eventHeader}>
+          <div className={styles.eventDateTile}>
+            <span className={`${styles.eventDay} ${styles.eventDayRange}`}>
+              {topEvent.dayLabel || topEvent.day}
+            </span>
+            <span className={styles.eventMonth}>{topEvent.monthShort}</span>
+            {topEvent.agendaEventId && (
+              <span
+                role="img"
+                aria-label="Evento da Agenda Anual"
+                title="Evento da Agenda Anual"
+                className={styles.eventAgendaBadge}
+              >
+                <CalendarDaysIcon />
+              </span>
+            )}
+          </div>
+
+          <div className={styles.eventHeading}>
+            <h3 className={styles.eventTitle}>{topEvent.title}</h3>
+            <p className={styles.eventMeta}>
+              <span className={styles.eventMetaTime}>
+                <ClockIcon />
+                {topEvent.timeRangeLabel || topEvent.time}
+              </span>
+              <span>{topEvent.weekdayRangeLabel || topEvent.weekdayFull}</span>
+            </p>
+            <div className={styles.eventChips}>
+              <span className={styles.eventMinistryChip}>
+                <UsersIcon />
+                {topEvent.ministryName}
+              </span>
+              <span className={styles.eventChip}>Vários dias</span>
+              {!isPublished && (
+                <span className={styles.eventChip}>{topEvent.statusLabel}</span>
+              )}
+            </div>
+          </div>
+
+          {(canDeleteParent || (canManageThis && isInEditableWindow)) && (
+            <div className={styles.eventIconActions}>
+              {canDeleteParent && (
+                <button
+                  type="button"
+                  aria-label={`Excluir ${topEvent.title}`}
+                  title="Excluir"
+                  className={`${styles.eventIconButton} ${styles.eventIconButtonDanger}`}
+                  onClick={() =>
+                    openConfirmModal({ type: "delete", event: topEvent })
+                  }
+                >
+                  <TrashIcon />
+                </button>
+              )}
+              {canManageThis && isInEditableWindow && (
+                <button
+                  type="button"
+                  aria-label={`Editar ${topEvent.title}`}
+                  title="Editar"
+                  className={styles.eventIconButton}
+                  onClick={() => openEditScheduleDrawer(topEvent)}
+                >
+                  <PencilIcon />
+                </button>
+              )}
+            </div>
+          )}
+        </header>
+
+        {topEvent.details && (
+          <div className={styles.eventDetailsNote}>
+            <InfoCircleIcon className={styles.factIcon} />
+            <span>{topEvent.details}</span>
+          </div>
+        )}
+
+        <section
+          className={styles.multiDaySubSection}
+          aria-label={`Subescalas de ${topEvent.title}`}
+        >
+          <div className={styles.multiDaySubHeader}>
+            <span className={styles.multiDaySubTitle}>
+              Subescalas ({visibleSubs.length})
+            </span>
+            {canManageThis && isInEditableWindow && (
+              <div className={styles.eventActionsBar}>
+                <button
+                  type="button"
+                  className={styles.addSubScheduleButton}
+                  onClick={() => openCreateSubScheduleDrawer(topEvent)}
+                >
+                  <PlusIcon />
+                  <span>Adicionar subescala</span>
+                </button>
+                {!isPublished && (
+                  <button
+                    type="button"
+                    className={`${styles.cardActionButton} ${styles.cardPublishButton}`}
+                    onClick={() =>
+                      openConfirmModal({ type: "publish-one", event: topEvent })
+                    }
+                  >
+                    <SendIcon />
+                    <span>Publicar</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {visibleSubs.length === 0 ? (
+            <p className={styles.multiDayEmpty}>
+              Nenhuma subescala adicionada ainda.
+              {canManageThis && isInEditableWindow
+                ? " Clique em Adicionar subescala para escalar um dia."
+                : ""}
+            </p>
+          ) : (
+            <div className={styles.multiDaySubList}>
+              {visibleSubs.map((sub) => {
+                const subPast = sub.endsAt
+                  ? Date.parse(sub.endsAt) <= nowMs
+                  : hasEnded(sub.scheduleAt, nowMs);
+                return renderLeafCard(sub, {
+                  isPastCard: subPast,
+                  isSubSchedule: true,
+                });
+              })}
+            </div>
+          )}
+        </section>
+      </article>
+    );
+  };
+
   const confirmModalContent = describeConfirmModal(confirmModal);
 
   const heroAttendance = nextUserSchedule
@@ -1997,20 +2617,36 @@ export function MonthlyScheduleView() {
     setScopeFilter(defaultScopeFilter);
   };
 
+  const exportableFilteredEvents = useMemo(
+    () =>
+      filteredEvents.flatMap((ev) =>
+        ev.isMultiDay ? filteredSubSchedulesByParentId.get(ev.id) || [] : [ev],
+      ),
+    [filteredEvents, filteredSubSchedulesByParentId],
+  );
+
   const resolveExportScopeTitle = () => {
     const findMinistryNameById = (id) =>
       departments.find((dept) => dept.id === id)?.name ||
       userManagedDepartments.find((dept) => dept.id === id)?.name ||
       "";
 
-    const publishedFiltered = filteredEvents.filter((ev) => Boolean(ev.published));
+    const publishedFiltered = exportableFilteredEvents.filter((ev) =>
+      Boolean(ev.published),
+    );
     const uniqueExportMinistries = [
-      ...new Set(publishedFiltered.map((ev) => ev.ministryName).filter(Boolean)),
+      ...new Set(
+        publishedFiltered.map((ev) => ev.ministryName).filter(Boolean),
+      ),
     ];
 
     if (scopeFilter.startsWith("dept:")) {
       const deptId = scopeFilter.slice(5);
-      return findMinistryNameById(deptId) || uniqueExportMinistries[0] || "Ministério";
+      return (
+        findMinistryNameById(deptId) ||
+        uniqueExportMinistries[0] ||
+        "Ministério"
+      );
     }
 
     if (scopeFilter === "my-scales") {
@@ -2050,7 +2686,7 @@ export function MonthlyScheduleView() {
     if (isExportingSchedule) return;
 
     const payload = buildMonthlyExportPayload({
-      events: filteredEvents,
+      events: exportableFilteredEvents,
       scopeTitle: resolveExportScopeTitle(),
       filterHint: searchQuery.trim(),
       lastDayIso: scheduleWindow?.lastEditableDay,
@@ -2067,11 +2703,11 @@ export function MonthlyScheduleView() {
       toast.success(
         `Escala exportada (${payload.totalSchedules} ${
           payload.totalSchedules === 1 ? "escala" : "escalas"
-        }).`
+        }).`,
       );
     } catch (error) {
       toast.error(
-        error?.message || "Não foi possível exportar a imagem da escala."
+        error?.message || "Não foi possível exportar a imagem da escala.",
       );
     } finally {
       setIsExportingSchedule(false);
@@ -2148,16 +2784,13 @@ export function MonthlyScheduleView() {
               >
                 <DownloadIcon />
                 <span>
-                  {isExportingSchedule
-                    ? "Exportando..."
-                    : "Exportar escala"}
+                  {isExportingSchedule ? "Exportando..." : "Exportar escala"}
                 </span>
               </button>
             )}
           </QuickActions>
         )}
       </header>
-
 
       {pendingReceivedRequest && (
         <section
@@ -2372,12 +3005,8 @@ export function MonthlyScheduleView() {
             className={styles.scopeSelect}
             onChange={(event) => setScopeFilter(event.currentTarget.value)}
           >
-            {!userIsAdmin && (
-              <option value="my-scales">Minhas escalas</option>
-            )}
-            {!userIsAdmin && (
-              <option value="open-signup">Vagas abertas</option>
-            )}
+            {!userIsAdmin && <option value="my-scales">Minhas escalas</option>}
+            {!userIsAdmin && <option value="open-signup">Vagas abertas</option>}
             <option value="all-ministries">
               {userIsAdmin ? "Todos os ministérios" : "Escala geral"}
             </option>
@@ -2425,8 +3054,8 @@ export function MonthlyScheduleView() {
                   Você não está escalado em nenhum evento
                 </p>
                 <p className={styles.emptyDesc}>
-                  Nenhuma das próximas escalas inclui você no momento. Altere
-                  o filtro para visualizar as demais escalas.
+                  Nenhuma das próximas escalas inclui você no momento. Altere o
+                  filtro para visualizar as demais escalas.
                 </p>
                 <button
                   type="button"
@@ -2473,303 +3102,16 @@ export function MonthlyScheduleView() {
             )}
           </div>
         ) : (
-          orderedEvents.map((event, index) => {
-            const isPublished = event.statusTone === "published";
-            const myEventAssignment = event.assignments.find(
-              (person) => person.memberId === currentUser.id
-            );
-            const isUserScheduled = Boolean(myEventAssignment);
-            const myChangeRequest = myEventAssignment
-              ? sentChangeByAssignmentId.get(myEventAssignment.id) || null
-              : null;
-            const myChangeStatus =
-              myChangeRequest?.changeStatus ||
-              myEventAssignment?.changeStatus ||
-              "NONE";
-            const canManageThis = canManageScheduleOf(
-              currentUser,
-              event.ministryId
-            );
-            const isInEditableWindow =
-              !scheduleWindow ||
-              isScheduleAtInsideWindow(event.scheduleAt, scheduleWindow);
-            const isMemberOfDepartment = userDepartmentIds.includes(
-              event.ministryId
-            );
-            const isUpcoming = Date.parse(event.scheduleAt) > nowMs;
+          orderedEvents.map((topEvent, index) => {
             const isPast = index >= firstPastIndex;
-            const canDeleteSchedule =
-              canManageThis &&
-              (!event.agendaEventId || isManagementOnly) &&
-              (isInEditableWindow ||
-                isAtLeast(currentUser, ROLES.DEPARTMENT_MANAGER));
-            const receivedRequest =
-              receivedRequestByScheduleId.get(event.id) ?? null;
-            const canSelfAct =
-              !userIsAdmin &&
-              isMemberOfDepartment &&
-              isPublished &&
-              event.selfSignup &&
-              isUpcoming;
-            const myAttendance =
-              isPublished && myEventAssignment
-                ? (() => {
-                    const assignment = {
-                      ...myEventAssignment,
-                      changeStatus: myChangeStatus,
-                    };
-                    const checkIn =
-                      myAssignmentById.get(myEventAssignment.id)?.checkIn ??
-                      null;
-                    return {
-                      assignmentId: myEventAssignment.id,
-                      scheduleId: event.id,
-                      ministryId: event.ministryId,
-                      ministryName: event.ministryName,
-                      title: event.title,
-                      fullDateLabel: event.fullDateLabel,
-                      time: event.time,
-                      scheduleAt: event.scheduleAt,
-                      changeStatus: myChangeStatus,
-                      checkIn,
-                      requireCheckInQr: event.requireCheckInQr !== false,
-                      phase: attendancePhaseOf({
-                        assignment,
-                        scheduleAt: event.scheduleAt,
-                        checkIn,
-                        nowMs,
-                      }),
-                    };
-                  })()
-                : null;
-            const attentionReason = attentionReasonOf(event, nowMs);
-            const myAttendanceActions = myAttendance
-              ? renderAttendanceActions(myAttendance, "card")
-              : null;
-            const hasFreeSlots =
-              typeof event.volunteersNeeded === "number" &&
-              event.assignedCount < event.volunteersNeeded;
-
             return (
-              <Fragment key={event.id}>
-              {index === firstPastIndex && (
-                <h2 className={styles.pastDivider}>Escalas anteriores</h2>
-              )}
-              <article
-                data-user-scheduled={isUserScheduled ? "true" : undefined}
-                className={`${styles.eventCard} ${
-                  !isPublished
-                    ? styles.eventCardDraft
-                    : isUserScheduled
-                      ? styles.eventCardAssigned
-                      : ""
-                } ${isPast ? styles.eventCardPast : ""}`}
-              >
-                <header className={styles.eventHeader}>
-                  <div className={styles.eventDateTile}>
-                    <span className={styles.eventDay}>{event.day}</span>
-                    <span className={styles.eventMonth}>{event.monthShort}</span>
-                    {attentionReason && (
-                      <span
-                        role="img"
-                        aria-label={`Precisa de atenção: ${attentionReason}`}
-                        title={attentionReason}
-                        className={`${styles.attentionIndicator} ${styles.eventTileAttention}`}
-                      />
-                    )}
-                    {event.agendaEventId && (
-                      <span
-                        role="img"
-                        aria-label="Evento da Agenda Anual"
-                        title="Evento da Agenda Anual"
-                        className={styles.eventAgendaBadge}
-                      >
-                        <CalendarDaysIcon />
-                      </span>
-                    )}
-                  </div>
-
-                  <div className={styles.eventHeading}>
-                    <h3 className={styles.eventTitle}>{event.title}</h3>
-                    <p className={styles.eventMeta}>
-                      <span className={styles.eventMetaTime}>
-                        <ClockIcon />
-                        {event.time}
-                      </span>
-                      <span>{event.weekdayFull}</span>
-                    </p>
-                    <div className={styles.eventChips}>
-                      <span className={styles.eventMinistryChip}>
-                        <UsersIcon />
-                        {event.ministryName}
-                      </span>
-                        {isUserScheduled && isPublished && (
-                          <span
-                            className={`${styles.eventChip} ${styles.eventChipAccent}`}
-                          >
-                            Sua escala
-                          </span>
-                        )}
-                        {!isPublished && (
-                          <span className={styles.eventChip}>
-                            {event.statusLabel}
-                          </span>
-                        )}
-                        {event.selfSignup && (
-                          <span className={styles.eventChip}>
-                            <UserPlusIcon />
-                            Inscrição voluntária
-                          </span>
-                        )}
-                    </div>
-                  </div>
-
-                  {(canDeleteSchedule ||
-                    (canManageThis && isInEditableWindow)) && (
-                    <div className={styles.eventIconActions}>
-                      {canDeleteSchedule && (
-                        <button
-                          type="button"
-                          aria-label={`Excluir ${event.title}`}
-                          title="Excluir"
-                          className={`${styles.eventIconButton} ${styles.eventIconButtonDanger}`}
-                          onClick={() => openConfirmModal({ type: "delete", event })}
-                        >
-                          <TrashIcon />
-                        </button>
-                      )}
-                      {canManageThis && isInEditableWindow && (
-                        <button
-                          type="button"
-                          aria-label={`Editar ${event.title}`}
-                          title="Editar"
-                          className={styles.eventIconButton}
-                          onClick={() => openEditScheduleDrawer(event)}
-                        >
-                          <PencilIcon />
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </header>
-
-                {event.details && (
-                  <div className={styles.eventDetailsNote}>
-                    <InfoCircleIcon className={styles.factIcon} />
-                    <span>{event.details}</span>
-                  </div>
+              <Fragment key={topEvent.id}>
+                {index === firstPastIndex && (
+                  <h2 className={styles.pastDivider}>Escalas anteriores</h2>
                 )}
-
-                {event.assignments.length === 0 ? (
-                  <p className={styles.emptyAssignmentsHint}>
-                    <UsersIcon />
-                    <span>
-                      {event.selfSignup
-                        ? "Nenhuma inscrição voluntária ainda"
-                        : "Ninguém escalado ainda"}
-                    </span>
-                  </p>
-                ) : (
-                  <ScheduleTeam
-                    members={event.assignments.map((person) => {
-                      const status = isPublished
-                        ? attendanceStatusOf(person)
-                        : DRAFT_STATUS;
-                      return {
-                        id: person.id,
-                        name: person.name,
-                        initials: person.initials,
-                        tone: status.tone,
-                        label: status.label,
-                        canReplace:
-                          REPLACEABLE_STATUSES.has(person.changeStatus) &&
-                          isUpcoming &&
-                          canResolveDeclinesOf(event.ministryId),
-                        person,
-                      };
-                    })}
-                    isDraft={!isPublished}
-                    capacity={
-                      event.selfSignup ? event.volunteersNeeded || null : null
-                    }
-                    onReplace={(member) =>
-                      openWorkspaceDrawer("replace-declined", {
-                        event,
-                        person: member.person,
-                      })
-                    }
-                  />
-                )}
-
-                {renderEventSongsSection(event, { sectionId: event.id })}
-
-                {myAttendance?.phase === ATTENDANCE_PHASE.CHECK_IN_OPEN &&
-                  myAttendance.requireCheckInQr !== false &&
-                  isMobileDevice === false && (
-                    <div className={styles.desktopCheckInNotice} role="status">
-                      <SmartphoneIcon className={styles.desktopCheckInIcon} />
-                      <span>
-                        Check-in indisponível no computador: acesse pelo
-                        celular para ler o QR Code da igreja com a câmera.
-                      </span>
-                    </div>
-                  )}
-
-                {((receivedRequest && isUpcoming) ||
-                  (canSelfAct &&
-                    !isUserScheduled &&
-                    !event.signedUp &&
-                    hasFreeSlots) ||
-                  myAttendanceActions ||
-                  (canManageThis && isInEditableWindow && !isPublished)) && (
-                  <div className={styles.eventActionsBar}>
-                    {receivedRequest && isUpcoming && (
-                      <button
-                        type="button"
-                        className={`${styles.cardActionButton} ${styles.cardSignupButton}`}
-                        onClick={() =>
-                          openWorkspaceDrawer("substitution", {
-                            request: receivedRequest,
-                          })
-                        }
-                      >
-                        <SwapIcon />
-                        <span>Substituir</span>
-                      </button>
-                    )}
-                    {canSelfAct &&
-                      !isUserScheduled &&
-                      !event.signedUp &&
-                      hasFreeSlots && (
-                        <button
-                          type="button"
-                          className={`${styles.cardActionButton} ${styles.cardSignupButton}`}
-                          onClick={() =>
-                            openConfirmModal({ type: "sign-up", event })
-                          }
-                        >
-                          <UserPlusIcon />
-                          <span>Inscrever-me</span>
-                        </button>
-                      )}
-
-                    {myAttendanceActions}
-
-                    {canManageThis && isInEditableWindow && !isPublished && (
-                      <button
-                        type="button"
-                        className={`${styles.cardActionButton} ${styles.cardPublishButton}`}
-                        onClick={() =>
-                          openConfirmModal({ type: "publish-one", event })
-                        }
-                      >
-                        <SendIcon />
-                        <span>Publicar</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </article>
+                {topEvent.isMultiDay
+                  ? renderMultiDayCard(topEvent, { isPast })
+                  : renderLeafCard(topEvent, { isPastCard: isPast })}
               </Fragment>
             );
           })
@@ -2793,7 +3135,9 @@ export function MonthlyScheduleView() {
         onConfirm={handleAbsenceSubmit}
         onClose={handleAbsenceDialogClose}
       >
-        <fieldset className={`${styles.memberFieldset} ${styles.absencePicker}`}>
+        <fieldset
+          className={`${styles.memberFieldset} ${styles.absencePicker}`}
+        >
           <legend className={styles.fieldsetLegendRow}>
             <span>Indicar alguém</span>
             {absenceRequiresSubstitute ? (
@@ -2860,16 +3204,17 @@ export function MonthlyScheduleView() {
         onConfirm={handleConfirmActionSubmit}
         onClose={handleConfirmDialogClose}
       >
-        {confirmModal?.type === "confirm-presence" && confirmModal.attendance && (
-          <div className={styles.confirmSummary}>
-            <AttendanceSummary
-              title={confirmModal.attendance.title}
-              ministryName={confirmModal.attendance.ministryName}
-              scheduleAt={confirmModal.attendance.scheduleAt}
-              checkInOpensAt={confirmModal.attendance.checkIn?.opensAt}
-            />
-          </div>
-        )}
+        {confirmModal?.type === "confirm-presence" &&
+          confirmModal.attendance && (
+            <div className={styles.confirmSummary}>
+              <AttendanceSummary
+                title={confirmModal.attendance.title}
+                ministryName={confirmModal.attendance.ministryName}
+                scheduleAt={confirmModal.attendance.scheduleAt}
+                checkInOpensAt={confirmModal.attendance.checkIn?.opensAt}
+              />
+            </div>
+          )}
         {confirmModal?.type === "sign-up" && confirmModal.event && (
           <div className={styles.confirmSummary}>
             <AttendanceSummary

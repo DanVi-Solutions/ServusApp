@@ -8,7 +8,6 @@ import {
   AlertCircleIcon,
   AlertTriangleIcon,
   CloseIcon,
-  PlusIcon,
 } from "@/components/ui/icons";
 import {
   createAgendaEvent,
@@ -31,75 +30,100 @@ import { getDepartmentIds, isAdmin } from "@/lib/roles";
 import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import styles from "./AgendaView.module.css";
 
-function validateName(value) {
-  const trimmed = String(value ?? "").trim();
-  if (!trimmed) return "Informe o nome do evento.";
-  if (trimmed.length < 2)
-    return "O nome do evento deve ter pelo menos 2 caracteres.";
-  if (trimmed.length > 80)
-    return "O nome do evento pode ter no máximo 80 caracteres.";
-  return "";
-}
-
-function validateDate(dateIso, todayIso, lastEditableDay) {
-  if (!dateIso) return "Informe a data do evento.";
-  if (dateIso < todayIso) return "Escolha uma data a partir de hoje.";
-  if (lastEditableDay && dateIso > lastEditableDay) {
-    return `A agenda está liberada até ${formatIsoDatePtBr(lastEditableDay)}.`;
-  }
-  return "";
-}
-
-const MAX_TIMES = 10;
 const WALL_TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-function validateTimes(slots, dateIso, todayIso) {
-  const seen = new Set();
-  for (const slot of slots) {
-    if (!slot.value) return { error: "Preencha todos os horários ou remova os campos em branco.", slotId: slot.id };
-    if (!WALL_TIME_REGEX.test(slot.value)) return { error: "Informe um horário válido.", slotId: slot.id };
-    if (seen.has(slot.value)) return { error: `O horário ${slot.value} está repetido.`, slotId: slot.id };
-    seen.add(slot.value);
-    if (dateIso === todayIso) {
-      const startsAt = new Date(buildIsoDateTimeInZone(dateIso, slot.value, APP_TIME_ZONE));
-      if (startsAt <= new Date()) return { error: `O horário ${slot.value} de hoje já passou.`, slotId: slot.id };
-    }
-  }
-  return { error: "", slotId: null };
-}
-
 const SCHEDULE_LEAD_MS = 60 * 60 * 1000;
 const NOW_TICK_MS = 30 * 1000;
 
-function earliestAdvancedSlotOf(dateIso, times) {
-  const starts = times
-    .filter((time) => WALL_TIME_REGEX.test(time))
-    .map((time) => ({
-      time,
-      startsAt: new Date(
-        buildIsoDateTimeInZone(dateIso, time, APP_TIME_ZONE),
-      ).getTime(),
-    }))
-    .filter(({ startsAt }) => !Number.isNaN(startsAt))
-    .sort((a, b) => a.startsAt - b.startsAt);
-  if (!dateIso || starts.length === 0) return null;
-  const [first] = starts;
-  return { time: first.time, scheduleAt: first.startsAt - SCHEDULE_LEAD_MS };
+function validateName(value) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return "Informe o nome do evento.";
+  if (trimmed.length > 80) return "Use até 80 caracteres no nome.";
+  return "";
+}
+
+function validateDateRange(
+  dateIso,
+  endDateIso,
+  todayIso,
+  lastEditableDay,
+  { dateUnchanged, endDateUnchanged },
+) {
+  if (!dateIso) return "Informe a data de início.";
+  if (!dateUnchanged && dateIso < todayIso) {
+    return "Escolha uma data inicial a partir de hoje.";
+  }
+  if (!dateUnchanged && lastEditableDay && dateIso > lastEditableDay) {
+    return `Escolha uma data dentro da janela da agenda (até ${formatIsoDatePtBr(lastEditableDay)}).`;
+  }
+  const effectiveEnd = endDateIso || dateIso;
+  if (effectiveEnd < dateIso) {
+    return "A data de término não pode ser anterior ao início.";
+  }
+  if (!endDateUnchanged && lastEditableDay && effectiveEnd > lastEditableDay) {
+    return `Escolha uma data final até ${formatIsoDatePtBr(lastEditableDay)}.`;
+  }
+  return "";
+}
+
+function validateTimeRange(
+  dateIso,
+  endDateIso,
+  startTime,
+  endTime,
+  todayIso,
+  { dateUnchanged, startTimeUnchanged },
+) {
+  if (!WALL_TIME_REGEX.test(startTime || "")) {
+    return "Informe um horário de início válido.";
+  }
+  if (!WALL_TIME_REGEX.test(endTime || "")) {
+    return "Informe um horário de término válido.";
+  }
+  const resolvedEnd = endDateIso || dateIso;
+  if (dateIso && resolvedEnd === dateIso && endTime <= startTime) {
+    return "No mesmo dia, o horário de término deve ser após o início.";
+  }
+  if (!(dateUnchanged && startTimeUnchanged) && dateIso === todayIso) {
+    const startsAt = new Date(
+      buildIsoDateTimeInZone(dateIso, startTime, APP_TIME_ZONE),
+    );
+    if (startsAt.getTime() <= Date.now()) {
+      return `O horário ${startTime} de hoje já passou.`;
+    }
+  }
+  return "";
+}
+
+function defaultEndTimeFor(startTime) {
+  if (!WALL_TIME_REGEX.test(startTime || "")) return "21:00";
+  const [hours, minutes] = startTime.split(":").map(Number);
+  const totalMinutes = hours * 60 + minutes + 120;
+  if (totalMinutes >= 24 * 60) return "23:59";
+  const endHours = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+  const endMinutes = String(totalMinutes % 60).padStart(2, "0");
+  return `${endHours}:${endMinutes}`;
+}
+
+function earliestAdvancedStart(dateIso, startTime) {
+  if (!dateIso || !WALL_TIME_REGEX.test(startTime || "")) return null;
+  const iso = buildIsoDateTimeInZone(dateIso, startTime, APP_TIME_ZONE);
+  const startMs = Date.parse(iso);
+  if (Number.isNaN(startMs)) return null;
+  return {
+    time: startTime,
+    scheduleAt: startMs - SCHEDULE_LEAD_MS,
+  };
 }
 
 const clockOf = (ms) =>
-  new Date(ms).toLocaleTimeString("pt-BR", {
+  new Intl.DateTimeFormat("pt-BR", {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: APP_TIME_ZONE,
-  });
+  }).format(new Date(ms));
 
 const sameIds = (a, b) =>
   a.length === b.length && a.every((id) => b.includes(id));
-
-const sortedTimesOf = (slots) => [...new Set(slots.map((slot) => slot.value))].sort();
-
-const createSlots = (times) => times.map((value, index) => ({ id: index + 1, value }));
 
 export function AgendaEventFormDrawer({
   mode = "create",
@@ -136,8 +160,9 @@ export function AgendaEventFormDrawer({
       }
     }
     for (const department of event?.departments || []) {
-      if (!byId.has(department.id))
+      if (!byId.has(department.id)) {
         byId.set(department.id, { id: department.id, name: department.name });
+      }
     }
     return [...byId.values()].sort((a, b) =>
       a.name.localeCompare(b.name, "pt-BR"),
@@ -148,7 +173,10 @@ export function AgendaEventFormDrawer({
   const nameInputId = useId();
   const nameErrorId = useId();
   const dateInputId = useId();
+  const endDateInputId = useId();
   const dateErrorId = useId();
+  const startTimeInputId = useId();
+  const endTimeInputId = useId();
   const timesErrorId = useId();
   const advanceOneHourSwitchId = useId();
   const locationInputId = useId();
@@ -157,26 +185,40 @@ export function AgendaEventFormDrawer({
   const dialogRef = useRef(null);
   const nameInputRef = useRef(null);
   const dateInputRef = useRef(null);
-  const timeInputRefs = useRef(new Map());
+  const startTimeInputRef = useRef(null);
   const isCleaningUpRef = useRef(false);
 
-  const [name, setName] = useState(() => (isEditing ? event.name : ""));
-  const [dateIso, setDateIso] = useState(() =>
-    isEditing ? event.dateIso : "",
+  const initialDate = isEditing ? event.dateIso : "";
+  const initialEndDate = isEditing ? event.endDateIso || event.dateIso : "";
+  const initialStartTime = isEditing
+    ? event.startTime || event.times?.[0] || "19:00"
+    : "19:00";
+  const initialEndTime = isEditing
+    ? event.endTime || defaultEndTimeFor(initialStartTime)
+    : "21:00";
+
+  const [name, setName] = useState(() => (isEditing ? (event.name ?? "") : ""));
+  const [dateIso, setDateIso] = useState(initialDate);
+  const [endDateIso, setEndDateIso] = useState(initialEndDate);
+  const [endDateTouched, setEndDateTouched] = useState(() =>
+    Boolean(isEditing && initialEndDate && initialEndDate !== initialDate),
   );
-  const [timeSlots, setTimeSlots] = useState(() => createSlots(isEditing ? event.times : ["19:00"]));
-  const slotIdCounterRef = useRef(timeSlots.length);
+  const [startTime, setStartTime] = useState(initialStartTime);
+  const [endTime, setEndTime] = useState(initialEndTime);
+  const [endTimeTouched, setEndTimeTouched] = useState(() =>
+    Boolean(isEditing && event?.endTime),
+  );
   const [advanceOneHour, setAdvanceOneHour] = useState(() =>
     isEditing ? Boolean(event.advanceSchedulesByOneHour) : false,
   );
   const [location, setLocation] = useState(() =>
-    isEditing ? event.location : "",
+    isEditing ? (event.location ?? "") : "",
   );
   const [description, setDescription] = useState(() =>
-    isEditing ? event.description : "",
+    isEditing ? (event.description ?? "") : "",
   );
   const [selectedIds, setSelectedIds] = useState(() =>
-    isEditing ? event.departmentIds : [],
+    isEditing ? event.departmentIds || [] : [],
   );
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -217,8 +259,9 @@ export function AgendaEventFormDrawer({
       !dialog ||
       isCleaningUpRef.current ||
       shouldIgnoreRightDrawerClose(dialog)
-    )
+    ) {
       return;
+    }
     dialog.returnValue = "";
     onClose?.();
   };
@@ -228,44 +271,68 @@ export function AgendaEventFormDrawer({
     return () => window.clearInterval(timer);
   }, []);
 
-  const isRescheduling = isEditing && dateIso !== event.dateIso;
-  const currentTimes = timeSlots.map((slot) => slot.value);
-  const wasAdvanced = isEditing && Boolean(event.advanceSchedulesByOneHour);
-  const advancedSlot = earliestAdvancedSlotOf(
-    dateIso,
-    wasAdvanced && !isRescheduling
-      ? currentTimes.filter((time) => !event.times.includes(time))
-      : currentTimes,
+  const effectiveEndDate = endDateIso || dateIso;
+  const isMultiDay = Boolean(
+    dateIso && effectiveEndDate && effectiveEndDate > dateIso,
   );
-  const advanceBlocked = Boolean(advancedSlot) && advancedSlot.scheduleAt <= nowMs;
-  const effectiveAdvance = advanceBlocked && !wasAdvanced ? false : advanceOneHour;
-  const removedTimes = isEditing ? event.times.filter((value) => !currentTimes.includes(value)) : [];
+  const isDateChanged =
+    isEditing &&
+    (dateIso !== event.dateIso ||
+      effectiveEndDate !== (event.endDateIso || event.dateIso));
+  const isTimeChanged =
+    isEditing &&
+    (startTime !== initialStartTime || endTime !== (event.endTime || ""));
+  const isRescheduling = isDateChanged || isTimeChanged;
+
+  const wasAdvanced = isEditing && Boolean(event.advanceSchedulesByOneHour);
+  const checkLeadSlot =
+    wasAdvanced && !isDateChanged && startTime === initialStartTime
+      ? null
+      : earliestAdvancedStart(dateIso, startTime);
+  const advanceBlocked =
+    Boolean(checkLeadSlot) && checkLeadSlot.scheduleAt <= nowMs;
+  const effectiveAdvance =
+    advanceBlocked && !wasAdvanced ? false : advanceOneHour;
+
   const scheduledDepartments = isEditing
-    ? event.departments.filter((department) => department.scheduled)
+    ? (event.departments || []).filter((department) => department.scheduled)
     : [];
   const removedScheduled = scheduledDepartments.filter(
     (department) => !selectedIds.includes(department.id),
   );
 
-  const addTimeSlot = () => {
-    if (isSaving || timeSlots.length >= MAX_TIMES) return;
-    slotIdCounterRef.current += 1;
-    const nextId = slotIdCounterRef.current;
-    setTimeSlots((prev) => [...prev, { id: nextId, value: "" }]);
-    setTimesError("");
-    window.requestAnimationFrame(() => timeInputRefs.current.get(nextId)?.focus());
+  const handleStartDateChange = (nextDate) => {
+    setDateIso(nextDate);
+    if (!endDateTouched || !endDateIso || (nextDate && endDateIso < nextDate)) {
+      setEndDateIso(nextDate);
+    }
+    if (dateError) setDateError("");
+    if (timesError) setTimesError("");
+    if (formError) setFormError("");
   };
 
-  const removeTimeSlot = (slotId) => {
-    if (isSaving || timeSlots.length <= 1) return;
-    setTimeSlots((prev) => prev.filter((slot) => slot.id !== slotId));
-    setTimesError("");
+  const handleEndDateChange = (nextEndDate) => {
+    setEndDateIso(nextEndDate);
+    setEndDateTouched(Boolean(nextEndDate && nextEndDate !== dateIso));
+    if (dateError) setDateError("");
+    if (timesError) setTimesError("");
+    if (formError) setFormError("");
   };
 
-  const changeTimeSlot = (slotId, value) => {
-    setTimeSlots((prev) => prev.map((slot) => (slot.id === slotId ? { ...slot, value } : slot)));
-    setFormError("");
-    setTimesError("");
+  const handleStartTimeChange = (nextStart) => {
+    setStartTime(nextStart);
+    if (!endTimeTouched && !isMultiDay) {
+      setEndTime(defaultEndTimeFor(nextStart));
+    }
+    if (timesError) setTimesError("");
+    if (formError) setFormError("");
+  };
+
+  const handleEndTimeChange = (nextEnd) => {
+    setEndTime(nextEnd);
+    setEndTimeTouched(true);
+    if (timesError) setTimesError("");
+    if (formError) setFormError("");
   };
 
   const toggleDepartment = (departmentId) => {
@@ -282,47 +349,74 @@ export function AgendaEventFormDrawer({
     submitEvent.preventDefault();
     if (isSaving) return;
 
-    const nextNameError = validateName(name);
-    const nextTimes = sortedTimesOf(timeSlots);
+    const resolvedEndDate = endDateIso || dateIso;
     const dateUnchanged = isEditing && dateIso === event.dateIso;
-    const timesUnchanged = isEditing && nextTimes.join() === event.times.join();
-    const nextDateError = dateUnchanged
+    const endDateUnchanged =
+      isEditing && resolvedEndDate === (event.endDateIso || event.dateIso);
+    const startTimeUnchanged = isEditing && startTime === initialStartTime;
+
+    const nextNameError = validateName(name);
+    const nextDateError =
+      dateUnchanged && endDateUnchanged
+        ? ""
+        : validateDateRange(
+            dateIso,
+            resolvedEndDate,
+            todayIso,
+            lastEditableDay,
+            {
+              dateUnchanged,
+              endDateUnchanged,
+            },
+          );
+    const nextTimesError = nextDateError
       ? ""
-      : validateDate(dateIso, todayIso, lastEditableDay);
-    const slotsToCheck =
-      dateUnchanged && isEditing ? timeSlots.filter((slot) => !event.times.includes(slot.value)) : timeSlots;
-    const timesCheck =
-      nextDateError || (dateUnchanged && timesUnchanged)
-        ? { error: "", slotId: null }
-        : validateTimes(slotsToCheck, dateIso, todayIso);
+      : validateTimeRange(
+          dateIso,
+          resolvedEndDate,
+          startTime,
+          endTime,
+          todayIso,
+          { dateUnchanged, startTimeUnchanged },
+        );
+
     setNameError(nextNameError);
     setDateError(nextDateError);
-    setTimesError(timesCheck.error);
+    setTimesError(nextTimesError);
     setFormError("");
 
     if (nextNameError) return nameInputRef.current?.focus();
     if (nextDateError) return dateInputRef.current?.focus();
-    if (timesCheck.error) return timeInputRefs.current.get(timesCheck.slotId)?.focus();
+    if (nextTimesError) return startTimeInputRef.current?.focus();
+
     const trimmed = {
-      name: name.trim(),
-      location: location.trim(),
-      description: description.trim(),
+      name: String(name ?? "").trim(),
+      location: String(location ?? "").trim(),
+      description: String(description ?? "").trim(),
     };
 
     let result;
     if (isEditing) {
       const patch = {};
-      if (trimmed.name !== event.name) patch.name = trimmed.name;
-      if (trimmed.location !== event.location)
+      if (trimmed.name !== (event.name ?? "")) patch.name = trimmed.name;
+      if (trimmed.location !== (event.location ?? "")) {
         patch.location = trimmed.location || null;
-      if (trimmed.description !== event.description)
+      }
+      if (trimmed.description !== (event.description ?? "")) {
         patch.description = trimmed.description || null;
+      }
       if (!dateUnchanged) patch.date = dateIso;
-      if (!timesUnchanged) patch.times = nextTimes;
-      if (effectiveAdvance !== wasAdvanced)
+      if (!endDateUnchanged || !dateUnchanged) patch.endDate = resolvedEndDate;
+      if (isTimeChanged) {
+        patch.startTime = startTime;
+        patch.endTime = endTime;
+      }
+      if (effectiveAdvance !== wasAdvanced) {
         patch.advanceSchedulesByOneHour = effectiveAdvance;
-      if (!sameIds(selectedIds, event.departmentIds))
+      }
+      if (!sameIds(selectedIds, event.departmentIds || [])) {
         patch.departmentIds = selectedIds;
+      }
 
       if (Object.keys(patch).length === 0) {
         await closeAnimatedRightDrawer(dialogRef.current);
@@ -337,11 +431,14 @@ export function AgendaEventFormDrawer({
         ...(trimmed.location && { location: trimmed.location }),
         ...(trimmed.description && { description: trimmed.description }),
         date: dateIso,
-        times: nextTimes,
+        endDate: resolvedEndDate,
+        startTime,
+        endTime,
         advanceSchedulesByOneHour: effectiveAdvance,
         departmentIds: selectedIds,
       });
     }
+
     if (!result.ok || !result.data) {
       setIsSaving(false);
       setFormError(
@@ -358,7 +455,9 @@ export function AgendaEventFormDrawer({
     });
     setIsSaving(false);
     if (!isEditing) {
-      toast.success(`Publique "${result.data.name}" para ele aparecer na agenda.`);
+      toast.success(
+        `Publique "${result.data.name}" para ele aparecer na agenda.`,
+      );
     }
   };
 
@@ -371,7 +470,7 @@ export function AgendaEventFormDrawer({
       onCancel={(cancelEvent) => {
         if (cancelEvent.cancelable) {
           cancelEvent.preventDefault();
-          if (!isSaving) closeAnimatedRightDrawer(dialogRef.current);
+          closeAnimatedRightDrawer(dialogRef.current);
         }
       }}
       onClose={handleDialogClose}
@@ -382,13 +481,9 @@ export function AgendaEventFormDrawer({
           <h2 id={drawerTitleId} className={styles.drawerTitle}>
             {isEditing ? "Editar evento" : "Novo evento"}
           </h2>
-          {!isEditing && lastEditableDay && (
+          {lastEditableDay && (
             <p className={styles.drawerWindowNote}>
-              (Eventos podem ser marcados até{" "}
-              {formatIsoDatePtBr(lastEditableDay)}
-              {agendaWindow.cycles?.length === 1 &&
-                `. O próximo ano será liberado em ${formatIsoDatePtBr(agendaWindow.nextReleaseOn)}`}
-              )
+              Janela aberta até {formatIsoDatePtBr(lastEditableDay)}.
             </p>
           )}
         </div>
@@ -396,7 +491,6 @@ export function AgendaEventFormDrawer({
           type="button"
           aria-label="Fechar formulário"
           className={styles.drawerCloseButton}
-          disabled={isSaving}
           onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
         >
           <CloseIcon />
@@ -418,15 +512,15 @@ export function AgendaEventFormDrawer({
               name="name"
               type="text"
               value={name}
-              placeholder="Ex.: Profetizando"
               maxLength={80}
+              placeholder="Ex.: Congresso de Jovens"
               aria-invalid={nameError ? "true" : "false"}
               aria-describedby={nameError ? nameErrorId : undefined}
               className={`${styles.input} ${nameError ? styles.inputError : ""}`}
               onChange={(changeEvent) => {
                 setName(changeEvent.currentTarget.value);
-                setFormError("");
                 if (nameError) setNameError("");
+                if (formError) setFormError("");
               }}
             />
             {nameError && (
@@ -437,93 +531,121 @@ export function AgendaEventFormDrawer({
             )}
           </div>
 
-          <div className={styles.fieldGroup}>
-            <div className={styles.fieldLabelRow}>
-              <label htmlFor={dateInputId} className={styles.fieldLabel}>
-                Data
-              </label>
+          <fieldset
+            className={styles.timesFieldset}
+            aria-describedby={dateError ? dateErrorId : undefined}
+          >
+            <legend className={styles.fieldsetLegendRow}>
+              <span>Datas do evento</span>
               <span className={styles.requiredTag}>Obrigatório</span>
+            </legend>
+            <div className={styles.timesCard}>
+              <div className={styles.dateRangeGrid}>
+                <div className={styles.fieldGroup}>
+                  <label htmlFor={dateInputId} className={styles.fieldLabel}>
+                    Data início
+                  </label>
+                  <input
+                    ref={dateInputRef}
+                    id={dateInputId}
+                    name="date"
+                    type="date"
+                    min={isEditing ? undefined : todayIso}
+                    max={lastEditableDay || undefined}
+                    value={dateIso}
+                    aria-invalid={dateError ? "true" : "false"}
+                    className={`${styles.input} ${dateError ? styles.inputError : ""}`}
+                    onChange={(changeEvent) =>
+                      handleStartDateChange(changeEvent.currentTarget.value)
+                    }
+                  />
+                </div>
+                <div className={styles.fieldGroup}>
+                  <label htmlFor={endDateInputId} className={styles.fieldLabel}>
+                    Data fim
+                  </label>
+                  <input
+                    id={endDateInputId}
+                    name="endDate"
+                    type="date"
+                    min={dateIso || (isEditing ? undefined : todayIso)}
+                    max={lastEditableDay || undefined}
+                    value={endDateIso}
+                    aria-invalid={dateError ? "true" : "false"}
+                    className={`${styles.input} ${dateError ? styles.inputError : ""}`}
+                    onChange={(changeEvent) =>
+                      handleEndDateChange(changeEvent.currentTarget.value)
+                    }
+                  />
+                </div>
+              </div>
+              {isMultiDay && (
+                <p className={styles.timesHint}>
+                  Evento de vários dias: os ministérios indicados receberão o
+                  bloco do evento para montar as subescalas de cada dia.
+                </p>
+              )}
             </div>
-            <input
-              ref={dateInputRef}
-              id={dateInputId}
-              name="date"
-              type="date"
-              value={dateIso}
-              min={todayIso}
-              max={lastEditableDay || undefined}
-              aria-invalid={dateError ? "true" : "false"}
-              aria-describedby={dateError ? dateErrorId : undefined}
-              className={`${styles.input} ${dateError ? styles.inputError : ""}`}
-              onChange={(changeEvent) => {
-                setDateIso(changeEvent.currentTarget.value);
-                setFormError("");
-                if (dateError) setDateError("");
-              }}
-            />
             {dateError && (
               <div id={dateErrorId} className={styles.errorMsg}>
                 <AlertCircleIcon className={styles.errorIcon} />
                 <span>{dateError}</span>
               </div>
             )}
-          </div>
+          </fieldset>
 
-          <fieldset className={styles.timesFieldset} aria-describedby={timesError ? timesErrorId : undefined}>
+          <fieldset
+            className={styles.timesFieldset}
+            aria-describedby={timesError ? timesErrorId : undefined}
+          >
             <legend className={styles.fieldsetLegendRow}>
-              <span>Horários</span>
+              <span>Horário do evento</span>
               <span className={styles.requiredTag}>Obrigatório</span>
             </legend>
             <div className={styles.timesCard}>
-              <div className={styles.timesHeaderMeta}>
-                <p className={styles.timesHint}>Cada horário vira uma escala para cada ministério indicado.</p>
-                <span className={styles.timesCounter}>
-                  {timeSlots.length} / {MAX_TIMES}
-                </span>
+              <div className={styles.dateRangeGrid}>
+                <div className={styles.fieldGroup}>
+                  <label
+                    htmlFor={startTimeInputId}
+                    className={styles.fieldLabel}
+                  >
+                    Horário início
+                  </label>
+                  <input
+                    ref={startTimeInputRef}
+                    id={startTimeInputId}
+                    name="startTime"
+                    type="time"
+                    value={startTime}
+                    aria-invalid={timesError ? "true" : "false"}
+                    className={`${styles.input} ${timesError ? styles.inputError : ""}`}
+                    onChange={(changeEvent) =>
+                      handleStartTimeChange(changeEvent.currentTarget.value)
+                    }
+                  />
+                </div>
+                <div className={styles.fieldGroup}>
+                  <label htmlFor={endTimeInputId} className={styles.fieldLabel}>
+                    Horário fim
+                  </label>
+                  <input
+                    id={endTimeInputId}
+                    name="endTime"
+                    type="time"
+                    value={endTime}
+                    aria-invalid={timesError ? "true" : "false"}
+                    className={`${styles.input} ${timesError ? styles.inputError : ""}`}
+                    onChange={(changeEvent) =>
+                      handleEndTimeChange(changeEvent.currentTarget.value)
+                    }
+                  />
+                </div>
               </div>
-              <div className={styles.timeSlotsList}>
-                {timeSlots.map((slot, index) => (
-                  <div key={slot.id} className={styles.timeSlotRow}>
-                    <label htmlFor={`${drawerTitleId}-time-${slot.id}`} className="visually-hidden">
-                      Horário {index + 1}
-                    </label>
-                    <input
-                      ref={(node) => {
-                        if (node) timeInputRefs.current.set(slot.id, node);
-                        else timeInputRefs.current.delete(slot.id);
-                      }}
-                      id={`${drawerTitleId}-time-${slot.id}`}
-                      name="times"
-                      type="time"
-                      value={slot.value}
-                      aria-invalid={timesError ? "true" : "false"}
-                      className={`${styles.input} ${styles.timeSlotInput} ${timesError ? styles.inputError : ""}`}
-                      onChange={(changeEvent) => changeTimeSlot(slot.id, changeEvent.currentTarget.value)}
-                    />
-                    {timeSlots.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label={`Remover horário ${index + 1}`}
-                        title="Remover horário"
-                        disabled={isSaving}
-                        className={styles.removeTimeButton}
-                        onClick={() => removeTimeSlot(slot.id)}
-                      >
-                        <CloseIcon />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-              <button
-                type="button"
-                disabled={isSaving || timeSlots.length >= MAX_TIMES}
-                className={styles.addTimeButton}
-                onClick={addTimeSlot}
-              >
-                <PlusIcon />
-                <span>Adicionar horário</span>
-              </button>
+              <p className={styles.timesHint}>
+                {isMultiDay
+                  ? "Horário início na data inicial e horário fim na data final."
+                  : "Horário de início e encerramento do evento."}
+              </p>
             </div>
             {timesError && (
               <div id={timesErrorId} className={styles.errorMsg}>
@@ -544,14 +666,14 @@ export function AgendaEventFormDrawer({
                   htmlFor={advanceOneHourSwitchId}
                   className={styles.switchTitle}
                 >
-                  Anteceder 1 hora nas escalas dos ministérios?
+                  Iniciar escalas 1 hora antes
                 </label>
                 <p className={styles.switchHint}>
                   {advanceBlocked
-                    ? `Indisponível: com 1 hora de antecedência, a escala das ${advancedSlot.time} começaria às ${clockOf(advancedSlot.scheduleAt)}, que já passou.`
+                    ? `Indisponível: com 1 hora de antecedência, a escala das ${checkLeadSlot.time} começaria às ${clockOf(checkLeadSlot.scheduleAt)}, que já passou.`
                     : effectiveAdvance
-                    ? "Ativado: as escalas geradas a partir deste evento iniciarão 1 hora antes do horário da agenda."
-                    : "Desativado: as escalas geradas iniciarão no mesmo horário cadastrado na agenda."}
+                      ? "Ativado: o início das escalas geradas será 1 hora antes do início do evento."
+                      : "Desativado: as escalas geradas iniciarão no mesmo horário cadastrado na agenda."}
                 </p>
               </div>
               <input
@@ -661,21 +783,15 @@ export function AgendaEventFormDrawer({
           </fieldset>
 
           {(isRescheduling && scheduledDepartments.length > 0) ||
-          (removedTimes.length > 0 && scheduledDepartments.length > 0) ||
           removedScheduled.length > 0 ? (
             <div className={styles.warningCallout} role="note">
               <AlertTriangleIcon className={styles.warningCalloutIcon} />
               <div>
                 {isRescheduling && scheduledDepartments.length > 0 && (
                   <p>
-                    Ao remarcar, quem já estava escalado sai das escalas deste
-                    evento e é avisado. As escalas voltam para rascunho.
-                  </p>
-                )}
-                {removedTimes.length > 0 && scheduledDepartments.length > 0 && (
-                  <p>
-                    As escalas {removedTimes.length === 1 ? "do horário" : "dos horários"}{" "}
-                    {removedTimes.join(", ")} serão apagadas, e quem estava escalado será avisado.
+                    Ao remarcar datas ou horários, as escalas vinculadas são
+                    atualizadas e eventuais participantes fora do novo período
+                    são avisados.
                   </p>
                 )}
                 {removedScheduled.length > 0 && (

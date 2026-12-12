@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
@@ -19,6 +26,7 @@ import {
   APP_TIME_ZONE,
   extractDateAndTimeInZone,
   formatScheduleDateDisplay,
+  getTodayIsoInZone,
 } from "@/features/schedules/utils/scheduleDates";
 import {
   getSongPreviewUrl,
@@ -58,12 +66,10 @@ export function SongsView() {
 
   const [musicDepartment, setMusicDepartment] = useState(null);
   const [upcomingSchedules, setUpcomingSchedules] = useState([]);
-  const requestedScheduleId =
-    useSearchParams().get(SCHEDULE_QUERY_PARAM) || "";
+  const requestedScheduleId = useSearchParams().get(SCHEDULE_QUERY_PARAM) || "";
   const [selectedScheduleId, setSelectedScheduleId] =
     useState(requestedScheduleId);
-  const [appliedRequestId, setAppliedRequestId] =
-    useState(requestedScheduleId);
+  const [appliedRequestId, setAppliedRequestId] = useState(requestedScheduleId);
   if (requestedScheduleId !== appliedRequestId) {
     setAppliedRequestId(requestedScheduleId);
     if (requestedScheduleId) setSelectedScheduleId(requestedScheduleId);
@@ -107,7 +113,7 @@ export function SongsView() {
       setLoadError("");
     } else if (!silent) {
       setLoadError(
-        res.error || "Não foi possível carregar as músicas do próximo culto."
+        res.error || "Não foi possível carregar as músicas do próximo culto.",
       );
     }
   }, []);
@@ -127,7 +133,7 @@ export function SongsView() {
     () =>
       Boolean(musicDepartment) ||
       departments.some((dept) => Boolean(dept?.hasSongs)),
-    [departments, musicDepartment]
+    [departments, musicDepartment],
   );
 
   const resolvedMusicDepartmentName = useMemo(() => {
@@ -135,39 +141,74 @@ export function SongsView() {
     return departments.find((dept) => Boolean(dept?.hasSongs))?.name || "";
   }, [departments, musicDepartment]);
 
+  const todayIso = useMemo(() => getTodayIsoInZone(APP_TIME_ZONE), []);
+
   const schedulesWithSongs = useMemo(
-    () => upcomingSchedules.filter((item) => (item.songs?.length ?? 0) > 0),
-    [upcomingSchedules]
+    () =>
+      upcomingSchedules
+        .filter((item) => (item.songs?.length ?? 0) > 0)
+        .map((item) => ({
+          ...item,
+          dateIso: extractDateAndTimeInZone(item.scheduleAt, APP_TIME_ZONE)
+            .dateIso,
+        }))
+        .sort((a, b) => Date.parse(a.scheduleAt) - Date.parse(b.scheduleAt)),
+    [upcomingSchedules],
   );
 
-  const nearestSchedule = schedulesWithSongs[0] || null;
+  const todaySchedules = useMemo(
+    () => schedulesWithSongs.filter((item) => item.dateIso === todayIso),
+    [schedulesWithSongs, todayIso],
+  );
 
-  const activeSchedule = useMemo(() => {
-    if (schedulesWithSongs.length === 0) return null;
-    return (
-      schedulesWithSongs.find((item) => item.id === selectedScheduleId) ||
-      nearestSchedule
-    );
-  }, [nearestSchedule, schedulesWithSongs, selectedScheduleId]);
+  const otherDaysSchedules = useMemo(
+    () => schedulesWithSongs.filter((item) => item.dateIso !== todayIso),
+    [schedulesWithSongs, todayIso],
+  );
 
-  const visibleSongs = useMemo(() => {
-    const songs = activeSchedule?.songs || [];
-    const normalized = normalizeText(searchQuery);
+  const selectedMatch = useMemo(
+    () =>
+      selectedScheduleId
+        ? schedulesWithSongs.find((item) => item.id === selectedScheduleId) ||
+          null
+        : null,
+    [schedulesWithSongs, selectedScheduleId],
+  );
+
+  const activeDateIso = useMemo(() => {
+    if (selectedMatch) return selectedMatch.dateIso;
+    if (todaySchedules.length > 0) return todayIso;
+    return schedulesWithSongs[0]?.dateIso || "";
+  }, [schedulesWithSongs, selectedMatch, todayIso, todaySchedules.length]);
+
+  const activeDaySchedules = useMemo(
+    () =>
+      activeDateIso
+        ? schedulesWithSongs.filter((item) => item.dateIso === activeDateIso)
+        : [],
+    [activeDateIso, schedulesWithSongs],
+  );
+
+  const activeSchedule = selectedMatch || activeDaySchedules[0] || null;
+  const hasAnyDaySongs = activeDaySchedules.length > 0;
+
+  const filterSongsList = (songs, query) => {
+    const normalized = normalizeText(query);
     if (!normalized) return songs;
 
     const tokens = normalized.split(/\s+/);
     return songs.filter((song) => {
       const haystack = normalizeText(
-        `${song.title} ${song.artist} ${song.album || ""} ${song.musicalKey || ""} ${song.bpm ? `${song.bpm} bpm` : ""}`
+        `${song.title} ${song.artist} ${song.album || ""} ${song.musicalKey || ""} ${song.bpm ? `${song.bpm} bpm` : ""}`,
       );
       return tokens.every((token) => haystack.includes(token));
     });
-  }, [activeSchedule?.songs, searchQuery]);
+  };
 
-  const handleOpenLyricsDrawer = (song) => {
-    if (!activeSchedule || !song) return;
+  const handleOpenLyricsDrawer = (schedule, song) => {
+    if (!schedule || !song) return;
     openWorkspaceDrawer("song-lyrics", {
-      schedule: activeSchedule,
+      schedule,
       song,
       canManage: false,
     });
@@ -187,7 +228,9 @@ export function SongsView() {
     if (!previewUrl) {
       setLoadingPreviewSongId(song.id);
       const res = await getSongPreviewUrl(song.deezerTrackId);
-      setLoadingPreviewSongId((current) => (current === song.id ? "" : current));
+      setLoadingPreviewSongId((current) =>
+        current === song.id ? "" : current,
+      );
       previewUrl = res.ok ? res.data?.previewUrl : null;
       if (previewUrl) {
         previewCacheRef.current.set(song.deezerTrackId, previewUrl);
@@ -213,10 +256,10 @@ export function SongsView() {
   };
 
   const handleOpenUpcomingSetlistsDrawer = () => {
-    if (schedulesWithSongs.length <= 1 || !activeSchedule) return;
+    if (otherDaysSchedules.length === 0) return;
     openWorkspaceDrawer("song-upcoming-setlists", {
-      schedules: schedulesWithSongs,
-      selectedScheduleId: activeSchedule.id,
+      schedules: otherDaysSchedules,
+      selectedScheduleId: activeSchedule?.id || "",
       onSelectSchedule: (scheduleId) => {
         stopPreview();
         setSelectedScheduleId(scheduleId);
@@ -227,7 +270,7 @@ export function SongsView() {
   const renderDateMeta = (schedule) => {
     const { dateIso, time } = extractDateAndTimeInZone(
       schedule.scheduleAt,
-      APP_TIME_ZONE
+      APP_TIME_ZONE,
     );
     return {
       time,
@@ -235,30 +278,41 @@ export function SongsView() {
     };
   };
 
-  const activeDateMeta = activeSchedule ? renderDateMeta(activeSchedule) : null;
-  const activeSongs = activeSchedule?.songs || [];
-
   return (
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
           <h1 className={styles.pageTitle}>Músicas</h1>
           <p className={styles.pageSubtitle}>
-            Consulte as músicas e copie as letras selecionadas na escala do
-            culto mais próximo.
+            Consulte as músicas e copie as letras selecionadas na escala do dia.
           </p>
         </div>
 
-        {schedulesWithSongs.length > 1 && (
+        {(otherDaysSchedules.length > 0 ||
+          (todaySchedules.length > 0 && activeDateIso !== todayIso)) && (
           <div className={styles.headerActions}>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={handleOpenUpcomingSetlistsDrawer}
-            >
-              <ListIcon />
-              <span>Próximos setlists</span>
-            </button>
+            {todaySchedules.length > 0 && activeDateIso !== todayIso && (
+              <button
+                type="button"
+                className={styles.secondaryActionBtn}
+                onClick={() => {
+                  stopPreview();
+                  setSelectedScheduleId("");
+                }}
+              >
+                Voltar para hoje
+              </button>
+            )}
+            {otherDaysSchedules.length > 0 && (
+              <button
+                type="button"
+                className={styles.primaryButton}
+                onClick={handleOpenUpcomingSetlistsDrawer}
+              >
+                <ListIcon />
+                <span>Próximos setlists</span>
+              </button>
+            )}
           </div>
         )}
       </header>
@@ -295,7 +349,7 @@ export function SongsView() {
             )}
           </p>
         </section>
-      ) : !activeSchedule ? (
+      ) : activeDaySchedules.length === 0 ? (
         <section className={styles.emptyStateCard} aria-label="Sem músicas">
           <span className={styles.emptyIconBadge} aria-hidden="true">
             <MusicIcon />
@@ -311,7 +365,7 @@ export function SongsView() {
         </section>
       ) : (
         <>
-          {activeSongs.length > 0 && (
+          {hasAnyDaySongs && (
             <search
               aria-label="Filtrar músicas do culto"
               className={styles.filterCard}
@@ -333,138 +387,160 @@ export function SongsView() {
             </search>
           )}
 
-          <article className={styles.setlistCard}>
-            <header className={styles.setlistHeader}>
-              <div className={styles.setlistIdentity}>
-                <div className={styles.dateBadge} aria-hidden="true">
-                  <span className={styles.dateWeekday}>
-                    {activeDateMeta.display.weekdayShort}
-                  </span>
-                  <span className={styles.dateDay}>
-                    {activeDateMeta.display.day}
-                  </span>
-                  <span className={styles.dateMonth}>
-                    {activeDateMeta.display.monthShort}
-                  </span>
-                </div>
+          <div className={styles.setlistsStack}>
+            {activeDaySchedules.map((schedule) => {
+              const dateMeta = renderDateMeta(schedule);
+              const scheduleSongs = schedule.songs || [];
+              const filteredSongs = filterSongsList(scheduleSongs, searchQuery);
 
-                <div className={styles.setlistMeta}>
-                  <div className={styles.setlistTitleRow}>
-                    <h2 className={styles.setlistTitle}>
-                      {activeSchedule.name}
-                    </h2>
-                    <span className={styles.songCountBadge}>
-                      {activeSongs.length}{" "}
-                      {activeSongs.length === 1 ? "música" : "músicas"}
-                    </span>
-                  </div>
-
-                  <div className={styles.setlistSubRow}>
-                    <span className={styles.timeMeta}>
-                      <ClockIcon />
-                      <span>
-                        {activeDateMeta.display.fullDateLabel} às{" "}
-                        {activeDateMeta.time}
-                      </span>
-                    </span>
-                  </div>
-
-                  {activeSchedule.description && (
-                    <p className={styles.setlistNotes}>
-                      {activeSchedule.description}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </header>
-
-            {visibleSongs.length === 0 ? (
-              <div className={styles.emptySongsRow}>
-                <span>
-                  Nenhuma música encontrada para &ldquo;{searchQuery}&rdquo;.
-                </span>
-              </div>
-            ) : (
-              <ol className={styles.songsList}>
-                {visibleSongs.map((song, idx) => {
-                  const durationText = formatSongDuration(song.durationSeconds);
-                  const isPlaying = playingSongId === song.id;
-                  const isLoadingPreview = loadingPreviewSongId === song.id;
-
-                  return (
-                    <li key={song.id} className={styles.songRow}>
-                      <span className={styles.songPosition}>{idx + 1}</span>
-
-                      <button
-                        type="button"
-                        disabled={!song.deezerTrackId || isLoadingPreview}
-                        aria-label={
-                          isPlaying
-                            ? `Parar prévia de ${song.title}`
-                            : `Ouvir prévia de ${song.title}`
-                        }
-                        title={
-                          !song.deezerTrackId
-                            ? "Prévia indisponível"
-                            : isPlaying
-                              ? "Parar prévia"
-                              : "Ouvir prévia (30s)"
-                        }
-                        className={`${styles.songRowPreviewBtn} ${
-                          isPlaying ? styles.songRowPreviewBtnPlaying : ""
-                        }`}
-                        onClick={() => handleToggleSongPreview(song)}
-                      >
-                        {isPlaying ? <SquareIcon /> : <PlayIcon />}
-                      </button>
-
-                      <SongCoverArt
-                        coverUrl={song.coverUrl}
-                        alt={`Capa de ${song.title}`}
-                        size="sm"
-                      />
-
-                      <button
-                        type="button"
-                        className={styles.songMainButton}
-                        onClick={() => handleOpenLyricsDrawer(song)}
-                      >
-                        <span className={styles.songTitleRow}>
-                          <span className={styles.songTitle}>{song.title}</span>
-                          {song.musicalKey && (
-                            <span className={styles.keyPill}>
-                              Tom {song.musicalKey}
-                            </span>
-                          )}
-                          {song.bpm && (
-                            <span className={styles.bpmPill}>
-                              {song.bpm} BPM
-                            </span>
-                          )}
+              return (
+                <article key={schedule.id} className={styles.setlistCard}>
+                  <header className={styles.setlistHeader}>
+                    <div className={styles.setlistIdentity}>
+                      <div className={styles.dateBadge} aria-hidden="true">
+                        <span className={styles.dateWeekday}>
+                          {dateMeta.display.weekdayShort}
                         </span>
-                        <span className={styles.songSubtitle}>
-                          {song.artist}
-                          {song.album ? ` · ${song.album}` : ""}
-                          {durationText ? ` · ${durationText}` : ""}
+                        <span className={styles.dateDay}>
+                          {dateMeta.display.day}
                         </span>
-                      </button>
-
-                      <div className={styles.songRowActions}>
-                        <button
-                          type="button"
-                          className={styles.lyricsButton}
-                          onClick={() => handleOpenLyricsDrawer(song)}
-                        >
-                          <EyeIcon />
-                          <span>Exibir detalhes</span>
-                        </button>
+                        <span className={styles.dateMonth}>
+                          {dateMeta.display.monthShort}
+                        </span>
                       </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </article>
+
+                      <div className={styles.setlistMeta}>
+                        <div className={styles.setlistTitleRow}>
+                          <h2 className={styles.setlistTitle}>
+                            {schedule.name}
+                          </h2>
+                          <span className={styles.songCountBadge}>
+                            {scheduleSongs.length}{" "}
+                            {scheduleSongs.length === 1 ? "música" : "músicas"}
+                          </span>
+                        </div>
+
+                        <div className={styles.setlistSubRow}>
+                          <span className={styles.timeMeta}>
+                            <ClockIcon />
+                            <span>
+                              {dateMeta.display.fullDateLabel} às{" "}
+                              {dateMeta.time}
+                            </span>
+                          </span>
+                        </div>
+
+                        {schedule.description && (
+                          <p className={styles.setlistNotes}>
+                            {schedule.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </header>
+
+                  {filteredSongs.length === 0 ? (
+                    <div className={styles.emptySongsRow}>
+                      <span>
+                        Nenhuma música encontrada para &ldquo;{searchQuery}
+                        &rdquo;.
+                      </span>
+                    </div>
+                  ) : (
+                    <ol className={styles.songsList}>
+                      {filteredSongs.map((song, idx) => {
+                        const durationText = formatSongDuration(
+                          song.durationSeconds,
+                        );
+                        const isPlaying = playingSongId === song.id;
+                        const isLoadingPreview =
+                          loadingPreviewSongId === song.id;
+
+                        return (
+                          <li key={song.id} className={styles.songRow}>
+                            <span className={styles.songPosition}>
+                              {idx + 1}
+                            </span>
+
+                            <button
+                              type="button"
+                              disabled={!song.deezerTrackId || isLoadingPreview}
+                              aria-label={
+                                isPlaying
+                                  ? `Parar prévia de ${song.title}`
+                                  : `Ouvir prévia de ${song.title}`
+                              }
+                              title={
+                                !song.deezerTrackId
+                                  ? "Prévia indisponível"
+                                  : isPlaying
+                                    ? "Parar prévia"
+                                    : "Ouvir prévia (30s)"
+                              }
+                              className={`${styles.songRowPreviewBtn} ${
+                                isPlaying ? styles.songRowPreviewBtnPlaying : ""
+                              }`}
+                              onClick={() => handleToggleSongPreview(song)}
+                            >
+                              {isPlaying ? <SquareIcon /> : <PlayIcon />}
+                            </button>
+
+                            <SongCoverArt
+                              coverUrl={song.coverUrl}
+                              alt={`Capa de ${song.title}`}
+                              size="sm"
+                            />
+
+                            <button
+                              type="button"
+                              className={styles.songMainButton}
+                              onClick={() =>
+                                handleOpenLyricsDrawer(schedule, song)
+                              }
+                            >
+                              <span className={styles.songTitleRow}>
+                                <span className={styles.songTitle}>
+                                  {song.title}
+                                </span>
+                                {song.musicalKey && (
+                                  <span className={styles.keyPill}>
+                                    Tom {song.musicalKey}
+                                  </span>
+                                )}
+                                {song.bpm && (
+                                  <span className={styles.bpmPill}>
+                                    {song.bpm} BPM
+                                  </span>
+                                )}
+                              </span>
+                              <span className={styles.songSubtitle}>
+                                {song.artist}
+                                {song.album ? ` · ${song.album}` : ""}
+                                {durationText ? ` · ${durationText}` : ""}
+                              </span>
+                            </button>
+
+                            <div className={styles.songRowActions}>
+                              <button
+                                type="button"
+                                className={styles.lyricsButton}
+                                onClick={() =>
+                                  handleOpenLyricsDrawer(schedule, song)
+                                }
+                              >
+                                <EyeIcon />
+                                <span>Exibir detalhes</span>
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </article>
+              );
+            })}
+          </div>
         </>
       )}
     </div>

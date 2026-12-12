@@ -28,6 +28,7 @@ import {
 } from "@/features/agenda/utils/agendaDates";
 import {
   APP_TIME_ZONE,
+  enumerateDatesBetween,
   formatIsoDatePtBr,
   getTodayIsoInZone,
   MONTH_FULL_PT,
@@ -98,8 +99,14 @@ function EventRow({ event }) {
       className={`${styles.eventRow} ${event.isPast ? styles.eventRowPast : ""}`}
     >
       <div className={styles.eventDate} aria-hidden="true">
-        <span className={styles.eventDay}>{event.day}</span>
-        <span className={styles.eventWeekday}>{event.weekdayFull}</span>
+        <span
+          className={`${styles.eventDay} ${event.isMultiDay ? styles.eventDayRange : ""}`}
+        >
+          {event.dayLabel || event.day}
+        </span>
+        <span className={styles.eventWeekday}>
+          {event.weekdayRangeLabel || event.weekdayFull}
+        </span>
       </div>
       <div className={styles.eventInfo}>
         <h3 className={styles.eventName}>
@@ -186,7 +193,11 @@ export function PublicAgendaView() {
       groupByMonth(
         effectiveMonth === ALL_MONTHS
           ? matchingEvents
-          : matchingEvents.filter((event) => event.monthKey === effectiveMonth),
+          : matchingEvents.filter(
+              (event) =>
+                event.monthKey === effectiveMonth ||
+                event.endMonthKey === effectiveMonth,
+            ),
       ),
     [matchingEvents, effectiveMonth],
   );
@@ -194,9 +205,14 @@ export function PublicAgendaView() {
   const eventsByDay = useMemo(() => {
     const byDay = new Map();
     for (const event of matchingEvents) {
-      if (event.monthKey !== calendarMonth) continue;
-      if (!byDay.has(event.dateIso)) byDay.set(event.dateIso, []);
-      byDay.get(event.dateIso).push(event);
+      for (const dayIso of enumerateDatesBetween(
+        event.dateIso,
+        event.endDateIso || event.dateIso,
+      )) {
+        if (!dayIso.startsWith(calendarMonth)) continue;
+        if (!byDay.has(dayIso)) byDay.set(dayIso, []);
+        byDay.get(dayIso).push(event);
+      }
     }
     return byDay;
   }, [matchingEvents, calendarMonth]);
@@ -230,10 +246,7 @@ export function PublicAgendaView() {
 
       <header className={styles.topbarShell}>
         <div className={styles.topbar}>
-          <Link
-            href={PUBLIC_AGENDA_PATH}
-            className={styles.brand}
-          >
+          <Link href={PUBLIC_AGENDA_PATH} className={styles.brand}>
             <Image
               src="/brand/servusLogo.svg"
               alt="Servus"

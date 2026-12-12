@@ -32,7 +32,12 @@
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  background: radial-gradient(120% 80% at 50% 0%, #0d1c3d 0%, var(--night) 55%, var(--night-deep) 100%);
+  background: radial-gradient(
+    120% 80% at 50% 0%,
+    #0d1c3d 0%,
+    var(--night) 55%,
+    var(--night-deep) 100%
+  );
   pointer-events: none;
 }
 
@@ -50,7 +55,12 @@
   inset-inline-start: -14vmax;
   width: 54vmax;
   height: 54vmax;
-  background: radial-gradient(circle, var(--blue) 0%, #0f52c9 60%, transparent 72%);
+  background: radial-gradient(
+    circle,
+    var(--blue) 0%,
+    #0f52c9 60%,
+    transparent 72%
+  );
   opacity: 0.5;
   animation: driftBlue 22s ease-in-out infinite alternate;
 }
@@ -70,7 +80,12 @@
   inset-inline-start: 18vmax;
   width: 50vmax;
   height: 50vmax;
-  background: radial-gradient(circle, var(--deep) 0%, #083a92 58%, transparent 72%);
+  background: radial-gradient(
+    circle,
+    var(--deep) 0%,
+    #083a92 58%,
+    transparent 72%
+  );
   opacity: 0.34;
   animation: driftDeep 31s ease-in-out infinite alternate;
 }
@@ -545,6 +560,11 @@
   letter-spacing: -0.04em;
 }
 
+.eventDayRange {
+  font-size: 1.55rem;
+  letter-spacing: -0.02em;
+}
+
 .eventWeekday {
   font-size: 0.78rem;
   color: var(--mist);
@@ -575,7 +595,6 @@
   font-weight: 700;
   color: var(--linen);
 }
-
 
 .eventDescription {
   max-width: 60ch;
@@ -653,7 +672,6 @@
   .eventDay {
     font-size: 2rem;
   }
-
 }
 
 .shareButton {

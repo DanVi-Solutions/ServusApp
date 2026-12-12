@@ -81,7 +81,7 @@ export function RecurringEventsView() {
   const canViewPage = canSeeRecurringEvents(currentUser);
   const canCreate = useMemo(
     () => canCreateRecurringEvent(currentUser, departments),
-    [currentUser, departments]
+    [currentUser, departments],
   );
 
   const deleteDialogRef = useRef(null);
@@ -252,7 +252,7 @@ export function RecurringEventsView() {
     await refreshRecurringEvents({ silent: true });
     broadcastWorkspaceSync();
     toast.success(
-      `Culto modelo "${targetName}" promovido para todos os ministérios.`
+      `Culto modelo "${targetName}" promovido para todos os ministérios.`,
     );
   };
 
@@ -267,8 +267,8 @@ export function RecurringEventsView() {
 
         <div className={styles.restrictedCard}>
           <p className={styles.restrictedTitle}>
-            Os cultos modelos estão disponíveis apenas para responsáveis
-            das escalas ou líderes.
+            Os cultos modelos estão disponíveis apenas para responsáveis das
+            escalas ou líderes.
           </p>
           <div className={styles.restrictedActions}>
             <Link href="/schedule" className={styles.restrictedPrimaryLink}>
@@ -325,10 +325,7 @@ export function RecurringEventsView() {
           </button>
         </div>
       ) : recurringEvents.length === 0 ? (
-        <section
-          className={styles.emptyState}
-          aria-label="Nenhum culto modelo"
-        >
+        <section className={styles.emptyState} aria-label="Nenhum culto modelo">
           <span className={styles.emptyIconBadge} aria-hidden="true">
             <ChurchIcon />
           </span>
@@ -350,19 +347,20 @@ export function RecurringEventsView() {
           )}
         </section>
       ) : (
-        <section
-          className={styles.grid}
-          aria-label="Lista de cultos modelos"
-        >
+        <section className={styles.grid} aria-label="Lista de cultos modelos">
           {recurringEvents.map((item) => {
             const canEditOrDelete = canManageRecurringEvent(currentUser, item);
             const canPromote = canPromoteRecurringEvent(currentUser, item);
-            const timesList =
-              Array.isArray(item.times) && item.times.length > 0
-                ? item.times
-                : item.time
-                  ? [item.time]
-                  : [];
+            const slotChips =
+              Array.isArray(item.slots) && item.slots.length > 0
+                ? item.slots.map(
+                    (slot) => `${slot.startTime} – ${slot.endTime}`,
+                  )
+                : Array.isArray(item.times) && item.times.length > 0
+                  ? item.times
+                  : item.time
+                    ? [item.time]
+                    : [];
 
             return (
               <article key={item.id} className={styles.card}>
@@ -436,13 +434,13 @@ export function RecurringEventsView() {
                       <ClockIcon className={styles.metaIcon} />
                       <div className={styles.metaText}>
                         <span className={styles.metaLabel}>
-                          {timesList.length > 1 ? "Horários" : "Horário"}
+                          {slotChips.length > 1 ? "Horários" : "Horário"}
                         </span>
                         <ul
                           className={styles.timesChipList}
                           aria-label={`Horários de ${item.name}`}
                         >
-                          {timesList.map((timeVal) => (
+                          {slotChips.map((timeVal) => (
                             <li key={timeVal} className={styles.timeChip}>
                               {timeVal}
                             </li>
@@ -503,7 +501,10 @@ export function RecurringEventsView() {
             : pendingPromoteEvent?.name
         }
         facts={[
-          { icon: <ChurchIcon />, text: "Fica disponível para todos os ministérios" },
+          {
+            icon: <ChurchIcon />,
+            text: "Fica disponível para todos os ministérios",
+          },
           {
             icon: <PencilIcon />,
             tone: "muted",

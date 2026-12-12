@@ -92,6 +92,7 @@ export function buildMonthlyExportPayload({
     .filter(
       (ev) =>
         Boolean(ev?.published) &&
+        !ev?.isMultiDay &&
         ev?.dateIso &&
         ev.dateIso >= todayIso &&
         ev.dateIso <= endIso,

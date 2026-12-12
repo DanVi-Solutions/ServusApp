@@ -223,7 +223,9 @@ function drawPills(ctx, { lines }, rightX, top) {
 function layoutRow(ctx, item, { hasPills, leadWidth }) {
   const innerWidth = CONTENT_WIDTH - DATE_WIDTH - ROW.padX * 2;
   const afterLead = innerWidth - leadWidth - ROW.gap;
-  const titleWidth = hasPills ? ROW.titleWidth : afterLead;
+  const titleWidth = hasPills
+    ? Math.min(ROW.titleWidth, Math.max(180, afterLead - 180))
+    : afterLead;
 
   ctx.font = fontSpec(650, 15);
   const titleLines = wrapLines(ctx, item.title, titleWidth).map((line) =>
@@ -338,16 +340,36 @@ function drawDate(ctx, day, top, height) {
   ctx.fillStyle = COLOR.white;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = fontSpec(800, 34);
-  ctx.fillText(String(dayNumber).padStart(2, "0"), centerX, centerY - 15);
-  ctx.font = fontSpec(700, 13);
+
+  const dayText = day.dayLabel || String(dayNumber).padStart(2, "0");
+  let daySize = dayText.length > 2 ? 24 : 34;
+  ctx.font = fontSpec(800, daySize);
+  while (daySize > 18 && ctx.measureText(dayText).width > DATE_WIDTH - 14) {
+    daySize -= 2;
+    ctx.font = fontSpec(800, daySize);
+  }
+  ctx.fillText(dayText, centerX, centerY - 15);
+
+  const monthText = (
+    day.monthLabel || MONTH_FULL_PT[month - 1].slice(0, 3)
+  ).toUpperCase();
+  ctx.font = fontSpec(700, monthText.length > 4 ? 10.5 : 13);
   ctx.fillText(
-    MONTH_FULL_PT[month - 1].slice(0, 3).toUpperCase(),
+    truncateText(ctx, monthText, DATE_WIDTH - 12),
     centerX,
-    centerY + 12,
+    centerY + 11,
   );
+
+  const weekdayText = day.weekdayLabel || "";
   ctx.font = fontSpec(500, 12.5);
-  ctx.fillText(day.weekdayLabel, centerX, centerY + 30);
+  if (ctx.measureText(weekdayText).width > DATE_WIDTH - 12) {
+    ctx.font = fontSpec(500, 10.5);
+  }
+  ctx.fillText(
+    truncateText(ctx, weekdayText, DATE_WIDTH - 10),
+    centerX,
+    centerY + 29,
+  );
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
 }
@@ -483,13 +505,36 @@ function renderQrFooter(ctx, footer, top, draw) {
   return top + height;
 }
 
+function resolveLeadWidth(ctx, days, minWidth) {
+  let maxMeasured = 0;
+  for (const day of days) {
+    for (const item of day.items) {
+      if (item.lead?.value) {
+        ctx.font = fontSpec(700, 15);
+        maxMeasured = Math.max(
+          maxMeasured,
+          ctx.measureText(item.lead.value).width,
+        );
+      }
+      if (item.lead?.label) {
+        ctx.font = fontSpec(700, 10.5);
+        maxMeasured = Math.max(
+          maxMeasured,
+          ctx.measureText(item.lead.label).width,
+        );
+      }
+    }
+  }
+  return Math.max(minWidth, Math.ceil(maxMeasured) + 4);
+}
+
 function renderDocument(
   ctx,
   { header, legend, days, footer, leadWidth = DEFAULT_LEAD_WIDTH },
   { draw },
 ) {
   const rowLayout = {
-    leadWidth,
+    leadWidth: resolveLeadWidth(ctx, days, leadWidth),
     hasPills: days.some((day) =>
       day.items.some((item) => item.pills.length > 0),
     ),

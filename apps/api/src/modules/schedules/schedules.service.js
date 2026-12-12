@@ -6,24 +6,45 @@ import {
 } from "../../shared/auth/departmentAccess.js";
 import { ROLES, isAdmin, isAtLeast } from "../../shared/auth/roles.js";
 import { AppError } from "../../shared/errors/AppError.js";
-import { isPrismaError, isUniqueViolationOn } from "../../shared/errors/prismaErrors.js";
-import { assertInsideWindow, isInsideWindow, scheduleWindow } from "../../shared/time/scheduleWindow.js";
+import {
+  isPrismaError,
+  isUniqueViolationOn,
+} from "../../shared/errors/prismaErrors.js";
+import {
+  assertInsideWindow,
+  isInsideWindow,
+  scheduleWindow,
+} from "../../shared/time/scheduleWindow.js";
 import { formatMoment } from "../../shared/time/formatting.js";
 import { conflictsWithWorship } from "../../shared/time/worshipServices.js";
-import { localDateOf, weekdayAndPeriodOf } from "../../shared/time/zonedTime.js";
+import {
+  endOfLocalDayExclusive,
+  localDateOf,
+  weekdayAndPeriodOf,
+} from "../../shared/time/zonedTime.js";
 import { departmentsRepository } from "../departments/departments.repository.js";
 import { messages } from "../notifications/notifications.messages.js";
 import { notifier as defaultNotifier } from "../notifications/notifications.notifier.js";
 import { notificationsRepository } from "../notifications/notifications.repository.js";
 import { systemService } from "../system/system.service.js";
 import { checkInWindowOf, stillCheckingIn } from "./schedules.attendance.js";
-import { distribute, randomSeed, seededRandom } from "./schedules.distribution.js";
-import { assertFreeAt } from "./schedules.overlap.js";
-import { OUTDATED_AFTER_LEAVING, dropAssigneesBookedNearby } from "./schedules.reschedule.js";
+import {
+  distribute,
+  randomSeed,
+  seededRandom,
+} from "./schedules.distribution.js";
+import { assertFreeAt, defaultEndsAt } from "./schedules.overlap.js";
+import {
+  OUTDATED_AFTER_LEAVING,
+  dropAssigneesBookedNearby,
+} from "./schedules.reschedule.js";
 import { schedulesRepository } from "./schedules.repository.js";
 
-
-const NEVER_DISTRIBUTED_ROLES = [ROLES.DEVELOPER, ROLES.ADMINISTRATOR, ROLES.GENERAL_MANAGER];
+const NEVER_DISTRIBUTED_ROLES = [
+  ROLES.DEVELOPER,
+  ROLES.ADMINISTRATOR,
+  ROLES.GENERAL_MANAGER,
+];
 
 function distributionFilterFor(auth, includeSelf) {
   if (auth.role === ROLES.GENERAL_MANAGER) {
@@ -33,7 +54,8 @@ function distributionFilterFor(auth, includeSelf) {
         : NEVER_DISTRIBUTED_ROLES,
       isAllowed: (member) =>
         !isAdmin(member) &&
-        (member.role !== ROLES.GENERAL_MANAGER || (includeSelf && member.id === auth.id)),
+        (member.role !== ROLES.GENERAL_MANAGER ||
+          (includeSelf && member.id === auth.id)),
     };
   }
 
@@ -45,27 +67,36 @@ function distributionFilterFor(auth, includeSelf) {
       isAllowed: (member) =>
         !isAdmin(member) &&
         member.role !== ROLES.GENERAL_MANAGER &&
-        (member.role !== ROLES.DEPARTMENT_MANAGER || (includeSelf && member.id === auth.id)),
+        (member.role !== ROLES.DEPARTMENT_MANAGER ||
+          (includeSelf && member.id === auth.id)),
     };
   }
 
   return {
     excludeRoles: NEVER_DISTRIBUTED_ROLES,
-    isAllowed: (member) => !isAdmin(member) && member.role !== ROLES.GENERAL_MANAGER,
+    isAllowed: (member) =>
+      !isAdmin(member) && member.role !== ROLES.GENERAL_MANAGER,
   };
 }
 
-const canPlaceGeneralManager = (auth, member) => isAdmin(auth) || member.id === auth.id;
+const canPlaceGeneralManager = (auth, member) =>
+  isAdmin(auth) || member.id === auth.id;
 
 const isSelectableBy = (auth) => (credential) =>
   !isAdmin(credential) &&
-  (credential.role !== ROLES.GENERAL_MANAGER || canPlaceGeneralManager(auth, credential));
+  (credential.role !== ROLES.GENERAL_MANAGER ||
+    canPlaceGeneralManager(auth, credential));
 
 function assertCanAddToSchedule(auth, member) {
   if (isAdmin(member)) {
-    throw AppError.forbidden("Administradores e desenvolvedores não podem ser escalados");
+    throw AppError.forbidden(
+      "Administradores e desenvolvedores não podem ser escalados",
+    );
   }
-  if (member.role === ROLES.GENERAL_MANAGER && !canPlaceGeneralManager(auth, member)) {
+  if (
+    member.role === ROLES.GENERAL_MANAGER &&
+    !canPlaceGeneralManager(auth, member)
+  ) {
     throw AppError.forbidden(
       "O líder geral só pode ser escalado por ele mesmo, por administradores ou por desenvolvedores",
     );
@@ -75,65 +106,155 @@ function assertCanAddToSchedule(auth, member) {
 const REPLACEABLE_STATUSES = new Set(["DECLINED", "REQUESTED"]);
 
 function assertCanResolveDeclinesOf(auth, departmentId) {
-  const isLeader = isAtLeast(auth.role, ROLES.SCHEDULER_MANAGER) && participatesIn(auth, departmentId);
+  const isLeader =
+    isAtLeast(auth.role, ROLES.SCHEDULER_MANAGER) &&
+    participatesIn(auth, departmentId);
   if (!isAdmin(auth) && !isLeader) {
-    throw AppError.forbidden("Apenas os responsáveis pelas escalas do ministério podem substituir quem não vai participar");
+    throw AppError.forbidden(
+      "Apenas os responsáveis pelas escalas do ministério podem substituir quem não vai participar",
+    );
   }
 }
 
 function assertCanRemoveFromSchedule(auth, memberRole) {
-  if (memberRole === ROLES.GENERAL_MANAGER && !isAtLeast(auth.role, ROLES.GENERAL_MANAGER)) {
-    throw AppError.forbidden("Apenas o líder geral ou administrador pode tirar um líder geral da escala");
+  if (
+    memberRole === ROLES.GENERAL_MANAGER &&
+    !isAtLeast(auth.role, ROLES.GENERAL_MANAGER)
+  ) {
+    throw AppError.forbidden(
+      "Apenas o líder geral ou administrador pode tirar um líder geral da escala",
+    );
   }
 }
 
 function assessAvailability(member, period) {
-  const hasWeeklyAvailability = member.availabilities.some((day) => day[period]);
+  const hasWeeklyAvailability = member.availabilities.some(
+    (day) => day[period],
+  );
   const isUnavailable = member.unavailabilities.length > 0;
-  return { hasWeeklyAvailability, isUnavailable, available: hasWeeklyAvailability && !isUnavailable };
+  return {
+    hasWeeklyAvailability,
+    isUnavailable,
+    available: hasWeeklyAvailability && !isUnavailable,
+  };
 }
 
 const ONE_DAY = 24 * 60 * 60 * 1000;
 
 const isAvailableAt = (member, period) =>
-  member.unavailabilities.length === 0 && member.availabilities.some((day) => day[period]);
+  member.unavailabilities.length === 0 &&
+  member.availabilities.some((day) => day[period]);
 
-function ensureVolunteersNeededWhenSelfSignup({ selfSignup, volunteersNeeded }) {
+function ensureVolunteersNeededWhenSelfSignup({
+  selfSignup,
+  volunteersNeeded,
+}) {
   if (selfSignup && !volunteersNeeded) {
-    throw AppError.unprocessable("Escalas de inscrição voluntária precisam de volunteersNeeded");
+    throw AppError.unprocessable(
+      "Escalas de inscrição voluntária precisam de volunteersNeeded",
+    );
   }
 }
 
 const suitabilityRank = (candidate) =>
-  (candidate.scheduleConflict ? 4 : 0) + (candidate.available ? 0 : 2) + (candidate.worshipConflict ? 1 : 0);
+  (candidate.scheduleConflict ? 4 : 0) +
+  (candidate.available ? 0 : 2) +
+  (candidate.worshipConflict ? 1 : 0);
 
 const byAvailabilityThenName = (a, b) =>
-  suitabilityRank(a) - suitabilityRank(b) || a.credential.name.localeCompare(b.credential.name);
+  suitabilityRank(a) - suitabilityRank(b) ||
+  a.credential.name.localeCompare(b.credential.name);
 
-const withCheckInWindow = (assignment) => ({ ...assignment, checkIn: checkInWindowOf(assignment.schedule.scheduleAt) });
+const withCheckInWindow = (assignment) => ({
+  ...assignment,
+  checkIn: checkInWindowOf(assignment.schedule.scheduleAt),
+});
 
 const ASSIGNMENT_NOT_FOUND = "Participação na escala não encontrada";
 
-const comesFromAgenda = (schedule) => Boolean(schedule.agendaEventId);
+const comesFromAgenda = (schedule) =>
+  Boolean(schedule.agendaEventId && !schedule.parentScheduleId);
 
 function assertCanDeleteSchedule(auth, schedule) {
-  if (!isInsideWindow(schedule.scheduleAt) && !isAtLeast(auth.role, ROLES.DEPARTMENT_MANAGER)) {
-    throw AppError.forbidden("Escalas fora do período editável só podem ser apagadas pelo gerente de ministério ou acima");
+  if (
+    !isInsideWindow(schedule.scheduleAt) &&
+    !isAtLeast(auth.role, ROLES.DEPARTMENT_MANAGER)
+  ) {
+    throw AppError.forbidden(
+      "Escalas fora do período editável só podem ser apagadas pelo gerente de ministério ou acima",
+    );
   }
-  if (comesFromAgenda(schedule) && !isAtLeast(auth.role, ROLES.GENERAL_MANAGER)) {
-    throw AppError.forbidden("Escalas da Agenda Anual só podem ser apagadas pelo líder geral ou acima");
+  if (
+    comesFromAgenda(schedule) &&
+    !isAtLeast(auth.role, ROLES.GENERAL_MANAGER)
+  ) {
+    throw AppError.forbidden(
+      "Escalas da Agenda Anual só podem ser apagadas pelo líder geral ou acima",
+    );
   }
 }
 
 function assertCanChangeScheduleDate(current, nextScheduleAt) {
-  if (comesFromAgenda(current) && localDateOf(nextScheduleAt) !== localDateOf(current.scheduleAt)) {
+  if (
+    comesFromAgenda(current) &&
+    localDateOf(nextScheduleAt) !== localDateOf(current.scheduleAt)
+  ) {
     throw AppError.forbidden(
       "A data de escalas vinculadas à Agenda Anual não pode ser alterada aqui. Edite a data na aba Agenda.",
     );
   }
 }
 
-const assigneeIdsOf = (schedule) => (schedule.assignments ?? []).map((assignment) => assignment.credential.id);
+function assertSubScheduleInsideParent(parent, scheduleAt) {
+  const startDate = localDateOf(parent.scheduleAt);
+  const endDate = localDateOf(parent.endsAt);
+  const subDate = localDateOf(scheduleAt);
+
+  if (subDate < startDate || subDate > endDate) {
+    throw AppError.unprocessable(
+      "A data da subescala precisa estar dentro do período do evento",
+    );
+  }
+  if (subDate === startDate && scheduleAt < parent.scheduleAt) {
+    throw AppError.unprocessable(
+      "No primeiro dia, a subescala não pode começar antes do horário de início do evento",
+    );
+  }
+  if (subDate === endDate && scheduleAt >= parent.endsAt) {
+    throw AppError.unprocessable(
+      "No último dia, a subescala precisa começar antes do horário de término do evento",
+    );
+  }
+}
+
+export function computeDaySubScheduleEndUpdates(
+  parent,
+  allSubSchedules,
+  dayIso,
+) {
+  const endDate = localDateOf(parent.endsAt);
+  const dayEnd =
+    dayIso === endDate ? parent.endsAt : endOfLocalDayExclusive(dayIso);
+  const daySubs = allSubSchedules
+    .filter((sub) => localDateOf(sub.scheduleAt) === dayIso)
+    .sort((a, b) => a.scheduleAt.getTime() - b.scheduleAt.getTime());
+
+  const updates = [];
+  for (let i = 0; i < daySubs.length; i += 1) {
+    const nextEndsAt =
+      i < daySubs.length - 1 ? daySubs[i + 1].scheduleAt : dayEnd;
+    if (
+      !daySubs[i].endsAt ||
+      daySubs[i].endsAt.getTime() !== nextEndsAt.getTime()
+    ) {
+      updates.push({ id: daySubs[i].id, endsAt: nextEndsAt });
+    }
+  }
+  return updates;
+}
+
+const assigneeIdsOf = (schedule) =>
+  (schedule.assignments ?? []).map((assignment) => assignment.credential.id);
 
 export function createSchedulesService({
   repository = schedulesRepository,
@@ -156,7 +277,11 @@ export function createSchedulesService({
 
   async function findEditableSchedule(auth, id) {
     const schedule = await findManageableSchedule(auth, id);
-    assertInsideWindow(schedule.scheduleAt);
+    assertInsideWindow(
+      schedule.isMultiDay && schedule.endsAt
+        ? schedule.endsAt
+        : schedule.scheduleAt,
+    );
     return schedule;
   }
 
@@ -165,46 +290,89 @@ export function createSchedulesService({
     if (!participatesIn(auth, schedule.department.id) || !schedule.published) {
       throw AppError.notFound("Escala não encontrada");
     }
-    if (!schedule.selfSignup) {
-      throw AppError.conflict("Esta escala não aceita inscrições: as pessoas são definidas pelos gestores");
+    if (schedule.isMultiDay) {
+      throw AppError.unprocessable(
+        "Eventos de vários dias usam inscrição nas subescalas de cada dia",
+      );
     }
-    if (schedule.scheduleAt <= new Date()) throw AppError.conflict("A escala já começou");
+    if (!schedule.selfSignup) {
+      throw AppError.conflict(
+        "Esta escala não aceita inscrições: as pessoas são definidas pelos gestores",
+      );
+    }
+    if (schedule.scheduleAt <= new Date())
+      throw AppError.conflict("A escala já começou");
     return schedule;
   }
 
-  async function loadDistributionSlots(auth, requests, { includeSelf = false } = {}) {
-    const schedules = await repository.findManyByIds(requests.map((request) => request.scheduleId));
-    if (schedules.length !== requests.length) throw AppError.notFound("Uma ou mais escalas não existem");
+  async function loadDistributionSlots(
+    auth,
+    requests,
+    { includeSelf = false } = {},
+  ) {
+    const schedules = await repository.findManyByIds(
+      requests.map((request) => request.scheduleId),
+    );
+    if (schedules.length !== requests.length)
+      throw AppError.notFound("Uma ou mais escalas não existem");
 
-    const requested = new Map(requests.map((request) => [request.scheduleId, request.volunteers]));
-    const { excludeRoles, isAllowed } = distributionFilterFor(auth, includeSelf);
+    const requested = new Map(
+      requests.map((request) => [request.scheduleId, request.volunteers]),
+    );
+    const { excludeRoles, isAllowed } = distributionFilterFor(
+      auth,
+      includeSelf,
+    );
 
     return Promise.all(
       schedules.map(async (schedule) => {
         assertCanManageSchedulesOf(auth, schedule.department.id);
         assertInsideWindow(schedule.scheduleAt);
+        if (schedule.isMultiDay) {
+          throw AppError.unprocessable(
+            `O evento "${schedule.name}" tem vários dias e não entra diretamente na distribuição: distribua as subescalas`,
+          );
+        }
         if (schedule.selfSignup) {
-          throw AppError.unprocessable(`A escala "${schedule.name}" é de inscrição voluntária e não entra na distribuição`);
+          throw AppError.unprocessable(
+            `A escala "${schedule.name}" é de inscrição voluntária e não entra na distribuição`,
+          );
         }
 
         const { weekday, period } = weekdayAndPeriodOf(schedule.scheduleAt);
-        const members = await repository.schedulableMembersAt(schedule.department.id, {
-          at: schedule.scheduleAt,
-          weekday,
-          excludeRoles,
-        });
-        const assignedIds = new Set(schedule.assignments.map((assignment) => assignment.credential.id));
+        const members = await repository.schedulableMembersAt(
+          schedule.department.id,
+          {
+            at: schedule.scheduleAt,
+            weekday,
+            excludeRoles,
+          },
+        );
+        const assignedIds = new Set(
+          schedule.assignments.map((assignment) => assignment.credential.id),
+        );
         const candidates = members
-          .filter((member) => isAllowed(member) && !assignedIds.has(member.id) && isAvailableAt(member, period))
-          .map(({ availabilities, unavailabilities, ...credential }) => credential);
+          .filter(
+            (member) =>
+              isAllowed(member) &&
+              !assignedIds.has(member.id) &&
+              isAvailableAt(member, period),
+          )
+          .map(
+            ({ availabilities, unavailabilities, ...credential }) => credential,
+          );
 
         return {
           schedule,
           scheduleId: schedule.id,
           scheduleAt: schedule.scheduleAt,
+          endsAt: schedule.endsAt ?? defaultEndsAt(schedule.scheduleAt),
           requested: requested.get(schedule.id),
           alreadyAssigned: schedule.assignments.length,
-          needed: Math.max(0, requested.get(schedule.id) - schedule.assignments.length),
+          needed: Math.max(
+            0,
+            requested.get(schedule.id) - schedule.assignments.length,
+          ),
           candidates,
         };
       }),
@@ -212,7 +380,13 @@ export function createSchedulesService({
   }
 
   async function loadCommitments(slots) {
-    const candidateIds = [...new Set(slots.flatMap((slot) => slot.candidates.map((candidate) => candidate.id)))];
+    const candidateIds = [
+      ...new Set(
+        slots.flatMap((slot) =>
+          slot.candidates.map((candidate) => candidate.id),
+        ),
+      ),
+    ];
     const times = slots.map((slot) => slot.scheduleAt.getTime());
     const [assignments, upcomingLoad] = await Promise.all([
       repository.findAssignmentsOf(candidateIds, {
@@ -221,7 +395,11 @@ export function createSchedulesService({
       }),
       repository.countUpcomingAssignments(candidateIds, new Date()),
     ]);
-    const existingAssignments = assignments.map((a) => ({ credentialId: a.credentialId, scheduleAt: a.schedule.scheduleAt }));
+    const existingAssignments = assignments.map((a) => ({
+      credentialId: a.credentialId,
+      scheduleAt: a.schedule.scheduleAt,
+      endsAt: a.schedule.endsAt,
+    }));
     return { existingAssignments, upcomingLoad };
   }
 
@@ -252,9 +430,14 @@ export function createSchedulesService({
     if (before.scheduleAt.getTime() !== after.scheduleAt.getTime()) {
       await notifier.to(assignees, messages.scheduleMoved(after), options);
     } else if (before.name !== after.name) {
-      await notifier.to(assignees, messages.scheduleRenamed(after, before.name), options);
+      await notifier.to(
+        assignees,
+        messages.scheduleRenamed(after, before.name),
+        options,
+      );
     }
-    if (!before.selfSignup && after.selfSignup) await announceOpenSlots(auth, after);
+    if (!before.selfSignup && after.selfSignup)
+      await announceOpenSlots(auth, after);
   }
 
   async function resolveDeclinedNotice(scheduleId) {
@@ -266,9 +449,14 @@ export function createSchedulesService({
   }
 
   async function overlappingScheduleOf(credentialId, schedule) {
-    const [overlapping] = await repository.findOverlappingAssignments([credentialId], schedule.scheduleAt, {
-      exceptScheduleId: schedule.id,
-    });
+    const [overlapping] = await repository.findOverlappingAssignments(
+      [credentialId],
+      {
+        scheduleAt: schedule.scheduleAt,
+        endsAt: schedule.endsAt ?? defaultEndsAt(schedule.scheduleAt),
+      },
+      { exceptScheduleId: schedule.id },
+    );
     return overlapping?.schedule ?? null;
   }
 
@@ -284,22 +472,47 @@ export function createSchedulesService({
     ).filter(isSelectableBy(auth));
     const overlapping = await repository.findOverlappingAssignments(
       members.map((member) => member.id),
-      schedule.scheduleAt,
+      {
+        scheduleAt: schedule.scheduleAt,
+        endsAt: schedule.endsAt ?? defaultEndsAt(schedule.scheduleAt),
+      },
       { exceptScheduleId: schedule.id },
     );
     const overlappingByCredential = new Map();
     for (const assignment of overlapping) {
       if (!overlappingByCredential.has(assignment.credentialId)) {
-        overlappingByCredential.set(assignment.credentialId, assignment.schedule);
+        overlappingByCredential.set(
+          assignment.credentialId,
+          assignment.schedule,
+        );
       }
     }
-    return members.map(({ availabilities, unavailabilities, worshipService, ...credential }) => ({
-      credential,
-      ...assessAvailability({ availabilities, unavailabilities }, period),
-      worshipService,
-      worshipConflict: conflictsWithWorship(schedule.scheduleAt, worshipService),
-      scheduleConflict: overlappingByCredential.get(credential.id) ?? null,
-    }));
+    return members.map(
+      ({
+        availabilities,
+        unavailabilities,
+        worshipService,
+        ...credential
+      }) => ({
+        credential,
+        ...assessAvailability({ availabilities, unavailabilities }, period),
+        worshipService,
+        worshipConflict: conflictsWithWorship(
+          schedule.scheduleAt,
+          worshipService,
+        ),
+        scheduleConflict: overlappingByCredential.get(credential.id) ?? null,
+      }),
+    );
+  }
+
+  async function recomputeDaySubScheduleEnds(parent, dayIso) {
+    const allSubs = await repository.listSubSchedulesOf(parent.id);
+    const updates = computeDaySubScheduleEndUpdates(parent, allSubs, dayIso);
+    if (updates.length > 0) {
+      await repository.updateSubScheduleEnds(updates);
+    }
+    return updates;
   }
 
   return {
@@ -308,48 +521,77 @@ export function createSchedulesService({
     },
 
     list(auth, { departmentId, from = new Date(), to }) {
-      if (departmentId && !isAdmin(auth) && !participatesIn(auth, departmentId)) {
-        throw AppError.forbidden("Você só vê escalas dos ministérios dos quais participa");
+      if (
+        departmentId &&
+        !isAdmin(auth) &&
+        !participatesIn(auth, departmentId)
+      ) {
+        throw AppError.forbidden(
+          "Você só vê escalas dos ministérios dos quais participa",
+        );
       }
 
       const visibility = isAdmin(auth)
         ? {}
-        : { manageableDepartmentIds: managedScheduleDepartmentIds(auth), memberDepartmentIds: auth.departmentIds };
+        : {
+            manageableDepartmentIds: managedScheduleDepartmentIds(auth),
+            memberDepartmentIds: auth.departmentIds,
+          };
       return repository.list({ visibility, departmentId, from, to });
     },
 
     async listMine(auth, { from = stillCheckingIn() }) {
-      return (await repository.listAssignmentsOf(auth.id, { from })).map(withCheckInWindow);
+      return (await repository.listAssignmentsOf(auth.id, { from })).map(
+        withCheckInWindow,
+      );
     },
 
     async confirmPresence(auth, assignmentId) {
-      const assignment = await repository.findOwnAssignment(assignmentId, auth.id);
+      const assignment = await repository.findOwnAssignment(
+        assignmentId,
+        auth.id,
+      );
       if (!assignment) throw AppError.notFound(ASSIGNMENT_NOT_FOUND);
-      if (assignment.schedule.scheduleAt <= new Date()) throw AppError.conflict("A escala já começou");
+      if (assignment.schedule.scheduleAt <= new Date())
+        throw AppError.conflict("A escala já começou");
       if (assignment.changeStatus === "REQUESTED") {
-        throw AppError.conflict("Você pediu substituição nesta escala. Cancele o pedido antes de confirmar presença");
+        throw AppError.conflict(
+          "Você pediu substituição nesta escala. Cancele o pedido antes de confirmar presença",
+        );
       }
 
-      if (!assignment.confirmedAt || assignment.changeStatus !== "NONE") await repository.confirmPresence(assignmentId);
-      await notifier.discardAboutSchedule(auth.id, assignment.schedule.id, ["CHANGE_REQUEST_REJECTED"]);
+      if (!assignment.confirmedAt || assignment.changeStatus !== "NONE")
+        await repository.confirmPresence(assignmentId);
+      await notifier.discardAboutSchedule(auth.id, assignment.schedule.id, [
+        "CHANGE_REQUEST_REJECTED",
+      ]);
       await resolveDeclinedNotice(assignment.schedule.id);
-      return withCheckInWindow(await repository.findOwnAssignment(assignmentId, auth.id));
+      return withCheckInWindow(
+        await repository.findOwnAssignment(assignmentId, auth.id),
+      );
     },
 
     async decline(auth, assignmentId) {
-      const assignment = await repository.findOwnAssignment(assignmentId, auth.id);
+      const assignment = await repository.findOwnAssignment(
+        assignmentId,
+        auth.id,
+      );
       if (!assignment) throw AppError.notFound(ASSIGNMENT_NOT_FOUND);
-      if (assignment.schedule.scheduleAt <= new Date()) throw AppError.conflict("A escala já começou");
+      if (assignment.schedule.scheduleAt <= new Date())
+        throw AppError.conflict("A escala já começou");
       if (assignment.changeStatus === "REQUESTED") {
         throw AppError.conflict(
           "Você já indicou um substituto para esta escala. Cancele o pedido antes de avisar que não vai participar",
         );
       }
       if (assignment.changeStatus === "DECLINED") {
-        throw AppError.conflict("Você já avisou que não vai participar. Os líderes do ministério vão escolher alguém");
+        throw AppError.conflict(
+          "Você já avisou que não vai participar. Os líderes do ministério vão escolher alguém",
+        );
       }
 
-      if (!(await repository.markDeclined(assignmentId))) throw AppError.conflict("A participação mudou. Atualize a página");
+      if (!(await repository.markDeclined(assignmentId)))
+        throw AppError.conflict("A participação mudou. Atualize a página");
 
       const { schedule } = assignment;
       await notifier.discardAboutSchedule(auth.id, schedule.id, [
@@ -358,34 +600,63 @@ export function createSchedulesService({
         "CHECK_IN_REMINDER",
       ]);
       await notifier.safely(async () => {
-        const leaders = await recipients.scheduleManagersOf(schedule.department.id);
-        await notifier.to(leaders, messages.assignmentDeclined(assignment.credential.name, schedule), { except: auth.id });
+        const leaders = await recipients.scheduleManagersOf(
+          schedule.department.id,
+        );
+        await notifier.to(
+          leaders,
+          messages.assignmentDeclined(assignment.credential.name, schedule),
+          { except: auth.id },
+        );
       });
     },
 
     async substituteCandidates(auth, assignmentId) {
-      const assignment = await repository.findOwnAssignment(assignmentId, auth.id);
+      const assignment = await repository.findOwnAssignment(
+        assignmentId,
+        auth.id,
+      );
       if (!assignment) throw AppError.notFound(ASSIGNMENT_NOT_FOUND);
       const schedule = await repository.findById(assignment.schedule.id);
       const assignedIds = new Set(assigneeIdsOf(schedule));
-      const candidates = await availabilityAt(schedule, auth, { statuses: ["ACTIVE"] });
+      const candidates = await availabilityAt(schedule, auth, {
+        statuses: ["ACTIVE"],
+      });
       return candidates
-        .filter(({ credential }) => credential.role !== ROLES.GENERAL_MANAGER && !assignedIds.has(credential.id))
+        .filter(
+          ({ credential }) =>
+            credential.role !== ROLES.GENERAL_MANAGER &&
+            !assignedIds.has(credential.id),
+        )
         .sort(byAvailabilityThenName);
     },
 
     async checkIn(auth, assignmentId, qrCode) {
-      const assignment = await repository.findOwnAssignment(assignmentId, auth.id);
+      const assignment = await repository.findOwnAssignment(
+        assignmentId,
+        auth.id,
+      );
       if (!assignment) throw AppError.notFound(ASSIGNMENT_NOT_FOUND);
-      if (assignment.checkedInAt) throw AppError.conflict("Você já fez o check-in nesta escala");
-      if (!assignment.confirmedAt) throw AppError.conflict("Confirme sua presença antes de fazer o check-in");
+      if (assignment.checkedInAt)
+        throw AppError.conflict("Você já fez o check-in nesta escala");
+      if (!assignment.confirmedAt)
+        throw AppError.conflict(
+          "Confirme sua presença antes de fazer o check-in",
+        );
 
-      const { opensAt, closesAt } = checkInWindowOf(assignment.schedule.scheduleAt);
+      const { opensAt, closesAt } = checkInWindowOf(
+        assignment.schedule.scheduleAt,
+      );
       const now = new Date();
       if (now < opensAt) {
-        throw AppError.conflict(`O check-in abre 10 minutos antes do início (${formatMoment(opensAt)})`);
+        throw AppError.conflict(
+          `O check-in abre 10 minutos antes do início (${formatMoment(opensAt)})`,
+        );
       }
-      if (now > closesAt) throw AppError.conflict("O prazo para o check-in desta escala terminou");
+      if (now > closesAt)
+        throw AppError.conflict(
+          "O prazo para o check-in desta escala terminou",
+        );
 
       if (assignment.schedule.requireCheckInQr !== false) {
         const validQr = await system.verifyCheckInQr(qrCode);
@@ -396,9 +667,14 @@ export function createSchedulesService({
         }
       }
 
-      if (!(await repository.checkIn(assignmentId))) throw AppError.conflict("Você já fez o check-in nesta escala");
-      await notifier.discardAboutSchedule(auth.id, assignment.schedule.id, ["CHECK_IN_REMINDER"]);
-      return withCheckInWindow(await repository.findOwnAssignment(assignmentId, auth.id));
+      if (!(await repository.checkIn(assignmentId)))
+        throw AppError.conflict("Você já fez o check-in nesta escala");
+      await notifier.discardAboutSchedule(auth.id, assignment.schedule.id, [
+        "CHECK_IN_REMINDER",
+      ]);
+      return withCheckInWindow(
+        await repository.findOwnAssignment(assignmentId, auth.id),
+      );
     },
 
     async listOpen(auth) {
@@ -409,7 +685,10 @@ export function createSchedulesService({
       });
       return schedules.map((schedule) => ({
         ...schedule,
-        freeSlots: Math.max(0, schedule.volunteersNeeded - schedule.assignedCount),
+        freeSlots: Math.max(
+          0,
+          schedule.volunteersNeeded - schedule.assignedCount,
+        ),
       }));
     },
 
@@ -417,9 +696,11 @@ export function createSchedulesService({
       const schedule = await findSelfSignupSchedule(auth, id);
       assertFreeAt(await overlappingScheduleOf(auth.id, schedule), "Você");
       try {
-        if (!(await repository.signUp(id, auth.id))) throw AppError.conflict("A escala já está completa");
+        if (!(await repository.signUp(id, auth.id)))
+          throw AppError.conflict("A escala já está completa");
       } catch (error) {
-        if (isUniqueViolationOn(error, "credential_schedule")) throw AppError.conflict("Você já está nesta escala");
+        if (isUniqueViolationOn(error, "credential_schedule"))
+          throw AppError.conflict("Você já está nesta escala");
         throw error;
       }
       await notifier.discardAboutSchedule(auth.id, id, ["SELF_SIGNUP_OPENED"]);
@@ -432,14 +713,27 @@ export function createSchedulesService({
       );
     },
 
-    async autoAssign(auth, { schedules: requests, dryRun, seed = randomSeed(), includeSelf = false }) {
-      const slots = await loadDistributionSlots(auth, requests, { includeSelf });
-      const picksBySlot = distribute(slots, { ...(await loadCommitments(slots)), random: seededRandom(seed) });
+    async autoAssign(
+      auth,
+      { schedules: requests, dryRun, seed = randomSeed(), includeSelf = false },
+    ) {
+      const slots = await loadDistributionSlots(auth, requests, {
+        includeSelf,
+      });
+      const picksBySlot = distribute(slots, {
+        ...(await loadCommitments(slots)),
+        random: seededRandom(seed),
+      });
 
       if (!dryRun) {
         await repository.addAssignments(
           slots.flatMap((slot) =>
-            picksBySlot.get(slot.scheduleId).map((pick) => ({ scheduleId: slot.scheduleId, credentialId: pick.credential.id })),
+            picksBySlot
+              .get(slot.scheduleId)
+              .map((pick) => ({
+                scheduleId: slot.scheduleId,
+                credentialId: pick.credential.id,
+              })),
           ),
         );
         await notifier.send(
@@ -460,7 +754,13 @@ export function createSchedulesService({
         const assigned = picksBySlot.get(scheduleId);
         const { id, name, scheduleAt, department } = slot.schedule;
         return {
-          schedule: { id, name, scheduleAt, department, day: localDateOf(scheduleAt) },
+          schedule: {
+            id,
+            name,
+            scheduleAt,
+            department,
+            day: localDateOf(scheduleAt),
+          },
           requested: slot.requested,
           alreadyAssigned: slot.alreadyAssigned,
           assigned,
@@ -471,8 +771,14 @@ export function createSchedulesService({
       return {
         dryRun,
         seed,
-        assignedTotal: results.reduce((total, result) => total + result.assigned.length, 0),
-        missingTotal: results.reduce((total, result) => total + result.missing, 0),
+        assignedTotal: results.reduce(
+          (total, result) => total + result.assigned.length,
+          0,
+        ),
+        missingTotal: results.reduce(
+          (total, result) => total + result.missing,
+          0,
+        ),
         schedules: results,
       };
     },
@@ -480,27 +786,50 @@ export function createSchedulesService({
     async getById(auth, id) {
       const schedule = await findSchedule(id);
       if (canManageSchedulesOf(auth, schedule.department.id)) return schedule;
-      if (participatesIn(auth, schedule.department.id) && schedule.published) return schedule;
+      if (participatesIn(auth, schedule.department.id) && schedule.published)
+        return schedule;
       throw AppError.notFound("Escala não encontrada");
     },
 
     async availableCredentials(auth, id) {
       const schedule = await findManageableSchedule(auth, id);
-      const assignedIds = new Set(schedule.assignments.map((assignment) => assignment.credential.id));
+      const assignedIds = new Set(
+        schedule.assignments.map((assignment) => assignment.credential.id),
+      );
       const candidates = await availabilityAt(schedule, auth);
-      return candidates.filter(({ credential }) => !assignedIds.has(credential.id)).sort(byAvailabilityThenName);
+      return candidates
+        .filter(({ credential }) => !assignedIds.has(credential.id))
+        .sort(byAvailabilityThenName);
     },
 
     async create(auth, data) {
-      if (!(await departments.findById(data.departmentId))) throw AppError.notFound("Ministério não encontrado");
+      if (!(await departments.findById(data.departmentId)))
+        throw AppError.notFound("Ministério não encontrado");
       assertCanManageSchedulesOf(auth, data.departmentId);
       assertInsideWindow(data.scheduleAt);
-      ensureVolunteersNeededWhenSelfSignup(data);
+      const endsAt = data.endsAt ?? defaultEndsAt(data.scheduleAt);
+      if (endsAt <= data.scheduleAt) {
+        throw AppError.unprocessable(
+          "O horário de término deve ser posterior ao início da escala",
+        );
+      }
+      const isMultiDay = localDateOf(endsAt) > localDateOf(data.scheduleAt);
+      if (isMultiDay) assertInsideWindow(endsAt);
+
+      const payload = {
+        ...data,
+        endsAt,
+        isMultiDay,
+        ...(isMultiDay && { selfSignup: false, volunteersNeeded: null }),
+      };
+      ensureVolunteersNeededWhenSelfSignup(payload);
       try {
-        return await repository.create(data);
+        return await repository.create(payload);
       } catch (error) {
         if (isPrismaError(error, "P2002")) {
-          throw AppError.conflict("Já existe uma escala para este culto modelo neste dia e horário");
+          throw AppError.conflict(
+            "Já existe uma escala para este culto modelo neste dia e horário",
+          );
         }
         if (isPrismaError(error, "P2003")) {
           throw AppError.notFound("Culto modelo não encontrado");
@@ -509,22 +838,229 @@ export function createSchedulesService({
       }
     },
 
+    async createSubSchedule(auth, parentId, data) {
+      const parent = await findManageableSchedule(auth, parentId);
+      if (!parent.isMultiDay) {
+        throw AppError.unprocessable(
+          "Apenas eventos de vários dias aceitam subescalas",
+        );
+      }
+      assertInsideWindow(data.scheduleAt);
+      assertSubScheduleInsideParent(parent, data.scheduleAt);
+      ensureVolunteersNeededWhenSelfSignup(data);
+
+      const existing = await repository.listSubSchedulesOf(parentId);
+      if (
+        existing.some(
+          (sub) => sub.scheduleAt.getTime() === data.scheduleAt.getTime(),
+        )
+      ) {
+        throw AppError.conflict(
+          "Já existe uma subescala neste dia e horário para este evento",
+        );
+      }
+
+      const dayIso = localDateOf(data.scheduleAt);
+      const endDate = localDateOf(parent.endsAt);
+      const provisionalEndsAt =
+        dayIso === endDate ? parent.endsAt : endOfLocalDayExclusive(dayIso);
+
+      const created = await repository.create({
+        departmentId: parent.department.id,
+        name: parent.name,
+        scheduleAt: data.scheduleAt,
+        endsAt: provisionalEndsAt,
+        isMultiDay: false,
+        parentScheduleId: parent.id,
+        published: Boolean(parent.published),
+        agendaEventId: parent.agendaEventId ?? null,
+        agendaSlot: null,
+        description: data.description,
+        selfSignup: Boolean(data.selfSignup),
+        volunteersNeeded: data.selfSignup ? data.volunteersNeeded : null,
+        requireCheckInQr: data.requireCheckInQr ?? true,
+      });
+
+      const updatedEnds = await recomputeDaySubScheduleEnds(parent, dayIso);
+      for (const { id: affectedId } of updatedEnds) {
+        if (affectedId === created.id) continue;
+        const sub = await repository.findById(affectedId);
+        if (sub?.assignments?.length > 0) {
+          await dropAssigneesBookedNearby(sub, {
+            repository,
+            notifier,
+            except: auth.id,
+          });
+        }
+      }
+
+      return repository.findById(created.id);
+    },
+
     async update(auth, id, changes) {
       const current = await findEditableSchedule(auth, id);
+
+      if (current.isMultiDay) {
+        const nextScheduleAt = changes.scheduleAt ?? current.scheduleAt;
+        const nextEndsAt = changes.endsAt ?? current.endsAt;
+        if (changes.scheduleAt) {
+          assertCanChangeScheduleDate(current, changes.scheduleAt);
+          assertInsideWindow(changes.scheduleAt);
+        }
+        if (changes.endsAt) {
+          assertInsideWindow(changes.endsAt);
+        }
+        if (nextEndsAt <= nextScheduleAt) {
+          throw AppError.unprocessable(
+            "O horário de término deve ser posterior ao início do evento",
+          );
+        }
+        if (localDateOf(nextEndsAt) <= localDateOf(nextScheduleAt)) {
+          throw AppError.unprocessable(
+            "Um evento de vários dias precisa terminar em uma data posterior ao início",
+          );
+        }
+
+        const existingSubs = await repository.listSubSchedulesOf(id);
+        if (changes.scheduleAt || changes.endsAt) {
+          const nextStartDate = localDateOf(nextScheduleAt);
+          const nextEndDate = localDateOf(nextEndsAt);
+          const outOfRange = existingSubs.some((sub) => {
+            const subDate = localDateOf(sub.scheduleAt);
+            if (subDate < nextStartDate || subDate > nextEndDate) return true;
+            if (subDate === nextStartDate && sub.scheduleAt < nextScheduleAt)
+              return true;
+            if (subDate === nextEndDate && sub.scheduleAt >= nextEndsAt)
+              return true;
+            return false;
+          });
+          if (outOfRange) {
+            throw AppError.unprocessable(
+              "Existem subescalas fora do novo período. Ajuste ou remova as subescalas antes de encurtar o evento",
+            );
+          }
+        }
+
+        const { published: nextPublished, ...restChanges } = changes;
+        let updated =
+          Object.keys(restChanges).length > 0
+            ? await repository.update(id, restChanges)
+            : current;
+        if (changes.name && changes.name !== current.name) {
+          await repository.updateSubSchedulesName(id, changes.name);
+        }
+        if (
+          nextPublished !== undefined &&
+          nextPublished !== current.published
+        ) {
+          await repository.setPublishedWithSubSchedules(id, nextPublished);
+          updated = await repository.findById(id);
+          if (nextPublished) {
+            const subs = await repository.listSubSchedulesOf(id);
+            for (const sub of subs) {
+              await announceUpdate(auth, { ...sub, published: false }, sub);
+            }
+          }
+        } else {
+          updated = await repository.findById(id);
+        }
+        if (changes.scheduleAt || changes.endsAt) {
+          await recomputeDaySubScheduleEnds(
+            updated,
+            localDateOf(updated.endsAt),
+          );
+        }
+        return { ...updated, removedAssignees: [] };
+      }
+
+      if (current.parentScheduleId) {
+        if (changes.published !== undefined) {
+          throw AppError.unprocessable(
+            "A publicação de uma subescala é controlada pelo evento principal",
+          );
+        }
+        const parent = await findSchedule(current.parentScheduleId);
+        if (changes.scheduleAt) {
+          assertInsideWindow(changes.scheduleAt);
+          assertSubScheduleInsideParent(parent, changes.scheduleAt);
+          const siblings = await repository.listSubSchedulesOf(parent.id);
+          if (
+            siblings.some(
+              (sub) =>
+                sub.id !== id &&
+                sub.scheduleAt.getTime() === changes.scheduleAt.getTime(),
+            )
+          ) {
+            throw AppError.conflict(
+              "Já existe outra subescala neste mesmo dia e horário",
+            );
+          }
+        }
+        ensureVolunteersNeededWhenSelfSignup({
+          selfSignup: changes.selfSignup ?? current.selfSignup,
+          volunteersNeeded:
+            changes.volunteersNeeded === undefined
+              ? current.volunteersNeeded
+              : changes.volunteersNeeded,
+        });
+
+        const { endsAt: _ignoredEnd, ...subChanges } = changes;
+        let updated = await repository.update(id, subChanges);
+        const oldDay = localDateOf(current.scheduleAt);
+        const newDay = localDateOf(updated.scheduleAt);
+        await recomputeDaySubScheduleEnds(parent, newDay);
+        if (oldDay !== newDay) {
+          await recomputeDaySubScheduleEnds(parent, oldDay);
+        }
+        updated = await repository.findById(id);
+        const timeChanged =
+          updated.scheduleAt.getTime() !== current.scheduleAt.getTime();
+        let removedAssignees = [];
+        if (timeChanged) {
+          await repository.resetAfterReschedule(id);
+          removedAssignees = await dropAssigneesBookedNearby(updated, {
+            repository,
+            notifier,
+            except: auth.id,
+          });
+          updated = await repository.findById(id);
+        }
+        await announceUpdate(auth, current, updated);
+        return { ...updated, removedAssignees };
+      }
+
       if (changes.scheduleAt) {
         assertCanChangeScheduleDate(current, changes.scheduleAt);
         assertInsideWindow(changes.scheduleAt);
       }
+      const nextScheduleAt = changes.scheduleAt ?? current.scheduleAt;
+      const nextEndsAt =
+        changes.endsAt ?? current.endsAt ?? defaultEndsAt(nextScheduleAt);
+      if (nextEndsAt <= nextScheduleAt) {
+        throw AppError.unprocessable(
+          "O horário de término deve ser posterior ao início da escala",
+        );
+      }
       ensureVolunteersNeededWhenSelfSignup({
         selfSignup: changes.selfSignup ?? current.selfSignup,
-        volunteersNeeded: changes.volunteersNeeded === undefined ? current.volunteersNeeded : changes.volunteersNeeded,
+        volunteersNeeded:
+          changes.volunteersNeeded === undefined
+            ? current.volunteersNeeded
+            : changes.volunteersNeeded,
       });
       let updated = await repository.update(id, changes);
-      const timeChanged = updated.scheduleAt.getTime() !== current.scheduleAt.getTime();
+      const timeChanged =
+        updated.scheduleAt.getTime() !== current.scheduleAt.getTime();
+      const endsChanged =
+        updated.endsAt?.getTime() !== current.endsAt?.getTime();
       let removedAssignees = [];
-      if (timeChanged) {
-        await repository.resetAfterReschedule(id);
-        removedAssignees = await dropAssigneesBookedNearby(updated, { repository, notifier, except: auth.id });
+      if (timeChanged || endsChanged) {
+        if (timeChanged) await repository.resetAfterReschedule(id);
+        removedAssignees = await dropAssigneesBookedNearby(updated, {
+          repository,
+          notifier,
+          except: auth.id,
+        });
         updated = await repository.findById(id);
       }
       await announceUpdate(auth, current, updated);
@@ -534,25 +1070,71 @@ export function createSchedulesService({
     async delete(auth, id) {
       const schedule = await findManageableSchedule(auth, id);
       assertCanDeleteSchedule(auth, schedule);
+
+      if (schedule.isMultiDay) {
+        const subSchedules = await repository.listSubSchedulesOf(id);
+        await repository.delete(id);
+        const now = new Date();
+        for (const sub of subSchedules) {
+          if (sub.published && sub.scheduleAt > now) {
+            await notifier.to(
+              assigneeIdsOf(sub),
+              messages.scheduleCancelled(sub),
+              { except: auth.id },
+            );
+          }
+        }
+        return;
+      }
+
       await repository.delete(id);
+      if (schedule.parentScheduleId) {
+        const parent = await repository.findById(schedule.parentScheduleId);
+        if (parent) {
+          await recomputeDaySubScheduleEnds(
+            parent,
+            localDateOf(schedule.scheduleAt),
+          );
+        }
+      }
       if (schedule.published && schedule.scheduleAt > new Date()) {
-        await notifier.to(assigneeIdsOf(schedule), messages.scheduleCancelled(schedule), { except: auth.id });
+        await notifier.to(
+          assigneeIdsOf(schedule),
+          messages.scheduleCancelled(schedule),
+          { except: auth.id },
+        );
       }
     },
 
     async assign(auth, id, credentialId) {
       const schedule = await findEditableSchedule(auth, id);
+      if (schedule.isMultiDay) {
+        throw AppError.unprocessable(
+          "Em eventos de vários dias, adicione as pessoas nas subescalas de cada dia",
+        );
+      }
 
-      const member = await repository.findMember(schedule.department.id, credentialId);
-      if (!member) throw AppError.unprocessable("A pessoa não participa do ministério desta escala");
-      if (member.status === "INACTIVE") throw AppError.unprocessable("A conta da pessoa está desativada");
+      const member = await repository.findMember(
+        schedule.department.id,
+        credentialId,
+      );
+      if (!member)
+        throw AppError.unprocessable(
+          "A pessoa não participa do ministério desta escala",
+        );
+      if (member.status === "INACTIVE")
+        throw AppError.unprocessable("A conta da pessoa está desativada");
       assertCanAddToSchedule(auth, member);
-      assertFreeAt(await overlappingScheduleOf(credentialId, schedule), "A pessoa");
+      assertFreeAt(
+        await overlappingScheduleOf(credentialId, schedule),
+        "A pessoa",
+      );
 
       try {
         await repository.addAssignment(id, credentialId);
       } catch (error) {
-        if (isUniqueViolationOn(error, "credential_schedule")) throw AppError.conflict("A pessoa já está nesta escala");
+        if (isUniqueViolationOn(error, "credential_schedule"))
+          throw AppError.conflict("A pessoa já está nesta escala");
         throw error;
       }
 
@@ -560,10 +1142,17 @@ export function createSchedulesService({
         ({ credential }) => credential.id === credentialId,
       );
       const updated = await repository.findById(id);
-      if (updated.published) await notifier.to([credentialId], messages.scheduleAssigned(updated), { except: auth.id });
-      const overCapacity = updated.volunteersNeeded && updated.assignedCount > updated.volunteersNeeded;
+      if (updated.published)
+        await notifier.to([credentialId], messages.scheduleAssigned(updated), {
+          except: auth.id,
+        });
+      const overCapacity =
+        updated.volunteersNeeded &&
+        updated.assignedCount > updated.volunteersNeeded;
       const warnings = [
-        ...(assessment?.hasWeeklyAvailability ? [] : ["NO_WEEKLY_AVAILABILITY"]),
+        ...(assessment?.hasWeeklyAvailability
+          ? []
+          : ["NO_WEEKLY_AVAILABILITY"]),
         ...(assessment?.isUnavailable ? ["UNAVAILABLE"] : []),
         ...(assessment?.worshipConflict ? ["WORSHIP_SERVICE"] : []),
         ...(overCapacity ? ["OVER_CAPACITY"] : []),
@@ -574,46 +1163,92 @@ export function createSchedulesService({
     async replaceDeclined(auth, id, credentialId, substituteId) {
       const schedule = await findEditableSchedule(auth, id);
       assertCanResolveDeclinesOf(auth, schedule.department.id);
-      if (schedule.scheduleAt <= new Date()) throw AppError.conflict("A escala já começou");
+      if (schedule.scheduleAt <= new Date())
+        throw AppError.conflict("A escala já começou");
 
-      const declined = schedule.assignments.find((assignment) => assignment.credential.id === credentialId);
+      const declined = schedule.assignments.find(
+        (assignment) => assignment.credential.id === credentialId,
+      );
       if (!declined) throw AppError.notFound("A pessoa não está nesta escala");
       if (!REPLACEABLE_STATUSES.has(declined.changeStatus)) {
-        throw AppError.conflict("Só é possível substituir quem avisou que não vai participar");
+        throw AppError.conflict(
+          "Só é possível substituir quem avisou que não vai participar",
+        );
       }
-      const indicatedId = declined.changeStatus === "REQUESTED" ? declined.credentialChange?.id : null;
+      const indicatedId =
+        declined.changeStatus === "REQUESTED"
+          ? declined.credentialChange?.id
+          : null;
 
-      const substitute = await repository.findMember(schedule.department.id, substituteId);
-      if (!substitute) throw AppError.unprocessable("O substituto precisa participar do ministério desta escala");
-      if (substitute.status === "INACTIVE") throw AppError.unprocessable("A conta do substituto está desativada");
+      const substitute = await repository.findMember(
+        schedule.department.id,
+        substituteId,
+      );
+      if (!substitute)
+        throw AppError.unprocessable(
+          "O substituto precisa participar do ministério desta escala",
+        );
+      if (substitute.status === "INACTIVE")
+        throw AppError.unprocessable("A conta do substituto está desativada");
       assertCanAddToSchedule(auth, substitute);
-      assertFreeAt(await overlappingScheduleOf(substituteId, schedule), "A pessoa escolhida");
+      assertFreeAt(
+        await overlappingScheduleOf(substituteId, schedule),
+        "A pessoa escolhida",
+      );
 
       try {
         await repository.replaceAssignment(declined.id, substituteId);
       } catch (error) {
-        if (isUniqueViolationOn(error, "credential_schedule")) throw AppError.conflict("O substituto já está nesta escala");
+        if (isUniqueViolationOn(error, "credential_schedule"))
+          throw AppError.conflict("O substituto já está nesta escala");
         throw error;
       }
 
       const updated = await repository.findById(id);
-      await notifier.discardAboutSchedule(credentialId, id, OUTDATED_AFTER_LEAVING);
-      await notifier.to([credentialId], messages.scheduleReplaced(updated), { except: auth.id });
-      if (updated.published) await notifier.to([substituteId], messages.scheduleAssigned(updated), { except: auth.id });
-      if (indicatedId && indicatedId !== substituteId) {
-        await notifier.discardAboutSchedule(indicatedId, id, ["CHANGE_REQUEST_RECEIVED"]);
-        await notifier.to([indicatedId], messages.changeRequestClosedByLeaders(declined.credential.name, updated), {
+      await notifier.discardAboutSchedule(
+        credentialId,
+        id,
+        OUTDATED_AFTER_LEAVING,
+      );
+      await notifier.to([credentialId], messages.scheduleReplaced(updated), {
+        except: auth.id,
+      });
+      if (updated.published)
+        await notifier.to([substituteId], messages.scheduleAssigned(updated), {
           except: auth.id,
         });
+      if (indicatedId && indicatedId !== substituteId) {
+        await notifier.discardAboutSchedule(indicatedId, id, [
+          "CHANGE_REQUEST_RECEIVED",
+        ]);
+        await notifier.to(
+          [indicatedId],
+          messages.changeRequestClosedByLeaders(
+            declined.credential.name,
+            updated,
+          ),
+          {
+            except: auth.id,
+          },
+        );
       }
       await resolveDeclinedNotice(id);
       return updated;
     },
 
-    async candidatesAt(auth, { departmentId, scheduleAt, scheduleId }) {
-      if (!(await departments.findById(departmentId))) throw AppError.notFound("Ministério não encontrado");
+    async candidatesAt(auth, { departmentId, scheduleAt, endsAt, scheduleId }) {
+      if (!(await departments.findById(departmentId)))
+        throw AppError.notFound("Ministério não encontrado");
       assertCanManageSchedulesOf(auth, departmentId);
-      const candidates = await availabilityAt({ id: scheduleId, scheduleAt, department: { id: departmentId } }, auth);
+      const candidates = await availabilityAt(
+        {
+          id: scheduleId,
+          scheduleAt,
+          endsAt: endsAt ?? defaultEndsAt(scheduleAt),
+          department: { id: departmentId },
+        },
+        auth,
+      );
       return candidates.sort(byAvailabilityThenName);
     },
 
@@ -624,7 +1259,10 @@ export function createSchedulesService({
       );
       let targetRole = existingAssignment?.credential?.role;
       if (!targetRole) {
-        const member = await repository.findMember(schedule.department.id, credentialId);
+        const member = await repository.findMember(
+          schedule.department.id,
+          credentialId,
+        );
         targetRole = member?.role;
       }
       if (targetRole) {
@@ -633,8 +1271,17 @@ export function createSchedulesService({
       if (!(await repository.removeAssignment(id, credentialId))) {
         throw AppError.notFound("A pessoa não está nesta escala");
       }
-      await notifier.discardAboutSchedule(credentialId, id, OUTDATED_AFTER_LEAVING);
-      if (schedule.published) await notifier.to([credentialId], messages.scheduleUnassigned(schedule), { except: auth.id });
+      await notifier.discardAboutSchedule(
+        credentialId,
+        id,
+        OUTDATED_AFTER_LEAVING,
+      );
+      if (schedule.published)
+        await notifier.to(
+          [credentialId],
+          messages.scheduleUnassigned(schedule),
+          { except: auth.id },
+        );
       await resolveDeclinedNotice(id);
     },
   };

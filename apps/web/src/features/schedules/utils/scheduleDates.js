@@ -203,7 +203,7 @@ export function normalizeWallTime(rawTime) {
 
 export function extractDateAndTimeInZone(
   isoDateTime,
-  timeZone = APP_TIME_ZONE
+  timeZone = APP_TIME_ZONE,
 ) {
   const dateObj =
     isoDateTime instanceof Date ? isoDateTime : new Date(isoDateTime);
@@ -243,7 +243,7 @@ export function extractDateAndTimeInZone(
 
 export function getZoneOffsetString(
   dateObj = new Date(),
-  timeZone = APP_TIME_ZONE
+  timeZone = APP_TIME_ZONE,
 ) {
   try {
     const formatter = new Intl.DateTimeFormat("en-US", {
@@ -266,7 +266,7 @@ export function getZoneOffsetString(
 export function buildIsoDateTimeInZone(
   dateIso,
   timeHm,
-  timeZone = APP_TIME_ZONE
+  timeZone = APP_TIME_ZONE,
 ) {
   const cleanDate = String(dateIso ?? "").trim();
   const cleanTime = normalizeWallTime(timeHm);
@@ -290,7 +290,11 @@ export function getStartOfCurrentMonthIsoInZone(timeZone = APP_TIME_ZONE) {
 }
 
 export function isScheduleAtInsideWindow(scheduleAtIso, scheduleWindow) {
-  if (!scheduleAtIso || !scheduleWindow?.editableFrom || !scheduleWindow?.editableUntil) {
+  if (
+    !scheduleAtIso ||
+    !scheduleWindow?.editableFrom ||
+    !scheduleWindow?.editableUntil
+  ) {
     return false;
   }
   const ts = new Date(scheduleAtIso).getTime();
@@ -368,7 +372,7 @@ export function getWindowRecurringOccurrences({
     : scheduleWindow
       ? getMonthsOfWindow(
           scheduleWindow.editableFrom,
-          scheduleWindow.lastEditableDay
+          scheduleWindow.lastEditableDay,
         )
       : [getTodayIsoInZone(timeZone).slice(0, 7)];
 
@@ -430,7 +434,7 @@ function toEpochDay(iso) {
   const parts = parseIsoDateParts(iso);
   if (!parts) return 0;
   return Math.floor(
-    Date.UTC(parts.year, parts.month - 1, parts.day) / 86_400_000
+    Date.UTC(parts.year, parts.month - 1, parts.day) / 86_400_000,
   );
 }
 
@@ -444,7 +448,7 @@ export function compareScheduleEvents(a, b) {
     try {
       dateDiff = TemporalApi.PlainDate.compare(
         TemporalApi.PlainDate.from(aDate),
-        TemporalApi.PlainDate.from(bDate)
+        TemporalApi.PlainDate.from(bDate),
       );
     } catch {
       dateDiff = toEpochDay(aDate) - toEpochDay(bDate);
@@ -462,7 +466,7 @@ export function compareScheduleEvents(a, b) {
     try {
       return TemporalApi.PlainTime.compare(
         TemporalApi.PlainTime.from(aTime),
-        TemporalApi.PlainTime.from(bTime)
+        TemporalApi.PlainTime.from(bTime),
       );
     } catch {
       // Fallback below
@@ -494,7 +498,7 @@ export function getNextDateForWeekday(weekdayName, baseIso) {
   const parts = parseIsoDateParts(base);
   if (!parts) return getTodayIsoDate();
   const targetDate = new Date(
-    Date.UTC(parts.year, parts.month - 1, parts.day + delta)
+    Date.UTC(parts.year, parts.month - 1, parts.day + delta),
   );
   const year = String(targetDate.getUTCFullYear()).padStart(4, "0");
   const month = String(targetDate.getUTCMonth() + 1).padStart(2, "0");
@@ -532,7 +536,7 @@ export function getRemainingMonthOccurrencesForWeekday(weekdayName, baseIso) {
   if (!parts) return [];
 
   const daysInMonth = new Date(
-    Date.UTC(parts.year, parts.month, 0)
+    Date.UTC(parts.year, parts.month, 0),
   ).getUTCDate();
   const delta = (targetWeekday - getWeekdayIndex(base) + 7) % 7;
   const yearStr = String(parts.year).padStart(4, "0");
@@ -568,4 +572,85 @@ export function formatMonthYearLabel(iso) {
   if (!parts) return "";
   const monthName = MONTH_FULL_PT[parts.month - 1];
   return monthName ? `${monthName.toLowerCase()} de ${parts.year}` : "";
+}
+
+const WEEKDAY_MEDIUM_PT = [
+  "Domingo",
+  "Segunda",
+  "Terça",
+  "Quarta",
+  "Quinta",
+  "Sexta",
+  "Sábado",
+];
+
+export function enumerateDatesBetween(startIso, endIso, maxDays = 60) {
+  if (!parseIsoDateParts(startIso)) return [];
+  const resolvedEnd =
+    parseIsoDateParts(endIso) && endIso >= startIso ? endIso : startIso;
+  const startParts = parseIsoDateParts(startIso);
+  const endParts = parseIsoDateParts(resolvedEnd);
+  const dates = [];
+  let cursorMs = Date.UTC(
+    startParts.year,
+    startParts.month - 1,
+    startParts.day,
+  );
+  const endMs = Date.UTC(endParts.year, endParts.month - 1, endParts.day);
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  while (cursorMs <= endMs && dates.length < maxDays) {
+    const d = new Date(cursorMs);
+    const y = String(d.getUTCFullYear()).padStart(4, "0");
+    const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    dates.push(`${y}-${m}-${day}`);
+    cursorMs += dayMs;
+  }
+
+  return dates;
+}
+
+export function formatMultiDayRangeDisplay(dateIso, endDateIso) {
+  const start = formatScheduleDateDisplay(dateIso);
+  if (!endDateIso || endDateIso <= dateIso || !parseIsoDateParts(endDateIso)) {
+    return {
+      isMultiDay: false,
+      dayLabel: start.day,
+      monthShort: start.monthShort,
+      weekdayLabel: start.weekdayFull,
+      fullDateLabel: start.fullDateLabel,
+    };
+  }
+
+  const end = formatScheduleDateDisplay(endDateIso);
+  const sameMonth = dateIso.slice(0, 7) === endDateIso.slice(0, 7);
+  const startWeekIdx = getWeekdayIndex(dateIso);
+  const endWeekIdx = getWeekdayIndex(endDateIso);
+  const weekdayLabel = `${WEEKDAY_MEDIUM_PT[startWeekIdx] ?? start.weekdayFull} a ${WEEKDAY_MEDIUM_PT[endWeekIdx] ?? end.weekdayFull}`;
+
+  return {
+    isMultiDay: true,
+    dayLabel: sameMonth
+      ? `${start.day}–${end.day}`
+      : `${start.day}/${String(parseIsoDateParts(dateIso)?.month ?? "").padStart(2, "0")}–${end.day}/${String(parseIsoDateParts(endDateIso)?.month ?? "").padStart(2, "0")}`,
+    monthShort: sameMonth
+      ? start.monthShort
+      : `${start.monthShort}–${end.monthShort}`,
+    weekdayLabel,
+    fullDateLabel: `${start.fullDateLabel} a ${end.fullDateLabel}`,
+  };
+}
+
+export function formatScheduleTimeRangeLabel(scheduleAt, endsAt) {
+  const { dateIso, time } = extractDateAndTimeInZone(scheduleAt, APP_TIME_ZONE);
+  if (!time) return "";
+  if (!endsAt) return time;
+  const endExtracted = extractDateAndTimeInZone(endsAt, APP_TIME_ZONE);
+  if (!endExtracted.time) return time;
+  const endTime =
+    endExtracted.time === "00:00" && endExtracted.dateIso > dateIso
+      ? "23:59"
+      : endExtracted.time;
+  return `${time} – ${endTime}`;
 }

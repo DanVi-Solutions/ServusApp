@@ -166,6 +166,11 @@
   gap: 0.35rem;
 }
 
+.slot + .slot {
+  padding-block-start: 0.55rem;
+  border-block-start: 1px solid var(--border-divider);
+}
+
 .slotTime {
   display: inline-flex;
   align-items: center;

@@ -7,6 +7,7 @@ import { formatExportPeriod } from "@/features/schedules/utils/exportSchedulePng
 import {
   WEEKDAY_FULL_PT,
   compareScheduleEvents,
+  formatMultiDayRangeDisplay,
   getWeekdayIndex,
   parseIsoDateParts,
 } from "@/features/schedules/utils/scheduleDates";
@@ -28,30 +29,48 @@ export function buildAgendaExportPayload({
   const until =
     mode === EXPORT_MODE.WEEK ? weekEnd : lastDayOfMonthIso(monthKey);
   const inRange = events
-    .filter(
-      (event) =>
-        event.published && event.dateIso >= from && event.dateIso <= until,
-    )
-    .sort(compareScheduleEvents);
-
-  const slots = inRange
-    .flatMap((event) => event.times.map((time) => ({ ...event, time })))
-    .sort(compareScheduleEvents);
+    .filter((event) => {
+      if (!event.published) return false;
+      const endIso = event.endDateIso || event.dateIso;
+      return event.dateIso <= until && endIso >= from;
+    })
+    .sort((a, b) =>
+      compareScheduleEvents(
+        { dateIso: a.dateIso, time: a.startTime || a.times?.[0] },
+        { dateIso: b.dateIso, time: b.startTime || b.times?.[0] },
+      ),
+    );
 
   const days = new Map();
-  for (const event of slots) {
-    if (!days.has(event.dateIso)) {
-      days.set(event.dateIso, {
-        dateIso: event.dateIso,
-        weekdayLabel: WEEKDAY_FULL_PT[getWeekdayIndex(event.dateIso)] || "",
+  for (const event of inRange) {
+    const displayDate = event.dateIso < from ? from : event.dateIso;
+    const isMultiDay = Boolean(event.isMultiDay);
+    const dayKey = isMultiDay
+      ? `${event.dateIso}..${event.endDateIso}`
+      : displayDate;
+
+    if (!days.has(dayKey)) {
+      const rangeDisplay = isMultiDay
+        ? formatMultiDayRangeDisplay(event.dateIso, event.endDateIso)
+        : null;
+      days.set(dayKey, {
+        dateIso: isMultiDay ? event.dateIso : displayDate,
+        ...(isMultiDay && {
+          dayLabel: event.dayLabel || rangeDisplay.dayLabel,
+          monthLabel: event.monthShort || rangeDisplay.monthShort,
+        }),
+        weekdayLabel: isMultiDay
+          ? event.weekdayRangeLabel || rangeDisplay.weekdayLabel
+          : WEEKDAY_FULL_PT[getWeekdayIndex(displayDate)] || "",
         items: [],
       });
     }
-    days.get(event.dateIso).items.push({
-      id: `${event.id}-${event.time}`,
-      time: event.time,
+
+    days.get(dayKey).items.push({
+      id: event.id,
+      time: event.timesLabel || event.startTime || event.times?.[0] || "",
       name: event.name,
-      location: event.location,
+      location: event.location || "",
       ministries: includeMinistries
         ? event.departments.map((department) => department.name)
         : [],
@@ -88,6 +107,8 @@ function toDocument(payload) {
     legend: [],
     days: payload.days.map((day) => ({
       dateIso: day.dateIso,
+      dayLabel: day.dayLabel,
+      monthLabel: day.monthLabel,
       weekdayLabel: day.weekdayLabel,
       items: day.items.map((item) => ({
         lead: { value: item.time },
