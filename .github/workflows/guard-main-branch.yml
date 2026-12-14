@@ -37,6 +37,10 @@ jobs:
           fi
 
           case "$HEAD_REF" in
+            hotfix/?*)
+              echo "Branch de hotfix permitida: ${HEAD_REF}"
+              exit 0
+              ;;
             release-please--branches--main|release-please--branches--main--*)
               if [ "$PR_AUTHOR" = "servusapp-bot[bot]" ]; then
                 echo "PR automático do release-please permitido: ${HEAD_REF} (autor: ${PR_AUTHOR})"
@@ -45,5 +49,5 @@ jobs:
               ;;
           esac
 
-          echo "::error::PRs para a branch 'main' só são permitidos a partir de 'develop' (ou PR automático do release-please). Recebido: '${HEAD_REF}' (autor: '${PR_AUTHOR}')."
+          echo "::error::PRs para a branch 'main' só são permitidos a partir de 'develop', de branches 'hotfix/*' ou do PR automático do release-please. Recebido: '${HEAD_REF}' (autor: '${PR_AUTHOR}')."
           exit 1
