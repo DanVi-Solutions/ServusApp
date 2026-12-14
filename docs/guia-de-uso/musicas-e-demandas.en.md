@@ -20,6 +20,7 @@ Built for worship, audio, and projection/media teams, the **Songs** module keeps
 - **Key & BPM suggestions:** automatically fetch **musical key** (`musicalKey`) and **BPM** suggestions (via Deezer / ReccoBeats) and fine-tune them for your church's arrangement.
 - **Integrated lyrics:** automatically load lyrics via **LRCLIB** or edit them manually.
 - **Per-song notes:** add quick stage instructions (e.g., *"modulate up half step on final chorus"*, *"piano-only intro"*).
+- **Grouped by day:** the **Songs** tab groups service repertoires by date, making multi-day events and multi-service weekends easy to browse.
 - **Ordering & setlist copy:** reorder the service flow or **copy an entire setlist** from a previous schedule to save time.
 
 ### Who can edit the repertoire

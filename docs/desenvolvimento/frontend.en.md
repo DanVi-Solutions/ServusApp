@@ -18,7 +18,8 @@ The frontend is structured into **17 feature modules**:
 Shared cross-feature building blocks live in:
 
 - **`components/qr/`**: Reusable QR code scanner and renderer components.
-- **`components/ui/`**: Core interface primitives (buttons, modals, `88dvh` bottom sheets on mobile, etc.).
+- **`components/ui/`**: Core interface primitives (buttons, modals, `FormDrawer.module.css` standardized across schedules, agenda, participants, ministries, recurring events, and demands, `88dvh` bottom sheets on mobile, and multi-schedule icons in `icons.jsx`), alongside `WorkspaceRightDrawerHost.jsx` in `components/layout/`.
+- **`reports/`**: Consumes the real `/reports` API directly (replacing legacy `mockReportsData.js`) for leadership metrics and 12-month history.
 - **`apiClient.js`**: HTTP client wrapper managing Bearer tokens, automatic refresh rotation, and error handling.
 - **`roles.js`**: Client-side role hierarchy and permission helpers.
 

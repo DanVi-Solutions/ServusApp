@@ -15,7 +15,7 @@ Todas as movimentações relevantes geram avisos na central de notificações do
 
 | Categoria | Eventos |
 | :-------- | :------ |
-| **Escalas** | Escalado em evento, removido da escala (inclusive por conflito de horário), escala alterada/cancelada, lembrete 24h antes, **"Check-in liberado"** (10 minutos antes da escala), abertura de vagas por auto-inscrição, abertura de novo ciclo mensal, recusa de voluntário e presença não confirmada no início da escala (ambos avisam também o **Responsável das Escalas**). |
+| **Escalas** | Escalado em evento, removido da escala (inclusive por conflito de horário), escala alterada/cancelada, lembrete 24h antes, check-in liberado (10 minutos antes da escala, informando a liberação e em seguida o horário de início), abertura de vagas por auto-inscrição, abertura de novo ciclo mensal, recusa de voluntário e presença não confirmada no início da escala (ambos avisam também o **Responsável das Escalas**). |
 | **Trocas** | Pedido de substituição recebido, aceito, recusado ou cancelado. |
 | **Disponibilidade** | Conflito detectado com ausência cadastrada e lembrete mensal de atualização (7 dias antes do fim do mês). |
 | **Demandas** | Demanda atribuída, removida, editada, concluída, reaberta ou excluída. |

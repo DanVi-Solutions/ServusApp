@@ -62,8 +62,8 @@ Esses dois recursos são **opcionais por ministério** (`hasSongs` e `hasDemands
 
 ---
 
-### Como funciona o check-in por QR Code? Por que não consigo fazer no computador?
-Quando a opção **Exigir QR Code no check-in** está ativada na escala (padrão), é obrigatório confirmar presença antes e ler, entre **10 minutos antes** e as **23:59** do dia, o QR Code oficial exibido na igreja com a **câmera do celular**. Computadores ficam bloqueados para evitar check-in remoto. A leitura acontece localmente no aparelho (nenhuma foto ou vídeo é gravado ou enviado). Caso uma escala específica não exija presença física no templo, a liderança pode desativar essa exigência ao editar a escala.
+### Como funciona o check-in por QR Code e até quando posso confirmar presença?
+A **confirmação de presença** e o **check-in** permanecem liberados até as **23:59 do último dia da escala** (inclusive em eventos de vários dias cobertos por um único voluntário; escalas que encerram exatamente à `00:00` fecham às `23:59` do mesmo dia). Enquanto houver confirmação ou check-in pendente, a escala fica fixada no **topo da lista**. Quando a opção **Exigir QR Code no check-in** está ativada (padrão), é necessário ler o QR Code oficial exibido na igreja com a **câmera do celular** a partir de **10 minutos antes** do início. Computadores ficam bloqueados para evitar check-in remoto, e a leitura ocorre localmente no aparelho (nenhuma foto ou vídeo é gravado ou enviado). Caso uma escala específica não exija presença física no templo, a liderança pode desativar essa exigência ao editar a escala.
 
 ---
 

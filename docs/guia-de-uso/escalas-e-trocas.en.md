@@ -26,6 +26,17 @@ Every schedule starts as a **draft** (`published: false`) or can be published ri
 
 ---
 
+## Schedule times, multi-day events, and sub-schedules
+
+Every schedule now includes **start and end times** (`scheduleAt` and `endsAt`) and can span **multiple days** (such as a Friday–Sunday conference):
+
+- **Daily sub-schedules:** on multi-day schedules, enabling **Split into daily sub-schedules** (*"Dividir em subescalas por dia"*) automatically creates **daily sub-schedules**, each with its own assigned team (avoiding forcing one team to cover every day).
+- **Date tracking:** when leadership shifts the parent schedule dates, sub-schedules shift alongside them, and any falling outside the new range are cancelled.
+- **Visual badge and mobile layout:** schedule cards with sub-schedules display a dedicated **multi-schedule icon**; on mobile, the **Publish** button comes first, followed by the add sub-schedule button and the sub-schedules list.
+- **Overnight vigils:** services crossing midnight (e.g., `22:00` to `02:00`) honor their actual end time without automatically turning into multi-day events.
+
+---
+
 ## Three ways to fill a schedule
 
 ### 1. Manual selection
@@ -65,13 +76,14 @@ Once a schedule is published, each assigned volunteer has three primary actions:
 
 | Action | When to use | Effect |
 | :----- | :---------- | :----- |
-| **Confirm attendance** | Upon receiving the schedule or the 24h reminder | Sets `confirmedAt`. In song-enabled ministries, unlocks repertoire editing for that service. |
+| **Confirm attendance** | Upon receiving the schedule or until **23:59 of the last day** | Sets `confirmedAt` (no longer locked once the schedule starts). In song-enabled ministries, unlocks repertoire editing for that service. |
 | **Decline** | When unable to serve and without an immediate substitute | Sets status to `DECLINED`, alerts leadership—including `SCHEDULER_MANAGER`—(`ASSIGNMENT_DECLINED`), and opens quick replacement. |
-| **Check in** | From **10 minutes before** start time until **23:59** that day | Sets `checkedInAt` (requiring the official church QR Code scan when `requireCheckInQr` is enabled), feeding attendance tracking and reports. |
+| **Check in** | From **10 minutes before** start time until **23:59 of the last day** | Sets `checkedInAt` (requiring the official church QR Code scan when `requireCheckInQr` is enabled), feeding attendance tracking and reports. |
 
-!!! info "Automatic attendance alerts"
+!!! info "Deadlines, list ordering, and automatic alerts"
+    - **Pending items stay at the top:** while confirmation or check-in remains pending (until `23:59` of the schedule's last day—including single-volunteer multi-day events), the schedule stays **pinned at the top of the list** instead of moving to **Previous schedules**. Schedules ending right at `00:00` close at `23:59` on the same day.
     - **24 hours before the schedule:** every assigned volunteer receives an automatic reminder (`SCHEDULE_REMINDER`).
-    - **10 minutes before start:** when the check-in window opens, those who haven't checked in yet receive **"Check-in open"** (`CHECK_IN_REMINDER`).
+    - **10 minutes before start:** when check-in opens, those who haven't checked in yet receive a notification stating that schedule check-in is open followed by the start time (`CHECK_IN_REMINDER`).
     - **At schedule start:** if anyone still hasn't confirmed, ministry leadership and the `SCHEDULER_MANAGER` receive an alert (`PRESENCE_NOT_CONFIRMED`).
 
 ### QR Code Check-in
@@ -80,8 +92,7 @@ To ensure attendance is confirmed physically at the church, check-in uses a **ch
 
 1. **Per-schedule toggle (`requireCheckInQr`):** when creating or editing a schedule, **Require QR Code on check-in** is enabled by default (`true`). Leadership can turn it off for specific schedules where on-site scanning doesn't apply.
 2. **Volunteer flow:**
-   - Confirm attendance beforehand.
-   - Between **10 minutes before** start time and **23:59**, tap **Check in** on your **mobile phone**.
+   - Confirm attendance or reply until **23:59 of the schedule's last day** and, starting **10 minutes before** the service until that same deadline, tap **Check in** on your **mobile phone**.
    - When QR Code check-in is required, tap **Continue**, grant camera permission, and scan the official church poster.
    - Once verified, Servus records check-in and plays a confirmation animation.
 3. **Desktop blocked:** desktop computers and laptops cannot perform QR Code check-in, preventing remote check-ins.
@@ -123,6 +134,7 @@ sequenceDiagram
 ```
 
 - The volunteer can also **cancel** a pending swap request before the teammate responds (`CHANGE_REQUEST_CANCELLED`).
+- Swap requests respect the schedule's **end time** (`endsAt`).
 - The substitute list reuses the same availability cards (blocking anyone with a 1h40 overlap).
 - Participants who haven't completed onboarding (`PENDING`) do not appear as substitute candidates.
 
@@ -141,4 +153,5 @@ The **Reports** screen (`/reports`) provides clear metrics tailored to the viewe
 ![Participation reports screen in Servus](../assets/images/preview-reports.png)
 
 - **Individual view (all participants):** shows **confirmation rate**, configured **weekly availability**, total **schedules in the cycle**, **Schedules by month** chart, and **Weekly shifts** breakdown (morning, afternoon, evening).
-- **Team view (leadership):** displays schedule coverage per ministry or individual participation per member to help balance volunteer workload.
+- **Leadership view (`SCHEDULER_MANAGER`, `DEPARTMENT_MANAGER`, `GENERAL_MANAGER`, and `ADMINISTRATOR`):** replaces sample data with real ministry indicators—**schedule coverage**, **confirmations**, **completed check-ins**, **declines**, **pending swaps**, **no-shows**, availability bottlenecks, team load balance, and per-participant health.
+- **12-month monthly history:** consolidated ministry metrics are saved as monthly snapshots for **12 months** (captured before automatic cycle cleanup), with older months automatically pruned.

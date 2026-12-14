@@ -34,7 +34,7 @@ flowchart LR
 
     subgraph Backend["Servus API (apps/api)"]
         EXP["Express 5<br/>Segurança, CORS, Rate Limit"]
-        MOD["14 Módulos de Domínio<br/>Routes → Validation → Service/Policy → Repo"]
+        MOD["15 Módulos de Domínio<br/>Routes → Validation → Service/Policy → Repo"]
         JOBS["6 Jobs em Background<br/>Escalas, Agenda, Demandas, Sessões, Notificações, Check-in"]
         DOCS["OpenAPI / Swagger<br/>(/docs gerado via Zod)"]
     end

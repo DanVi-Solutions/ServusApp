@@ -36,7 +36,7 @@ apps/web/
     │   ├── globals.css        # Design tokens (light & dark) e estilos globais
     │   ├── layout.js          # Fontes Outfit + Geist Mono, splash e tema inicial
     │   └── manifest.js        # Web App Manifest do PWA
-    ├── components/            # Shell privado, qr/ (leitor de QR Code), ui/ (ActionDialog, SaveButton, etc.)
+    ├── components/            # Shell privado (WorkspaceRightDrawerHost), qr/ (leitor de QR Code), ui/ (ActionDialog, FormDrawer, SaveButton, icons)
     ├── features/              # 17 módulos organizados por funcionalidade
     └── lib/                   # apiClient, roles, deviceCamera, qrCode, successCelebration, sessionStorage, theme, env
 ```
@@ -58,7 +58,8 @@ src/features/<feature>/
 Módulos atuais: `agenda`, `auth`, `availability`, `demands`, `devices`, `exports`, `legal`, `ministries`, `notifications`, `onboarding`, `participants`, `profile`, `recurring-events`, `reports`, `schedules`, `settings`, `songs`.
 
 - **`src/components/qr/`:** abriga o componente compartilhado `QrScannerSheet`, `ScannerIllustration` e o hook `useQrScanner`, reutilizados tanto no check-in por QR Code (`CheckInScannerModal`) quanto na aprovação de login por QR Code (`DevicesView`).
-- **`src/components/ui/`:** reúne os padrões visuais compartilhados da nova interface, incluindo `ActionDialog`, `SaveButton`, `QuickActions` e `PageHeader`.
+- **`src/components/ui/`:** reúne os padrões visuais compartilhados da nova interface, incluindo `ActionDialog`, `SaveButton`, `QuickActions`, `PageHeader`, `FormDrawer.module.css` (gavetas de criação/edição padronizadas nos módulos de escalas, agenda, participantes, ministérios, cultos modelo e demandas) e ícones de multi-escala em `icons.jsx`.
+- **Relatórios reais (`src/features/reports/`):** consome o endpoint `/reports` diretamente da API (sem dados mockados), exibindo métricas da liderança e histórico de 12 meses.
 
 ---
 

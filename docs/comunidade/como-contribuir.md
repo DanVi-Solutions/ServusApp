@@ -33,7 +33,7 @@ Contribuições são muito bem-vindas no **Servus** — seja com correções de 
 Crie sua branch a partir da base combinada (`develop` ou `main`) usando um prefixo descritivo:
 
 ```text
-feat/   fix/   docs/   refactor/   test/   chore/
+feat/   fix/   hotfix/   docs/   refactor/   test/   chore/
 ```
 
 Exemplo:
@@ -72,7 +72,7 @@ npm run test
 npm run build
 ```
 
-Todo PR para `develop` ou `main` passa automaticamente pelos checks de **lint** e **build** no GitHub Actions. Além disso, o workflow **Guard Main Branch** (`.github/workflows/guard-main-branch.yml`) bloqueia Pull Requests diretos na `main` vindos de forks ou de qualquer branch diferente de `develop` (com exceção dos PRs automáticos do `release-please` abertos por `servusapp-bot[bot]`).
+Todo PR para `develop` ou `main` passa automaticamente pelos checks de **lint** e **build** no GitHub Actions. Além disso, o workflow **Guard Main Branch** (`.github/workflows/guard-main-branch.yml`) bloqueia Pull Requests diretos na `main` vindos de forks ou de qualquer branch diferente de `develop` ou `hotfix/*` (com exceção dos PRs automáticos do `release-please` abertos por `servusapp-bot[bot]`).
 
 - [x] O PR resolve um único problema ou entrega uma única funcionalidade.
 - [x] A descrição explica **o que mudou**, **por que mudou** e **como testar**.

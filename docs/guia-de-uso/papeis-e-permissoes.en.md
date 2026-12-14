@@ -79,6 +79,7 @@ The platform defines **6 hierarchical levels** (5 for church operations and 1 te
 | Create ministry demands | Own ministry | Own ministry | Own ministry | Own ministries | All |
 | Manage others' demands in ministry | — | — | Own ministry | Own ministries | All |
 | Edit service repertoire (song-enabled ministry) | If confirmed\* | If confirmed\* | Own ministry | Own ministries | All |
+| View consolidated leadership reports (12-month history) | — | Own ministry | Own ministry | Own ministries | All |
 | View &amp; export official check-in QR Code | — | — | — | ✓ | ✓ |
 | Rotate/reset official check-in QR Code | — | — | — | — | ✓ |
 | Toggle system maintenance mode | — | — | — | — | `DEVELOPER` only |
@@ -93,6 +94,7 @@ The platform defines **6 hierarchical levels** (5 for church operations and 1 te
     - **Operational schedule alerts:** `SCHEDULER_MANAGER` users also receive unconfirmed-presence alerts and volunteer decline notices.
     - **Connected devices &amp; primary phone:** roles from `VOLUNTEER` through `GENERAL_MANAGER` have a **4-device limit** and manage devices solely from their **primary phone**. `ADMINISTRATOR` and `DEVELOPER` accounts have **no device limit** and may manage devices from **any phone** (desktops remain blocked).
     - **Settings (`/settings`):** accessible to `GENERAL_MANAGER`, `ADMINISTRATOR`, and `DEVELOPER`, showing only the sections allowed for each role (check-in QR Code for `GENERAL_MANAGER`+, QR rotation for `ADMINISTRATOR`+, maintenance mode and global session termination only for `DEVELOPER`).
+    - **Leadership reports (`/reports`):** display real operational metrics (coverage, confirmation, check-in, declines, swaps, no-shows, and team health) with monthly snapshots retained for **12 months** for `SCHEDULER_MANAGER` and above (`VOLUNTEER` sees only their individual view and receives `403` on the consolidated endpoint).
 
 ---
 

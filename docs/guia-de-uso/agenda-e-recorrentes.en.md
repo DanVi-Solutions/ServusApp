@@ -11,8 +11,8 @@ Servus connects the church's yearly calendar directly to ministry schedules, eli
 The annual calendar lives at **`/agenda-anual`**, **requiring no login**. Any church member or visitor can check:
 
 - published events in the current cycle;
-- dates, times (including events with multiple times on the same day), location, and description;
-- real-time badges for **past**, **happening now**, and **upcoming** events;
+- dates, **start and end times** (including **multi-day events**, such as a Friday–Sunday conference), location, and description;
+- real-time badges for **past**, **happening now**, and **upcoming** events (with accurate sub-schedule status);
 - direct access to the **service repertoire** during the event window (when songs are registered).
 
 ### Annual calendar cycles
@@ -27,12 +27,11 @@ The annual calendar lives at **`/agenda-anual`**, **requiring no login**. Any ch
 
 When creating or editing an event in the **Annual Calendar** (`ADMINISTRATOR` role):
 
-1. Set **name**, **date**, **times** (`times`, e.g., `08:15`, `10:30`, `18:00`), **location**, and **description**.
-2. Select which **ministries** participate in the event.
-3. Optionally enable **Advance schedules by 1 hour** (`advanceSchedulesByOneHour`)—very useful when teams must arrive 1 hour before doors open (e.g., audio, media, or welcoming). Toggling this option on an event that already has generated schedules notifies assigned volunteers of the updated time and asks them to confirm attendance again.
-4. Publish the event (`published: true`).
+1. Set **name**, **start and end dates/times** (`startsAt` and `endsAt`, including multi-day events), **times** (`times`), **location**, and **description**—or start directly from a **recurring event template** (each time slot creates a separate event, with a preview showing how many events will be created).
+2. In the redesigned **ministries** picker, choose participating ministries and configure each ministry's **lead time in minutes** (`leadMinutes`, defaulting to `60` minutes instead of the legacy single 1-hour switch). Updating lead time on an event with existing schedules notifies assigned volunteers of the new time and requests attendance confirmation again.
+3. Publish the event (`published: true`).
 
-Once an event date enters the **editable schedule window**, Servus's background job (`startAgendaJobs`, running every 5 minutes) automatically creates draft schedules for each linked ministry and configured time slot—without duplicating already-synced slots (`syncedSlots`).
+Once an event date enters the **editable schedule window**, Servus's background job (`startAgendaJobs`, running every 5 minutes) automatically creates draft schedules for each linked ministry (applying its configured `leadMinutes`)—without duplicating already-synced slots (`syncedSlots`). Legacy events with multiple times in a single record are split into one event per time slot while preserving their schedules.
 
 ### Deleting calendar events
 
@@ -51,7 +50,7 @@ On the **Recurring Events** screen, leadership defines templates containing:
 
 - **Name and description**;
 - **Day of week** (`weekday`);
-- **Times** (`times`, supporting multiple services on the same day);
+- **Start and end times** (`times` and `endTimes`, supporting multiple services on the same day);
 - **Scope:**
   - **Per ministry:** created by `GENERAL_MANAGER` or `ADMINISTRATOR` for specific ministries.
   - **Global (`isGlobal: true`):** created or promoted by `ADMINISTRATOR` for all ministries.

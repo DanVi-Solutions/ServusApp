@@ -105,8 +105,9 @@ hide:
         <span class="svs-card-badge">01</span>
         <h3>Monthly schedules</h3>
         <p>
-          Draft and publish flow, manual, automatic, or self-signup filling, attendance confirmation,
-          on-site QR Code check-in, and PNG image export.
+          Draft and publish flow, start and end times, multi-day events with daily sub-schedules,
+          manual, automatic, or self-signup filling, confirmation and QR Code check-in until
+          <code>23:59</code>, and PNG image export.
         </p>
       </article>
 
@@ -123,8 +124,8 @@ hide:
         <span class="svs-card-badge svs-card-badge--success">03</span>
         <h3>Public annual calendar</h3>
         <p>
-          Public church calendar requiring no login, featuring recurring events and automatic
-          schedule generation for involved ministries.
+          Public church calendar requiring no login, supporting multi-day events, creation from
+          recurring service templates, configurable per-ministry lead times, and automatic schedules.
         </p>
       </article>
 
@@ -141,8 +142,8 @@ hide:
         <span class="svs-card-badge svs-card-badge--worship">05</span>
         <h3>Worship repertoire</h3>
         <p>
-          Songs linked to each service with track search, audio previews, artwork, musical key,
-          BPM, notes, and lyrics for the worship team.
+          Songs linked to each service and grouped by day, with track search, audio previews, artwork,
+          musical key, BPM, notes, and lyrics for the worship team.
         </p>
       </article>
 
@@ -176,8 +177,9 @@ hide:
         <figcaption class="svs-shot-body">
           <h3>Monthly schedule</h3>
           <p>
-            Highlighted next schedule, attendance confirmation, on-site QR Code check-in,
-            expandable service team view, open slots, and quick ministry filters.
+            Highlighted next schedule, multi-day events with sub-schedules, attendance confirmation
+            and QR Code check-in open until <code>23:59</code> of the last day, expandable team view,
+            and quick ministry filters.
           </p>
           <a class="svs-shot-link" href="guia-de-uso/escalas-e-trocas/">Explore schedules guide →</a>
         </figcaption>
@@ -205,7 +207,7 @@ hide:
           <h3>Public annual calendar</h3>
           <p>
             Interactive monthly calendar requiring no login so the entire church can follow
-            services, conferences, and yearly events.
+            services, multi-day conferences, and yearly events—now creatable from recurring templates.
           </p>
           <a class="svs-shot-link" href="guia-de-uso/agenda-e-recorrentes/">View annual calendar →</a>
         </figcaption>
@@ -232,8 +234,8 @@ hide:
         <figcaption class="svs-shot-body">
           <h3>Worship repertoire</h3>
           <p>
-            Complete setlist for each service with catalog search, audio preview, musical key,
-            BPM, integrated lyrics, and upcoming setlists.
+            Complete setlist for each service grouped by day, with catalog search, audio preview,
+            musical key, BPM, integrated lyrics, and upcoming setlists.
           </p>
           <a class="svs-shot-link" href="guia-de-uso/musicas-e-demandas/">View repertoire →</a>
         </figcaption>
@@ -260,8 +262,8 @@ hide:
         <figcaption class="svs-shot-body">
           <h3>Participation reports</h3>
           <p>
-            Confirmation rate, weekly availability, shift distribution, and monthly
-            schedule volume for volunteers and leaders.
+            Real leadership metrics (coverage, confirmation, check-in, declines, swaps, no-shows,
+            and team health) with 12-month historical snapshots, plus individual volunteer views.
           </p>
           <a class="svs-shot-link" href="guia-de-uso/escalas-e-trocas/#participation-reports">View reports →</a>
         </figcaption>

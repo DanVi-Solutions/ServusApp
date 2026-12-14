@@ -20,6 +20,7 @@ Projetado especialmente para equipes de louvor, som e projeção/mídia, o módu
 - **Sugestão de tom e BPM:** obtenha automaticamente sugestões de **tom musical** (`musicalKey`) e **BPM** (via Deezer / ReccoBeats) e ajuste conforme o arranjo da igreja.
 - **Letras integradas:** carregue letras automaticamente via **LRCLIB** ou edite manualmente no campo de letra.
 - **Observações por música:** registre instruções rápidas (ex.: *"subir meio tom no último refrão"*, *"introdução só no piano"*).
+- **Agrupamento por dia:** a aba **Músicas** organiza os repertórios por data, facilitando a consulta em eventos de vários dias ou fins de semana com vários cultos.
 - **Ordenação e cópia de setlist:** reordene a sequência do culto ou **copie um set completo** de uma escala anterior para economizar tempo.
 
 ### Quem pode editar o repertório
