@@ -10,13 +10,13 @@ const eventSelect = {
   endsAt: true,
   times: true,
   published: true,
-  advanceSchedulesByOneHour: true,
   createdAt: true,
   updatedAt: true,
   createdBy: { select: { id: true, name: true } },
   departments: {
     select: {
       syncedSlots: true,
+      leadMinutes: true,
       department: { select: { id: true, name: true } },
     },
     orderBy: { department: { name: "asc" } },
@@ -58,9 +58,10 @@ function toAgendaEvent(row) {
   const { departments, schedules, ...event } = row;
   return {
     ...event,
-    departments: departments.map(({ department, syncedSlots }) => ({
+    departments: departments.map(({ department, syncedSlots, leadMinutes }) => ({
       ...department,
       syncedSlots,
+      leadMinutes,
     })),
     schedules: schedules.map(({ credentials, ...schedule }) => ({
       ...schedule,
@@ -123,12 +124,15 @@ export const agendaRepository = {
     );
   },
 
-  async create({ departmentIds, ...data }) {
+  async create({ departmentIds, leadMinutesByDepartment = {}, ...data }) {
     const row = await prisma.agendaEvent.create({
       data: {
         ...data,
         departments: {
-          create: departmentIds.map((departmentId) => ({ departmentId })),
+          create: departmentIds.map((departmentId) => ({
+            departmentId,
+            leadMinutes: leadMinutesByDepartment[departmentId] ?? 0,
+          })),
         },
       },
       select: { id: true },
@@ -146,6 +150,7 @@ export const agendaRepository = {
       moves,
       scheduleTimeUpdates = [],
       syncedSlotsByDepartment,
+      leadMinutesByDepartment = {},
     },
   ) {
     await prisma.$transaction(async (tx) => {
@@ -209,11 +214,23 @@ export const agendaRepository = {
           data: { syncedSlots },
         });
       }
+      for (const [departmentId, leadMinutes] of Object.entries(
+        leadMinutesByDepartment,
+      )) {
+        if (addDepartmentIds.includes(departmentId)) continue;
+        await tx.agendaEventDepartment.update({
+          where: {
+            agendaEventId_departmentId: { agendaEventId: id, departmentId },
+          },
+          data: { leadMinutes },
+        });
+      }
       if (addDepartmentIds.length > 0) {
         await tx.agendaEventDepartment.createMany({
           data: addDepartmentIds.map((departmentId) => ({
             agendaEventId: id,
             departmentId,
+            leadMinutes: leadMinutesByDepartment[departmentId] ?? 0,
           })),
           skipDuplicates: true,
         });
@@ -245,6 +262,7 @@ export const agendaRepository = {
       select: {
         departmentId: true,
         syncedSlots: true,
+        leadMinutes: true,
         agendaEvent: {
           select: {
             id: true,
@@ -253,7 +271,6 @@ export const agendaRepository = {
             startsAt: true,
             endsAt: true,
             times: true,
-            advanceSchedulesByOneHour: true,
           },
         },
       },

@@ -39,6 +39,7 @@ describe("check-in reminder", () => {
       ["ana", "CHECK_IN_REMINDER", "Check-in liberado"],
       ["bruno", "CHECK_IN_REMINDER", "Check-in liberado"],
     ]);
+    expect(entries[0].message.body).toMatch(/^O check-in de .+ já está liberado\. A escala começa às \d{2}:\d{2}\./);
     expect(entries[0].message.body).toMatch(/Faça seu check-in no app\.$/);
     expect(entries[1].message.body).toMatch(/Confirme sua presença e faça o check-in no app\.$/);
   });

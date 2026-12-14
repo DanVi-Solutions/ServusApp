@@ -104,6 +104,11 @@ export const mineQuery = z.object({
   ).optional(),
 });
 
+const isMultiDay = z.boolean().meta({
+  description:
+    "`true` transforma a escala em evento de vários dias: ela não recebe pessoas diretamente e é dividida em subescalas por dia. Exige término em data posterior ao início. Sem o campo, a escala é comum, mesmo atravessando a meia-noite.",
+});
+
 export const createBody = z
   .object({
     departmentId: z
@@ -112,6 +117,7 @@ export const createBody = z
     name,
     scheduleAt: dateTime("Data e hora de início da escala."),
     endsAt: dateTime("Data e hora de término da escala.").optional(),
+    isMultiDay: isMultiDay.default(false),
     description: description.optional(),
     selfSignup: selfSignup.default(false),
     volunteersNeeded: volunteersNeeded.optional(),
@@ -144,6 +150,10 @@ export const updateBody = z
     name: name.optional(),
     scheduleAt: dateTime("Data e hora de início da escala.").optional(),
     endsAt: dateTime("Data e hora de término da escala.").optional(),
+    isMultiDay: isMultiDay.optional().meta({
+      description:
+        "`true` transforma em evento de vários dias (a escala não pode ter pessoas escaladas). `false` volta a ser escala comum e cancela as subescalas.",
+    }),
     description: description
       .nullable()
       .optional()

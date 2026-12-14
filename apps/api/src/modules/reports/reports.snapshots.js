@@ -46,7 +46,11 @@ export function computeMonthSnapshotMetrics(
       schedule.scheduleAt instanceof Date
         ? schedule.scheduleAt
         : new Date(schedule.scheduleAt);
-    const checkInClosed = now > checkInWindowOf(scheduleAt).closesAt;
+    const endsAt =
+      schedule.endsAt instanceof Date || !schedule.endsAt
+        ? schedule.endsAt
+        : new Date(schedule.endsAt);
+    const checkInClosed = now > checkInWindowOf(scheduleAt, endsAt).closesAt;
 
     for (const assignment of active) {
       totalAssignments += 1;

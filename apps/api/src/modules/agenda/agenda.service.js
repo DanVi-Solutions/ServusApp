@@ -26,11 +26,27 @@ import { staffingOf } from "./agenda.staffing.js";
 import { songSetsOf } from "../songs/songs.summary.js";
 import { schedulesRepository } from "../schedules/schedules.repository.js";
 import { dropAssigneesBookedNearby } from "../schedules/schedules.reschedule.js";
+import {
+  computeAllSubScheduleEndUpdates,
+  fitsParentPeriod,
+  shiftLocalDays,
+} from "../schedules/schedules.subschedules.js";
 
 const difference = (list, other) =>
   list.filter((item) => !other.includes(item));
 const sameList = (a, b) =>
   a.length === b.length && a.every((item, index) => item === b[index]);
+
+const daysBetween = (fromIso, toIso) =>
+  Temporal.PlainDate.from(fromIso).until(Temporal.PlainDate.from(toIso)).days;
+
+const leadsFor = (departmentIds, leadMinutesByDepartment) =>
+  Object.fromEntries(
+    departmentIds.map((departmentId) => [
+      departmentId,
+      leadMinutesByDepartment[departmentId] ?? 0,
+    ]),
+  );
 
 const canSeeStaffingOf = (auth, departmentId) =>
   Boolean(auth) &&
@@ -61,12 +77,12 @@ function present(event, auth) {
     startsAt: event.startsAt,
     endsAt,
     published: event.published,
-    advanceSchedulesByOneHour: Boolean(event.advanceSchedulesByOneHour),
     createdBy: event.createdBy,
-    departments: event.departments.map(({ id, name }) => ({
+    departments: event.departments.map(({ id, name, leadMinutes }) => ({
       id,
       name,
       scheduled: scheduledDepartmentIds.has(id),
+      leadMinutes: leadMinutes ?? 0,
       ...(canSeeStaffingOf(auth, id) && { staffing: staffingOf(event, id) }),
     })),
     createdAt: event.createdAt,
@@ -95,11 +111,12 @@ export function createAgendaService({
     }
   }
 
-  function assertAdvanceFits(date, time, now = new Date()) {
-    const start = scheduleAtForSlot(date, time, { advanceOneHour: true });
+  function assertLeadFits(date, time, leadMinutes, now = new Date()) {
+    if (!leadMinutes) return;
+    const start = scheduleAtForSlot(date, time, { leadMinutes });
     if (start.getTime() <= now.getTime()) {
       throw AppError.unprocessable(
-        "Com 1 hora de antecedência, a escala começaria antes do horário atual. Desative a antecedência ou escolha um horário mais tarde.",
+        `Com ${leadMinutes} minutos de antecedência, a escala começaria antes do horário atual. Diminua a antecedência ou escolha um horário mais tarde.`,
       );
     }
   }
@@ -168,7 +185,15 @@ export function createAgendaService({
 
     async create(
       auth,
-      { departmentIds, date, endDate: rawEndDate, startTime, endTime, ...data },
+      {
+        departmentIds,
+        leadMinutesByDepartment,
+        date,
+        endDate: rawEndDate,
+        startTime,
+        endTime,
+        ...data
+      },
     ) {
       assertCanEditAgenda(auth);
       const endDate = rawEndDate ?? date;
@@ -186,7 +211,10 @@ export function createAgendaService({
       }
       assertInsideAgendaWindow(startsAt);
       assertInsideAgendaWindow(endsAt);
-      if (data.advanceSchedulesByOneHour) assertAdvanceFits(date, startTime);
+      const leads = leadsFor(departmentIds, leadMinutesByDepartment ?? {});
+      for (const leadMinutes of Object.values(leads)) {
+        assertLeadFits(date, startTime, leadMinutes);
+      }
       assertCanIndicateDepartments(auth, departmentIds);
       await assertDepartmentsExist(departmentIds);
 
@@ -196,6 +224,7 @@ export function createAgendaService({
         endsAt,
         times: [startTime],
         departmentIds,
+        leadMinutesByDepartment: leads,
         createdById: auth.id,
       });
       await scheduleAgendaEvents({ repository });
@@ -205,7 +234,15 @@ export function createAgendaService({
     async update(
       auth,
       id,
-      { departmentIds, date, endDate, startTime, endTime, ...data },
+      {
+        departmentIds,
+        leadMinutesByDepartment = {},
+        date,
+        endDate,
+        startTime,
+        endTime,
+        ...data
+      },
     ) {
       assertCanEditAgenda(auth);
       const current = await findEvent(id);
@@ -243,29 +280,57 @@ export function createAgendaService({
         );
       }
 
-      const dateChanged =
-        nextDate !== currentDate || nextEndDate !== currentEndDate;
+      const startDateChanged = nextDate !== currentDate;
+      const dateChanged = startDateChanged || nextEndDate !== currentEndDate;
+      const startTimeChanged = nextStartTime !== currentStartTime;
       const timesChanged =
-        nextStartTime !== currentStartTime || nextEndTime !== currentEndTime;
-      const currentAdvance = Boolean(current.advanceSchedulesByOneHour);
-      const nextAdvance = data.advanceSchedulesByOneHour ?? currentAdvance;
-      const advanceChanged = nextAdvance !== currentAdvance;
+        startTimeChanged || nextEndTime !== currentEndTime;
 
       if (dateChanged || timesChanged) {
         assertInsideAgendaWindow(nextStartsAt);
         assertInsideAgendaWindow(nextEndsAt);
       }
-      if (
-        nextAdvance &&
-        (advanceChanged || dateChanged || nextStartTime !== currentStartTime)
-      ) {
-        assertAdvanceFits(nextDate, nextStartTime);
-      }
 
       const { added, removed } = planDepartments(auth, current, departmentIds);
       await assertDepartmentsExist(added);
 
+      const finalDepartmentIds =
+        departmentIds ?? current.departments.map((department) => department.id);
+      const currentLeadOf = (departmentId) =>
+        current.departments.find((department) => department.id === departmentId)
+          ?.leadMinutes ?? 0;
+      const leadChanges = {};
+      for (const [departmentId, leadMinutes] of Object.entries(
+        leadMinutesByDepartment,
+      )) {
+        if (!finalDepartmentIds.includes(departmentId)) continue;
+        if (
+          added.includes(departmentId) ||
+          leadMinutes !== currentLeadOf(departmentId)
+        ) {
+          leadChanges[departmentId] = leadMinutes;
+        }
+      }
+      assertCanIndicateDepartments(
+        auth,
+        Object.keys(leadChanges).filter(
+          (departmentId) => !added.includes(departmentId),
+        ),
+      );
+      const nextLeadOf = (departmentId) =>
+        leadChanges[departmentId] ?? currentLeadOf(departmentId);
+      for (const departmentId of finalDepartmentIds) {
+        if (
+          departmentId in leadChanges ||
+          startDateChanged ||
+          startTimeChanged
+        ) {
+          assertLeadFits(nextDate, nextStartTime, nextLeadOf(departmentId));
+        }
+      }
+
       const nextIsMultiDay = nextEndDate > nextDate;
+      const dayShift = daysBetween(currentDate, nextDate);
       const cancelledSchedules = current.schedules.filter((schedule) =>
         removed.includes(schedule.department.id),
       );
@@ -274,46 +339,81 @@ export function createAgendaService({
           !removed.includes(schedule.department.id) &&
           !schedule.parentScheduleId,
       );
+      const subSchedulesOf = (parentId) =>
+        current.schedules.filter(
+          (schedule) => schedule.parentScheduleId === parentId,
+        );
 
       const moves = [];
       const dropped = [];
       const scheduleTimeUpdates = [];
+      const cancelledSubSchedules = [];
+      const parentsWithSubSchedules = [];
 
-      if (dateChanged || timesChanged || advanceChanged) {
-        const nextScheduleAt = scheduleAtForSlot(nextDate, nextStartTime, {
-          advanceOneHour: nextAdvance,
+      for (const schedule of keptParents) {
+        const departmentId = schedule.department.id;
+        if (!dateChanged && !timesChanged && !(departmentId in leadChanges))
+          continue;
+
+        const autoScheduleAt = scheduleAtForSlot(nextDate, nextStartTime, {
+          leadMinutes: nextLeadOf(departmentId),
         });
-        for (const schedule of keptParents) {
-          if (dateChanged) {
-            if (isInsideWindow(nextScheduleAt) || isInsideWindow(nextEndsAt)) {
-              moves.push({
-                id: schedule.id,
-                scheduleAt: nextScheduleAt,
-                endsAt: nextEndsAt,
-                isMultiDay: nextIsMultiDay,
-                agendaSlot: nextStartTime,
-              });
-            } else {
-              dropped.push(schedule);
-            }
-          } else {
-            const prevAuto = scheduleAtForSlot(currentDate, currentStartTime, {
-              advanceOneHour: currentAdvance,
-            });
-            const scheduleAtMatchesAuto =
-              schedule.scheduleAt.getTime() === prevAuto.getTime();
-            const targetStart = scheduleAtMatchesAuto
-              ? nextScheduleAt
+        const keepsSubSchedules = schedule.isMultiDay && nextIsMultiDay;
+        let targetStart = autoScheduleAt;
+
+        if (startDateChanged) {
+          if (!isInsideWindow(autoScheduleAt) && !isInsideWindow(nextEndsAt)) {
+            dropped.push(schedule);
+            continue;
+          }
+          moves.push({
+            id: schedule.id,
+            scheduleAt: autoScheduleAt,
+            endsAt: nextEndsAt,
+            isMultiDay: keepsSubSchedules,
+            agendaSlot: nextStartTime,
+          });
+        } else {
+          const previousAuto = scheduleAtForSlot(
+            currentDate,
+            currentStartTime,
+            { leadMinutes: currentLeadOf(departmentId) },
+          );
+          targetStart =
+            schedule.scheduleAt.getTime() === previousAuto.getTime()
+              ? autoScheduleAt
               : schedule.scheduleAt;
-            if (isInsideWindow(targetStart) || isInsideWindow(nextEndsAt)) {
-              scheduleTimeUpdates.push({
-                id: schedule.id,
-                scheduleAt: targetStart,
-                endsAt: nextEndsAt,
-                isMultiDay: nextIsMultiDay,
-                agendaSlot: nextStartTime,
-              });
-            }
+          if (isInsideWindow(targetStart) || isInsideWindow(nextEndsAt)) {
+            scheduleTimeUpdates.push({
+              id: schedule.id,
+              scheduleAt: targetStart,
+              endsAt: nextEndsAt,
+              isMultiDay: keepsSubSchedules,
+              agendaSlot: nextStartTime,
+            });
+          } else {
+            targetStart = schedule.scheduleAt;
+          }
+        }
+
+        const nextParent = { scheduleAt: targetStart, endsAt: nextEndsAt };
+        const subSchedules = subSchedulesOf(schedule.id);
+        if (subSchedules.length > 0 && keepsSubSchedules) {
+          parentsWithSubSchedules.push(schedule.id);
+        }
+        for (const sub of subSchedules) {
+          const shiftedStart = shiftLocalDays(sub.scheduleAt, dayShift);
+          if (
+            !keepsSubSchedules ||
+            !fitsParentPeriod(nextParent, shiftedStart)
+          ) {
+            cancelledSubSchedules.push(sub);
+          } else if (startDateChanged) {
+            moves.push({
+              id: sub.id,
+              scheduleAt: shiftedStart,
+              endsAt: shiftLocalDays(sub.endsAt, dayShift),
+            });
           }
         }
       }
@@ -322,7 +422,7 @@ export function createAgendaService({
       for (const department of current.departments) {
         if (removed.includes(department.id)) continue;
         const wasDropped = dropped.some(
-          (s) => s.department.id === department.id,
+          (schedule) => schedule.department.id === department.id,
         );
         const nextSynced = wasDropped
           ? []
@@ -344,13 +444,27 @@ export function createAgendaService({
         },
         addDepartmentIds: added,
         removeDepartmentIds: removed,
-        dropScheduleIds: [...cancelledSchedules, ...dropped].map(
-          (schedule) => schedule.id,
-        ),
+        dropScheduleIds: [
+          ...cancelledSchedules,
+          ...dropped,
+          ...cancelledSubSchedules,
+        ].map((schedule) => schedule.id),
         moves,
         scheduleTimeUpdates,
         syncedSlotsByDepartment,
+        leadMinutesByDepartment: leadChanges,
       });
+
+      for (const parentId of parentsWithSubSchedules) {
+        const parent = await schedules.findById(parentId);
+        if (!parent) continue;
+        await schedules.updateSubScheduleEnds(
+          computeAllSubScheduleEndUpdates(
+            parent,
+            await schedules.listSubSchedulesOf(parentId),
+          ),
+        );
+      }
 
       for (const { id: scheduleId } of scheduleTimeUpdates) {
         await schedules.resetAfterReschedule(scheduleId);
@@ -377,12 +491,22 @@ export function createAgendaService({
         messages.scheduleCancelled,
         auth.id,
       );
-      if (dateChanged) {
-        const affectedForWarn = current.schedules.filter(
-          (s) => !removed.includes(s.department.id),
+      const now = new Date();
+      await warnAssignees(
+        cancelledSubSchedules.filter((sub) => sub.scheduleAt > now),
+        messages.scheduleCancelled,
+        auth.id,
+      );
+      if (startDateChanged) {
+        const cancelledIds = new Set(
+          cancelledSubSchedules.map((schedule) => schedule.id),
         );
         await warnAssignees(
-          affectedForWarn,
+          current.schedules.filter(
+            (schedule) =>
+              !removed.includes(schedule.department.id) &&
+              !cancelledIds.has(schedule.id),
+          ),
           (schedule) => messages.agendaEventMoved(schedule, nextStartsAt),
           auth.id,
         );

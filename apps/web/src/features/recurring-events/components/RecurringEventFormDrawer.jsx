@@ -28,6 +28,8 @@ import {
 } from "@/lib/rightDrawer";
 import { getAssignableDepartments, isAdmin } from "@/lib/roles";
 import { closeDrawerAfterSave } from "@/lib/successCelebration";
+import actionStyles from "@/components/ui/ActionDialog.module.css";
+import formStyles from "@/components/ui/FormDrawer.module.css";
 import styles from "./RecurringEventsView.module.css";
 
 function validateEventTitle(value) {
@@ -440,25 +442,20 @@ export function RecurringEventFormDrawer({
         {liveAnnouncement}
       </div>
 
-      <div className={styles.drawerHeader}>
-        <div>
-          <p className={styles.drawerEyebrow}>
-            {isEditing ? "EDITAR MODELO" : "PROGRAMAÇÃO FIXA"}
-          </p>
-          <h2 id={drawerTitleId} className={styles.drawerTitle}>
-            {isEditing ? "Editar culto modelo" : "Novo culto modelo"}
-          </h2>
-        </div>
-
+      <div className={formStyles.header}>
         <button
           type="button"
           aria-label="Fechar formulário"
-          className={styles.drawerCloseButton}
+          className={actionStyles.closeButton}
           disabled={isSaving}
           onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
         >
           <CloseIcon />
         </button>
+
+        <h2 id={drawerTitleId} className={actionStyles.title}>
+          {isEditing ? "Editar culto modelo" : "Novo culto modelo"}
+        </h2>
       </div>
 
       <form
@@ -728,10 +725,10 @@ export function RecurringEventFormDrawer({
           )}
         </div>
 
-        <div className={`${styles.drawerFooter} ${saveFooterClassName}`}>
+        <div className={`${formStyles.footer} ${saveFooterClassName}`}>
           <button
             type="button"
-            className={styles.drawerCancelButton}
+            className={actionStyles.cancelButton}
             disabled={isSaving}
             onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
           >
@@ -740,7 +737,7 @@ export function RecurringEventFormDrawer({
           <SaveButton
             isSaving={isSaving}
             disabled={isSaving}
-            className={styles.drawerSubmitButton}
+            className={actionStyles.confirmButton}
           >
             {isEditing ? "Salvar alterações" : "Criar evento"}
           </SaveButton>

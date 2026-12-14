@@ -138,8 +138,120 @@
   composes: fieldsetLegendRow from "../../recurring-events/components/RecurringEventsView.module.css";
 }
 
-.departmentCheckboxList {
-  composes: departmentCheckboxList from "../../recurring-events/components/RecurringEventsView.module.css";
+.departmentLeadList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.departmentLeadItem {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-input);
+  border-radius: 14px;
+  background-color: var(--surface-card);
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .departmentLeadItem:hover {
+    border-color: var(--border-strong);
+  }
+}
+
+.departmentLeadItemSelected {
+  border-color: var(--ink-primary);
+  background-color: var(--accent-tint);
+}
+
+.departmentLeadOption {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 48px;
+  padding: 0.35rem 0.9rem;
+  cursor: pointer;
+}
+
+.leadControls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 52px;
+  margin-inline: 0.9rem;
+  padding-block: 0.45rem 0.6rem;
+  border-top: 1px dashed var(--border-control-muted);
+}
+
+.leadToggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 40px;
+  font-size: 0.82rem;
+  font-weight: 550;
+  line-height: 1.25;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.leadMinutesField {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 40px;
+  padding-inline-end: 0.7rem;
+  border: 1px solid var(--border-input);
+  border-radius: 999px;
+  background-color: var(--surface-card);
+}
+
+.leadMinutesField:focus-within {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 1px;
+}
+
+.leadMinutesFieldError {
+  border-color: var(--status-error);
+}
+
+.leadMinutesInput {
+  width: 3.4rem;
+  height: 100%;
+  padding: 0 0.2rem 0 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: max(1rem, 1em);
+  font-weight: 650;
+  text-align: center;
+  appearance: textfield;
+}
+
+.leadMinutesInput:focus {
+  outline: none;
+}
+
+.leadMinutesInput::-webkit-inner-spin-button,
+.leadMinutesInput::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.leadMinutesSuffix {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.leadErrorMsg {
+  margin: 0 0.9rem 0.65rem;
 }
 
 .departmentOption {
@@ -363,38 +475,6 @@
 
 .addTimeButton {
   composes: addTimeButton from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.switchCard {
-  composes: switchCard from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.switchCardActive {
-  composes: switchCardActive from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.switchCardDisabled {
-  opacity: 0.55;
-}
-
-.switchCardDisabled .switchTitle {
-  cursor: not-allowed;
-}
-
-.switchHeaderRow {
-  composes: switchHeaderRow from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.switchLead {
-  composes: switchLead from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.switchTitle {
-  composes: switchTitle from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.switchHint {
-  composes: switchHint from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
 .switchInput {
@@ -1180,4 +1260,52 @@
   .publicHint {
     max-width: min(280px, calc(100vw - 14rem));
   }
+}
+
+.modeSegmentGroup {
+  composes: modeSegmentGroup from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.modeSegmentButton {
+  composes: modeSegmentButton from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.modeSegmentActive {
+  composes: modeSegmentActive from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotList {
+  composes: slotList from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotListStacked {
+  composes: slotListStacked from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotRow {
+  composes: slotRow from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotInput {
+  composes: slotInput from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotRemoveButton {
+  composes: slotRemoveButton from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotAddButton {
+  composes: slotAddButton from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotSummaryNote {
+  composes: slotSummaryNote from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotTimePair {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  min-width: 0;
 }

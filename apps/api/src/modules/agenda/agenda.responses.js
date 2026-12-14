@@ -106,10 +106,6 @@ export const agendaEvent = z.object({
       description:
         "`false` = rascunho, visível só para quem edita a agenda e sem escalas.",
     }),
-  advanceSchedulesByOneHour: z.boolean().meta({
-    description:
-      "`true` quando as escalas geradas automaticamente começam 1 hora antes do horário do evento.",
-  }),
   createdBy: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   departments: z.array(
     z.object({
@@ -120,6 +116,11 @@ export const agendaEvent = z.object({
         .meta({
           description: "`true` quando a escala deste ministério já foi criada.",
         }),
+      leadMinutes: z.number().int().nonnegative().meta({
+        description:
+          "Minutos de antecedência da escala do ministério em relação ao início do evento.",
+        example: 30,
+      }),
       staffing: staffing.optional().meta({
         description:
           "Estado das escalas do ministério. Só para quem edita a agenda, nos ministérios que gerencia.",

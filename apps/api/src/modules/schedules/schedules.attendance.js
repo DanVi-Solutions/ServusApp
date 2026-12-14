@@ -12,10 +12,13 @@ const startOfLocalDay = (plainDate) =>
 
 const endOfLocalDay = (date) => new Date(startOfLocalDay(localDayOf(date).add({ days: 1 })).getTime() - 1);
 
-export function checkInWindowOf(scheduleAt) {
+const lastMomentOf = (scheduleAt, endsAt) =>
+  endsAt && endsAt > scheduleAt ? new Date(endsAt.getTime() - 1) : scheduleAt;
+
+export function checkInWindowOf(scheduleAt, endsAt) {
   return {
     opensAt: new Date(scheduleAt.getTime() - CHECK_IN_OPENS_BEFORE),
-    closesAt: endOfLocalDay(scheduleAt),
+    closesAt: endOfLocalDay(lastMomentOf(scheduleAt, endsAt)),
   };
 }
 

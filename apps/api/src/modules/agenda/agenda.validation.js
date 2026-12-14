@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { uuidParam } from "../../shared/http/schemas.js";
+import { MAX_LEAD_MINUTES } from "../../shared/time/agendaSlots.js";
 
 const name = z
   .string()
@@ -60,6 +61,21 @@ const departmentIds = z
       "Ministérios que vão servir no evento. Cada um recebe uma escala quando a data entra no período das escalas.",
   });
 
+const leadMinutesByDepartment = z
+  .record(
+    z.uuid("ID inválido"),
+    z
+      .number()
+      .int("Use minutos inteiros")
+      .min(0, "A antecedência não pode ser negativa")
+      .max(MAX_LEAD_MINUTES, `Use no máximo ${MAX_LEAD_MINUTES} minutos de antecedência`),
+  )
+  .meta({
+    description:
+      "Minutos de antecedência da escala de cada ministério em relação ao início do evento, por ID do ministério. Ministérios ausentes usam 0 (a escala começa junto com o evento).",
+    example: { "0197a5d2-1111-7000-8000-000000000001": 30 },
+  });
+
 export const idParams = z.object({ id: uuidParam("ID do evento da agenda") });
 
 export const listQuery = z.object({
@@ -84,10 +100,7 @@ export const createBody = z
     endDate: endDate.optional(),
     startTime,
     endTime,
-    advanceSchedulesByOneHour: z.boolean().default(false).meta({
-      description:
-        "Quando `true`, as escalas geradas automaticamente para os ministérios começam 1 hora antes do horário do evento.",
-    }),
+    leadMinutesByDepartment: leadMinutesByDepartment.default({}),
     departmentIds: departmentIds.default([]),
   })
   .superRefine((data, ctx) => {
@@ -128,9 +141,9 @@ export const updateBody = z
       description:
         "`true` publica o evento: ele aparece para todos e os ministérios passam a receber as escalas. Um evento publicado não volta para rascunho.",
     }),
-    advanceSchedulesByOneHour: z.boolean().optional().meta({
+    leadMinutesByDepartment: leadMinutesByDepartment.optional().meta({
       description:
-        "Define se as escalas geradas automaticamente começam 1 hora antes do horário do evento.",
+        "Antecedência por ministério. Envie só os ministérios que mudaram; os demais mantêm o valor atual.",
     }),
     departmentIds: departmentIds.optional().meta({
       description:

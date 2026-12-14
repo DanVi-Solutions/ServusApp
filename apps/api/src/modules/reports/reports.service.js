@@ -203,7 +203,12 @@ function computeLiveScheduleAggregate(schedules, currentNow) {
 
     const scheduleAt = toDate(schedule.scheduleAt);
     const hasStarted = scheduleAt <= currentNow;
-    const checkInClosed = currentNow > checkInWindowOf(scheduleAt).closesAt;
+    const checkInClosed =
+      currentNow >
+      checkInWindowOf(
+        scheduleAt,
+        schedule.endsAt ? toDate(schedule.endsAt) : null,
+      ).closesAt;
 
     for (const a of active) {
       publishedActiveAssignments += 1;

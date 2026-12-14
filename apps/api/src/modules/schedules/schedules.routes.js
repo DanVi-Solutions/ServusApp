@@ -105,9 +105,10 @@ r.get(
   {
     summary: "Minhas escalas",
     description: markdown(
-      "Lista as escalas **publicadas** em que a pessoa logada está, a partir de `from` (padrão: o início de hoje, " +
-        "para incluir as que já começaram e ainda aceitam check-in). Cada item traz o `id` da participação, a " +
-        "situação da presença (`confirmedAt`, `checkedInAt`) e a janela de check-in (`checkIn`).",
+      "Lista as escalas **publicadas** em que a pessoa logada está e que terminam depois de `from` (padrão: o " +
+        "início de hoje, para incluir as que já começaram e ainda aceitam confirmação e check-in). Cada item traz " +
+        "o `id` da participação, a situação da presença (`confirmedAt`, `checkedInAt`) e a janela de check-in " +
+        "(`checkIn`).",
       "",
       "**Quem pode:** qualquer pessoa com a conta ativa.",
     ),
@@ -135,14 +136,15 @@ r.post(
       "- Uma substituição recusada é encerrada ao confirmar: a pessoa assume que vai.",
       "- Se o horário da escala mudar, a confirmação é desfeita e precisa ser feita de novo.",
       "",
-      "**Quem pode:** a própria pessoa escalada, até o horário de início da escala.",
+      "**Quem pode:** a própria pessoa escalada, até o fim do último dia da escala (23:59), o mesmo prazo do " +
+        "check-in. Confirmando depois do início, o check-in já fica disponível.",
     ),
     params: ownAssignmentParams,
     responses: {
       200: res.myAssignment,
       409: {
         description:
-          "A escala já começou ou há um pedido de substituição aguardando resposta",
+          "O prazo para confirmar terminou ou há um pedido de substituição aguardando resposta",
       },
     },
   },
@@ -210,7 +212,7 @@ r.post(
       "",
       "**Regras:**",
       "- a presença precisa ter sido confirmada antes (`POST /schedules/me/{assignmentId}/confirmation`);",
-      "- abre 10 minutos antes do início e fecha no fim do dia da escala, às 23:59 (veja `checkIn` em " +
+      "- abre 10 minutos antes do início e fecha às 23:59 do último dia da escala (veja `checkIn` em " +
         "`GET /schedules/me`);",
       "- se `requireCheckInQr` for `true`, exige o código atual do QR Code oficial (`qrCode`);",
       "- só uma vez por escala.",
