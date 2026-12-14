@@ -84,7 +84,7 @@ Crie uma branch a partir da base combinada na issue (`main` ou `develop`), com u
 git checkout -b feat/filtro-escalas-por-turno
 ```
 
-Prefixos: `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`.
+Prefixos: `feat/`, `fix/`, `hotfix/`, `docs/`, `refactor/`, `test/`, `chore/`.
 
 Os commits seguem o padrão **[Conventional Commits](https://www.conventionalcommits.org/pt-br/)** e são validados pelo Commitlint, por meio de hooks do Husky.
 
@@ -115,7 +115,7 @@ npm run test
 npm run build
 ```
 
-Todo PR para `main` ou `develop` passa automaticamente pelas verificações de **lint** e **build** da API e do frontend no GitHub Actions. O PR só é integrado com todas as verificações aprovadas.
+Todo PR para `main` ou `develop` passa automaticamente pelas verificações de **lint** e **build** da API e do frontend no GitHub Actions. Além disso, o workflow `Guard Main Branch` aceita PRs na `main` apenas a partir de `develop`, de branches `hotfix/*` ou do PR automático do `release-please`. O PR só é integrado com todas as verificações aprovadas.
 
 **Checklist:**
 
