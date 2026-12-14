@@ -4,6 +4,54 @@ Stable version history of **Servus**, compiled from official repository releases
 
 ---
 
+## [1.3.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.2.0...v1.3.0) — 2026-12-14
+
+### Features
+
+#### Leadership Reports
+- Reports no longer rely on sample data and now show real metrics per ministry: schedule coverage, confirmations, check-ins, declines, pending swaps, no-shows, and per-participant team health.
+- Available to Schedule Coordinators (`SCHEDULER_MANAGER`), Department Managers, General Leaders, and Administrators (`GET /reports`).
+- Monthly numbers are preserved as snapshots per ministry for **12 months**, with older months pruned automatically.
+
+#### Multi-Day Events & Sub-Schedules
+- Annual Agenda events, recurring service templates, and schedules now support **start and end times**.
+- Events can span **multiple days**, such as a Friday–Sunday conference.
+- Multi-day schedules can be split into **daily sub-schedules** using the new **Dividir em subescalas por dia** (*"Split into daily sub-schedules"*) toggle, each with its own team.
+- When updating the dates of a multi-day schedule, sub-schedules shift automatically and any falling outside the new period are cancelled.
+- Schedules with sub-schedules display a dedicated icon on their cards.
+- The **Songs** tab groups repertoires by day.
+
+#### Per-Ministry Lead Time
+- The Annual Agenda "1 hour before" toggle became a configurable **lead time in minutes per ministry**, defaulting to `60` minutes.
+- Redesigned event ministry selector displaying each ministry's lead time with better mobile space efficiency.
+
+#### Recurring Service Templates in Annual Agenda
+- When creating an Annual Agenda event, administrators can start from a **recurring service template**: each service time generates a separate event, and the form previews how many events will be created.
+
+#### Attendance & Check-in Deadlines
+- Attendance confirmation and check-in remain open until **23:59 of the schedule's last day**. Previously, confirmation was locked as soon as the schedule started.
+- While confirmation or check-in remains pending, the schedule stays **pinned at the top of the list** instead of moving to **Previous schedules**.
+- On multi-day events covered by a single volunteer, the deadline extends through the end of the event's last day.
+
+### Improvements
+- **Standardized drawers:** creation and editing drawers for Annual Events, Participants, Ministries, Recurring Events, and Demands now match the schedule drawer design.
+- **Schedules on mobile:** on schedule cards with sub-schedules, the Publish button comes first, followed by the Add sub-schedule button and the sub-schedules list.
+- **Check-in notification:** copy now opens by stating that schedule check-in is open followed by the start time.
+- Styling refinements on the **Participants** page.
+
+### Fixes
+- Legacy Annual Agenda events with multiple times in a single record are separated into one event per time slot while keeping existing schedules.
+- Swap requests now respect the schedule's end time.
+- Overnight vigils crossing midnight are no longer treated automatically as multi-day events.
+- Sub-schedule status renders accurately in the Annual Agenda.
+- Fixed PNG export layout for the annual agenda and detail drawer layout for events and services.
+
+### Project
+- README updated with v1.2.0 screenshots, animated hero carousel, and bilingual (PT/EN) support for README, Contributing Guide, Code of Conduct, Security Policy, and CLA.
+- **Guard Main Branch** workflow updated to allow PRs into `main` from `hotfix/*` branches as well.
+
+---
+
 ## [1.2.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.1.0...v1.2.0) — 2026-12-11
 
 ### Features

@@ -19,9 +19,9 @@ Cada domínio de negócio vive em `apps/api/src/modules/<modulo>/` seguindo uma 
 | `*.repository.js` | Acesso exclusivo ao banco de dados via Prisma Client. |
 | `__tests__/*.test.js` | Testes unitários e de integração do módulo. |
 
-### Os 14 módulos montados (`src/routes.js`)
+### Os 15 módulos montados (`src/routes.js`)
 
-`auth` · `sessions` · `credentials` · `departments` · `availabilities` · `unavailabilities` · `recurring-events` · `agenda` · `schedules` · `demands` · `songs` · `change-requests` · `notifications` · `system`
+`auth` · `sessions` · `credentials` · `departments` · `availabilities` · `unavailabilities` · `recurring-events` · `agenda` · `schedules` · `demands` · `songs` · `change-requests` · `notifications` · `reports` · `system`
 
 ### Infraestrutura compartilhada (`src/shared/`) e helpers de domínio
 
@@ -32,7 +32,8 @@ Cada domínio de negócio vive em `apps/api/src/modules/<modulo>/` seguindo uma 
 - `errors/`: classe `AppError`, tradução de erros Prisma (`P2002` → 409, `P2025` → 404, `P2003` → 409) e `errorHandler` global.
 - `middlewares/`: `authenticate`, `validate`, `rateLimit` e `securityHeaders`.
 - `time/`: cálculos com fuso horário `APP_TIME_ZONE` usando `Temporal` (`zonedTime`, `scheduleWindow`, `agendaWindow`, `agendaSlots`, `worshipServices`).
-- `schedules.overlap.js` / `schedules.attendance.js` (em `modules/schedules/`): validação do bloqueio de **1h40** entre escalas (`SCHEDULE_BLOCK_MINUTES = 100`) e janela de check-in (`CHECK_IN_OPENS_BEFORE = 10 min`).
+- `schedules.overlap.js` / `schedules.attendance.js` / `schedules.subschedules.js` (em `modules/schedules/`): validação do bloqueio de **1h40** entre escalas (`SCHEDULE_BLOCK_MINUTES = 100`), janela de confirmação e check-in (`checkInWindowOf(scheduleAt, endsAt)`, aberta 10 min antes do início até `23:59` do último dia) e divisão/deslocamento de subescalas diárias em eventos de vários dias.
+- `modules/reports/reports.snapshots.js`: consolidação e retenção de snapshots mensais por ministério (`SNAPSHOT_RETENTION_MONTHS = 12`, via `captureSnapshotsBefore` e `pruneOldSnapshots`).
 - `audit/`: registro estruturado de auditoria (`auditLog.js`).
 
 ---
@@ -43,10 +44,10 @@ Ao iniciar o servidor, **6 rotinas periódicas** são registradas (e encerradas 
 
 | Job | Arquivo | Intervalo | O que executa |
 | :-- | :------ | :-------: | :------------ |
-| **Limpeza de escalas** | `schedules.cleanup.js` | 1 hora | Apaga escalas pertencentes a ciclos anteriores (`scheduleWindow().purgeBefore`). |
+| **Limpeza de escalas** | `schedules.cleanup.js` | 1 hora | Captura snapshots mensais (`captureSnapshotsBefore`), apaga escalas de ciclos anteriores (`scheduleWindow().purgeBefore`) e remove snapshots com mais de 12 meses (`pruneOldSnapshots`). |
 | **Limpeza de demandas** | `demands.cleanup.js` | 1 hora | Remove demandas com status `COMPLETED` concluídas há mais de **15 dias**. |
 | **Limpeza de sessões** | `sessions.cleanup.js` | 1 hora | Remove registros expirados de `RefreshToken` e `QrLoginRequest`. |
-| **Agenda anual** | `agenda.jobs.js` | 5 minutos | Converte eventos publicados que entraram na janela editável em escalas por ministério/horário (respeitando `advanceSchedulesByOneHour`) e purga eventos de ciclos passados. |
+| **Agenda anual** | `agenda.jobs.js` | 5 minutos | Converte eventos publicados que entraram na janela editável em escalas por ministério/horário (aplicando `AgendaEventDepartment.leadMinutes`) e purga eventos de ciclos passados. |
 | **Notificações** | `notifications.jobs.js` (`startNotificationJobs`) | 5 minutos | 1) Anuncia abertura de novo ciclo de escalas; 2) Envia lembrete mensal de disponibilidade (7 dias antes do fim do mês, a partir das 9h); 3) Avisa líderes e `SCHEDULER_MANAGER` (`scheduleManagersOf`) sobre presenças não confirmadas no início da escala; 4) Envia lembretes 24h antes da escala; 5) Limpa notificações antigas (lidas > 15d, após escala > 24h, qualquer uma > 60d). |
 | **Lembrete de check-in** | `notifications.jobs.js` (`startCheckInReminderJob`) | **1 minuto** | Envia `CHECK_IN_REMINDER` quando a janela de check-in abre (**10 minutos antes** da escala, `CHECK_IN_OPENS_BEFORE`) para quem ainda não fez check-in, gravando `checkInReminderSentAt`. |
 
@@ -71,6 +72,8 @@ erDiagram
     RefreshToken ||--o{ PushSubscription : "vincula"
 
     Department ||--o{ Schedule : "possui"
+    Department ||--o{ MonthlyReportSnapshot : "snapshots mensais"
+    Schedule ||--o{ Schedule : "subescalas"
     RecurringEvent ||--o{ RecurringEventDepartment : "aplica em"
     Department ||--o{ RecurringEventDepartment : "vinculado"
     RecurringEvent ||--o{ Schedule : "gera"
@@ -95,7 +98,10 @@ erDiagram
 - **`QrLoginRequest`**: armazena pedidos temporários de login por QR Code (`codeHash`, `pollTokenHash`, `userAgent`, `credentialId`, `approvedAt`, `expiresAt`).
 - **`JobMarker`**: chave/valor persistente que marca ciclos já anunciados pelos jobs automáticos.
 - **`SystemConfig`**: registro singleton (`id = "default"`) que armazena `maintenanceMode`, `checkInCodeHash`, `checkInCodeEncrypted` e `checkInCodeUpdatedAt`.
-- **`Schedule.requireCheckInQr`**: booleano (padrão `true`) que define se o check-in daquela escala exige leitura do QR Code oficial pela câmera do celular.
+- **`Schedule`**: além de `requireCheckInQr` (padrão `true`), armazena `endsAt`, `isMultiDay` e `parentScheduleId` (autorrelação `ScheduleSubSchedules` para subescalas diárias).
+- **`RecurringEvent` e `AgendaEvent`**: passam a registrar horários de término (`RecurringEvent.endTimes` e `AgendaEvent.endsAt`).
+- **`AgendaEventDepartment`**: substitui a antiga chave única de 1h pelo campo `leadMinutes` (antecedência em minutos configurável por ministério, padrão `60`).
+- **`MonthlyReportSnapshot`**: armazena os indicadores mensais consolidados por ministério (`schedulesCount`, `publishedSchedules`, `filledSchedules`, `totalAssignments`, `confirmedAssignments`, `checkedInAssignments`, `declinedAssignments`, `pendingChanges`, `noShowAssignments`, `activeMembersCount`) por até 12 meses.
 - **`CredentialDepartment`**: além do vínculo `credentialId + departmentId`, controla transferências pendentes (`pending`, `transferFromDepartmentId`, `transferRequestedById`).
 - **`CredentialSchedule`**: armazena `changeStatus` (`NONE`, `REQUESTED`, `REJECTED`, `DECLINED`), `credentialChangeId`, `confirmedAt`, `checkedInAt`, `reminderSentAt` e `checkInReminderSentAt`.
 - **`NotificationType.CHECK_IN_REMINDER`**: notificação disparada na abertura da janela de check-in (10 minutos antes da escala).

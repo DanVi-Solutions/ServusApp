@@ -15,7 +15,7 @@ Every relevant action generates alerts in the Servus notification center (writte
 
 | Category | Events |
 | :------- | :----- |
-| **Schedules** | Assigned to an event, removed from a schedule (including due to a schedule overlap), schedule updated/cancelled, 24h reminder, **"Check-in open"** (10 minutes before start), self-signup slots opened, new monthly cycle opened, volunteer decline, and unconfirmed attendance at schedule start (both also alert `SCHEDULER_MANAGER`). |
+| **Schedules** | Assigned to an event, removed from a schedule (including due to a schedule overlap), schedule updated/cancelled, 24h reminder, check-in open notice (10 minutes before start, stating check-in is open followed by the start time), self-signup slots opened, new monthly cycle opened, volunteer decline, and unconfirmed attendance at schedule start (both also alert `SCHEDULER_MANAGER`). |
 | **Swaps** | Swap request received, accepted, declined, or cancelled. |
 | **Availability** | Conflict detected with registered absence and monthly update reminder (7 days before month-end). |
 | **Demands** | Demand assigned, unassigned, updated, completed, reopened, or deleted. |

@@ -11,8 +11,8 @@ O Servus conecta o calendário anual da igreja diretamente às escalas dos minis
 A agenda anual fica acessível em **`/agenda-anual`**, **sem necessidade de login**. Qualquer membro ou visitante pode consultar:
 
 - eventos publicados do ciclo atual;
-- datas, horários (inclusive eventos com múltiplos horários no mesmo dia), local e descrição;
-- indicação visual em tempo real de eventos **realizados**, **acontecendo agora** e **em breve**;
+- datas, horários de **início e término** (incluindo **eventos de vários dias**, como conferências de sexta a domingo), local e descrição;
+- indicação visual em tempo real de eventos **realizados**, **acontecendo agora** e **em breve** (com situação atualizada das subescalas);
 - acesso direto ao **repertório do culto** no horário do evento (quando houver músicas cadastradas).
 
 ### Ciclos da agenda anual
@@ -27,12 +27,11 @@ A agenda anual fica acessível em **`/agenda-anual`**, **sem necessidade de logi
 
 Ao criar ou editar um evento na **Agenda Anual** (função de `Administrador`):
 
-1. Defina **nome**, **data**, **horários** (`times`, ex.: `08:15`, `10:30`, `18:00`), **local** e **descrição**.
-2. Selecione quais **ministérios** participarão daquele evento.
-3. Opcionalmente, marque **Antecipar escalas em 1 hora** (`advanceSchedulesByOneHour`) — muito útil quando a equipe precisa chegar 1h antes da abertura oficial do evento (por exemplo, som, mídia ou recepção). Ao ligar ou desligar essa opção em um evento que já possui escalas geradas, os voluntários escalados são avisados sobre o novo horário e a confirmação de presença é solicitada novamente.
-4. Publique o evento (`published: true`).
+1. Defina **nome**, **datas e horários de início e término** (`startsAt` e `endsAt`, inclusive eventos de vários dias), **horários** (`times`), **local** e **descrição** — ou parta diretamente de um **culto modelo** (cada horário do dia gera um evento separado, com prévia da quantidade de eventos que será criada).
+2. No novo seletor de **ministérios**, marque quais participarão e ajuste a **antecedência em minutos de cada ministério** (`leadMinutes`, com `60` minutos como padrão no lugar da antiga chave única de 1 hora). Ao alterar a antecedência de um evento que já possui escalas geradas, os voluntários escalados são avisados do novo horário e a confirmação de presença é solicitada novamente.
+3. Publique o evento (`published: true`).
 
-Assim que a data do evento entra na **janela editável de escalas**, o job automático do Servus (`startAgendaJobs`, executado a cada 5 minutos) cria automaticamente as escalas em rascunho para cada ministério vinculado e para cada horário configurado — sem duplicar slots já sincronizados (`syncedSlots`).
+Assim que a data do evento entra na **janela editável de escalas**, o job automático do Servus (`startAgendaJobs`, executado a cada 5 minutos) cria automaticamente as escalas em rascunho para cada ministério vinculado (aplicando sua respectiva antecedência em minutos) — sem duplicar slots já sincronizados (`syncedSlots`). Eventos antigos com múltiplos horários em um mesmo registro são separados em um evento por horário preservando suas escalas.
 
 ### Exclusão de eventos da agenda
 
@@ -51,7 +50,7 @@ Na tela **Eventos Recorrentes**, a liderança cadastra modelos contendo:
 
 - **Nome e descrição**;
 - **Dia da semana** (`weekday`);
-- **Horários** (`times`, podendo ter vários horários no mesmo dia);
+- **Horários de início e término** (`times` e `endTimes`, podendo ter vários horários no mesmo dia);
 - **Escopo:**
   - **Por ministério:** criado por `Líder Geral` ou `Administrador` para ministérios específicos.
   - **Global (`isGlobal: true`):** criado ou promovido por `Administrador` para todos os ministérios.

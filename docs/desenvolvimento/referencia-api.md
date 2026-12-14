@@ -147,7 +147,8 @@ Todos os limitadores usam janela de **15 minutos** e retornam headers no padrão
 | `GET` | `/schedules/candidates` | Disponibilidade de candidatos para escala em montagem (inclui `scheduleConflict` < 1h40; exibe `GENERAL_MANAGER` também para `ADMINISTRATOR`/`DEVELOPER`) |
 | `GET` | `/schedules/:id` | Detalhar uma escala |
 | `GET` | `/schedules/:id/available-credentials` | Sugerir pessoas disponíveis para a escala (bloqueia quem tem `scheduleConflict` < 1h40) |
-| `POST` | `/schedules` | Criar escala (`requireCheckInQr` padrão `true`) |
+| `POST` | `/schedules` | Criar escala (`endsAt`, `isMultiDay`, `requireCheckInQr` padrão `true`) |
+| `POST` | `/schedules/:id/sub-schedules` | Criar subescala em um dia de evento de vários dias (`isMultiDay: true`) |
 | `POST` | `/schedules/auto-assign` | Distribuição automática de voluntários (pula conflitos < 1h40) |
 | `POST` | `/schedules/:id/sign-up` | Inscrever-se em escala aberta (`409` se houver conflito < 1h40) |
 | `POST` | `/schedules/:id/credentials` | Escalar pessoa manualmente (`409` se houver conflito < 1h40; `ADMINISTRATOR`/`DEVELOPER` podem escalar `GENERAL_MANAGER`) |
@@ -190,8 +191,8 @@ Todos os limitadores usam janela de **15 minutos** e retornam headers no padrão
 | `GET` | `/agenda/window` | Ciclos e datas liberadas da agenda |
 | `GET` | `/agenda` | Listar eventos da agenda |
 | `GET` | `/agenda/:id` | Detalhar evento da agenda |
-| `POST` | `/agenda` | Criar evento na agenda |
-| `PATCH` | `/agenda/:id` | Editar ou publicar evento |
+| `POST` | `/agenda` | Criar evento na agenda (`startsAt`, `endsAt` e `leadMinutes` por ministério) |
+| `PATCH` | `/agenda/:id` | Editar ou publicar evento (inclui alteração de `leadMinutes` por ministério) |
 | `DELETE` | `/agenda/:id` | Cancelar/excluir evento (inclusive eventos passados; notifica apenas escalados de escalas futuras) |
 | `GET` | `/recurring-events` | Listar eventos recorrentes |
 | `GET` | `/recurring-events/:id` | Detalhar evento recorrente |
@@ -222,10 +223,11 @@ Todos os limitadores usam janela de **15 minutos** e retornam headers no padrão
 | `PATCH` | `/demands/:id` | Atualizar demanda / status |
 | `DELETE` | `/demands/:id` | Excluir demanda |
 
-### Notificações (`/notifications`)
+### Notificações e Relatórios (`/notifications`, `/reports`)
 
 | Método | Endpoint | Descrição |
 | :----- | :------- | :-------- |
+| `GET` | `/reports` | Obter relatório operacional consolidado da liderança (métricas reais e série histórica mensal de 12 meses; `403` para `VOLUNTEER`) |
 | `GET` | `/notifications` | Listar minhas notificações |
 | `GET` | `/notifications/urgent` | Listar avisos urgentes |
 | `GET` | `/notifications/unread-count` | Contar não lidas |

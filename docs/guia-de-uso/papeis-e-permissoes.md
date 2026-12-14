@@ -79,6 +79,7 @@ O sistema trabalha com **6 níveis hierárquicos** (5 voltados à operação da 
 | Criar demandas no ministério | Seu ministério | Seu ministério | Seu ministério | Seus ministérios | Todos |
 | Gerenciar demandas de terceiros no ministério | — | — | Seu ministério | Seus ministérios | Todos |
 | Editar repertório de culto (ministério com músicas) | Se confirmado\* | Se confirmado\* | Seu ministério | Seus ministérios | Todos |
+| Ver relatórios consolidados da liderança (12 meses) | — | Seu ministério | Seu ministério | Seus ministérios | Todos |
 | Visualizar e exportar QR Code oficial de check-in | — | — | — | ✓ | ✓ |
 | Redefinir QR Code oficial de check-in | — | — | — | — | ✓ |
 | Ativar modo de manutenção do sistema | — | — | — | — | Apenas `DEVELOPER` |
@@ -93,6 +94,7 @@ O sistema trabalha com **6 níveis hierárquicos** (5 voltados à operação da 
     - **Alertas operacionais de escala:** o `Responsável das Escalas` do ministério também recebe os avisos de presença não confirmada e de recusa de voluntário (*"Escala precisa de outra pessoa"*).
     - **Dispositivos conectados e celular principal:** de `VOLUNTEER` até `GENERAL_MANAGER`, há limite de **4 dispositivos** e a gestão fica restrita ao **celular principal**. `ADMINISTRATOR` e `DEVELOPER` **não têm limite** de dispositivos e podem gerenciá-los a partir de **qualquer celular** conectado (computadores permanecem bloqueados).
     - **Configurações (`/settings`):** acessível a `Líder Geral`, `Administrador` e `Desenvolvedor`, exibindo apenas as seções permitidas a cada papel (QR Code de check-in para `Líder Geral`+, redefinição do QR Code para `Administrador`+, manutenção e encerramento global de sessões apenas para `DEVELOPER`).
+    - **Relatórios da liderança (`/reports`):** exibem métricas reais (cobertura, confirmação, check-in, recusas, trocas, faltas e saúde da equipe) com snapshots mensais retidos por **12 meses** para `Responsável das Escalas` ou superior (`VOLUNTEER` acessa apenas seu próprio resumo individual e recebe `403` no endpoint consolidado).
 
 ---
 

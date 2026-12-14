@@ -105,8 +105,9 @@ hide:
         <span class="svs-card-badge">01</span>
         <h3>Escalas do mês</h3>
         <p>
-          Rascunho e publicação, preenchimento manual, automático ou por auto-inscrição voluntária,
-          confirmação de presença, check-in por QR Code no local e exportação da escala em imagem.
+          Rascunho e publicação, início e término, eventos de vários dias com subescalas diárias,
+          preenchimento manual, automático ou voluntário, confirmação, check-in por QR Code até as
+          <code>23:59</code> e exportação em imagem.
         </p>
       </article>
 
@@ -123,8 +124,8 @@ hide:
         <span class="svs-card-badge svs-card-badge--success">03</span>
         <h3>Agenda anual pública</h3>
         <p>
-          Calendário público da igreja sem necessidade de login, com eventos recorrentes e geração
-          automática das escalas para os ministérios envolvidos.
+          Calendário público sem necessidade de login, com eventos de vários dias, criação a partir de
+          cultos modelo, antecedência configurável por ministério e geração automática de escalas.
         </p>
       </article>
 
@@ -141,8 +142,8 @@ hide:
         <span class="svs-card-badge svs-card-badge--worship">05</span>
         <h3>Repertório musical</h3>
         <p>
-          Músicas vinculadas a cada culto com busca de faixas, prévia de áudio, capa, tom, BPM,
-          observações e letras para a equipe de louvor.
+          Músicas vinculadas a cada culto e agrupadas por dia, com busca de faixas, prévia de áudio,
+          capa, tom, BPM, observações e letras para a equipe de louvor.
         </p>
       </article>
 
@@ -176,8 +177,8 @@ hide:
         <figcaption class="svs-shot-body">
           <h3>Escala do mês</h3>
           <p>
-            Próxima escala em destaque, confirmação de presença, check-in por QR Code no local,
-            equipe expansível por culto, vagas abertas e filtros rápidos por ministério.
+            Próxima escala em destaque, eventos de vários dias com subescalas, confirmação e check-in
+            por QR Code liberados até as <code>23:59</code> do último dia, equipe expansível e filtros rápidos.
           </p>
           <a class="svs-shot-link" href="guia-de-uso/escalas-e-trocas/">Explorar guia de escalas →</a>
         </figcaption>
@@ -204,8 +205,8 @@ hide:
         <figcaption class="svs-shot-body">
           <h3>Agenda anual pública</h3>
           <p>
-            Calendário mensal interativo sem necessidade de login para toda a igreja acompanhar
-            cultos, conferências e eventos do ano.
+            Calendário mensal interativo sem login para toda a igreja acompanhar cultos, conferências de
+            vários dias e eventos do ano — agora com criação a partir de cultos modelo.
           </p>
           <a class="svs-shot-link" href="guia-de-uso/agenda-e-recorrentes/">Ver agenda anual →</a>
         </figcaption>
@@ -232,8 +233,8 @@ hide:
         <figcaption class="svs-shot-body">
           <h3>Repertório musical</h3>
           <p>
-            Setlist completo de cada culto com busca no catálogo, prévia de áudio, tom, BPM,
-            letras integradas e consulta aos próximos setlists.
+            Setlist completo de cada culto agrupado por dia, com busca no catálogo, prévia de áudio, tom,
+            BPM, letras integradas e consulta aos próximos setlists.
           </p>
           <a class="svs-shot-link" href="guia-de-uso/musicas-e-demandas/">Ver repertório →</a>
         </figcaption>
@@ -260,8 +261,8 @@ hide:
         <figcaption class="svs-shot-body">
           <h3>Relatórios de participação</h3>
           <p>
-            Taxa de confirmação, disponibilidade semanal, distribuição de turnos e volume mensal
-            de escalas para voluntários e liderança.
+            Indicadores reais para liderança (cobertura, confirmação, check-in, recusas, trocas, faltas e
+            saúde da equipe) com snapshots mensais de 12 meses, além da visão individual.
           </p>
           <a class="svs-shot-link" href="guia-de-uso/escalas-e-trocas/#relatorios-de-participacao">Ver relatórios →</a>
         </figcaption>

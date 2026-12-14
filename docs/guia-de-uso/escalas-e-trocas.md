@@ -26,6 +26,17 @@ Toda escala nasce como **rascunho** (`published: false`) ou já pode ser publica
 
 ---
 
+## Horários, eventos de vários dias e subescalas
+
+Toda escala agora registra **horário de início e de término** (`scheduleAt` e `endsAt`) e pode abranger **vários dias** (como um congresso ou conferência de sexta a domingo):
+
+- **Divisão em subescalas por dia:** em escalas de vários dias, o interruptor **Dividir em subescalas por dia** cria automaticamente **subescalas diárias**, cada uma com sua própria equipe escalada (sem exigir que a mesma equipe cubra todos os dias).
+- **Acompanhamento de datas:** se a liderança alterar as datas da escala principal, as subescalas acompanham o deslocamento automaticamente, e as que ficarem fora do novo período são canceladas.
+- **Identificação visual e celular:** cards de escalas com subescalas exibem um ícone próprio de **multi-escala**; no celular, o botão **Publicar** aparece em destaque primeiro, seguido do botão de adicionar subescala e da lista das subescalas.
+- **Vigílias na madrugada:** cultos que atravessam a meia-noite (ex.: `22:00` às `02:00`) respeitam o término real sem serem tratados automaticamente como eventos de vários dias.
+
+---
+
 ## Três formas de preencher uma escala
 
 ### 1. Preenchimento manual
@@ -65,13 +76,14 @@ Depois que a escala é publicada, cada voluntário escalado tem três ações pr
 
 | Ação | Quando usar | Efeito |
 | :--- | :---------- | :----- |
-| **Confirmar presença** | Assim que receber a escala ou o lembrete de 24h | Marca `confirmedAt` na escala. Se o ministério tiver músicas, libera colaboração no repertório daquele culto. |
+| **Confirmar presença** | Ao receber a escala ou até **23:59 do último dia** | Marca `confirmedAt` na escala (não bloqueia mais ao iniciar o culto). Se o ministério tiver músicas, libera colaboração no repertório daquele culto. |
 | **Avisar que não vai (Recusar)** | Quando não puder servir e não tiver substituto imediato | Marca o status como `DECLINED`, notifica a liderança — incluindo o **Responsável das Escalas** — (`ASSIGNMENT_DECLINED`) e libera a substituição rápida. |
-| **Fazer check-in** | A partir de **10 minutos antes** do início da escala até as **23:59** do dia | Registra `checkedInAt` (exigindo leitura do QR Code oficial pela câmera do celular quando `Exigir QR Code no check-in` estiver ativo), alimentando os relatórios do ministério. |
+| **Fazer check-in** | A partir de **10 minutos antes** do início até as **23:59 do último dia** | Registra `checkedInAt` (exigindo leitura do QR Code oficial pela câmera do celular quando `Exigir QR Code no check-in` estiver ativo), alimentando os relatórios do ministério. |
 
-!!! info "Avisos automáticos de presença"
+!!! info "Prazo, ordem na lista e avisos automáticos"
+    - **Pendências sempre no topo:** enquanto a confirmação ou o check-in estiver pendente (até `23:59` do último dia da escala — inclusive em eventos de vários dias com um único voluntário), a escala permanece **no topo da lista** em vez de ir para **Escalas anteriores**. Escalas que terminam exatamente à `00:00` fecham às `23:59` do mesmo dia.
     - **24 horas antes da escala:** cada voluntário escalado recebe um lembrete automático (`SCHEDULE_REMINDER`).
-    - **10 minutos antes da escala:** quando o check-in é liberado, quem ainda não fez recebe a notificação **"Check-in liberado"** (`CHECK_IN_REMINDER`).
+    - **10 minutos antes da escala:** quando o check-in abre, quem ainda não fez recebe a notificação informando que o **check-in da escala está liberado**, seguida do horário de início (`CHECK_IN_REMINDER`).
     - **No início da escala:** se algum voluntário ainda não confirmou presença, a liderança e o **Responsável das Escalas** do ministério recebem um alerta automático (`PRESENCE_NOT_CONFIRMED`).
 
 ### Check-in por QR Code
@@ -80,8 +92,7 @@ Para garantir que a presença seja registrada de fato no local do culto, o check
 
 1. **Configuração por escala (`requireCheckInQr`):** ao criar ou editar uma escala, a opção **Exigir QR Code no check-in** vem ativada por padrão (`true`). A liderança pode desmarcá-la em escalas específicas em que a leitura presencial não se aplique.
 2. **Como o voluntário faz o check-in:**
-   - Confirme presença antes (`Confirmar presença`).
-   - A partir de **10 minutos antes** do início até o fim do dia (**23:59**), toque em **Fazer check-in** no **celular**.
+   - Confirmar presença ou responder até as **23:59 do último dia da escala** e, a partir de **10 minutos antes** do início até esse mesmo prazo, tocar em **Fazer check-in** no **celular**.
    - Se a escala exigir QR Code, toque em **Avançar**, autorize a câmera e aponte para o cartaz oficial exibido na igreja.
    - Assim que o código oficial é validado, o Servus registra a presença e exibe a confirmação na tela.
 3. **Bloqueio em computadores:** computadores e notebooks são bloqueados para fazer check-in por QR Code, evitando confirmações remotas.
@@ -123,6 +134,7 @@ sequenceDiagram
 ```
 
 - O voluntário também pode **cancelar** um pedido de troca pendente antes de o colega responder (`CHANGE_REQUEST_CANCELLED`).
+- Pedidos de troca respeitam o **horário de término** (`endsAt`) da escala.
 - A lista de substituição usa os mesmos cards visuais da escalação (mostrando a disponibilidade de cada colega e bloqueando quem já tem outra escala a menos de 1h40).
 - Participantes que ainda não concluíram o primeiro acesso (`PENDING`) não aparecem como opções de substituição.
 
@@ -141,4 +153,5 @@ A tela **Relatórios** (`/reports`) oferece indicadores claros da rotina no mini
 ![Tela de relatórios de participação no Servus](../assets/images/preview-reports.png)
 
 - **Visão individual (todos os participantes):** apresenta a **taxa de confirmação** de presença, a **disponibilidade semanal** configurada, o total de **escalas no ciclo**, o gráfico de **Escalas por mês** e a distribuição de **Turnos semanais** (manhã, tarde e noite).
-- **Visão de equipe (liderança):** exibe a cobertura das escalas por ministério ou a participação individual de cada membro, ajudando responsáveis e administradores a equilibrarem a carga da equipe.
+- **Visão de liderança (`Responsável das Escalas`, `Gerente do Ministério`, `Líder Geral` e `Administrador`):** exibe indicadores reais do ministério sem dados simulados — **cobertura das escalas**, **confirmações**, **check-ins realizados**, **recusas**, **trocas pendentes**, **faltas** (*no-shows*), gargalos de disponibilidade, equilíbrio de carga e saúde da equipe por participante.
+- **Histórico mensal de 12 meses:** os indicadores consolidados de cada mês são preservados em snapshots mensais por ministério durante **12 meses** (antes da limpeza automática de ciclos), removendo meses mais antigos automaticamente.

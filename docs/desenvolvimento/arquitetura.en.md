@@ -18,14 +18,14 @@ ServusApp/
 ```mermaid
 flowchart LR
     User["User (Browser / PWA)"] --> Web["apps/web\nNext.js 16 + React 19"]
-    Web -->|"REST + Bearer JWT / Refresh Cookie"| API["apps/api\nExpress 5 (14 modules)"]
+    Web -->|"REST + Bearer JWT / Refresh Cookie"| API["apps/api\nExpress 5 (15 modules)"]
     API -->|"Prisma 7"| DB[("PostgreSQL")]
     API -->|"6 Background Jobs"| Jobs["Schedulers & Maintenance"]
     API -->|"VAPID"| Push["Web Push Service"]
     API -->|"Metadata / Lyrics / Audio"| Music["Deezer / LRCLIB / ReccoBeats"]
 ```
 
-- **Backend (`apps/api`)**: 14 domain modules (`auth`, `sessions`, `credentials`, `departments`, `availabilities`, `unavailabilities`, `recurring-events`, `agenda`, `schedules`, `demands`, `songs`, `change-requests`, `notifications`, `system`), 6 background jobs, Web Push delivery, and integrations with Deezer, LRCLIB, and ReccoBeats.
+- **Backend (`apps/api`)**: 15 domain modules (`auth`, `sessions`, `credentials`, `departments`, `availabilities`, `unavailabilities`, `recurring-events`, `agenda`, `schedules`, `demands`, `songs`, `change-requests`, `notifications`, `reports`, `system`), 6 background jobs, Web Push delivery, and integrations with Deezer, LRCLIB, and ReccoBeats.
 - **Frontend (`apps/web`)**: 17 feature modules built on Next.js 16 App Router, React 19, CSS Modules, and native/fallback QR code scanning.
 
 ## Authentication Flows

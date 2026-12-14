@@ -62,8 +62,8 @@ Both modules are **optional per ministry** (`hasSongs` and `hasDemands`). Ask an
 
 ---
 
-### How does QR Code check-in work? Why can't I check in on my computer?
-When **Require QR Code on check-in** is enabled on a schedule (the default), you must first confirm attendance and then, between **10 minutes before** start time and **23:59** that day, scan the official church QR Code poster using your **phone's camera**. Desktop computers are blocked to prevent remote check-ins. Scanning runs locally on your device (no photos or videos are recorded or uploaded). If a specific schedule doesn't require physical church attendance, leadership can disable that toggle when editing the schedule.
+### How does QR Code check-in work and until when can I confirm attendance?
+Both **attendance confirmation** and **check-in** remain open until **23:59 of the schedule's last day** (including multi-day events covered by a single volunteer; schedules ending right at `00:00` close at `23:59` the same day). Any schedule with pending confirmation or check-in stays pinned at the **top of the list**. When **Require QR Code on check-in** is enabled (default), you must scan the official church QR Code poster with your **phone's camera** starting **10 minutes before** start time. Desktop computers are blocked to prevent remote check-ins, and scanning runs locally on your device (no photos or videos are recorded or uploaded). If a specific schedule doesn't require physical church attendance, leadership can disable that toggle when editing the schedule.
 
 ---
 

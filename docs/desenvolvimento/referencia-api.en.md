@@ -30,7 +30,7 @@ The API applies **12 rate-limit scopes** depending on route sensitivity and thro
 
 ## Endpoint Groups
 
-All 14 domain modules plus health checks are mounted under the following route prefixes:
+All 15 domain modules plus health checks are mounted under the following route prefixes:
 
 | Prefix | Module / Purpose |
 | :--- | :--- |
@@ -40,15 +40,16 @@ All 14 domain modules plus health checks are mounted under the following route p
 | `/sessions` | Connected device listing, renaming, and disconnection (up to 4 devices) |
 | `/credentials` | Account lifecycle, roles, credential codes, and owner-only profile phone |
 | `/departments` | Ministry management, leadership assignment, and ministry functions |
-| `/schedules` | Monthly schedules, team assignment, presence confirmation, and QR check-in (`SERVUS:CI:`) |
+| `/schedules` | Monthly schedules, multi-day sub-schedules (`POST /schedules/:id/sub-schedules`), team assignment, confirmation, and QR check-in (`SERVUS:CI:`) |
 | `/change-requests` | Absence notices and substitute selection workflows |
 | `/availabilities` | Weekly volunteer availability slots |
 | `/unavailabilities` | Planned absences and date blocks |
-| `/agenda` | Public and internal Annual Agenda events |
+| `/agenda` | Public and internal Annual Agenda events (`startsAt`, `endsAt`, per-ministry `leadMinutes`) |
 | `/recurring-events` | Recurring church service definitions |
 | `/songs` | Worship repertoire, audio/lyrics lookups, and event setlists |
 | `/demands` | Ministry task tracking, deadlines, and completion toggles |
 | `/notifications` | Notification inbox, read state, and Web Push subscriptions |
+| `/reports` | Consolidated leadership operational report (`GET /reports`, 12-month history; `403` for `VOLUNTEER`) |
 
 > [!TIP]
 > Start the API locally with `make dev APP=api` and open `http://localhost:3333/docs` to inspect exact request schemas, query parameters, and response payloads for every endpoint.
