@@ -305,23 +305,22 @@ export function AgendaEventDetailDrawer({
             <p className={styles.emptyNote}>Nenhum ministério indicado.</p>
           ) : (
             <ul className={styles.ministries}>
-              {event.departments.map((department) => {
-                const label =
-                  department.leadMinutes > 0
-                    ? `${department.name} · ${department.leadMinutes} min antes`
-                    : department.name;
-                return (
-                  <li key={department.id}>
-                    {department.staffing ? (
-                      <StaffingChip status={department.staffing.status}>
-                        {label}
-                      </StaffingChip>
-                    ) : (
-                      <span className={styles.ministryChip}>{label}</span>
-                    )}
-                  </li>
-                );
-              })}
+              {event.departments.map((department) => (
+                <li key={department.id}>
+                  {department.staffing ? (
+                    <StaffingChip
+                      status={department.staffing.status}
+                      showDot={false}
+                    >
+                      {department.name}
+                    </StaffingChip>
+                  ) : (
+                    <span className={styles.ministryChip}>
+                      {department.name}
+                    </span>
+                  )}
+                </li>
+              ))}
             </ul>
           )}
         </section>
