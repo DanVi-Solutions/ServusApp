@@ -30,7 +30,7 @@ Contribuições são muito bem-vindas no **Servus** — seja com correções de 
 
 ## Branches e commits
 
-Crie sua branch a partir da base combinada (`developer` ou `main`) usando um prefixo descritivo:
+Crie sua branch a partir da base combinada (`develop` ou `main`) usando um prefixo descritivo:
 
 ```text
 feat/   fix/   docs/   refactor/   test/   chore/
@@ -72,7 +72,7 @@ npm run test
 npm run build
 ```
 
-Todo PR para `developer` ou `main` passa automaticamente pelos checks de **lint** e **build** no GitHub Actions.
+Todo PR para `develop` ou `main` passa automaticamente pelos checks de **lint** e **build** no GitHub Actions. Além disso, o workflow **Guard Main Branch** (`.github/workflows/guard-main-branch.yml`) bloqueia Pull Requests diretos na `main` vindos de forks ou de qualquer branch diferente de `develop` (com exceção dos PRs automáticos do `release-please` abertos por `servusapp-bot[bot]`).
 
 - [x] O PR resolve um único problema ou entrega uma única funcionalidade.
 - [x] A descrição explica **o que mudou**, **por que mudou** e **como testar**.
@@ -87,8 +87,8 @@ Todo PR para `developer` ou `main` passa automaticamente pelos checks de **lint*
 
 O Servus segue **Versionamento Semântico (SemVer)** automatizado pelo **release-please** a partir dos commits:
 
-1. Mudanças são integradas na `developer`;
-2. Mantenedores integram `developer` → `main` com **merge commit**;
+1. Mudanças são integradas na `develop`;
+2. Mantenedores integram `develop` → `main` com **merge commit** (exigido pelo `Guard Main Branch`);
 3. O `release-please` abre/atualiza o PR de release (`chore: release X.Y.Z`) atualizando versão e `CHANGELOG.md`;
 4. Ao integrar esse PR, a tag e a Release no GitHub são publicadas automaticamente.
 

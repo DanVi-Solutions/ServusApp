@@ -4,6 +4,46 @@ Histórico de versões estáveis do **Servus**, gerado a partir das releases ofi
 
 ---
 
+## [1.2.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.1.0...v1.2.0) — 2026-12-11
+
+### Funcionalidades
+
+#### Check-in por QR Code
+- O check-in no dia do culto agora pode exigir a leitura, pela câmera do celular, do QR Code oficial exibido na igreja.
+- A exigência de QR Code vem ativada por padrão em cada escala e pode ser ligada ou desligada na criação ou edição da escala.
+- Computadores ficam bloqueados para leitura do check-in, evitando confirmações remotas.
+- Nova seção **QR Code de check-in** em **Configurações**, acessível a Líderes Gerais, Administradores e Desenvolvedores, com exportação em dois formatos: **Banner do Servus** (pronto para imprimir) e **Só o QR Code** (para artes próprias).
+- Administradores e Desenvolvedores podem redefinir o QR Code oficial a qualquer momento (com confirmação digitada), invalidando imediatamente o cartaz anterior.
+
+#### Dispositivos conectados e login por QR Code
+- Cada conta passa a ter limite de até **4 dispositivos conectados** ao mesmo tempo (Administradores e Desenvolvedores não têm limite).
+- Novo login por **QR Code** no computador: basta ler o código na tela de entrada usando o celular principal, conferir o navegador e aprovar sem precisar digitar a credencial.
+- Nova tela **Meus dispositivos** no celular para listar aparelhos conectados, ver o último acesso, renomear dispositivos (até 40 caracteres), desconectar aparelhos e gerenciar o **celular principal**.
+- Ao entrar em um celular novo, o aplicativo oferece durante os primeiros 10 minutos a opção de torná-lo o celular principal; também é possível transferir o posto diretamente em **Meus dispositivos**.
+
+#### Configurações e sessões
+- Nova ação **Encerrar todas as sessões** em **Configurações** (restrita a Desenvolvedores, com confirmação digitada), que desconecta todos os usuários de todos os aparelhos mantendo apenas a sessão atual.
+
+### Melhorias
+- **Nova identidade visual da interface:** paleta clara atualizada, remoção de títulos redundantes, diálogos de confirmação padronizados, botões de salvamento com retorno visual e animações de conclusão, gavetas móveis aprimoradas e visualização expansível da equipe nos cards de escala.
+- **Agenda Anual:** eventos que já aconteceram agora também podem ser excluídos, sem enviar notificações aos escalados de datas passadas.
+
+### Removido
+- Removida a integração de sincronização com o **Google Agenda** do aplicativo, da API, do banco de dados e das variáveis de ambiente.
+
+### Correções
+- Administradores e Desenvolvedores agora podem escalar o Líder Geral tanto na API quanto na interface.
+- O modo de manutenção agora tem prioridade na validação das requisições e na renovação de sessão, evitando avisos de sessão encerrada enquanto o sistema estiver em manutenção.
+- Ajustes de consistência visual em botões, modais de confirmação, escalas, dispositivos e configurações.
+
+### Privacidade
+- Política de Privacidade e Termos de Uso atualizados com o uso local da câmera no check-in (sem gravação ou envio de imagens), os dados de sessões/dispositivos e login por QR Code, as regras de uso do QR Code oficial e a remoção do Google Agenda.
+
+### Projeto
+- Adicionada proteção no GitHub Actions para permitir Pull Requests na `main` apenas a partir da branch `develop` (ou PR automático do `release-please`), com workflows de lint e build corrigidos para `develop`.
+
+---
+
 ## [1.1.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.0.0...v1.1.0) — 2026-12-09
 
 ### Funcionalidades

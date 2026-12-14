@@ -38,7 +38,7 @@ Todas as variáveis abaixo são validadas na inicialização por um schema **Zod
 | Variável | Obrigatória | Requisito | Descrição |
 | :------- | :---------: | :-------- | :-------- |
 | `JWT_SECRET` | **Sim** | Mínimo 32 caracteres | Chave HMAC HS256 para assinatura de access tokens (`15m`) e tokens de ativação (`30m`). |
-| `CREDENTIAL_NUMBER_SECRET` | **Sim** | Mínimo 32 caracteres | Segredo usado para derivar o hash (`HMAC`/hash seguro) e criptografar códigos temporários de credencial. |
+| `CREDENTIAL_NUMBER_SECRET` | **Sim** | Mínimo 32 caracteres | Segredo usado para derivar o hash (`HMAC-SHA256`) e criptografar códigos temporários de credencial, além de derivar a chave usada no hash (`HMAC-SHA256`) e na cifragem (`AES-256-GCM`) do **QR Code oficial de check-in**. |
 
 !!! tip "Gerando segredos fortes"
     Gere chaves aleatórias distintas para cada segredo com OpenSSL:
@@ -62,19 +62,6 @@ Se não forem preenchidas, a API continua funcionando normalmente com Web Push d
 | `VAPID_PUBLIC_KEY` | Opcional | `BEl6...` | Chave pública VAPID gerada via `make push-keys`. |
 | `VAPID_PRIVATE_KEY` | Opcional | `x9K2...` | Chave privada VAPID (mantenha em segredo). |
 | `VAPID_SUBJECT` | Opcional | `mailto:contato@igreja.org` | Contato do administrador; deve começar com `mailto:` ou `https://`. |
-
-### Integração com Google Agenda (opcional)
-
-Se não forem configuradas, a sincronização com Google Agenda fica desativada sem afetar o restante da plataforma.
-
-| Variável | Obrigatória | Padrão | Descrição |
-| :------- | :---------: | :----- | :-------- |
-| `GOOGLE_CLIENT_ID` | Opcional | — | Client ID OAuth 2.0 do Google Cloud Console. |
-| `GOOGLE_CLIENT_SECRET` | Opcional | — | Client Secret OAuth 2.0. |
-| `GOOGLE_CALENDAR_REDIRECT_URI` | Opcional | — | URL de callback da API (ex.: `https://api.igreja.org/google-calendar/callback`). |
-| `GOOGLE_CALENDAR_APP_RETURN_URL` | Opcional | — | URL do frontend para onde o usuário retorna após autorizar (ex.: `https://app.igreja.org/profile`). |
-| `GOOGLE_CALENDAR_TOKEN_SECRET` | Recomendada | fallback para `JWT_SECRET` | Chave dedicada (mínimo 32 caracteres) para criptografar os tokens OAuth salvos no banco. |
-| `GOOGLE_CALENDAR_EVENT_DURATION_MINUTES` | Não | `120` | Duração padrão (15 a 480 minutos) dos eventos criados no Google Agenda. |
 
 ---
 

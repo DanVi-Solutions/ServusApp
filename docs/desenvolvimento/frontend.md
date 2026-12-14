@@ -25,19 +25,20 @@ apps/web/
     │   │   ├── agenda/                # Gestão da agenda anual
     │   │   ├── availability/          # Disponibilidade e ausências
     │   │   ├── demands/               # Demandas do ministério
+    │   │   ├── devices/               # Meus dispositivos, celular principal e QR login
     │   │   ├── ministries/            # Gestão de ministérios
     │   │   ├── participants/          # Gestão de participantes e credenciais
-    │   │   ├── profile/               # Perfil, sessões, Web Push e Google Agenda
+    │   │   ├── profile/               # Perfil, aparência, telefone, Web Push e exclusão de conta
     │   │   ├── recurring-events/      # Eventos recorrentes
     │   │   ├── reports/               # Relatórios de participação
-    │   │   ├── settings/              # Configurações do sistema (manutenção)
+    │   │   ├── settings/              # QR Code de check-in (Líder Geral+); manutenção e sessões globais (Dev)
     │   │   └── songs/                 # Repertório musical
     │   ├── globals.css        # Design tokens (light & dark) e estilos globais
     │   ├── layout.js          # Fontes Outfit + Geist Mono, splash e tema inicial
     │   └── manifest.js        # Web App Manifest do PWA
-    ├── components/            # Shell privado, drawers, toasts, skeletons, ícones, marca
+    ├── components/            # Shell privado, qr/ (leitor de QR Code), ui/ (ActionDialog, SaveButton, etc.)
     ├── features/              # 17 módulos organizados por funcionalidade
-    └── lib/                   # apiClient, roles, sessionStorage, theme, env, helpers
+    └── lib/                   # apiClient, roles, deviceCamera, qrCode, successCelebration, sessionStorage, theme, env
 ```
 
 ---
@@ -54,7 +55,10 @@ src/features/<feature>/
 └── data/           # Dados auxiliares/mocks de referência
 ```
 
-Módulos atuais: `agenda`, `auth`, `availability`, `demands`, `exports`, `google-calendar`, `legal`, `ministries`, `notifications`, `onboarding`, `participants`, `profile`, `recurring-events`, `reports`, `schedules`, `settings`, `songs`.
+Módulos atuais: `agenda`, `auth`, `availability`, `demands`, `devices`, `exports`, `legal`, `ministries`, `notifications`, `onboarding`, `participants`, `profile`, `recurring-events`, `reports`, `schedules`, `settings`, `songs`.
+
+- **`src/components/qr/`:** abriga o componente compartilhado `QrScannerSheet`, `ScannerIllustration` e o hook `useQrScanner`, reutilizados tanto no check-in por QR Code (`CheckInScannerModal`) quanto na aprovação de login por QR Code (`DevicesView`).
+- **`src/components/ui/`:** reúne os padrões visuais compartilhados da nova interface, incluindo `ActionDialog`, `SaveButton`, `QuickActions` e `PageHeader`.
 
 ---
 
@@ -71,19 +75,27 @@ Todas as chamadas HTTP passam por `apiRequest(path, options)`, que centraliza:
 
 ## Permissões na interface (`src/lib/roles.js`)
 
-Para decidir quais menus, botões e drawers exibir, o frontend utiliza os helpers centralizados em `src/lib/roles.js` (como `isAdmin`, `hasScheduleManagementRole`, `canManage`, `canEditParticipant`, `canManageScheduleSongs`, `canToggleDemandStatus`).
+Para decidir quais menus, botões e drawers exibir, o frontend utiliza os helpers centralizados em `src/lib/roles.js` (como `isAdmin`, `canAccessSettings`, `canRotateCheckInQr`, `hasScheduleManagementRole`, `canManage`, `canEditParticipant`, `canAssignMemberToSchedule` — permitindo que Administradores e Desenvolvedores também escalem um `GENERAL_MANAGER` —, `canManageScheduleSongs` e `canToggleDemandStatus`).
 
 !!! warning "Segurança em camadas"
     Os helpers de `roles.js` servem **apenas para melhorar a experiência da interface**. Toda regra de permissão deve existir e ser testada também nos arquivos `*.policy.js` / `*.service.js` da API.
 
 ---
 
+## Leitura e geração de QR Code no navegador
+
+- **Leitura com câmera (`useQrScanner`):** utiliza a API nativa `BarcodeDetector` (quando suportada pelo navegador) com fallback automático para **`jsqr` (`^1.4.0`)**, processando frames em canvas local sem enviar imagens ao servidor.
+- **Permissão e contexto seguro:** requer HTTPS (ou `localhost`) e o header `Permissions-Policy: camera=(self)` configurado em `apps/web/next.config.mjs`. Dispositivos desktop são bloqueados na interface de leitura para evitar check-in remoto (`src/lib/deviceCamera.js`).
+- **Geração de QR Codes (`src/lib/qrCode.js`):** renderiza matrizes QR diretamente em SVG/Canvas tanto para o login no desktop (`QrLoginPanel`) quanto para visualização e exportação em PNG do cartaz oficial de check-in (`exportCheckInQrPoster.js`).
+
+---
+
 ## Sistema visual, temas e responsividade
 
 - **Fontes:** `Outfit` (`--font-sans`) e `Geist Mono` (`--font-mono`), carregadas via `next/font/google`.
-- **Temas claro e escuro:** controlados via atributo `data-theme="light" | "dark"` no `<html>`, inicializados antes da hidratação para evitar *flash* de tema incorreto (`THEME_INIT_SCRIPT` em `layout.js`), com persistência em `localStorage` (`servus_theme_v1`).
+- **Temas claro e escuro:** controlados via atributo `data-theme="light" | "dark"` no `<html>`, inicializados antes da hidratação para evitar *flash* de tema incorreto (`THEME_INIT_SCRIPT` em `layout.js`), com persistência em `localStorage` (`servus_theme_v1`). A paleta clara utiliza tokens neutros frios/slate em `globals.css` (`--surface-light: #eef2f8`, `--ink-primary: #111827`).
 - **Estilização:** **CSS Modules** (`*.module.css`) consumindo os tokens semânticos de `globals.css` (`--surface-*`, `--ink-*`, `--border-*`, `--accent*`, `--status-*`).
-- **Drawers responsivos:** painéis laterais (`dialog[data-side-drawer="right"]`) se adaptam automaticamente para **bottom sheets** (80% da altura da tela com bordas arredondadas e suporte a arrasto) em smartphones no modo retrato.
+- **Drawers responsivos e microinterações:** painéis laterais (`dialog[data-side-drawer="right"]`) se adaptam automaticamente para **bottom sheets** (`88dvh` de altura no retrato com gesto de arraste sincronizado com o backdrop). Cards de escala incluem expansão da equipe com **View Transitions API** (`ScheduleTeam.jsx`), e salvamentos/check-ins contam com animações de conclusão em `src/lib/successCelebration.js` (respeitando `prefers-reduced-motion`).
 
 !!! note "Atenção à versão do Next.js"
     O projeto utiliza **Next.js 16**. Antes de usar APIs internas ou convenções de roteamento/caching, consulte sempre a documentação local da versão instalada em `apps/web/node_modules/next/dist/docs/`.

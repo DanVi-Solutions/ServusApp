@@ -51,14 +51,17 @@ Todos os limitadores usam janela de **15 minutos** e retornam headers no padrão
 | Escopo | Limite (por 15 min) |
 | :----- | :-----------------: |
 | Global da API (exceto `/health`) | `1500` |
+| Consulta de status do login por QR Code (`/auth/qr-login/status`) | `400` |
 | Leituras públicas (`/agenda/public`, `/system/status`) | `300` |
 | Renovação de sessão (`/auth/refresh`) e logout (`/auth/logout`) | `120` |
 | Catálogo de músicas (Deezer / LRCLIB / ReccoBeats) | `120` |
 | Alterações de inscrição Web Push | `30` |
-| Callback OAuth Google Agenda | `30` |
-| Geração de URL OAuth Google Agenda | `20` |
+| Check-in (`/schedules/me/:assignmentId/check-in`) | `30` |
+| Prévia e aprovação de login por QR Code (`/auth/qr-login/preview`, `/auth/qr-login/approve`) | `30` |
+| Geração de QR Code de login (`/auth/qr-login`) | `20` |
 | Login (`/auth/login`) | `10` |
 | Notificação push de teste | `10` |
+| Redefinição do QR Code de check-in (`/system/check-in-qr/rotate`) | `10` |
 
 ---
 
@@ -70,20 +73,31 @@ Todos os limitadores usam janela de **15 minutos** e retornam headers no padrão
 | :----- | :------- | :-------- |
 | `GET` | `/health` | Healthcheck simples (`{ "status": "ok" }`) |
 | `GET` | `/system/status` | Consultar status público do sistema (ex.: modo de manutenção) |
-| `GET` | `/system/config` | Consultar configurações do sistema |
+| `GET` | `/system/config` | Consultar configurações do sistema (`DEVELOPER`) |
 | `PATCH` | `/system/config` | Atualizar configurações do sistema (`DEVELOPER`) |
+| `POST` | `/system/sessions/end-all` | Encerrar todas as sessões de todos os usuários, exceto a atual (`DEVELOPER`) |
+| `GET` | `/system/check-in-qr` | Consultar o QR Code oficial de check-in (`GENERAL_MANAGER`, `ADMINISTRATOR`, `DEVELOPER`) |
+| `POST` | `/system/check-in-qr/rotate` | Redefinir o QR Code oficial de check-in (`ADMINISTRATOR`, `DEVELOPER`) |
 
 ### Autenticação e Sessões (`/auth`, `/sessions`)
 
 | Método | Endpoint | Descrição |
 | :----- | :------- | :-------- |
-| `POST` | `/auth/login` | Entrar com código de credencial |
-| `POST` | `/auth/refresh` | Renovar par de tokens (rotação de refresh token) |
+| `POST` | `/auth/login` | Entrar com código de credencial (`409 DEVICE_LIMIT` ao atingir 4 dispositivos) |
+| `POST` | `/auth/refresh` | Renovar par de tokens (rotação de refresh token; valida manutenção antes) |
 | `POST` | `/auth/logout` | Encerrar sessão do dispositivo atual |
-| `GET` | `/sessions` | Listar dispositivos conectados do usuário |
+| `POST` | `/auth/qr-login` | Gerar QR Code de login (`qrCode` + `pollToken`, válido por 2 min, uso único) |
+| `POST` | `/auth/qr-login/status` | Acompanhar status do login por QR Code (`PENDING`, `APPROVED`, `EXPIRED`) |
+| `POST` | `/auth/qr-login/preview` | Conferir navegador solicitante antes de aprovar (celular principal) |
+| `POST` | `/auth/qr-login/approve` | Aprovar login por QR Code (celular principal; respeita limite de 4 dispositivos) |
+| `GET` | `/sessions` | Listar dispositivos conectados (`lastActiveAt`, `mobile`, `deviceName`, `primary`; exige celular principal ou qualquer celular para admin/dev — `403 NOT_PRIMARY_DEVICE` / `422 NOT_A_PHONE`) |
+| `GET` | `/sessions/current` | Consultar se este dispositivo é celular, principal e se pode assumir o posto (`canBecomePrimary`) |
+| `POST` | `/sessions/current/primary` | Tornar este celular o principal (válido nos primeiros 10 min da sessão; `403 PRIMARY_CLAIM_EXPIRED`) |
+| `POST` | `/sessions/:sessionId/primary` | Transferir o posto de celular principal para outro celular conectado |
+| `PATCH` | `/sessions/:sessionId` | Renomear um dispositivo conectado (até 40 caracteres; vazio/null restaura nome automático) |
 | `GET` | `/sessions/credentials/:credentialId` | Listar dispositivos conectados de uma pessoa |
-| `DELETE` | `/sessions` | Sair de todos os outros dispositivos |
-| `DELETE` | `/sessions/:sessionId` | Encerrar sessão de um dispositivo específico |
+| `DELETE` | `/sessions` | Sair de todos os outros dispositivos (exige celular principal; admin/dev: qualquer celular) |
+| `DELETE` | `/sessions/:sessionId` | Encerrar sessão de um dispositivo específico (outra sessão exige celular principal) |
 | `DELETE` | `/sessions/credentials/:credentialId` | Desconectar uma pessoa de todos os dispositivos |
 
 ### Credenciais e Participantes (`/credentials`)
@@ -130,18 +144,18 @@ Todos os limitadores usam janela de **15 minutos** e retornam headers no padrão
 | `GET` | `/schedules/window` | Consultar período liberado para edição |
 | `GET` | `/schedules/me` | Listar minhas escalas |
 | `GET` | `/schedules/open` | Listar escalas abertas para inscrição voluntária |
-| `GET` | `/schedules/candidates` | Disponibilidade de candidatos para escala em montagem (inclui `scheduleConflict` para conflito < 1h40) |
+| `GET` | `/schedules/candidates` | Disponibilidade de candidatos para escala em montagem (inclui `scheduleConflict` < 1h40; exibe `GENERAL_MANAGER` também para `ADMINISTRATOR`/`DEVELOPER`) |
 | `GET` | `/schedules/:id` | Detalhar uma escala |
 | `GET` | `/schedules/:id/available-credentials` | Sugerir pessoas disponíveis para a escala (bloqueia quem tem `scheduleConflict` < 1h40) |
-| `POST` | `/schedules` | Criar escala |
+| `POST` | `/schedules` | Criar escala (`requireCheckInQr` padrão `true`) |
 | `POST` | `/schedules/auto-assign` | Distribuição automática de voluntários (pula conflitos < 1h40) |
 | `POST` | `/schedules/:id/sign-up` | Inscrever-se em escala aberta (`409` se houver conflito < 1h40) |
-| `POST` | `/schedules/:id/credentials` | Escalar pessoa manualmente (`409` se houver conflito < 1h40) |
+| `POST` | `/schedules/:id/credentials` | Escalar pessoa manualmente (`409` se houver conflito < 1h40; `ADMINISTRATOR`/`DEVELOPER` podem escalar `GENERAL_MANAGER`) |
 | `POST` | `/schedules/:id/credentials/:credentialId/replacement` | Substituir pessoa que recusou (`409` se o substituto tiver conflito < 1h40) |
 | `POST` | `/schedules/me/:assignmentId/confirmation` | Confirmar presença |
 | `POST` | `/schedules/me/:assignmentId/decline` | Avisar que não vai participar |
-| `POST` | `/schedules/me/:assignmentId/check-in` | Fazer check-in |
-| `PATCH` | `/schedules/:id` | Editar ou publicar escala (ao mudar horário, remove conflitos < 1h40 e retorna `removedAssignees`) |
+| `POST` | `/schedules/me/:assignmentId/check-in` | Fazer check-in (exige `{ qrCode }` quando `requireCheckInQr: true`; `422` se inválido/desatualizado; `429` rate limit) |
+| `PATCH` | `/schedules/:id` | Editar ou publicar escala (permite alterar `requireCheckInQr`; ao mudar horário, remove conflitos < 1h40 e retorna `removedAssignees`) |
 | `DELETE` | `/schedules/:id` | Excluir escala |
 | `DELETE` | `/schedules/:id/sign-up` | Cancelar inscrição voluntária |
 | `DELETE` | `/schedules/:id/credentials/:credentialId` | Remover pessoa da escala |
@@ -178,7 +192,7 @@ Todos os limitadores usam janela de **15 minutos** e retornam headers no padrão
 | `GET` | `/agenda/:id` | Detalhar evento da agenda |
 | `POST` | `/agenda` | Criar evento na agenda |
 | `PATCH` | `/agenda/:id` | Editar ou publicar evento |
-| `DELETE` | `/agenda/:id` | Cancelar/excluir evento |
+| `DELETE` | `/agenda/:id` | Cancelar/excluir evento (inclusive eventos passados; notifica apenas escalados de escalas futuras) |
 | `GET` | `/recurring-events` | Listar eventos recorrentes |
 | `GET` | `/recurring-events/:id` | Detalhar evento recorrente |
 | `POST` | `/recurring-events` | Criar evento recorrente |
@@ -208,7 +222,7 @@ Todos os limitadores usam janela de **15 minutos** e retornam headers no padrão
 | `PATCH` | `/demands/:id` | Atualizar demanda / status |
 | `DELETE` | `/demands/:id` | Excluir demanda |
 
-### Notificações e Google Agenda (`/notifications`, `/google-calendar`)
+### Notificações (`/notifications`)
 
 | Método | Endpoint | Descrição |
 | :----- | :------- | :-------- |
@@ -224,9 +238,3 @@ Todos os limitadores usam janela de **15 minutos** e retornam headers no padrão
 | `PUT` | `/notifications/push/subscription` | Ativar Web Push neste dispositivo |
 | `DELETE` | `/notifications/push/subscription` | Desativar Web Push neste dispositivo |
 | `POST` | `/notifications/push/test` | Enviar notificação de teste |
-| `GET` | `/google-calendar/status` | Consultar status da conexão |
-| `POST` | `/google-calendar/auth-url` | Gerar URL OAuth2 + PKCE |
-| `GET` | `/google-calendar/callback` | Callback OAuth2 do Google |
-| `POST` | `/google-calendar/complete` | Concluir vínculo com Google Agenda |
-| `PATCH` | `/google-calendar/sync` | Ativar ou pausar sincronização |
-| `DELETE` | `/google-calendar/connection` | Desconectar e revogar tokens |

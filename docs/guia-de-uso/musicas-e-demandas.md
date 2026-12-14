@@ -36,10 +36,13 @@ Projetado especialmente para equipes de louvor, som e projeção/mídia, o módu
 
 Nem todo serviço na igreja acontece apenas no horário do culto: há artes para criar, equipamentos para revisar, compras para fazer ou visitas para organizar. O módulo de **Demandas** cobre essas tarefas internas.
 
+![Painel de demandas do ministério no Servus](../assets/images/preview-demands.png)
+
 ### Como funciona
 
 - **Criação:** qualquer membro vinculado a um ministério com `hasDemands` ativado (ou um Administrador) pode criar demandas naquele ministério.
-- **Campos da demanda:** título, descrição detalhada, prazo opcional (`dueAt`), status (`Em andamento` ou `Concluída`) e **múltiplos responsáveis** (`DemandAssignee`).
+- **Campos da demanda:** título, descrição detalhada, prazo opcional (`dueAt`), status (`Em progresso` ou `Finalizado`) e **múltiplos responsáveis** (`DemandAssignee`).
+- **Filtros rápidos e busca:** o painel permite alternar entre **Todas**, **Em progresso** e **Finalizadas** e pesquisar demandas por título ou responsável.
 - **Notificações automáticas:** os responsáveis recebem avisos quando são atribuídos (`DEMAND_ASSIGNED`), removidos (`DEMAND_UNASSIGNED`), quando a demanda é atualizada (`DEMAND_UPDATED`), concluída (`DEMAND_COMPLETED`), reaberta (`DEMAND_REOPENED`) ou excluída (`DEMAND_DELETED`).
 - **Permissões de edição e conclusão:**
   - `Gerente do Ministério`, `Líder Geral` e `Administrador` gerenciam qualquer demanda do ministério;

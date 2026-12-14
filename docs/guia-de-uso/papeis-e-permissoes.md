@@ -17,7 +17,7 @@ O sistema trabalha com **6 níveis hierárquicos** (5 voltados à operação da 
 | **3** | `DEPARTMENT_MANAGER` | **Gerente do Ministério** | 1 ministério | Tudo do responsável + gerencia participantes, credenciais, demandas e repertórios do ministério. |
 | **4** | `GENERAL_MANAGER` | **Líder Geral** | 1 a 50 ministérios | Supervisiona múltiplos ministérios, cria eventos recorrentes e coordena equipes integradas. |
 | **5** | `ADMINISTRATOR` | **Administrador** | Global (sem vínculo fixo) | Administração completa da igreja: ministérios, agenda anual, relatórios, eventos globais e contas. |
-| **6** | `DEVELOPER` | **Desenvolvedor** | Global (papel técnico) | Papel reservado à manutenção técnica (como ativar o modo de manutenção). Não pode ser atribuído pela UI. |
+| **6** | `DEVELOPER` | **Desenvolvedor** | Global (papel técnico) | Papel reservado à manutenção técnica (como ativar o modo de manutenção e encerrar todas as sessões). Não pode ser atribuído pela UI. |
 
 <div class="svs-video-card svs-video-card--single">
   <div class="svs-video-player">
@@ -79,15 +79,20 @@ O sistema trabalha com **6 níveis hierárquicos** (5 voltados à operação da 
 | Criar demandas no ministério | Seu ministério | Seu ministério | Seu ministério | Seus ministérios | Todos |
 | Gerenciar demandas de terceiros no ministério | — | — | Seu ministério | Seus ministérios | Todos |
 | Editar repertório de culto (ministério com músicas) | Se confirmado\* | Se confirmado\* | Seu ministério | Seus ministérios | Todos |
+| Visualizar e exportar QR Code oficial de check-in | — | — | — | ✓ | ✓ |
+| Redefinir QR Code oficial de check-in | — | — | — | — | ✓ |
 | Ativar modo de manutenção do sistema | — | — | — | — | Apenas `DEVELOPER` |
+| Encerrar todas as sessões de todos os usuários | — | — | — | — | Apenas `DEVELOPER` |
 
 !!! note "Regras de escopo importantes"
     - **Gestão hierárquica (\*):** um Gerente ou Líder Geral só pode gerenciar credenciais de **nível inferior ao seu** que compartilhem pelo menos um ministério com ele.
     - **Exceção para contas técnicas (\*\*):** o Administrador pode gerenciar qualquer participante da igreja, exceto contas com papel `DEVELOPER`.
     - **Papel mais alto atribuível:** um Gerente do Ministério atribui até `Responsável das Escalas`; um Líder Geral até `Líder Geral`; um Administrador até `Administrador` (ninguém atribui `DEVELOPER`).
     - **Repertório musical (\*):** em ministérios com `hasSongs` ativado, voluntários e responsáveis **confirmados** naquela escala também podem colaborar no repertório do culto.
-    - **Escalação de lideranças:** Administradores e Desenvolvedores não são listados para escalação operacional. Um Líder Geral só pode escalar a si mesmo.
+    - **Escalação de lideranças:** Administradores e Desenvolvedores não são listados para escalação operacional. Um `Líder Geral` pode escalar a si mesmo, e `Administradores` ou `Desenvolvedores` também podem escalar um `Líder Geral` (respeitando disponibilidade, ausências e culto).
     - **Alertas operacionais de escala:** o `Responsável das Escalas` do ministério também recebe os avisos de presença não confirmada e de recusa de voluntário (*"Escala precisa de outra pessoa"*).
+    - **Dispositivos conectados e celular principal:** de `VOLUNTEER` até `GENERAL_MANAGER`, há limite de **4 dispositivos** e a gestão fica restrita ao **celular principal**. `ADMINISTRATOR` e `DEVELOPER` **não têm limite** de dispositivos e podem gerenciá-los a partir de **qualquer celular** conectado (computadores permanecem bloqueados).
+    - **Configurações (`/settings`):** acessível a `Líder Geral`, `Administrador` e `Desenvolvedor`, exibindo apenas as seções permitidas a cada papel (QR Code de check-in para `Líder Geral`+, redefinição do QR Code para `Administrador`+, manutenção e encerramento global de sessões apenas para `DEVELOPER`).
 
 ---
 
@@ -108,4 +113,4 @@ Qualquer usuário pode **excluir a própria conta** na tela **Perfil** a qualque
 
 - O usuário é removido automaticamente das escalas futuras;
 - A liderança do ministério recebe um aviso para recompor as vagas afetadas;
-- Sessões, inscrições de push e tokens do Google Agenda são revogados e removidos em cascata.
+- Sessões e inscrições de push são revogados e removidos em cascata.

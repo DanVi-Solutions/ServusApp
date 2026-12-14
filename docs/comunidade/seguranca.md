@@ -45,9 +45,9 @@ Após a correção publicada, podemos divulgar o caso e dar crédito a quem repo
 
 São especialmente relevantes relatos sobre:
 
-- **Acesso e autenticação:** emissão, validação, expiração e recuperação de códigos de credencial, sessões e tokens JWT/refresh;
+- **Acesso e autenticação:** emissão, validação, expiração e recuperação de códigos de credencial, sessões, tokens JWT/refresh, login por QR Code e governança do celular principal;
+- **Check-in por QR Code:** validação, cifragem e rotação do QR Code oficial da igreja;
 - **Autorização e permissões:** acesso indevido entre papéis (`Role`) ou entre ministérios (`Department`);
-- **Integração com o Google Agenda:** fluxo OAuth 2.0 + PKCE e armazenamento criptografado dos tokens;
 - **Privacidade e exposição de dados:** dados de voluntários visíveis para quem não deveria vê-los.
 
 Ficam fora do escopo: ataques de negação de serviço (DoS), spam, engenharia social, testes contra instâncias reais em produção e cenários que exigem acesso físico ao dispositivo da vítima.
@@ -64,8 +64,8 @@ Não tomaremos medidas contra pesquisadores que reportarem falhas de boa-fé seg
 
 Se você mantém uma instância própria do Servus, confira também o guia de [Operação em produção](../implantacao/operacao-producao.md):
 
-- Use segredos aleatórios distintos (`>= 32 caracteres`) para `JWT_SECRET`, `CREDENTIAL_NUMBER_SECRET` e `GOOGLE_CALENDAR_TOKEN_SECRET`;
-- Sirva sempre sobre **HTTPS**;
+- Use segredos aleatórios distintos (`>= 32 caracteres`) para `JWT_SECRET` e `CREDENTIAL_NUMBER_SECRET`;
+- Sirva sempre sobre **HTTPS** (obrigatório para PWA, Web Push e acesso à câmera nos leitores de QR Code);
 - Restrinja `CORS_ORIGIN` apenas aos domínios do seu frontend;
 - Configure `TRUST_PROXY` corretamente atrás de proxy reverso para o rate limit funcionar por IP real;
 - Mantenha `DOCS_ENABLED=false` em produção.

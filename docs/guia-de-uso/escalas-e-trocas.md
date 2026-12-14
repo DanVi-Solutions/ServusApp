@@ -22,7 +22,7 @@ Para manter a operação organizada e evitar escalas criadas com antecedência e
 Toda escala nasce como **rascunho** (`published: false`) ou já pode ser publicada quando pronta:
 
 - **Rascunho:** visível apenas para quem gerencia escalas daquele ministério (`Responsável das Escalas`, `Gerente do Ministério`, `Líder Geral`, `Administrador`). Permite montar e testar combinações sem disparar avisos precipitados.
-- **Publicada (`published: true`):** fica visível para todos os membros do ministério, envia notificações aos escalados (`SCHEDULE_ASSIGNED`) e passa a sincronizar com o Google Agenda de quem ativou a integração.
+- **Publicada (`published: true`):** fica visível para todos os membros do ministério e envia notificações aos escalados (`SCHEDULE_ASSIGNED`).
 
 ---
 
@@ -30,6 +30,9 @@ Toda escala nasce como **rascunho** (`published: false`) ou já pode ser publica
 
 ### 1. Preenchimento manual
 Ao selecionar uma escala, o responsável vê os membros do ministério ordenados com indicações claras de **disponibilidade**, **conflito de culto de domingo**, **ausência cadastrada** ou **conflito de horário** com outra escala. Quem já está escalado no mesmo período aparece por último, bloqueado com o aviso **"Já foi escalado no horário"**.
+
+- **Escalação do Líder Geral:** além de o próprio `Líder Geral` poder se escalar, `Administradores` e `Desenvolvedores` também podem escalar um `Líder Geral` (respeitando sua disponibilidade, ausências e culto de domingo). `Administradores` e `Desenvolvedores` nunca são escalados.
+- **Visualização da equipe no card:** nos cards da escala, a equipe pode ser expandida diretamente para conferir os avatares, os status individuais (confirmado, presente, a confirmar, em troca ou não vai) e acionar substituições rápidas.
 
 ### 2. Distribuição automática (`auto-assign`)
 A liderança pode abrir o painel de **Distribuição automática** para preencher várias escalas de uma só vez. O algoritmo respeita:
@@ -64,12 +67,36 @@ Depois que a escala é publicada, cada voluntário escalado tem três ações pr
 | :--- | :---------- | :----- |
 | **Confirmar presença** | Assim que receber a escala ou o lembrete de 24h | Marca `confirmedAt` na escala. Se o ministério tiver músicas, libera colaboração no repertório daquele culto. |
 | **Avisar que não vai (Recusar)** | Quando não puder servir e não tiver substituto imediato | Marca o status como `DECLINED`, notifica a liderança — incluindo o **Responsável das Escalas** — (`ASSIGNMENT_DECLINED`) e libera a substituição rápida. |
-| **Fazer check-in** | A partir de **10 minutos antes** do início da escala até o fim do dia | Registra `checkedInAt`, alimentando o acompanhamento de presença e os relatórios do ministério. |
+| **Fazer check-in** | A partir de **10 minutos antes** do início da escala até as **23:59** do dia | Registra `checkedInAt` (exigindo leitura do QR Code oficial pela câmera do celular quando `Exigir QR Code no check-in` estiver ativo), alimentando os relatórios do ministério. |
 
 !!! info "Avisos automáticos de presença"
     - **24 horas antes da escala:** cada voluntário escalado recebe um lembrete automático (`SCHEDULE_REMINDER`).
     - **10 minutos antes da escala:** quando o check-in é liberado, quem ainda não fez recebe a notificação **"Check-in liberado"** (`CHECK_IN_REMINDER`).
     - **No início da escala:** se algum voluntário ainda não confirmou presença, a liderança e o **Responsável das Escalas** do ministério recebem um alerta automático (`PRESENCE_NOT_CONFIRMED`).
+
+### Check-in por QR Code
+
+Para garantir que a presença seja registrada de fato no local do culto, o check-in utiliza um **QR Code oficial único da igreja**:
+
+1. **Configuração por escala (`requireCheckInQr`):** ao criar ou editar uma escala, a opção **Exigir QR Code no check-in** vem ativada por padrão (`true`). A liderança pode desmarcá-la em escalas específicas em que a leitura presencial não se aplique.
+2. **Como o voluntário faz o check-in:**
+   - Confirme presença antes (`Confirmar presença`).
+   - A partir de **10 minutos antes** do início até o fim do dia (**23:59**), toque em **Fazer check-in** no **celular**.
+   - Se a escala exigir QR Code, toque em **Avançar**, autorize a câmera e aponte para o cartaz oficial exibido na igreja.
+   - Assim que o código oficial é validado, o Servus registra a presença e exibe a confirmação na tela.
+3. **Bloqueio em computadores:** computadores e notebooks são bloqueados para fazer check-in por QR Code, evitando confirmações remotas.
+
+!!! info "Privacidade no uso da câmera"
+    A leitura do QR Code acontece localmente no próprio celular: o aplicativo extrai apenas o código lido, **não grava fotos nem vídeos** e **não envia imagens** para nenhum servidor. A câmera só liga após você tocar em **Avançar** e conceder permissão, sendo desligada imediatamente ao concluir ou fechar a tela.
+
+#### Gestão e impressão do cartaz oficial (Liderança)
+
+O QR Code de check-in é único para toda a igreja e vale para todos os ministérios e escalas até ser redefinido. Em **Menu da foto → Configurações → QR Code de check-in**:
+
+- **`Líder Geral`, `Administrador` e `Desenvolvedor`** podem visualizar o código atual e baixar dois arquivos PNG prontos:
+  - **Banner do Servus** (`servus-banner-check-in.png`): cartaz completo (`1240 × 1754 px`) com instruções e a identidade visual do Servus, pronto para imprimir e fixar na igreja.
+  - **Só o QR Code** (`servus-qrcode-check-in-puro.png`): apenas o código em alta resolução (`1024 × 1024 px`) sobre fundo branco para usar em artes próprias da igreja.
+- **`Administrador` e `Desenvolvedor`** podem clicar em **Redefinir QR Code** (digitando `REDEFINIR` para confirmar). Ao redefinir, o código anterior **deixa de funcionar imediatamente** e o cartaz exibido na igreja precisa ser substituído — útil caso o código tenha sido fotografado ou compartilhado fora do templo.
 
 ---
 
@@ -87,7 +114,7 @@ sequenceDiagram
     S-->>C: Envia notificação (CHANGE_REQUEST_RECEIVED)
     alt Colega aceita
         C->>S: Aceita substituição
-        S->>S: Atualiza a escala e sincroniza Google Agenda
+        S->>S: Atualiza a escala
         S-->>V: Notifica troca concluída (CHANGE_REQUEST_ACCEPTED)
     else Colega recusa
         C->>S: Recusa substituição
@@ -104,3 +131,14 @@ sequenceDiagram
 ## Exportação da escala em imagem (PNG)
 
 A liderança pode gerar uma **imagem PNG pronta para compartilhamento** da escala do mês direto no navegador (ideal para enviar em grupos informativos da igreja ou imprimir no mural), já formatada com a identidade visual do Servus.
+
+---
+
+## Relatórios de participação
+
+A tela **Relatórios** (`/reports`) oferece indicadores claros da rotina no ministério, adaptando-se automaticamente ao papel de quem acessa:
+
+![Tela de relatórios de participação no Servus](../assets/images/preview-reports.png)
+
+- **Visão individual (todos os participantes):** apresenta a **taxa de confirmação** de presença, a **disponibilidade semanal** configurada, o total de **escalas no ciclo**, o gráfico de **Escalas por mês** e a distribuição de **Turnos semanais** (manhã, tarde e noite).
+- **Visão de equipe (liderança):** exibe a cobertura das escalas por ministério ou a participação individual de cada membro, ajudando responsáveis e administradores a equilibrarem a carga da equipe.
