@@ -13,7 +13,7 @@ const TONE_CLASS = {
   [STAFFING.CONFIRMED]: styles.confirmed,
 };
 
-export function StaffingChip({ status, children }) {
+export function StaffingChip({ status, children, showDot = true }) {
   const label = STAFFING_LABEL[status];
   const statusText = <span className="visually-hidden">: {label}</span>;
 
@@ -30,7 +30,7 @@ export function StaffingChip({ status, children }) {
 
   return (
     <span title={label} className={`${styles.chip} ${TONE_CLASS[status]}`}>
-      <span className={styles.dot} aria-hidden="true" />
+      {showDot && <span className={styles.dot} aria-hidden="true" />}
       {children}
       {statusText}
     </span>
