@@ -364,6 +364,7 @@ function describeHeroAttendance(schedule, nowMs, isMobileDevice) {
   const phase = attendancePhaseOf({
     assignment: schedule,
     scheduleAt: schedule.scheduleAt,
+    endsAt: schedule.endsAt,
     checkIn: schedule.checkIn,
     nowMs,
   });
@@ -1288,6 +1289,7 @@ export function MonthlyScheduleView() {
       const phase = attendancePhaseOf({
         assignment,
         scheduleAt: assignment.schedule.scheduleAt,
+        endsAt: assignment.schedule.endsAt,
         checkIn: assignment.checkIn,
         nowMs,
       });
@@ -1310,6 +1312,7 @@ export function MonthlyScheduleView() {
       assignmentId: first.id,
       scheduleId: first.schedule.id,
       scheduleAt: first.schedule.scheduleAt,
+      endsAt: first.schedule.endsAt,
       day: dateInfo.day,
       monthShort: dateInfo.monthShort,
       weekdayFull: dateInfo.weekdayFull,
@@ -1455,6 +1458,7 @@ export function MonthlyScheduleView() {
         attendancePhaseOf({
           assignment: { ...mine, changeStatus },
           scheduleAt: event.scheduleAt,
+          endsAt: event.endsAt,
           checkIn: myAssignmentById.get(mine.id)?.checkIn ?? null,
           nowMs,
         }),
@@ -2237,6 +2241,7 @@ export function MonthlyScheduleView() {
               phase: attendancePhaseOf({
                 assignment,
                 scheduleAt: event.scheduleAt,
+                endsAt: event.endsAt,
                 checkIn,
                 nowMs,
               }),
