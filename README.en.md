@@ -47,17 +47,17 @@
 
 ## Features
 
-| Feature              | What it offers                                                                                                                                                                                          |
-| :------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Schedules**        | Draft and publish workflows, manual, automatic, or self-signup filling, overlap blocking (`1h40`), attendance confirmation, on-site QR Code check-in (configurable per schedule), and PNG image export. |
-| **Swaps**            | Volunteers nominate a substitute from the same ministry, and the schedule updates automatically once the teammate accepts.                                                                              |
-| **Annual Calendar**  | Public church calendar with no login required, recurring events, and automatic schedule generation for involved ministries.                                                                             |
-| **Availability**     | Weekly routine by shift (morning, afternoon, evening), preferred Sunday service, and absence periods.                                                                                                   |
-| **Songs**            | Service repertoire with track search, audio preview, musical key, BPM, and lyrics.                                                                                                                      |
-| **Demands**          | Internal ministry tasks with deadlines, multiple assignees, and progress filters.                                                                                                                       |
-| **Reports**          | Confirmation rate, weekly availability, coverage by ministry, and monthly history.                                                                                                                      |
-| **Access & Devices** | Credential code login or desktop QR Code login, 4-device limit, and management via the primary phone.                                                                                                   |
-| **Notifications**    | In-app alerts, urgent notices, and Web Push device notifications.                                                                                                                                       |
+| Feature              | What it offers                                                                                                                                                                                                            |
+| :------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Schedules**        | Draft and publish, start/end times, multi-day events with daily sub-schedules, manual/auto/self-signup filling, overlap blocking (`1h40`), attendance confirmation & QR Code check-in open until `23:59`, and PNG export. |
+| **Swaps**            | Volunteers nominate a substitute from the same ministry (respecting the schedule end time), and the schedule updates automatically once accepted.                                                                         |
+| **Annual Calendar**  | Public church calendar with no login required, multi-day events, creation from recurring service templates, configurable per-ministry lead time, and automatic schedule generation.                                       |
+| **Availability**     | Weekly routine by shift (morning, afternoon, evening), preferred Sunday service, and absence periods.                                                                                                                     |
+| **Songs**            | Service repertoire grouped by day, with track search, audio preview, musical key, BPM, and lyrics.                                                                                                                        |
+| **Demands**          | Internal ministry tasks with deadlines, multiple assignees, and progress filters.                                                                                                                                         |
+| **Reports**          | Real operational metrics for leadership (coverage, confirmation, check-in, declines, swaps, no-shows, and team health) with 12-month historical snapshots, plus individual volunteer views.                               |
+| **Access & Devices** | Credential code login or desktop QR Code login, 4-device limit, and management via the primary phone.                                                                                                                     |
+| **Notifications**    | In-app alerts, urgent notices, and Web Push device notifications.                                                                                                                                                         |
 
 Access adapts to each person's role: administrator, general manager, department manager, scheduler manager, and volunteer.
 
