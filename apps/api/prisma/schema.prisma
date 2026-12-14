@@ -396,9 +396,8 @@ model AgendaEvent {
   startsAt    DateTime @map("starts_at") @db.Timestamptz(6)
   endsAt      DateTime @map("ends_at") @db.Timestamptz(6)
   times       String[] @db.VarChar(5)
-  published                 Boolean  @default(false)
-  advanceSchedulesByOneHour Boolean  @default(false) @map("advance_schedules_by_one_hour")
-  createdById               String?  @map("created_by_id") @db.Uuid
+  published   Boolean  @default(false)
+  createdById String?  @map("created_by_id") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -414,6 +413,7 @@ model AgendaEventDepartment {
   agendaEventId String   @map("agenda_event_id") @db.Uuid
   departmentId  String   @map("department_id") @db.Uuid
   syncedSlots   String[] @default([]) @map("synced_slots") @db.VarChar(5)
+  leadMinutes   Int      @default(0) @map("lead_minutes")
 
   agendaEvent AgendaEvent @relation(fields: [agendaEventId], references: [id], onDelete: Cascade)
   department  Department  @relation(fields: [departmentId], references: [id], onDelete: Cascade)

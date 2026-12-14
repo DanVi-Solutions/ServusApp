@@ -341,7 +341,7 @@ export const schedulesRepository = {
     return prisma.credentialSchedule.findMany({
       where: {
         credentialId,
-        schedule: { published: true, scheduleAt: { gte: from } },
+        schedule: { published: true, endsAt: { gt: from } },
       },
       select: ownAssignmentSelect,
       orderBy: { schedule: { scheduleAt: "asc" } },

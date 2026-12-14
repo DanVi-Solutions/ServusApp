@@ -12,6 +12,7 @@ const requestSelect = {
       id: true,
       name: true,
       scheduleAt: true,
+      endsAt: true,
       published: true,
       department: { select: { id: true, name: true } },
     },

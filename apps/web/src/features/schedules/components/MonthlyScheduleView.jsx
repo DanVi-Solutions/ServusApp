@@ -74,6 +74,8 @@ import {
   attendancePhaseOf,
   checkInOpensAtOf,
   formatClock,
+  formatDeadline,
+  isAttendancePending,
 } from "@/features/schedules/utils/attendance";
 import { isMobileDevice as detectMobileDevice } from "@/lib/deviceCamera";
 import {
@@ -367,8 +369,9 @@ function describeHeroAttendance(schedule, nowMs, isMobileDevice) {
   const target = { ...schedule, phase };
   const opensAt = schedule.checkIn ? formatClock(schedule.checkIn.opensAt) : "";
   const closesAt = schedule.checkIn
-    ? formatClock(schedule.checkIn.closesAt)
+    ? formatDeadline(schedule.checkIn.closesAt, nowMs)
     : "";
+  const hasStarted = Date.parse(schedule.scheduleAt) <= nowMs;
 
   switch (phase) {
     case ATTENDANCE_PHASE.SUBSTITUTION_REQUESTED:
@@ -390,7 +393,10 @@ function describeHeroAttendance(schedule, nowMs, isMobileDevice) {
           schedule.changeStatus === "REJECTED"
             ? { tone: "amber", label: "Indicação recusada" }
             : { tone: "amber", label: "Confirme" },
-        hint: "Confirme sua presença para liberar o check-in.",
+        hint:
+          hasStarted && closesAt
+            ? `A escala já começou. Confirme sua presença até ${closesAt} para fazer o check-in.`
+            : "Confirme sua presença para liberar o check-in.",
       };
     case ATTENDANCE_PHASE.WAITING_CHECK_IN:
       return {
@@ -404,8 +410,8 @@ function describeHeroAttendance(schedule, nowMs, isMobileDevice) {
         pill: { tone: "info", label: "Presença confirmada" },
         hint:
           schedule.requireCheckInQr !== false && isMobileDevice === false
-            ? `Check-in aberto até as ${closesAt}. Acesse pelo celular para ler o QR Code da igreja (indisponível no computador).`
-            : `Check-in aberto até as ${closesAt}.`,
+            ? `Check-in aberto até ${closesAt}. Acesse pelo celular para ler o QR Code da igreja (indisponível no computador).`
+            : `Check-in aberto até ${closesAt}.`,
       };
     case ATTENDANCE_PHASE.CHECKED_IN:
       return {
@@ -1278,15 +1284,16 @@ export function MonthlyScheduleView() {
 
     const first = myAssignments.find((assignment) => {
       if (!assignment?.schedule) return false;
-      const heldUntil =
-        Date.parse(assignment.schedule.scheduleAt) + NEXT_SCHEDULE_HOLD_MS;
-      if (!(heldUntil > nowMs)) return false;
       const phase = attendancePhaseOf({
         assignment,
         scheduleAt: assignment.schedule.scheduleAt,
         checkIn: assignment.checkIn,
         nowMs,
       });
+      if (isAttendancePending(phase)) return true;
+      const heldUntil =
+        Date.parse(assignment.schedule.scheduleAt) + NEXT_SCHEDULE_HOLD_MS;
+      if (!(heldUntil > nowMs)) return false;
       return phase !== ATTENDANCE_PHASE.CONFIRMATION_MISSED;
     });
     if (!first) return null;
@@ -1432,18 +1439,59 @@ export function MonthlyScheduleView() {
     userIsAdmin,
   ]);
 
+  const isAwaitingMyAttendance = useCallback(
+    (event) => {
+      if (event.statusTone !== "published") return false;
+      const mine = event.assignments.find(
+        (person) => person.memberId === currentUser.id,
+      );
+      if (!mine) return false;
+      const changeStatus =
+        sentChangeByAssignmentId.get(mine.id)?.changeStatus ||
+        mine.changeStatus ||
+        "NONE";
+      return isAttendancePending(
+        attendancePhaseOf({
+          assignment: { ...mine, changeStatus },
+          scheduleAt: event.scheduleAt,
+          checkIn: myAssignmentById.get(mine.id)?.checkIn ?? null,
+          nowMs,
+        }),
+      );
+    },
+    [currentUser.id, myAssignmentById, nowMs, sentChangeByAssignmentId],
+  );
+
   const { orderedEvents, firstPastIndex } = useMemo(() => {
     const isDone = (event) =>
       event.endsAt
         ? Date.parse(event.endsAt) <= nowMs
         : hasEnded(event.scheduleAt, nowMs);
-    const upcoming = filteredEvents.filter((event) => !isDone(event));
-    const done = filteredEvents.filter(isDone);
+    const hasStarted = (event) => Date.parse(event.scheduleAt) <= nowMs;
+    const awaitsMe = (event) =>
+      event.isMultiDay
+        ? (filteredSubSchedulesByParentId.get(event.id) || []).some(
+            (sub) => hasStarted(sub) && isAwaitingMyAttendance(sub),
+          )
+        : hasStarted(event) && isAwaitingMyAttendance(event);
+    const pendingForMe = filteredEvents.filter(awaitsMe);
+    const upcoming = filteredEvents.filter(
+      (event) => !awaitsMe(event) && !isDone(event),
+    );
+    const done = filteredEvents.filter(
+      (event) => !awaitsMe(event) && isDone(event),
+    );
     return {
-      orderedEvents: [...upcoming, ...done],
-      firstPastIndex: done.length > 0 ? upcoming.length : Infinity,
+      orderedEvents: [...pendingForMe, ...upcoming, ...done],
+      firstPastIndex:
+        done.length > 0 ? pendingForMe.length + upcoming.length : Infinity,
     };
-  }, [filteredEvents, nowMs]);
+  }, [
+    filteredEvents,
+    filteredSubSchedulesByParentId,
+    isAwaitingMyAttendance,
+    nowMs,
+  ]);
 
   const canResolveDeclinesOf = (ministryId) => {
     if (userIsAdmin) return true;
@@ -2222,7 +2270,11 @@ export function MonthlyScheduleView() {
       >
         <header className={styles.eventHeader}>
           <div className={styles.eventDateTile}>
-            <span className={styles.eventDay}>
+            <span
+              className={`${styles.eventDay} ${
+                event.endDateIso > event.dateIso ? styles.eventDayRange : ""
+              }`}
+            >
               {event.dayLabel || event.day}
             </span>
             <span className={styles.eventMonth}>{event.monthShort}</span>
@@ -2588,9 +2640,11 @@ export function MonthlyScheduleView() {
           ) : (
             <div className={styles.multiDaySubList}>
               {visibleSubs.map((sub) => {
-                const subPast = sub.endsAt
-                  ? Date.parse(sub.endsAt) <= nowMs
-                  : hasEnded(sub.scheduleAt, nowMs);
+                const subPast =
+                  (sub.endsAt
+                    ? Date.parse(sub.endsAt) <= nowMs
+                    : hasEnded(sub.scheduleAt, nowMs)) &&
+                  !isAwaitingMyAttendance(sub);
                 return renderLeafCard(sub, {
                   isPastCard: subPast,
                   isSubSchedule: true,
@@ -3211,7 +3265,18 @@ export function MonthlyScheduleView() {
                 title={confirmModal.attendance.title}
                 ministryName={confirmModal.attendance.ministryName}
                 scheduleAt={confirmModal.attendance.scheduleAt}
-                checkInOpensAt={confirmModal.attendance.checkIn?.opensAt}
+                checkInOpensAt={
+                  confirmModal.attendance.checkIn &&
+                  Date.parse(confirmModal.attendance.checkIn.opensAt) > nowMs
+                    ? confirmModal.attendance.checkIn.opensAt
+                    : undefined
+                }
+                checkInClosesAt={
+                  confirmModal.attendance.checkIn &&
+                  Date.parse(confirmModal.attendance.checkIn.opensAt) <= nowMs
+                    ? confirmModal.attendance.checkIn.closesAt
+                    : undefined
+                }
               />
             </div>
           )}

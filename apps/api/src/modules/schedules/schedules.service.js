@@ -39,6 +39,12 @@ import {
   dropAssigneesBookedNearby,
 } from "./schedules.reschedule.js";
 import { schedulesRepository } from "./schedules.repository.js";
+import {
+  computeAllSubScheduleEndUpdates,
+  computeDaySubScheduleEndUpdates,
+  fitsParentPeriod,
+  subScheduleOutsideParentReason,
+} from "./schedules.subschedules.js";
 
 const NEVER_DISTRIBUTED_ROLES = [
   ROLES.DEVELOPER,
@@ -167,7 +173,10 @@ const byAvailabilityThenName = (a, b) =>
 
 const withCheckInWindow = (assignment) => ({
   ...assignment,
-  checkIn: checkInWindowOf(assignment.schedule.scheduleAt),
+  checkIn: checkInWindowOf(
+    assignment.schedule.scheduleAt,
+    assignment.schedule.endsAt,
+  ),
 });
 
 const ASSIGNMENT_NOT_FOUND = "Participação na escala não encontrada";
@@ -205,52 +214,27 @@ function assertCanChangeScheduleDate(current, nextScheduleAt) {
   }
 }
 
-function assertSubScheduleInsideParent(parent, scheduleAt) {
-  const startDate = localDateOf(parent.scheduleAt);
-  const endDate = localDateOf(parent.endsAt);
-  const subDate = localDateOf(scheduleAt);
+const OUTSIDE_PARENT_MESSAGES = {
+  OUTSIDE_DAYS: "A data da subescala precisa estar dentro do período do evento",
+  BEFORE_START:
+    "No primeiro dia, a subescala não pode começar antes do horário de início do evento",
+  AFTER_END:
+    "No último dia, a subescala precisa começar antes do horário de término do evento",
+};
 
-  if (subDate < startDate || subDate > endDate) {
-    throw AppError.unprocessable(
-      "A data da subescala precisa estar dentro do período do evento",
-    );
-  }
-  if (subDate === startDate && scheduleAt < parent.scheduleAt) {
-    throw AppError.unprocessable(
-      "No primeiro dia, a subescala não pode começar antes do horário de início do evento",
-    );
-  }
-  if (subDate === endDate && scheduleAt >= parent.endsAt) {
-    throw AppError.unprocessable(
-      "No último dia, a subescala precisa começar antes do horário de término do evento",
-    );
-  }
+function assertSubScheduleInsideParent(parent, scheduleAt) {
+  const reason = subScheduleOutsideParentReason(parent, scheduleAt);
+  if (reason) throw AppError.unprocessable(OUTSIDE_PARENT_MESSAGES[reason]);
 }
 
-export function computeDaySubScheduleEndUpdates(
-  parent,
-  allSubSchedules,
-  dayIso,
-) {
-  const endDate = localDateOf(parent.endsAt);
-  const dayEnd =
-    dayIso === endDate ? parent.endsAt : endOfLocalDayExclusive(dayIso);
-  const daySubs = allSubSchedules
-    .filter((sub) => localDateOf(sub.scheduleAt) === dayIso)
-    .sort((a, b) => a.scheduleAt.getTime() - b.scheduleAt.getTime());
+export { computeDaySubScheduleEndUpdates };
 
-  const updates = [];
-  for (let i = 0; i < daySubs.length; i += 1) {
-    const nextEndsAt =
-      i < daySubs.length - 1 ? daySubs[i + 1].scheduleAt : dayEnd;
-    if (
-      !daySubs[i].endsAt ||
-      daySubs[i].endsAt.getTime() !== nextEndsAt.getTime()
-    ) {
-      updates.push({ id: daySubs[i].id, endsAt: nextEndsAt });
-    }
+function assertSpansSeveralDays(scheduleAt, endsAt) {
+  if (!endsAt || localDateOf(endsAt) <= localDateOf(scheduleAt)) {
+    throw AppError.unprocessable(
+      "Um evento de vários dias precisa terminar em uma data posterior ao início",
+    );
   }
-  return updates;
 }
 
 const assigneeIdsOf = (schedule) =>
@@ -506,6 +490,25 @@ export function createSchedulesService({
     );
   }
 
+  async function cancelSubSchedules(auth, subSchedules) {
+    const now = new Date();
+    for (const sub of subSchedules) {
+      await repository.delete(sub.id);
+      if (sub.published && sub.scheduleAt > now) {
+        await notifier.to(assigneeIdsOf(sub), messages.scheduleCancelled(sub), {
+          except: auth.id,
+        });
+      }
+    }
+  }
+
+  async function recomputeAllSubScheduleEnds(parent) {
+    const subSchedules = await repository.listSubSchedulesOf(parent.id);
+    await repository.updateSubScheduleEnds(
+      computeAllSubScheduleEndUpdates(parent, subSchedules),
+    );
+  }
+
   async function recomputeDaySubScheduleEnds(parent, dayIso) {
     const allSubs = await repository.listSubSchedulesOf(parent.id);
     const updates = computeDaySubScheduleEndUpdates(parent, allSubs, dayIso);
@@ -552,8 +555,14 @@ export function createSchedulesService({
         auth.id,
       );
       if (!assignment) throw AppError.notFound(ASSIGNMENT_NOT_FOUND);
-      if (assignment.schedule.scheduleAt <= new Date())
-        throw AppError.conflict("A escala já começou");
+      const { closesAt } = checkInWindowOf(
+        assignment.schedule.scheduleAt,
+        assignment.schedule.endsAt,
+      );
+      if (new Date() > closesAt)
+        throw AppError.conflict(
+          "O prazo para confirmar presença nesta escala terminou",
+        );
       if (assignment.changeStatus === "REQUESTED") {
         throw AppError.conflict(
           "Você pediu substituição nesta escala. Cancele o pedido antes de confirmar presença",
@@ -646,6 +655,7 @@ export function createSchedulesService({
 
       const { opensAt, closesAt } = checkInWindowOf(
         assignment.schedule.scheduleAt,
+        assignment.schedule.endsAt,
       );
       const now = new Date();
       if (now < opensAt) {
@@ -813,8 +823,11 @@ export function createSchedulesService({
           "O horário de término deve ser posterior ao início da escala",
         );
       }
-      const isMultiDay = localDateOf(endsAt) > localDateOf(data.scheduleAt);
-      if (isMultiDay) assertInsideWindow(endsAt);
+      const isMultiDay = Boolean(data.isMultiDay);
+      if (isMultiDay) {
+        assertSpansSeveralDays(data.scheduleAt, endsAt);
+        assertInsideWindow(endsAt);
+      }
 
       const payload = {
         ...data,
@@ -897,8 +910,44 @@ export function createSchedulesService({
       return repository.findById(created.id);
     },
 
-    async update(auth, id, changes) {
-      const current = await findEditableSchedule(auth, id);
+    async update(auth, id, requestedChanges) {
+      let current = await findEditableSchedule(auth, id);
+      const { isMultiDay: wantsMultiDay, ...otherChanges } = requestedChanges;
+      let changes = otherChanges;
+
+      if (wantsMultiDay !== undefined && current.parentScheduleId) {
+        throw AppError.unprocessable(
+          "Uma subescala não pode virar evento de vários dias",
+        );
+      }
+
+      if (wantsMultiDay === true && !current.isMultiDay) {
+        assertSpansSeveralDays(
+          changes.scheduleAt ?? current.scheduleAt,
+          changes.endsAt ?? current.endsAt,
+        );
+        if ((current.assignments ?? []).length > 0) {
+          throw AppError.conflict(
+            "Tire as pessoas escaladas antes de transformar em evento de vários dias: elas passam a ser escaladas nas subescalas de cada dia",
+          );
+        }
+        changes = {
+          ...changes,
+          isMultiDay: true,
+          selfSignup: false,
+          volunteersNeeded: null,
+        };
+        current = { ...current, isMultiDay: true };
+      }
+
+      if (wantsMultiDay === false && current.isMultiDay) {
+        await cancelSubSchedules(
+          auth,
+          await repository.listSubSchedulesOf(id),
+        );
+        await repository.update(id, { isMultiDay: false });
+        current = await findSchedule(id);
+      }
 
       if (current.isMultiDay) {
         const nextScheduleAt = changes.scheduleAt ?? current.scheduleAt;
@@ -915,31 +964,12 @@ export function createSchedulesService({
             "O horário de término deve ser posterior ao início do evento",
           );
         }
-        if (localDateOf(nextEndsAt) <= localDateOf(nextScheduleAt)) {
-          throw AppError.unprocessable(
-            "Um evento de vários dias precisa terminar em uma data posterior ao início",
-          );
-        }
+        assertSpansSeveralDays(nextScheduleAt, nextEndsAt);
 
-        const existingSubs = await repository.listSubSchedulesOf(id);
-        if (changes.scheduleAt || changes.endsAt) {
-          const nextStartDate = localDateOf(nextScheduleAt);
-          const nextEndDate = localDateOf(nextEndsAt);
-          const outOfRange = existingSubs.some((sub) => {
-            const subDate = localDateOf(sub.scheduleAt);
-            if (subDate < nextStartDate || subDate > nextEndDate) return true;
-            if (subDate === nextStartDate && sub.scheduleAt < nextScheduleAt)
-              return true;
-            if (subDate === nextEndDate && sub.scheduleAt >= nextEndsAt)
-              return true;
-            return false;
-          });
-          if (outOfRange) {
-            throw AppError.unprocessable(
-              "Existem subescalas fora do novo período. Ajuste ou remova as subescalas antes de encurtar o evento",
-            );
-          }
-        }
+        const nextPeriod = { scheduleAt: nextScheduleAt, endsAt: nextEndsAt };
+        const subSchedulesOutside = (
+          await repository.listSubSchedulesOf(id)
+        ).filter((sub) => !fitsParentPeriod(nextPeriod, sub.scheduleAt));
 
         const { published: nextPublished, ...restChanges } = changes;
         let updated =
@@ -964,11 +994,9 @@ export function createSchedulesService({
         } else {
           updated = await repository.findById(id);
         }
+        await cancelSubSchedules(auth, subSchedulesOutside);
         if (changes.scheduleAt || changes.endsAt) {
-          await recomputeDaySubScheduleEnds(
-            updated,
-            localDateOf(updated.endsAt),
-          );
+          await recomputeAllSubScheduleEnds(updated);
         }
         return { ...updated, removedAssignees: [] };
       }

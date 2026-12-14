@@ -32,43 +32,51 @@ const makeActor = (role, id, departmentIds = ["dept-1"]) => ({
 });
 
 describe("agenda lead time and schedule date lock", () => {
-  test("scheduleAtForSlot returns exact time when advanceOneHour is false and 1h earlier when true", () => {
+  test("scheduleAtForSlot starts the schedule the given minutes before the event", () => {
     const exact = scheduleAtForSlot("2026-12-10", "19:30");
-    const exactExplicit = scheduleAtForSlot("2026-12-10", "19:30", {
-      advanceOneHour: false,
+    const withoutLead = scheduleAtForSlot("2026-12-10", "19:30", {
+      leadMinutes: 0,
     });
-    const advanced = scheduleAtForSlot("2026-12-10", "19:30", {
-      advanceOneHour: true,
+    const withLead = scheduleAtForSlot("2026-12-10", "19:30", {
+      leadMinutes: 45,
     });
 
     expect(exact.getTime()).toBe(slotInstant("2026-12-10", "19:30").getTime());
-    expect(exactExplicit.getTime()).toBe(exact.getTime());
-    expect(advanced.getTime()).toBe(exact.getTime() - 60 * 60 * 1000);
+    expect(withoutLead.getTime()).toBe(exact.getTime());
+    expect(withLead.getTime()).toBe(exact.getTime() - 45 * 60 * 1000);
   });
 
-  test("agenda validation defaults advanceSchedulesByOneHour to false and accepts boolean toggles", () => {
+  test("agenda validation accepts a lead time per ministry and rejects invalid minutes", () => {
+    const ministry = "0197a5d2-1111-7000-8000-000000000001";
     const createdDefault = createBody.parse({
       name: "Culto Especial",
       date: "2026-12-20",
       startTime: "19:00",
       endTime: "21:00",
     });
-    expect(createdDefault.advanceSchedulesByOneHour).toBe(false);
+    expect(createdDefault.leadMinutesByDepartment).toEqual({});
 
-    const createdEnabled = createBody.parse({
+    const created = createBody.parse({
       name: "Culto Especial",
       date: "2026-12-20",
       startTime: "19:00",
       endTime: "21:00",
-      advanceSchedulesByOneHour: true,
+      departmentIds: [ministry],
+      leadMinutesByDepartment: { [ministry]: 30 },
     });
-    expect(createdEnabled.advanceSchedulesByOneHour).toBe(true);
+    expect(created.leadMinutesByDepartment).toEqual({ [ministry]: 30 });
 
-    const updated = updateBody.parse({ advanceSchedulesByOneHour: false });
-    expect(updated.advanceSchedulesByOneHour).toBe(false);
+    expect(
+      updateBody.safeParse({ leadMinutesByDepartment: { [ministry]: -5 } })
+        .success,
+    ).toBe(false);
+    expect(
+      updateBody.safeParse({ leadMinutesByDepartment: { [ministry]: 12.5 } })
+        .success,
+    ).toBe(false);
   });
 
-  test("scheduleAgendaEvents uses exact event time when advanceSchedulesByOneHour is false and 1h earlier when true", async () => {
+  test("scheduleAgendaEvents starts each ministry schedule with its own lead time", async () => {
     const dateTwoDaysAhead = localDateOf(new Date(Date.now() + 2 * ONE_DAY_MS));
     const dateThreeDaysAhead = localDateOf(
       new Date(Date.now() + 3 * ONE_DAY_MS),
@@ -80,6 +88,7 @@ describe("agenda lead time and schedule date lock", () => {
         {
           departmentId: "dept-1",
           syncedSlots: [],
+          leadMinutes: 0,
           agendaEvent: {
             id: "agenda-exact",
             name: "Reunião Sem Antecedência",
@@ -87,12 +96,12 @@ describe("agenda lead time and schedule date lock", () => {
             startsAt: slotInstant(dateTwoDaysAhead, "19:00"),
             endsAt: slotInstant(dateTwoDaysAhead, "21:00"),
             times: ["19:00"],
-            advanceSchedulesByOneHour: false,
           },
         },
         {
           departmentId: "dept-2",
           syncedSlots: [],
+          leadMinutes: 45,
           agendaEvent: {
             id: "agenda-advance",
             name: "Culto Com Antecedência",
@@ -100,7 +109,6 @@ describe("agenda lead time and schedule date lock", () => {
             startsAt: slotInstant(dateThreeDaysAhead, "20:00"),
             endsAt: slotInstant(dateThreeDaysAhead, "22:00"),
             times: ["20:00"],
-            advanceSchedulesByOneHour: true,
           },
         },
       ]),
@@ -128,14 +136,14 @@ describe("agenda lead time and schedule date lock", () => {
       slotInstant(dateTwoDaysAhead, "21:00").getTime(),
     );
     expect(advancedSchedule.scheduleAt.getTime()).toBe(
-      slotInstant(dateThreeDaysAhead, "20:00").getTime() - 60 * 60 * 1000,
+      slotInstant(dateThreeDaysAhead, "20:00").getTime() - 45 * 60 * 1000,
     );
     expect(advancedSchedule.endsAt.getTime()).toBe(
       slotInstant(dateThreeDaysAhead, "22:00").getTime(),
     );
   });
 
-  test("agendaService.update updates untouched schedules in-place when toggling advanceSchedulesByOneHour and uses new setting on reschedule", async () => {
+  test("agendaService.update moves an untouched schedule when its ministry lead time changes and keeps that lead on reschedule", async () => {
     const gm = makeActor(ROLES.GENERAL_MANAGER, "gm-1", ["dept-1"]);
     const baseDate = localDateOf(new Date(Date.now() + 3 * ONE_DAY_MS));
     const movedDate = localDateOf(new Date(Date.now() + 4 * ONE_DAY_MS));
@@ -149,9 +157,10 @@ describe("agenda lead time and schedule date lock", () => {
       endsAt: slotInstant(baseDate, "21:00"),
       times: ["19:00"],
       published: true,
-      advanceSchedulesByOneHour: false,
       createdBy: { id: "gm-1", name: "gm-1" },
-      departments: [{ id: "dept-1", name: "Mídia", syncedSlots: ["19:00"] }],
+      departments: [
+        { id: "dept-1", name: "Mídia", syncedSlots: ["19:00"], leadMinutes: 0 },
+      ],
       schedules: [
         {
           id: "sched-auto",
@@ -179,6 +188,12 @@ describe("agenda lead time and schedule date lock", () => {
         eventState = {
           ...eventState,
           ...payload.data,
+          departments: eventState.departments.map((department) => ({
+            ...department,
+            leadMinutes:
+              payload.leadMinutesByDepartment[department.id] ??
+              department.leadMinutes,
+          })),
           schedules: eventState.schedules.map((s) => {
             const move = payload.moves.find((m) => m.id === s.id);
             if (move) {
@@ -226,11 +241,10 @@ describe("agenda lead time and schedule date lock", () => {
     };
     const service = createAgendaService({ repository, notifier, schedules });
 
-    // Toggle advanceSchedulesByOneHour: false -> true without changing date
-    const afterToggle = await service.update(gm, "agenda-1", {
-      advanceSchedulesByOneHour: true,
+    const afterLeadChange = await service.update(gm, "agenda-1", {
+      leadMinutesByDepartment: { "dept-1": 60 },
     });
-    expect(afterToggle.advanceSchedulesByOneHour).toBe(true);
+    expect(afterLeadChange.departments[0].leadMinutes).toBe(60);
 
     const firstCallPayload = repository.update.mock.calls[0][1];
     expect(firstCallPayload.moves).toEqual([]);
@@ -254,7 +268,6 @@ describe("agenda lead time and schedule date lock", () => {
       },
     );
 
-    // Move date while advanceSchedulesByOneHour is true
     await service.update(gm, "agenda-1", {
       date: movedDate,
       endDate: movedDate,

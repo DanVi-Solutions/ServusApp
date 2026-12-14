@@ -20,7 +20,7 @@ const gm = {
   name: "gm",
   role: ROLES.GENERAL_MANAGER,
   status: "ACTIVE",
-  departmentIds: [],
+  departmentIds: ["dept-1"],
 };
 
 const rangeIn = (startMinutes, endMinutes) => {
@@ -42,8 +42,8 @@ function serviceWithRepository() {
   return { service: createAgendaService({ repository }), repository };
 }
 
-describe("advancing agenda schedules by one hour", () => {
-  test("rejects creating an event whose advanced schedule would start before now", async () => {
+describe("ministry lead time on agenda schedules", () => {
+  test("rejects creating an event whose ministry schedule would start before now", async () => {
     const { service, repository } = serviceWithRepository();
     const { date, endDate, startTime, endTime } = rangeIn(30, 150);
     await expect(
@@ -53,8 +53,8 @@ describe("advancing agenda schedules by one hour", () => {
         endDate,
         startTime,
         endTime,
-        departmentIds: [],
-        advanceSchedulesByOneHour: true,
+        departmentIds: ["dept-1"],
+        leadMinutesByDepartment: { "dept-1": 60 },
       }),
     ).rejects.toMatchObject({
       statusCode: 422,
@@ -63,7 +63,7 @@ describe("advancing agenda schedules by one hour", () => {
     expect(repository.create).not.toHaveBeenCalled();
   });
 
-  test("rejects turning on the advance for an event that starts in less than one hour", async () => {
+  test("rejects a lead time longer than the time left before the event", async () => {
     const start = new Date(Date.now() + 40 * MINUTE);
     const end = new Date(Date.now() + 160 * MINUTE);
     const event = {
@@ -73,8 +73,9 @@ describe("advancing agenda schedules by one hour", () => {
       endsAt: end,
       times: [localTimeOf(start)],
       published: true,
-      advanceSchedulesByOneHour: false,
-      departments: [],
+      departments: [
+        { id: "dept-1", name: "Mídia", syncedSlots: [], leadMinutes: 0 },
+      ],
       schedules: [],
     };
     const repository = {
@@ -83,7 +84,9 @@ describe("advancing agenda schedules by one hour", () => {
     };
     const service = createAgendaService({ repository });
     await expect(
-      service.update(gm, "agenda-1", { advanceSchedulesByOneHour: true }),
+      service.update(gm, "agenda-1", {
+        leadMinutesByDepartment: { "dept-1": 60 },
+      }),
     ).rejects.toMatchObject({
       statusCode: 422,
       message: expect.stringContaining("antecedência"),

@@ -51,7 +51,7 @@ describe("overlaps — intervalos reais [início, fim]", () => {
 });
 
 describe("agenda multi-dia e subescalas dinâmicas", () => {
-  test("evento multi-dia da Agenda gera 1 escala pai isMultiDay sem subescalas via scheduleAgendaEvents", async () => {
+  test("evento de vários dias da Agenda gera 1 escala comum cobrindo o período: virar vários dias é escolha da aba Escalas", async () => {
     const startDay = localDateOf(new Date(Date.now() + 2 * ONE_DAY_MS));
     const endDay = localDateOf(new Date(Date.now() + 4 * ONE_DAY_MS));
     const created = [];
@@ -61,6 +61,7 @@ describe("agenda multi-dia e subescalas dinâmicas", () => {
         {
           departmentId: "dept-1",
           syncedSlots: [],
+          leadMinutes: 0,
           agendaEvent: {
             id: "ag-1",
             name: "ENCONTRO",
@@ -68,7 +69,6 @@ describe("agenda multi-dia e subescalas dinâmicas", () => {
             startsAt: slotInstant(startDay, "07:30"),
             endsAt: slotInstant(endDay, "18:00"),
             times: ["07:30"],
-            advanceSchedulesByOneHour: false,
           },
         },
       ]),
@@ -82,7 +82,7 @@ describe("agenda multi-dia e subescalas dinâmicas", () => {
     expect(count).toBe(1);
     expect(created[0]).toMatchObject({
       name: "ENCONTRO",
-      isMultiDay: true,
+      isMultiDay: false,
       departmentId: "dept-1",
       agendaEventId: "ag-1",
       scheduleAt: slotInstant(startDay, "07:30"),

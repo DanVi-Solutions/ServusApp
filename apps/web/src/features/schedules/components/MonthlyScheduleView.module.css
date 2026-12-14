@@ -2416,6 +2416,10 @@
   }
 }
 
+.slotList.slotListStacked {
+  grid-template-columns: 1fr;
+}
+
 .slotRow {
   display: flex;
   align-items: center;
@@ -3129,6 +3133,26 @@
   .addSubScheduleButton:hover {
     background-color: var(--surface-workspace);
     border-color: var(--ink-primary);
+  }
+}
+
+@media (max-width: 639px) {
+  .multiDaySubHeader {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .multiDaySubHeader > .eventActionsBar {
+    order: -1;
+  }
+
+  .multiDaySubHeader .cardPublishButton {
+    order: -1;
+  }
+
+  .multiDaySubHeader .addSubScheduleButton {
+    min-height: 48px;
+    font-size: 0.84rem;
   }
 }
 

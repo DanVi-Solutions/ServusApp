@@ -59,7 +59,7 @@ import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import { worshipServiceLabel } from "@/lib/worshipServices";
 import { MemberOptionCard } from "./MemberOptionCard";
 import actionStyles from "@/components/ui/ActionDialog.module.css";
-import formStyles from "./ScheduleFormDrawer.module.css";
+import formStyles from "@/components/ui/FormDrawer.module.css";
 import styles from "./MonthlyScheduleView.module.css";
 
 const MAX_DATE_SLOTS = 31;
@@ -276,6 +276,7 @@ export function ScheduleFormDrawer({
   const drawerMinistrySelectId = useId();
   const selfSignupSwitchId = useId();
   const requireCheckInQrSwitchId = useId();
+  const multiDaySwitchId = useId();
   const volunteersNeededInputId = useId();
   const volunteersNeededErrorId = useId();
   const drawerDetailsInputId = useId();
@@ -316,6 +317,11 @@ export function ScheduleFormDrawer({
     isEditing ? event.endDateIso || event.dateIso || "" : "",
   );
   const [formEndDateTouched, setFormEndDateTouched] = useState(() =>
+    Boolean(
+      isEditing && (event?.endDateIso || event?.dateIso) !== event?.dateIso,
+    ),
+  );
+  const [formMultiDay, setFormMultiDay] = useState(() =>
     Boolean(isEditing && event?.isMultiDay),
   );
   const [formTime, setFormTime] = useState(() =>
@@ -498,14 +504,24 @@ export function ScheduleFormDrawer({
 
   const isRecurringCreate = !isEditing && scheduleMode === "recurring";
   const isEditingMultiDay = Boolean(isEditing && event?.isMultiDay);
-  const resolvedSpecificEndDate = formEndDateIso || formDateIso;
-  const isMultiDaySpecific = Boolean(
-    !isEditing &&
+  const formStartDateIso = isFromAgenda ? event.dateIso : formDateIso;
+  const formResolvedEndDateIso = isFromAgenda
+    ? event.endDateIso || event.dateIso
+    : formEndDateIso || formDateIso;
+  const spansSeveralDays = Boolean(
     !isRecurringCreate &&
-    formDateIso &&
-    resolvedSpecificEndDate > formDateIso,
+    formStartDateIso &&
+    formResolvedEndDateIso > formStartDateIso,
   );
-  const isMultiDayForm = isEditingMultiDay || isMultiDaySpecific;
+  const isMultiDayForm = spansSeveralDays && formMultiDay;
+  const isConvertingToMultiDay = isMultiDayForm && !isEditingMultiDay;
+  const isLeavingMultiDay = isEditingMultiDay && !isMultiDayForm;
+  const isShrinkingMultiDay =
+    isEditingMultiDay &&
+    isMultiDayForm &&
+    (formStartDateIso > event.dateIso ||
+      formResolvedEndDateIso < (event.endDateIso || event.dateIso));
+  const hasAssignedPeople = Boolean(isEditing && event?.assignments?.length);
   const isMultiDate = isRecurringCreate ? dateSlots.length > 1 : isMultiDayForm;
   const isMultiTime = isRecurringCreate && timeSlots.length > 1;
 
@@ -653,11 +669,17 @@ export function ScheduleFormDrawer({
   }, [formTime, isRecurringCreate, timeSlots]);
 
   const candidateEndsAt = useMemo(() => {
-    if (isRecurringCreate || isMultiDayForm || !candidatesDateIso) return "";
+    if (isRecurringCreate || isMultiDayForm || !formResolvedEndDateIso) {
+      return "";
+    }
     const endNorm = normalizeWallTime(formEndTime);
     if (!endNorm) return "";
-    return buildIsoDateTimeInZone(candidatesDateIso, endNorm, APP_TIME_ZONE);
-  }, [candidatesDateIso, formEndTime, isMultiDayForm, isRecurringCreate]);
+    return buildIsoDateTimeInZone(
+      formResolvedEndDateIso,
+      endNorm,
+      APP_TIME_ZONE,
+    );
+  }, [formEndTime, formResolvedEndDateIso, isMultiDayForm, isRecurringCreate]);
 
   const candidateScheduleAts = useMemo(() => {
     if (!showMemberSelector || !singleMemberMinistryId || !candidatesDateIso) {
@@ -1206,20 +1228,15 @@ export function ScheduleFormDrawer({
     setDrawerFormError("");
 
     if (isEditing && event) {
-      const effectiveDateIso = isFromAgenda ? event.dateIso : formDateIso;
-      const effectiveEndDateIso = isFromAgenda
-        ? event.endDateIso || event.dateIso
-        : isEditingMultiDay
-          ? formEndDateIso || effectiveDateIso
-          : effectiveDateIso;
+      const effectiveDateIso = formStartDateIso;
+      const effectiveEndDateIso = formResolvedEndDateIso;
       const nextTitleError = validateTitleValue(formTitle);
       let nextDateError = isFromAgenda
         ? ""
         : validateDateIsoValue(effectiveDateIso, todayIso, scheduleWindow);
-      if (!nextDateError && !isFromAgenda && isEditingMultiDay) {
-        if (!effectiveEndDateIso || effectiveEndDateIso <= effectiveDateIso) {
-          nextDateError =
-            "Um evento de vários dias precisa terminar em uma data posterior ao início.";
+      if (!nextDateError && !isFromAgenda) {
+        if (!effectiveEndDateIso || effectiveEndDateIso < effectiveDateIso) {
+          nextDateError = "A data fim não pode ser anterior à data início.";
         } else if (
           scheduleWindow?.lastEditableDay &&
           effectiveEndDateIso > scheduleWindow.lastEditableDay
@@ -1241,9 +1258,13 @@ export function ScheduleFormDrawer({
           "No mesmo dia, o horário de término deve ser posterior ao início.";
       }
       const nextVolError =
-        !isEditingMultiDay && formSelfSignup
+        !isMultiDayForm && formSelfSignup
           ? validateVolunteersNeededValue(formVolunteersNeeded)
           : "";
+      if (!nextDateError && isConvertingToMultiDay && hasAssignedPeople) {
+        nextDateError =
+          "Tire as pessoas escaladas antes de dividir a escala em subescalas.";
+      }
 
       setDirtyFields((prev) => ({
         ...prev,
@@ -1316,7 +1337,7 @@ export function ScheduleFormDrawer({
         (event.assignments || []).map((person) => person.memberId),
       );
       const unavailablePicks =
-        isEditingMultiDay || formSelfSignup
+        isMultiDayForm || formSelfSignup
           ? []
           : visibleMembers.filter(
               (member) =>
@@ -1362,7 +1383,11 @@ export function ScheduleFormDrawer({
         patch.description = trimmedDetails || null;
       }
 
-      if (!isEditingMultiDay) {
+      if (isMultiDayForm !== isEditingMultiDay) {
+        patch.isMultiDay = isMultiDayForm;
+      }
+
+      if (!isMultiDayForm) {
         if (formSelfSignup !== Boolean(event.selfSignup)) {
           patch.selfSignup = formSelfSignup;
           patch.volunteersNeeded = formSelfSignup
@@ -1404,7 +1429,7 @@ export function ScheduleFormDrawer({
         removedAssignees.map((removed) => removed.credential.id),
       );
 
-      if (!isEditingMultiDay && !formSelfSignup) {
+      if (!isMultiDayForm && !formSelfSignup) {
         const currentIds = new Set(
           (event.assignments || [])
             .map((a) => a.memberId)
@@ -1693,6 +1718,7 @@ export function ScheduleFormDrawer({
           scheduleAt: pair.scheduleAt,
           endsAt: pair.endsAt,
           description: targetDetails,
+          isMultiDay: isMultiDayForm,
           selfSignup: isMultiDayForm ? false : Boolean(formSelfSignup),
           requireCheckInQr: isMultiDayForm
             ? true
@@ -1904,7 +1930,7 @@ export function ScheduleFormDrawer({
           <span className={styles.requiredTag}>Obrigatório</span>
         </div>
 
-        <div className={styles.slotList}>
+        <div className={`${styles.slotList} ${styles.slotListStacked}`}>
           {timeSlots.map((slot, index) => (
             <div key={slot.id} className={styles.slotRow}>
               <div
@@ -2149,6 +2175,56 @@ export function ScheduleFormDrawer({
           checked={formRequireCheckInQr}
           className={styles.switchInput}
           onChange={(e) => setFormRequireCheckInQr(e.currentTarget.checked)}
+        />
+      </div>
+    </div>
+  );
+
+  const multiDayHint = () => {
+    if (isConvertingToMultiDay && hasAssignedPeople) {
+      return "Tire as pessoas escaladas antes de dividir a escala em subescalas.";
+    }
+    if (isLeavingMultiDay) {
+      return "As subescalas desta escala serão canceladas e os escalados, avisados.";
+    }
+    if (isShrinkingMultiDay) {
+      return "Subescalas fora do novo período serão canceladas e os escalados, avisados.";
+    }
+    if (isMultiDayForm) {
+      return "Cada dia ganha subescalas com horário e equipe próprios. A inscrição livre fica desativada.";
+    }
+    return "Desligado, é uma escala única do início ao fim do período, com a mesma equipe.";
+  };
+
+  const renderMultiDaySection = () => (
+    <div
+      className={`${styles.switchCard} ${
+        isMultiDayForm ? styles.switchCardActive : ""
+      }`}
+    >
+      <div className={styles.switchHeaderRow}>
+        <div className={styles.switchLead}>
+          <label htmlFor={multiDaySwitchId} className={styles.switchTitle}>
+            Dividir em subescalas por dia
+          </label>
+          <p className={styles.switchHint}>{multiDayHint()}</p>
+        </div>
+
+        <input
+          id={multiDaySwitchId}
+          type="checkbox"
+          role="switch"
+          name="isMultiDay"
+          checked={formMultiDay}
+          disabled={isSavingSchedule}
+          className={styles.switchInput}
+          onChange={(e) => {
+            setFormMultiDay(e.currentTarget.checked);
+            if (fieldErrors.dateIso) {
+              setFieldErrors((prev) => ({ ...prev, dateIso: "" }));
+            }
+            if (drawerFormError) setDrawerFormError("");
+          }}
         />
       </div>
     </div>
@@ -2519,7 +2595,7 @@ export function ScheduleFormDrawer({
                       htmlFor={drawerDateInputId}
                       className={styles.drawerLabel}
                     >
-                      {!isEditing || isEditingMultiDay ? "Data início" : "Data"}
+                      Data início
                     </label>
                     <span
                       className={
@@ -2561,7 +2637,7 @@ export function ScheduleFormDrawer({
                   />
                 </div>
 
-                {(!isEditing || isEditingMultiDay) && (
+                {!isRecurringCreate && (
                   <div className={styles.drawerField}>
                     <div className={styles.fieldLabelRow}>
                       <label
@@ -2682,12 +2758,7 @@ export function ScheduleFormDrawer({
                 </div>
               )}
 
-              {!isEditing && isMultiDayForm && (
-                <p className={styles.switchHint}>
-                  Evento de vários dias: horário início na data inicial e
-                  horário fim na data final.
-                </p>
-              )}
+              {spansSeveralDays && renderMultiDaySection()}
 
               {isFromAgenda && (
                 <p className={styles.switchHint}>

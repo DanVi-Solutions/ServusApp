@@ -22,16 +22,19 @@ export async function scheduleAgendaEvents({
 
   const schedules = [];
   const syncedSlotUpdates = [];
-  for (const { departmentId, syncedSlots, agendaEvent } of candidates) {
+  for (const {
+    departmentId,
+    syncedSlots,
+    leadMinutes,
+    agendaEvent,
+  } of candidates) {
     if (syncedSlots.length > 0) continue;
 
     const startDate = localDateOf(agendaEvent.startsAt);
     const endsAt = agendaEvent.endsAt ?? agendaEvent.startsAt;
-    const endDate = localDateOf(endsAt);
     const startTime = localTimeOf(agendaEvent.startsAt);
-    const advanceOneHour = Boolean(agendaEvent.advanceSchedulesByOneHour);
     const scheduleAt = scheduleAtForSlot(startDate, startTime, {
-      advanceOneHour,
+      leadMinutes,
     });
 
     if (!isInsideWindow(scheduleAt, window) && !isInsideWindow(endsAt, window))
@@ -42,7 +45,7 @@ export async function scheduleAgendaEvents({
       description: agendaEvent.description,
       scheduleAt,
       endsAt,
-      isMultiDay: endDate > startDate,
+      isMultiDay: false,
       departmentId,
       agendaEventId: agendaEvent.id,
       agendaSlot: startTime,

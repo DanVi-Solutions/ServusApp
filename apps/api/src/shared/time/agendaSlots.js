@@ -1,6 +1,6 @@
 import { env } from "../../config/env.js";
 
-export const SCHEDULE_LEAD_MINUTES = 60;
+export const MAX_LEAD_MINUTES = 720;
 
 export function slotInstant(dateIso, time) {
   const zoned = Temporal.PlainDate.from(dateIso).toZonedDateTime({
@@ -10,9 +10,5 @@ export function slotInstant(dateIso, time) {
   return new Date(zoned.epochMilliseconds);
 }
 
-export const scheduleAtForSlot = (dateIso, time, { advanceOneHour = false } = {}) => {
-  const instant = slotInstant(dateIso, time);
-  return advanceOneHour
-    ? new Date(instant.getTime() - SCHEDULE_LEAD_MINUTES * 60 * 1000)
-    : instant;
-};
+export const scheduleAtForSlot = (dateIso, time, { leadMinutes = 0 } = {}) =>
+  new Date(slotInstant(dateIso, time).getTime() - leadMinutes * 60 * 1000);

@@ -47,10 +47,7 @@ export function formatScheduleForUi(apiSchedule) {
     : endExtracted.dateIso || dateIso;
   const endTime = isEndOfDayExclusive ? "23:59" : endExtracted.time || "";
   const dateDisplay = formatScheduleDateDisplay(dateIso);
-  const rangeDisplay = formatMultiDayRangeDisplay(
-    dateIso,
-    isMultiDay ? endDateIso : dateIso,
-  );
+  const rangeDisplay = formatMultiDayRangeDisplay(dateIso, endDateIso);
   const timeRangeLabel = endTime ? `${time} – ${endTime}` : time;
   const department = apiSchedule.department || {
     id: apiSchedule.departmentId || "",
@@ -196,6 +193,7 @@ export function createSchedule({
   volunteersNeeded,
   requireCheckInQr = true,
   recurringEventId,
+  isMultiDay = false,
 }) {
   const trimmedName = String(name ?? "").trim();
   const trimmedDescription = String(description ?? "").trim();
@@ -209,6 +207,7 @@ export function createSchedule({
     ...(recurringEventId ? { recurringEventId } : {}),
     selfSignup: Boolean(selfSignup),
     requireCheckInQr: Boolean(requireCheckInQr),
+    ...(isMultiDay ? { isMultiDay: true } : {}),
   };
 
   if (

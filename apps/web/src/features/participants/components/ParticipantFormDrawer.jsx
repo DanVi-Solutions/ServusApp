@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
 import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
-import {
-  AlertCircleIcon,
-  CheckIcon,
-  CloseIcon,
-  PlusIcon,
-} from "@/components/ui/icons";
+import { AlertCircleIcon, CloseIcon } from "@/components/ui/icons";
 import {
   changeCredentialRole,
   createCredential,
@@ -32,6 +34,8 @@ import {
   validateDisplayName,
 } from "@/lib/roles";
 import { closeDrawerAfterSave } from "@/lib/successCelebration";
+import actionStyles from "@/components/ui/ActionDialog.module.css";
+import formStyles from "@/components/ui/FormDrawer.module.css";
 import styles from "./ParticipantsView.module.css";
 
 function sameIdSet(a, b) {
@@ -78,7 +82,7 @@ export function ParticipantFormDrawer({
 
   const assignableDepartments = useMemo(
     () => getAssignableDepartments(currentUser, departments),
-    [currentUser, departments]
+    [currentUser, departments],
   );
   const isMinistryLocked = !isAdmin(currentUser);
   const lockedDepartment = useMemo(() => {
@@ -93,7 +97,9 @@ export function ParticipantFormDrawer({
   const [fullName, setFullName] = useState("");
   const [selectedDepartmentIds, setSelectedDepartmentIds] = useState(() => {
     if (isEditing && participant) {
-      const req = getDepartmentRequirement(participant.roleCode || ROLES.VOLUNTEER);
+      const req = getDepartmentRequirement(
+        participant.roleCode || ROLES.VOLUNTEER,
+      );
       if (req.mode === "none") return [];
     }
 
@@ -103,12 +109,14 @@ export function ParticipantFormDrawer({
       if (activeMinistry?.id && validIds.has(activeMinistry.id)) {
         return [activeMinistry.id];
       }
-      return assignableDepartments.length > 0 ? [assignableDepartments[0].id] : [];
+      return assignableDepartments.length > 0
+        ? [assignableDepartments[0].id]
+        : [];
     }
 
     if (isEditing && participant) {
       const currentValid = (participant.departmentIds || []).filter((id) =>
-        validIds.has(id)
+        validIds.has(id),
       );
       if (currentValid.length > 0) {
         return [currentValid[0]];
@@ -120,7 +128,9 @@ export function ParticipantFormDrawer({
     if (activeMinistry?.id && validIds.has(activeMinistry.id)) {
       return [activeMinistry.id];
     }
-    return assignableDepartments.length > 0 ? [assignableDepartments[0].id] : [];
+    return assignableDepartments.length > 0
+      ? [assignableDepartments[0].id]
+      : [];
   });
 
   const selectedDepartment = useMemo(() => {
@@ -140,7 +150,7 @@ export function ParticipantFormDrawer({
 
   const formRoles = useMemo(
     () => getParticipantFormRoles(currentUser),
-    [currentUser]
+    [currentUser],
   );
 
   const [selectedRole, setSelectedRole] = useState(() => {
@@ -165,7 +175,7 @@ export function ParticipantFormDrawer({
 
   const departmentRequirement = useMemo(
     () => getDepartmentRequirement(selectedRole),
-    [selectedRole]
+    [selectedRole],
   );
 
   const editRoleOptions = useMemo(() => {
@@ -258,7 +268,7 @@ export function ParticipantFormDrawer({
       }
       return [];
     },
-    [activeMinistry?.id, assignableDepartments]
+    [activeMinistry?.id, assignableDepartments],
   );
 
   const handleRoleChange = (nextRole) => {
@@ -349,7 +359,7 @@ export function ParticipantFormDrawer({
       const roleChanged = selectedRole !== target.roleCode;
       const deptsChanged = !sameIdSet(
         finalDepartmentIds,
-        target.departmentIds || []
+        target.departmentIds || [],
       );
 
       if (!roleChanged && !deptsChanged) {
@@ -367,7 +377,7 @@ export function ParticipantFormDrawer({
         if (!result.ok) {
           setIsSavingDrawer(false);
           setDrawerFormError(
-            result.error || "Não foi possível atualizar o papel do membro."
+            result.error || "Não foi possível atualizar o papel do membro.",
           );
           return;
         }
@@ -392,13 +402,13 @@ export function ParticipantFormDrawer({
       if (isAdmin(currentUser)) {
         const result = await setCredentialDepartments(
           target.id,
-          finalDepartmentIds
+          finalDepartmentIds,
         );
 
         if (!result.ok) {
           setIsSavingDrawer(false);
           setDrawerFormError(
-            result.error || "Não foi possível atualizar os ministérios."
+            result.error || "Não foi possível atualizar os ministérios.",
           );
           return;
         }
@@ -425,7 +435,9 @@ export function ParticipantFormDrawer({
 
       if (!fromDepartmentId || !toDepartmentId) {
         setIsSavingDrawer(false);
-        setDrawerFormError("Selecione o ministério de destino para transferir.");
+        setDrawerFormError(
+          "Selecione o ministério de destino para transferir.",
+        );
         return;
       }
 
@@ -438,7 +450,7 @@ export function ParticipantFormDrawer({
         setIsSavingDrawer(false);
         setDrawerFormError(
           transferResult.error ||
-            "Não foi possível transferir o membro de ministério."
+            "Não foi possível transferir o membro de ministério.",
         );
         return;
       }
@@ -453,7 +465,9 @@ export function ParticipantFormDrawer({
       notifySchedulesChanged();
       await closeDrawerAfterSave(dialogRef.current, {
         label:
-          transferResult.data?.status === "PENDING" ? "Pedido enviado" : "Salvo",
+          transferResult.data?.status === "PENDING"
+            ? "Pedido enviado"
+            : "Salvo",
       });
       setIsSavingDrawer(false);
       return;
@@ -468,7 +482,7 @@ export function ParticipantFormDrawer({
     if (!result.ok || !result.data) {
       setIsSavingDrawer(false);
       setDrawerFormError(
-        result.error || "Não foi possível cadastrar o participante."
+        result.error || "Não foi possível cadastrar o participante.",
       );
       return;
     }
@@ -522,32 +536,23 @@ export function ParticipantFormDrawer({
         {liveAnnouncement}
       </div>
 
-      <div className={styles.drawerHeader}>
-        <div>
-          <p className={styles.drawerEyebrow}>
-            {isEditing ? "EDITAR PARTICIPANTE" : "NOVO PARTICIPANTE"}
-          </p>
-          <h2 id={drawerTitleId} className={styles.drawerTitle}>
-            {isEditing ? "Editar papel e ministério" : "Adicionar à equipe"}
-          </h2>
-        </div>
-
+      <div className={formStyles.header}>
         <button
           type="button"
           aria-label="Fechar formulário"
-          className={styles.drawerCloseButton}
+          className={actionStyles.closeButton}
           disabled={isSavingDrawer}
           onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
         >
           <CloseIcon />
         </button>
+
+        <h2 id={drawerTitleId} className={actionStyles.title}>
+          {isEditing ? "Editar papel e ministério" : "Adicionar à equipe"}
+        </h2>
       </div>
 
-      <form
-        className={styles.drawerForm}
-        noValidate
-        onSubmit={handleSubmit}
-      >
+      <form className={styles.drawerForm} noValidate onSubmit={handleSubmit}>
         <div className={styles.drawerBody}>
           {isEditing ? (
             <div className={styles.editMemberSummary}>
@@ -672,8 +677,8 @@ export function ParticipantFormDrawer({
 
           {departmentRequirement.mode === "none" ? (
             <div className={styles.infoNote}>
-              Contas de <strong>Administrador</strong> têm acesso global e não são
-              vinculadas a ministérios específicos.
+              Contas de <strong>Administrador</strong> têm acesso global e não
+              são vinculadas a ministérios específicos.
             </div>
           ) : isEditing && selectedRole === ROLES.GENERAL_MANAGER ? (
             <div className={styles.infoNote}>
@@ -718,10 +723,10 @@ export function ParticipantFormDrawer({
           )}
         </div>
 
-        <div className={`${styles.drawerFooter} ${saveFooterClassName}`}>
+        <div className={`${formStyles.footer} ${saveFooterClassName}`}>
           <button
             type="button"
-            className={styles.drawerCancelButton}
+            className={actionStyles.cancelButton}
             disabled={isSavingDrawer}
             onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
           >
@@ -730,9 +735,8 @@ export function ParticipantFormDrawer({
           <SaveButton
             isSaving={isSavingDrawer}
             disabled={isSavingDrawer}
-            className={styles.drawerSubmitButton}
+            className={actionStyles.confirmButton}
           >
-            {isEditing ? <CheckIcon /> : <PlusIcon />}
             <span>{isEditing ? "Salvar alterações" : "Criar membro"}</span>
           </SaveButton>
         </div>
