@@ -84,7 +84,7 @@ Create a branch from the agreed base (`develop` or `main`) using a prefix that i
 git checkout -b feat/schedule-shift-filter
 ```
 
-Prefixes: `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`.
+Prefixes: `feat/`, `fix/`, `hotfix/`, `docs/`, `refactor/`, `test/`, `chore/`.
 
 Commits follow **[Conventional Commits](https://www.conventionalcommits.org/)** and are validated by Commitlint via Husky hooks.
 
@@ -115,7 +115,7 @@ npm run test
 npm run build
 ```
 
-Every PR targeting `main` or `develop` automatically runs **lint** and **build** checks for both API and frontend on GitHub Actions. Additionally, the `Guard Main Branch` workflow restricts merges into `main` exclusively to PRs coming from `develop` (or automated `release-please` PRs). A PR is only merged once all checks pass.
+Every PR targeting `main` or `develop` automatically runs **lint** and **build** checks for both API and frontend on GitHub Actions. Additionally, the `Guard Main Branch` workflow restricts merges into `main` exclusively to PRs coming from `develop`, `hotfix/*` branches, or automated `release-please` PRs. A PR is only merged once all checks pass.
 
 **Checklist:**
 

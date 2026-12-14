@@ -44,17 +44,17 @@ O **Servus** é um aplicativo web (PWA) para igrejas organizarem seus ministéri
 
 ## Recursos
 
-| Recurso                   | O que oferece                                                                                                                                                            |
-| :------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Escalas**               | Rascunho e publicação, preenchimento manual, automático ou por inscrição voluntária, bloqueio de conflitos (`1h40`), confirmação, check-in por QR Code e exportação PNG. |
-| **Trocas**                | O voluntário indica um substituto do próprio ministério e a escala é atualizada quando o colega aceita.                                                                  |
-| **Agenda anual**          | Calendário público da igreja, sem login, com eventos recorrentes e criação automática das escalas dos ministérios envolvidos.                                            |
-| **Disponibilidade**       | Rotina por turno (manhã, tarde, noite), culto de domingo preferido e períodos de ausência.                                                                               |
-| **Músicas**               | Repertório de cada culto com busca de faixas, prévia de áudio, tom, BPM e letras.                                                                                        |
-| **Demandas**              | Tarefas internas por ministério, com prazo, múltiplos responsáveis e filtros por andamento.                                                                              |
-| **Relatórios**            | Taxa de confirmação, disponibilidade semanal, cobertura por ministério e histórico mensal.                                                                               |
-| **Acesso e dispositivos** | Entrada por código de credencial ou login por QR Code no computador, limite de 4 dispositivos e gestão pelo celular principal.                                           |
-| **Notificações**          | Avisos no aplicativo, urgências e notificações no dispositivo (Web Push).                                                                                                |
+| Recurso                   | O que oferece                                                                                                                                                                                               |
+| :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Escalas**               | Rascunho e publicação, início e término, eventos de vários dias com subescalas diárias, preenchimento manual, automático ou voluntário, conflitos (`1h40`), confirmação e check-in QR até as `23:59` e PNG. |
+| **Trocas**                | O voluntário indica um substituto do próprio ministério (respeitando o horário de término) e a escala é atualizada quando o colega aceita.                                                                  |
+| **Agenda anual**          | Calendário público sem login, eventos de vários dias, criação a partir de cultos modelo, antecedência configurável por ministério e geração automática de escalas.                                          |
+| **Disponibilidade**       | Rotina por turno (manhã, tarde, noite), culto de domingo preferido e períodos de ausência.                                                                                                                  |
+| **Músicas**               | Repertório de cada culto agrupado por dia, com busca de faixas, prévia de áudio, tom, BPM e letras.                                                                                                         |
+| **Demandas**              | Tarefas internas por ministério, com prazo, múltiplos responsáveis e filtros por andamento.                                                                                                                 |
+| **Relatórios**            | Indicadores reais para a liderança (cobertura, confirmação, check-in, recusas, trocas, faltas e saúde da equipe) com snapshots mensais de 12 meses, além da visão individual.                               |
+| **Acesso e dispositivos** | Entrada por código de credencial ou login por QR Code no computador, limite de 4 dispositivos e gestão pelo celular principal.                                                                              |
+| **Notificações**          | Avisos no aplicativo, urgências e notificações no dispositivo (Web Push).                                                                                                                                   |
 
 O acesso se adapta ao papel de cada pessoa: administração, liderança geral, gerentes de ministério, responsáveis de escala e voluntários.
 
