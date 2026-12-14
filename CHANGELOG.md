@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.2.0...v1.3.0) (2026-12-14)
+
+
+### Funcionalidades
+
+* implementa relatorios da lideranca, eventos multi-dia e subescalas ([83c184b](https://github.com/DanVi-Solutions/ServusApp/commit/83c184b4854bfb10e1c7e363dc5d269ed8fe4864))
+
 ## [1.2.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.1.0...v1.2.0) (2026-12-11)
 
 
