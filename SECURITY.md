@@ -1,5 +1,7 @@
 # Política de Segurança
 
+🇧🇷 **Português** · [🇺🇸 English](./docs/i18n/en/SECURITY.md)
+
 O Servus guarda dados de igrejas e voluntários. Levamos a segurança a sério e agradecemos a quem nos ajuda a encontrar e corrigir falhas de forma responsável.
 
 ## Versões suportadas

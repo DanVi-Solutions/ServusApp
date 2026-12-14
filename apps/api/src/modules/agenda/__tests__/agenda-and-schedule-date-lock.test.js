@@ -1,17 +1,24 @@
 import { describe, expect, jest, test } from "@jest/globals";
 
 process.env.NODE_ENV ??= "test";
-process.env.DATABASE_URL ??= "postgresql://postgres:postgres@localhost:5432/midiasbn_test";
+process.env.DATABASE_URL ??=
+  "postgresql://postgres:postgres@localhost:5432/midiasbn_test";
 process.env.JWT_SECRET ??= "test-jwt-secret-with-more-than-32-characters";
-process.env.CREDENTIAL_NUMBER_SECRET ??= "test-credential-secret-with-more-than-32-characters";
+process.env.CREDENTIAL_NUMBER_SECRET ??=
+  "test-credential-secret-with-more-than-32-characters";
 
 const { ROLES } = require("../../../shared/auth/roles.js");
-const { scheduleAtForSlot, slotInstant } = require("../../../shared/time/agendaSlots.js");
+const {
+  scheduleAtForSlot,
+  slotInstant,
+} = require("../../../shared/time/agendaSlots.js");
 const { localDateOf } = require("../../../shared/time/zonedTime.js");
 const { scheduleAgendaEvents } = require("../agenda.jobs.js");
 const { createAgendaService } = require("../agenda.service.js");
 const { createBody, updateBody } = require("../agenda.validation.js");
-const { createSchedulesService } = require("../../schedules/schedules.service.js");
+const {
+  createSchedulesService,
+} = require("../../schedules/schedules.service.js");
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -25,39 +32,55 @@ const makeActor = (role, id, departmentIds = ["dept-1"]) => ({
 });
 
 describe("agenda lead time and schedule date lock", () => {
-  test("scheduleAtForSlot returns exact time when advanceOneHour is false and 1h earlier when true", () => {
+  test("scheduleAtForSlot starts the schedule the given minutes before the event", () => {
     const exact = scheduleAtForSlot("2026-12-10", "19:30");
-    const exactExplicit = scheduleAtForSlot("2026-12-10", "19:30", { advanceOneHour: false });
-    const advanced = scheduleAtForSlot("2026-12-10", "19:30", { advanceOneHour: true });
+    const withoutLead = scheduleAtForSlot("2026-12-10", "19:30", {
+      leadMinutes: 0,
+    });
+    const withLead = scheduleAtForSlot("2026-12-10", "19:30", {
+      leadMinutes: 45,
+    });
 
     expect(exact.getTime()).toBe(slotInstant("2026-12-10", "19:30").getTime());
-    expect(exactExplicit.getTime()).toBe(exact.getTime());
-    expect(advanced.getTime()).toBe(exact.getTime() - 60 * 60 * 1000);
+    expect(withoutLead.getTime()).toBe(exact.getTime());
+    expect(withLead.getTime()).toBe(exact.getTime() - 45 * 60 * 1000);
   });
 
-  test("agenda validation defaults advanceSchedulesByOneHour to false and accepts boolean toggles", () => {
+  test("agenda validation accepts a lead time per ministry and rejects invalid minutes", () => {
+    const ministry = "0197a5d2-1111-7000-8000-000000000001";
     const createdDefault = createBody.parse({
       name: "Culto Especial",
       date: "2026-12-20",
-      times: ["19:00"],
+      startTime: "19:00",
+      endTime: "21:00",
     });
-    expect(createdDefault.advanceSchedulesByOneHour).toBe(false);
+    expect(createdDefault.leadMinutesByDepartment).toEqual({});
 
-    const createdEnabled = createBody.parse({
+    const created = createBody.parse({
       name: "Culto Especial",
       date: "2026-12-20",
-      times: ["19:00"],
-      advanceSchedulesByOneHour: true,
+      startTime: "19:00",
+      endTime: "21:00",
+      departmentIds: [ministry],
+      leadMinutesByDepartment: { [ministry]: 30 },
     });
-    expect(createdEnabled.advanceSchedulesByOneHour).toBe(true);
+    expect(created.leadMinutesByDepartment).toEqual({ [ministry]: 30 });
 
-    const updated = updateBody.parse({ advanceSchedulesByOneHour: false });
-    expect(updated.advanceSchedulesByOneHour).toBe(false);
+    expect(
+      updateBody.safeParse({ leadMinutesByDepartment: { [ministry]: -5 } })
+        .success,
+    ).toBe(false);
+    expect(
+      updateBody.safeParse({ leadMinutesByDepartment: { [ministry]: 12.5 } })
+        .success,
+    ).toBe(false);
   });
 
-  test("scheduleAgendaEvents uses exact event time when advanceSchedulesByOneHour is false and 1h earlier when true", async () => {
+  test("scheduleAgendaEvents starts each ministry schedule with its own lead time", async () => {
     const dateTwoDaysAhead = localDateOf(new Date(Date.now() + 2 * ONE_DAY_MS));
-    const dateThreeDaysAhead = localDateOf(new Date(Date.now() + 3 * ONE_DAY_MS));
+    const dateThreeDaysAhead = localDateOf(
+      new Date(Date.now() + 3 * ONE_DAY_MS),
+    );
 
     const createdSchedules = [];
     const repository = {
@@ -65,25 +88,27 @@ describe("agenda lead time and schedule date lock", () => {
         {
           departmentId: "dept-1",
           syncedSlots: [],
+          leadMinutes: 0,
           agendaEvent: {
             id: "agenda-exact",
             name: "Reunião Sem Antecedência",
             description: null,
             startsAt: slotInstant(dateTwoDaysAhead, "19:00"),
+            endsAt: slotInstant(dateTwoDaysAhead, "21:00"),
             times: ["19:00"],
-            advanceSchedulesByOneHour: false,
           },
         },
         {
           departmentId: "dept-2",
           syncedSlots: [],
+          leadMinutes: 45,
           agendaEvent: {
             id: "agenda-advance",
             name: "Culto Com Antecedência",
             description: "Chegar cedo",
             startsAt: slotInstant(dateThreeDaysAhead, "20:00"),
+            endsAt: slotInstant(dateThreeDaysAhead, "22:00"),
             times: ["20:00"],
-            advanceSchedulesByOneHour: true,
           },
         },
       ]),
@@ -97,16 +122,28 @@ describe("agenda lead time and schedule date lock", () => {
     expect(count).toBe(2);
     expect(createdSchedules).toHaveLength(2);
 
-    const exactSchedule = createdSchedules.find((s) => s.agendaEventId === "agenda-exact");
-    const advancedSchedule = createdSchedules.find((s) => s.agendaEventId === "agenda-advance");
+    const exactSchedule = createdSchedules.find(
+      (s) => s.agendaEventId === "agenda-exact",
+    );
+    const advancedSchedule = createdSchedules.find(
+      (s) => s.agendaEventId === "agenda-advance",
+    );
 
-    expect(exactSchedule.scheduleAt.getTime()).toBe(slotInstant(dateTwoDaysAhead, "19:00").getTime());
+    expect(exactSchedule.scheduleAt.getTime()).toBe(
+      slotInstant(dateTwoDaysAhead, "19:00").getTime(),
+    );
+    expect(exactSchedule.endsAt.getTime()).toBe(
+      slotInstant(dateTwoDaysAhead, "21:00").getTime(),
+    );
     expect(advancedSchedule.scheduleAt.getTime()).toBe(
-      slotInstant(dateThreeDaysAhead, "20:00").getTime() - 60 * 60 * 1000,
+      slotInstant(dateThreeDaysAhead, "20:00").getTime() - 45 * 60 * 1000,
+    );
+    expect(advancedSchedule.endsAt.getTime()).toBe(
+      slotInstant(dateThreeDaysAhead, "22:00").getTime(),
     );
   });
 
-  test("agendaService.update updates untouched schedules in-place when toggling advanceSchedulesByOneHour and uses new setting on reschedule", async () => {
+  test("agendaService.update moves an untouched schedule when its ministry lead time changes and keeps that lead on reschedule", async () => {
     const gm = makeActor(ROLES.GENERAL_MANAGER, "gm-1", ["dept-1"]);
     const baseDate = localDateOf(new Date(Date.now() + 3 * ONE_DAY_MS));
     const movedDate = localDateOf(new Date(Date.now() + 4 * ONE_DAY_MS));
@@ -117,29 +154,25 @@ describe("agenda lead time and schedule date lock", () => {
       description: null,
       location: "Templo",
       startsAt: slotInstant(baseDate, "19:00"),
-      times: ["19:00", "21:00"],
+      endsAt: slotInstant(baseDate, "21:00"),
+      times: ["19:00"],
       published: true,
-      advanceSchedulesByOneHour: false,
       createdBy: { id: "gm-1", name: "gm-1" },
-      departments: [{ id: "dept-1", name: "Mídia", syncedSlots: ["19:00", "21:00"] }],
+      departments: [
+        { id: "dept-1", name: "Mídia", syncedSlots: ["19:00"], leadMinutes: 0 },
+      ],
       schedules: [
         {
           id: "sched-auto",
           name: "Conferência",
           scheduleAt: slotInstant(baseDate, "19:00"), // untouched exact time
+          endsAt: slotInstant(baseDate, "21:00"),
+          isMultiDay: false,
+          parentScheduleId: null,
           agendaSlot: "19:00",
           published: true,
           department: { id: "dept-1", name: "Mídia" },
           assigneeIds: ["vol-1"],
-        },
-        {
-          id: "sched-custom",
-          name: "Conferência",
-          scheduleAt: slotInstant(baseDate, "20:15"), // manually customized by scheduler
-          agendaSlot: "21:00",
-          published: true,
-          department: { id: "dept-1", name: "Mídia" },
-          assigneeIds: ["vol-2"],
         },
       ],
       createdAt: new Date(),
@@ -155,65 +188,108 @@ describe("agenda lead time and schedule date lock", () => {
         eventState = {
           ...eventState,
           ...payload.data,
+          departments: eventState.departments.map((department) => ({
+            ...department,
+            leadMinutes:
+              payload.leadMinutesByDepartment[department.id] ??
+              department.leadMinutes,
+          })),
           schedules: eventState.schedules.map((s) => {
             const move = payload.moves.find((m) => m.id === s.id);
-            if (move) return { ...s, scheduleAt: move.scheduleAt, published: false };
-            const timeUpdate = payload.scheduleTimeUpdates.find((u) => u.id === s.id);
-            if (timeUpdate) return { ...s, scheduleAt: timeUpdate.scheduleAt };
+            if (move) {
+              return {
+                ...s,
+                scheduleAt: move.scheduleAt,
+                endsAt: move.endsAt,
+                published: false,
+              };
+            }
+            const timeUpdate = payload.scheduleTimeUpdates.find(
+              (u) => u.id === s.id,
+            );
+            if (timeUpdate)
+              return {
+                ...s,
+                scheduleAt: timeUpdate.scheduleAt,
+                endsAt: timeUpdate.endsAt,
+              };
             return s;
           }),
         };
       }),
     };
 
-    const notifier = { to: jest.fn(async () => {}), send: jest.fn(async () => {}) };
+    const notifier = {
+      to: jest.fn(async () => {}),
+      send: jest.fn(async () => {}),
+    };
     const schedules = {
       resetAfterReschedule: jest.fn(async () => {}),
       findOverlappingAssignments: async () => [],
       findById: async (scheduleId) => {
-        const schedule = eventState.schedules.find((each) => each.id === scheduleId);
+        const schedule = eventState.schedules.find(
+          (each) => each.id === scheduleId,
+        );
         return {
           ...schedule,
-          assignments: schedule.assigneeIds.map((id) => ({ changeStatus: "NONE", credential: { id, name: id } })),
+          assignments: schedule.assigneeIds.map((id) => ({
+            changeStatus: "NONE",
+            credential: { id, name: id },
+          })),
         };
       },
     };
     const service = createAgendaService({ repository, notifier, schedules });
 
-    // Toggle advanceSchedulesByOneHour: false -> true without changing date
-    const afterToggle = await service.update(gm, "agenda-1", { advanceSchedulesByOneHour: true });
-    expect(afterToggle.advanceSchedulesByOneHour).toBe(true);
+    const afterLeadChange = await service.update(gm, "agenda-1", {
+      leadMinutesByDepartment: { "dept-1": 60 },
+    });
+    expect(afterLeadChange.departments[0].leadMinutes).toBe(60);
 
     const firstCallPayload = repository.update.mock.calls[0][1];
     expect(firstCallPayload.moves).toEqual([]);
     expect(firstCallPayload.scheduleTimeUpdates).toEqual([
       {
         id: "sched-auto",
-        scheduleAt: new Date(slotInstant(baseDate, "19:00").getTime() - 60 * 60 * 1000),
+        scheduleAt: new Date(
+          slotInstant(baseDate, "19:00").getTime() - 60 * 60 * 1000,
+        ),
+        endsAt: slotInstant(baseDate, "21:00"),
+        isMultiDay: false,
+        agendaSlot: "19:00",
       },
     ]);
     expect(schedules.resetAfterReschedule).toHaveBeenCalledWith("sched-auto");
-    expect(notifier.to).toHaveBeenCalledWith(["vol-1"], expect.objectContaining({ type: "SCHEDULE_CHANGED" }), {
-      except: "gm-1",
-    });
+    expect(notifier.to).toHaveBeenCalledWith(
+      ["vol-1"],
+      expect.objectContaining({ type: "SCHEDULE_CHANGED" }),
+      {
+        except: "gm-1",
+      },
+    );
 
-    // Move date while advanceSchedulesByOneHour is true
-    await service.update(gm, "agenda-1", { date: movedDate });
+    await service.update(gm, "agenda-1", {
+      date: movedDate,
+      endDate: movedDate,
+    });
     const secondCallPayload = repository.update.mock.calls[1][1];
     expect(secondCallPayload.moves).toEqual([
       {
         id: "sched-auto",
-        scheduleAt: new Date(slotInstant(movedDate, "19:00").getTime() - 60 * 60 * 1000),
-      },
-      {
-        id: "sched-custom",
-        scheduleAt: new Date(slotInstant(movedDate, "21:00").getTime() - 60 * 60 * 1000),
+        scheduleAt: new Date(
+          slotInstant(movedDate, "19:00").getTime() - 60 * 60 * 1000,
+        ),
+        endsAt: slotInstant(movedDate, "21:00"),
+        isMultiDay: false,
+        agendaSlot: "19:00",
       },
     ]);
   });
 
   test("schedulesService.update blocks date changes for agenda-linked schedules while allowing time changes on the same date", async () => {
-    const scheduler = makeActor(ROLES.SCHEDULER_MANAGER, "sched-mgr-1", ["dept-1"]);
+    const scheduler = makeActor(ROLES.SCHEDULER_MANAGER, "sched-mgr-1", [
+      "dept-1",
+    ]);
     const generalManager = makeActor(ROLES.GENERAL_MANAGER, "gm-1", ["dept-1"]);
     const baseDate = localDateOf(new Date(Date.now() + 3 * ONE_DAY_MS));
     const differentDate = localDateOf(new Date(Date.now() + 4 * ONE_DAY_MS));
@@ -223,6 +299,9 @@ describe("agenda lead time and schedule date lock", () => {
       name: "Evento da Agenda",
       description: null,
       scheduleAt: slotInstant(baseDate, "19:00"),
+      endsAt: slotInstant(baseDate, "21:00"),
+      isMultiDay: false,
+      parentScheduleId: null,
       published: false,
       selfSignup: false,
       volunteersNeeded: null,
@@ -238,6 +317,9 @@ describe("agenda lead time and schedule date lock", () => {
       name: "Escala Normal",
       description: null,
       scheduleAt: slotInstant(baseDate, "19:00"),
+      endsAt: slotInstant(baseDate, "21:00"),
+      isMultiDay: false,
+      parentScheduleId: null,
       published: false,
       selfSignup: false,
       volunteersNeeded: null,
@@ -249,7 +331,9 @@ describe("agenda lead time and schedule date lock", () => {
     };
 
     const repository = {
-      findById: jest.fn(async (id) => (id === "sched-agenda" ? agendaSchedule : regularSchedule)),
+      findById: jest.fn(async (id) =>
+        id === "sched-agenda" ? agendaSchedule : regularSchedule,
+      ),
       update: jest.fn(async (id, changes) => {
         if (id === "sched-agenda") {
           agendaSchedule = { ...agendaSchedule, ...changes };
@@ -264,7 +348,10 @@ describe("agenda lead time and schedule date lock", () => {
     const service = createSchedulesService({
       repository,
       departments: {},
-      notifier: { to: jest.fn(async () => {}), safely: jest.fn(async () => {}) },
+      notifier: {
+        to: jest.fn(async () => {}),
+        safely: jest.fn(async () => {}),
+      },
       recipients: { membersOf: jest.fn(async () => []) },
     });
 
@@ -279,14 +366,21 @@ describe("agenda lead time and schedule date lock", () => {
 
     // Changing only time on the same local date succeeds for SCHEDULER_MANAGER
     const sameDayNewTime = slotInstant(baseDate, "17:30");
-    const updatedAgendaSchedule = await service.update(scheduler, "sched-agenda", {
-      scheduleAt: sameDayNewTime,
-    });
-    expect(updatedAgendaSchedule.scheduleAt.getTime()).toBe(sameDayNewTime.getTime());
+    const updatedAgendaSchedule = await service.update(
+      scheduler,
+      "sched-agenda",
+      {
+        scheduleAt: sameDayNewTime,
+      },
+    );
+    expect(updatedAgendaSchedule.scheduleAt.getTime()).toBe(
+      sameDayNewTime.getTime(),
+    );
 
     // Changing date on a regular (non-agenda) schedule continues to succeed
     const updatedRegular = await service.update(scheduler, "sched-regular", {
       scheduleAt: slotInstant(differentDate, "19:00"),
+      endsAt: slotInstant(differentDate, "21:00"),
     });
     expect(localDateOf(updatedRegular.scheduleAt)).toBe(differentDate);
   });

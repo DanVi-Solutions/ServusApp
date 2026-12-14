@@ -1,5 +1,7 @@
 # Acordo de Licença de Contribuidor do Servus
 
+🇧🇷 **Português** · [🇺🇸 English](./docs/i18n/en/CLA.md)
+
 **Versão 1.0, de 8 de dezembro de 2026**
 
 Este Acordo de Licença de Contribuidor ("Acordo") define os termos em que você envia contribuições ao **Servus**, projeto mantido por **Daniel Rodrigues da Rocha** e **Davi Rodrigues da Rocha**. Leia com atenção. Se você não concordar, não envie contribuições.

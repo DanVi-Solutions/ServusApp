@@ -15,7 +15,12 @@ export function createSchedulesController(service = schedulesService) {
     },
 
     async confirmPresence(req, res) {
-      res.json(await service.confirmPresence(req.auth, req.validated.params.assignmentId));
+      res.json(
+        await service.confirmPresence(
+          req.auth,
+          req.validated.params.assignmentId,
+        ),
+      );
     },
 
     async decline(req, res) {
@@ -24,11 +29,22 @@ export function createSchedulesController(service = schedulesService) {
     },
 
     async substituteCandidates(req, res) {
-      res.json(await service.substituteCandidates(req.auth, req.validated.params.assignmentId));
+      res.json(
+        await service.substituteCandidates(
+          req.auth,
+          req.validated.params.assignmentId,
+        ),
+      );
     },
 
     async checkIn(req, res) {
-      res.json(await service.checkIn(req.auth, req.validated.params.assignmentId, req.validated.body?.qrCode));
+      res.json(
+        await service.checkIn(
+          req.auth,
+          req.validated.params.assignmentId,
+          req.validated.body?.qrCode,
+        ),
+      );
     },
 
     async listOpen(req, res) {
@@ -36,7 +52,9 @@ export function createSchedulesController(service = schedulesService) {
     },
 
     async signUp(req, res) {
-      res.status(201).json(await service.signUp(req.auth, req.validated.params.id));
+      res
+        .status(201)
+        .json(await service.signUp(req.auth, req.validated.params.id));
     },
 
     async withdraw(req, res) {
@@ -59,23 +77,58 @@ export function createSchedulesController(service = schedulesService) {
 
     async replaceDeclined(req, res) {
       const { id, credentialId } = req.validated.params;
-      res.json(await service.replaceDeclined(req.auth, id, credentialId, req.validated.body.credentialId));
+      res.json(
+        await service.replaceDeclined(
+          req.auth,
+          id,
+          credentialId,
+          req.validated.body.credentialId,
+        ),
+      );
     },
 
     async availableCredentials(req, res) {
-      res.json(await service.availableCredentials(req.auth, req.validated.params.id));
+      res.json(
+        await service.availableCredentials(req.auth, req.validated.params.id),
+      );
     },
 
     async create(req, res) {
       res.status(201).json(await service.create(req.auth, req.validated.body));
     },
 
+    async createSubSchedule(req, res) {
+      res
+        .status(201)
+        .json(
+          await service.createSubSchedule(
+            req.auth,
+            req.validated.params.id,
+            req.validated.body,
+          ),
+        );
+    },
+
     async assign(req, res) {
-      res.status(201).json(await service.assign(req.auth, req.validated.params.id, req.validated.body.credentialId));
+      res
+        .status(201)
+        .json(
+          await service.assign(
+            req.auth,
+            req.validated.params.id,
+            req.validated.body.credentialId,
+          ),
+        );
     },
 
     async update(req, res) {
-      res.json(await service.update(req.auth, req.validated.params.id, req.validated.body));
+      res.json(
+        await service.update(
+          req.auth,
+          req.validated.params.id,
+          req.validated.body,
+        ),
+      );
     },
 
     async delete(req, res) {

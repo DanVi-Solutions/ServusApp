@@ -1,5 +1,7 @@
 # Guia de Contribuição
 
+🇧🇷 **Português** · [🇺🇸 English](./docs/i18n/en/CONTRIBUTING.md)
+
 Obrigado pelo interesse em contribuir com o **Servus**! Relatos de bugs, sugestões, melhorias na documentação e Pull Requests ajudam a tornar a plataforma melhor para as igrejas que a usam.
 
 **Índice:** [Antes de começar](#antes-de-começar) · [Issues](#issues) · [Ambiente local](#ambiente-local) · [Padrões do projeto](#padrões-do-projeto) · [Branches e commits](#branches-e-commits) · [Pull Requests](#pull-requests) · [Releases](#versões-e-releases) · [Acordo de contribuidor](#acordo-de-contribuidor-cla)
@@ -76,7 +78,7 @@ Cada módulo de domínio fica em `apps/api/src/modules/<modulo>/`:
 
 ## Branches e commits
 
-Crie uma branch a partir da base combinada na issue (`main` ou `developer`), com um prefixo que indique o tipo de mudança:
+Crie uma branch a partir da base combinada na issue (`main` ou `develop`), com um prefixo que indique o tipo de mudança:
 
 ```sh
 git checkout -b feat/filtro-escalas-por-turno
@@ -113,7 +115,7 @@ npm run test
 npm run build
 ```
 
-Todo PR para `main` ou `developer` passa automaticamente pelas verificações de **lint** e **build** da API e do frontend no GitHub Actions. O PR só é integrado com todas as verificações aprovadas.
+Todo PR para `main` ou `develop` passa automaticamente pelas verificações de **lint** e **build** da API e do frontend no GitHub Actions. O PR só é integrado com todas as verificações aprovadas.
 
 **Checklist:**
 
@@ -136,8 +138,8 @@ O Servus segue o [Versionamento Semântico](https://semver.org/lang/pt-BR/), e a
 
 O fluxo é este:
 
-1. As mudanças são integradas na `developer`.
-2. Os mantenedores abrem um PR da `developer` para a `main` e o integram com **merge commit**, para que cada commit chegue à `main` com a sua mensagem.
+1. As mudanças são integradas na `develop`.
+2. Os mantenedores abrem um PR da `develop` para a `main` e o integram com **merge commit**, para que cada commit chegue à `main` com a sua mensagem.
 3. O release-please abre (ou atualiza) um PR `chore: release X.Y.Z` com a nova versão e o `CHANGELOG.md` atualizado.
 4. Quando esse PR é integrado, a tag e a Release no GitHub são criadas.
 

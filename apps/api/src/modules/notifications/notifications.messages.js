@@ -1,4 +1,4 @@
-import { formatDay, formatMoment, formatMonthName } from "../../shared/time/formatting.js";
+import { formatClock, formatDay, formatMoment, formatMonthName } from "../../shared/time/formatting.js";
 
 const ROLE_LABELS = {
   DEVELOPER: "Desenvolvedor",
@@ -116,7 +116,7 @@ export const messages = {
       "CHECK_IN_REMINDER",
       schedule,
       "Check-in liberado",
-      `${scheduleLabel(schedule)} começa ${when(schedule)}. ` +
+      `O check-in de ${scheduleLabel(schedule)} já está liberado. A escala começa às ${formatClock(schedule.scheduleAt)}. ` +
         (confirmed ? "Faça seu check-in no app." : "Confirme sua presença e faça o check-in no app."),
     ),
 

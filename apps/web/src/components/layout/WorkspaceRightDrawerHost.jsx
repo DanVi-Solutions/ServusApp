@@ -12,6 +12,7 @@ import { RecurringEventFormDrawer } from "@/features/recurring-events/components
 import { AutoAssignDrawer } from "@/features/schedules/components/AutoAssignDrawer";
 import { ReplaceDeclinedDrawer } from "@/features/schedules/components/ReplaceDeclinedDrawer";
 import { ScheduleFormDrawer } from "@/features/schedules/components/ScheduleFormDrawer";
+import { SubScheduleFormDrawer } from "@/features/schedules/components/SubScheduleFormDrawer";
 import { SubstitutionDrawer } from "@/features/schedules/components/SubstitutionDrawer";
 import { SongCopySetDrawer } from "@/features/songs/components/SongCopySetDrawer";
 import { SongLyricsDrawer } from "@/features/songs/components/SongLyricsDrawer";
@@ -125,6 +126,18 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
           key={key}
           mode={payload.mode}
           event={payload.event}
+          scheduleWindow={payload.scheduleWindow}
+          onClose={handleClose}
+        />
+      );
+    case "sub-schedule-form":
+      return (
+        <SubScheduleFormDrawer
+          key={key}
+          mode={payload.mode}
+          parentSchedule={payload.parentSchedule}
+          subSchedule={payload.subSchedule}
+          existingSubSchedules={payload.existingSubSchedules}
           scheduleWindow={payload.scheduleWindow}
           onClose={handleClose}
         />

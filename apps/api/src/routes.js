@@ -9,6 +9,7 @@ import { demandsRouter } from "./modules/demands/demands.routes.js";
 import { departmentsRouter } from "./modules/departments/departments.routes.js";
 import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
 import { recurringEventsRouter } from "./modules/recurring-events/recurring-events.routes.js";
+import { reportsRouter } from "./modules/reports/reports.routes.js";
 import { schedulesRouter } from "./modules/schedules/schedules.routes.js";
 import { sessionsRouter } from "./modules/sessions/sessions.routes.js";
 import { songsRouter } from "./modules/songs/songs.routes.js";
@@ -35,6 +36,7 @@ const modules = [
   songsRouter,
   changeRequestsRouter,
   notificationsRouter,
+  reportsRouter,
   systemRouter,
 ];
 

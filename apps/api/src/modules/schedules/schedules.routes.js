@@ -1,6 +1,9 @@
 import { createDocumentedRouter } from "../../shared/docs/documentedRouter.js";
 import { markdown } from "../../shared/docs/markdown.js";
-import { checkInRateLimit, tooManyAttemptsResponse } from "../../shared/middlewares/rateLimit.js";
+import {
+  checkInRateLimit,
+  tooManyAttemptsResponse,
+} from "../../shared/middlewares/rateLimit.js";
 import { createSchedulesController } from "./schedules.controller.js";
 import * as res from "./schedules.responses.js";
 import {
@@ -9,6 +12,7 @@ import {
   assignmentParams,
   checkInBody,
   createBody,
+  createSubScheduleBody,
   idParams,
   listQuery,
   candidatesQuery,
@@ -101,9 +105,10 @@ r.get(
   {
     summary: "Minhas escalas",
     description: markdown(
-      "Lista as escalas **publicadas** em que a pessoa logada está, a partir de `from` (padrão: o início de hoje, " +
-        "para incluir as que já começaram e ainda aceitam check-in). Cada item traz o `id` da participação, a " +
-        "situação da presença (`confirmedAt`, `checkedInAt`) e a janela de check-in (`checkIn`).",
+      "Lista as escalas **publicadas** em que a pessoa logada está e que terminam depois de `from` (padrão: o " +
+        "início de hoje, para incluir as que já começaram e ainda aceitam confirmação e check-in). Cada item traz " +
+        "o `id` da participação, a situação da presença (`confirmedAt`, `checkedInAt`) e a janela de check-in " +
+        "(`checkIn`).",
       "",
       "**Quem pode:** qualquer pessoa com a conta ativa.",
     ),
@@ -131,12 +136,16 @@ r.post(
       "- Uma substituição recusada é encerrada ao confirmar: a pessoa assume que vai.",
       "- Se o horário da escala mudar, a confirmação é desfeita e precisa ser feita de novo.",
       "",
-      "**Quem pode:** a própria pessoa escalada, até o horário de início da escala.",
+      "**Quem pode:** a própria pessoa escalada, até o fim do último dia da escala (23:59), o mesmo prazo do " +
+        "check-in. Confirmando depois do início, o check-in já fica disponível.",
     ),
     params: ownAssignmentParams,
     responses: {
       200: res.myAssignment,
-      409: { description: "A escala já começou ou há um pedido de substituição aguardando resposta" },
+      409: {
+        description:
+          "O prazo para confirmar terminou ou há um pedido de substituição aguardando resposta",
+      },
     },
   },
   controller.confirmPresence,
@@ -161,7 +170,10 @@ r.post(
     params: ownAssignmentParams,
     responses: {
       204: null,
-      409: { description: "A escala já começou ou há um pedido de substituição aguardando resposta" },
+      409: {
+        description:
+          "A escala já começou ou há um pedido de substituição aguardando resposta",
+      },
     },
   },
   controller.decline,
@@ -182,7 +194,10 @@ r.get(
       "**Quem pode:** a própria pessoa escalada.",
     ),
     params: ownAssignmentParams,
-    responses: { 200: res.candidates, 404: { description: "Participação não encontrada (ou não é sua)" } },
+    responses: {
+      200: res.candidates,
+      404: { description: "Participação não encontrada (ou não é sua)" },
+    },
   },
   controller.substituteCandidates,
 );
@@ -197,7 +212,7 @@ r.post(
       "",
       "**Regras:**",
       "- a presença precisa ter sido confirmada antes (`POST /schedules/me/{assignmentId}/confirmation`);",
-      "- abre 10 minutos antes do início e fecha no fim do dia da escala, às 23:59 (veja `checkIn` em " +
+      "- abre 10 minutos antes do início e fecha às 23:59 do último dia da escala (veja `checkIn` em " +
         "`GET /schedules/me`);",
       "- se `requireCheckInQr` for `true`, exige o código atual do QR Code oficial (`qrCode`);",
       "- só uma vez por escala.",
@@ -211,7 +226,10 @@ r.post(
     body: checkInBody,
     responses: {
       200: res.myAssignment,
-      409: { description: "Presença não confirmada, check-in fora do horário ou já realizado" },
+      409: {
+        description:
+          "Presença não confirmada, check-in fora do horário ou já realizado",
+      },
       422: { description: "QR Code de check-in inválido ou desatualizado" },
       429: tooManyAttemptsResponse,
     },
@@ -317,6 +335,23 @@ r.post(
 );
 
 r.post(
+  "/:id/sub-schedules",
+  {
+    summary: "Criar subescala em um evento de vários dias",
+    description: markdown(
+      "Adiciona uma subescala em um dia dentro do período de um evento de vários dias (`isMultiDay: true`). " +
+        "Os horários de término das subescalas do mesmo dia são ajustados automaticamente.",
+      "",
+      manageRule,
+    ),
+    params: idParams,
+    body: createSubScheduleBody,
+    responses: { 201: res.schedule },
+  },
+  controller.createSubSchedule,
+);
+
+r.post(
   "/auto-assign",
   {
     summary: "Distribuição automática de pessoas nas escalas",
@@ -352,9 +387,15 @@ r.post(
     ),
     body: autoAssignBody,
     responses: {
-      200: { description: "Prévia (`dryRun: true`), nada foi salvo", schema: res.distribution },
+      200: {
+        description: "Prévia (`dryRun: true`), nada foi salvo",
+        schema: res.distribution,
+      },
       201: { description: "Distribuição salva", schema: res.distribution },
-      422: { description: "Escala de inscrição voluntária, fora do período liberado ou dados inválidos" },
+      422: {
+        description:
+          "Escala de inscrição voluntária, fora do período liberado ou dados inválidos",
+      },
     },
   },
   controller.autoAssign,
@@ -405,8 +446,14 @@ r.post(
     body: assignBody,
     responses: {
       201: res.assigned,
-      409: { description: "A pessoa já está nesta escala ou tem outra escala a menos de 1h40" },
-      422: { description: "A pessoa não participa do ministério ou está com a conta desativada" },
+      409: {
+        description:
+          "A pessoa já está nesta escala ou tem outra escala a menos de 1h40",
+      },
+      422: {
+        description:
+          "A pessoa não participa do ministério ou está com a conta desativada",
+      },
     },
   },
   controller.assign,
@@ -433,7 +480,10 @@ r.post(
           "A pessoa não avisou que não vai nem pediu troca, a escala já começou, o substituto já está nela ou tem " +
           "outra escala a menos de 1h40",
       },
-      422: { description: "O substituto não participa do ministério ou está com a conta desativada" },
+      422: {
+        description:
+          "O substituto não participa do ministério ou está com a conta desativada",
+      },
     },
   },
   controller.replaceDeclined,
@@ -490,7 +540,12 @@ r.delete(
       "**Quem pode:** a própria pessoa, antes de a escala começar.",
     ),
     params: idParams,
-    responses: { 204: null, 409: { description: "A escala não é de inscrição voluntária ou já começou" } },
+    responses: {
+      204: null,
+      409: {
+        description: "A escala não é de inscrição voluntária ou já começou",
+      },
+    },
   },
   controller.withdraw,
 );
@@ -499,7 +554,11 @@ r.delete(
   "/:id/credentials/:credentialId",
   {
     summary: "Tirar uma pessoa da escala",
-    description: markdown("Remove a participação da pessoa, inclusive um pedido de troca em andamento.", "", manageRule),
+    description: markdown(
+      "Remove a participação da pessoa, inclusive um pedido de troca em andamento.",
+      "",
+      manageRule,
+    ),
     params: assignmentParams,
     responses: { 204: null },
   },

@@ -2,6 +2,7 @@ import { apiRequest } from "@/lib/apiClient";
 import { computeInitials } from "@/lib/roles";
 import {
   extractDateAndTimeInZone,
+  formatMultiDayRangeDisplay,
   formatScheduleDateDisplay,
 } from "@/features/schedules/utils/scheduleDates";
 
@@ -31,7 +32,23 @@ export function formatScheduleForUi(apiSchedule) {
   if (!apiSchedule) return null;
 
   const { dateIso, time } = extractDateAndTimeInZone(apiSchedule.scheduleAt);
+  const endsAt = apiSchedule.endsAt ?? null;
+  const endExtracted = endsAt
+    ? extractDateAndTimeInZone(endsAt)
+    : { dateIso, time: "" };
+  const isMultiDay = Boolean(apiSchedule.isMultiDay);
+  const parentScheduleId = apiSchedule.parentScheduleId ?? null;
+  const isEndOfDayExclusive =
+    !isMultiDay &&
+    endExtracted.time === "00:00" &&
+    endExtracted.dateIso > dateIso;
+  const endDateIso = isEndOfDayExclusive
+    ? dateIso
+    : endExtracted.dateIso || dateIso;
+  const endTime = isEndOfDayExclusive ? "23:59" : endExtracted.time || "";
   const dateDisplay = formatScheduleDateDisplay(dateIso);
+  const rangeDisplay = formatMultiDayRangeDisplay(dateIso, endDateIso);
+  const timeRangeLabel = endTime ? `${time} – ${endTime}` : time;
   const department = apiSchedule.department || {
     id: apiSchedule.departmentId || "",
     name: "Ministério",
@@ -53,13 +70,21 @@ export function formatScheduleForUi(apiSchedule) {
   return {
     id: apiSchedule.id,
     scheduleAt: apiSchedule.scheduleAt,
+    endsAt,
+    isMultiDay,
+    parentScheduleId,
     dateIso,
-    day: dateDisplay.day,
-    monthShort: dateDisplay.monthShort,
+    endDateIso,
+    day: rangeDisplay.dayLabel,
+    dayLabel: rangeDisplay.dayLabel,
+    monthShort: rangeDisplay.monthShort,
     weekdayShort: dateDisplay.weekdayShort,
-    weekdayFull: dateDisplay.weekdayFull,
-    fullDateLabel: dateDisplay.fullDateLabel,
+    weekdayFull: rangeDisplay.weekdayLabel,
+    weekdayRangeLabel: rangeDisplay.weekdayLabel,
+    fullDateLabel: rangeDisplay.fullDateLabel,
     time,
+    endTime,
+    timeRangeLabel,
     ministryId: department.id,
     ministryName: department.name,
     departmentHasSongs: Boolean(department.hasSongs),
@@ -109,19 +134,41 @@ export function getScheduleById(id) {
 }
 
 export function getAvailableCredentials(id) {
-  return apiRequest(`/schedules/${encodeURIComponent(id)}/available-credentials`);
+  return apiRequest(
+    `/schedules/${encodeURIComponent(id)}/available-credentials`,
+  );
 }
 
-export function getScheduleCandidates({ departmentId, scheduleAt, scheduleId }) {
+export function getScheduleCandidates({
+  departmentId,
+  scheduleAt,
+  endsAt,
+  scheduleId,
+}) {
   const params = new URLSearchParams({ departmentId, scheduleAt });
+  if (endsAt) params.set("endsAt", endsAt);
   if (scheduleId) params.set("scheduleId", scheduleId);
   return apiRequest(`/schedules/candidates?${params}`);
 }
 
-export function replaceDeclinedAssignment(scheduleId, credentialId, substituteId) {
+export function createSubSchedule(parentId, body) {
+  return apiRequest(
+    `/schedules/${encodeURIComponent(parentId)}/sub-schedules`,
+    {
+      method: "POST",
+      body,
+    },
+  );
+}
+
+export function replaceDeclinedAssignment(
+  scheduleId,
+  credentialId,
+  substituteId,
+) {
   return apiRequest(
     `/schedules/${encodeURIComponent(scheduleId)}/credentials/${encodeURIComponent(credentialId)}/replacement`,
-    { method: "POST", body: { credentialId: substituteId } }
+    { method: "POST", body: { credentialId: substituteId } },
   );
 }
 
@@ -140,11 +187,13 @@ export function createSchedule({
   departmentId,
   name,
   scheduleAt,
+  endsAt,
   description,
   selfSignup = false,
   volunteersNeeded,
   requireCheckInQr = true,
   recurringEventId,
+  isMultiDay = false,
 }) {
   const trimmedName = String(name ?? "").trim();
   const trimmedDescription = String(description ?? "").trim();
@@ -153,13 +202,19 @@ export function createSchedule({
     departmentId,
     name: trimmedName,
     scheduleAt,
+    ...(endsAt ? { endsAt } : {}),
     ...(trimmedDescription ? { description: trimmedDescription } : {}),
     ...(recurringEventId ? { recurringEventId } : {}),
     selfSignup: Boolean(selfSignup),
     requireCheckInQr: Boolean(requireCheckInQr),
+    ...(isMultiDay ? { isMultiDay: true } : {}),
   };
 
-  if (selfSignup && volunteersNeeded !== undefined && volunteersNeeded !== null) {
+  if (
+    selfSignup &&
+    volunteersNeeded !== undefined &&
+    volunteersNeeded !== null
+  ) {
     body.volunteersNeeded = Number(volunteersNeeded);
   }
 
@@ -188,7 +243,7 @@ export function assignCredentialToSchedule(scheduleId, credentialId) {
     {
       method: "POST",
       body: { credentialId },
-    }
+    },
   );
 }
 
@@ -197,7 +252,7 @@ export function unassignCredentialFromSchedule(scheduleId, credentialId) {
     `/schedules/${encodeURIComponent(scheduleId)}/credentials/${encodeURIComponent(credentialId)}`,
     {
       method: "DELETE",
-    }
+    },
   );
 }
 
@@ -226,7 +281,7 @@ export function requestScheduleChange({ assignmentId, substituteId }) {
 
 export function getSubstituteCandidates(assignmentId) {
   return apiRequest(
-    `/schedules/me/${encodeURIComponent(assignmentId)}/substitutes`
+    `/schedules/me/${encodeURIComponent(assignmentId)}/substitutes`,
   );
 }
 
@@ -235,7 +290,7 @@ export function acceptChangeRequest(assignmentId) {
     `/change-requests/${encodeURIComponent(assignmentId)}/accept`,
     {
       method: "POST",
-    }
+    },
   );
 }
 
@@ -244,7 +299,7 @@ export function rejectChangeRequest(assignmentId) {
     `/change-requests/${encodeURIComponent(assignmentId)}/reject`,
     {
       method: "POST",
-    }
+    },
   );
 }
 
@@ -257,14 +312,14 @@ export function cancelChangeRequest(assignmentId) {
 export function confirmPresence(assignmentId) {
   return apiRequest(
     `/schedules/me/${encodeURIComponent(assignmentId)}/confirmation`,
-    { method: "POST" }
+    { method: "POST" },
   );
 }
 
 export function declineAssignment(assignmentId) {
   return apiRequest(
     `/schedules/me/${encodeURIComponent(assignmentId)}/decline`,
-    { method: "POST" }
+    { method: "POST" },
   );
 }
 
@@ -274,7 +329,7 @@ export function checkInToSchedule(assignmentId, qrCode) {
     {
       method: "POST",
       body: qrCode ? { qrCode } : {},
-    }
+    },
   );
 }
 

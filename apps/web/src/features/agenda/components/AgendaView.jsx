@@ -41,6 +41,7 @@ import {
 } from "@/features/agenda/services/agendaService";
 import {
   APP_TIME_ZONE,
+  enumerateDatesBetween,
   formatIsoDatePtBr,
   getTodayIsoInZone,
   MONTH_FULL_PT,
@@ -219,7 +220,11 @@ function AgendaEventCard({
     >
       <header className={styles.cardHeader}>
         <div className={styles.dateTile}>
-          <span className={styles.dateDay}>{event.day}</span>
+          <span
+            className={`${styles.dateDay} ${event.isMultiDay ? styles.dateDayRange : ""}`}
+          >
+            {event.dayLabel || event.day}
+          </span>
           <span className={styles.dateMonth}>{event.monthShort}</span>
         </div>
 
@@ -458,7 +463,11 @@ export function AgendaView() {
       groupByMonth(
         effectiveMonth === ALL_MONTHS
           ? matchingEvents
-          : matchingEvents.filter((event) => event.monthKey === effectiveMonth),
+          : matchingEvents.filter(
+              (event) =>
+                event.monthKey === effectiveMonth ||
+                event.endMonthKey === effectiveMonth,
+            ),
       ),
     [matchingEvents, effectiveMonth],
   );
@@ -466,9 +475,14 @@ export function AgendaView() {
   const eventsByDay = useMemo(() => {
     const byDay = new Map();
     for (const event of matchingEvents) {
-      if (event.monthKey !== calendarMonth) continue;
-      if (!byDay.has(event.dateIso)) byDay.set(event.dateIso, []);
-      byDay.get(event.dateIso).push(event);
+      for (const dayIso of enumerateDatesBetween(
+        event.dateIso,
+        event.endDateIso || event.dateIso,
+      )) {
+        if (!dayIso.startsWith(calendarMonth)) continue;
+        if (!byDay.has(dayIso)) byDay.set(dayIso, []);
+        byDay.get(dayIso).push(event);
+      }
     }
     return byDay;
   }, [matchingEvents, calendarMonth]);

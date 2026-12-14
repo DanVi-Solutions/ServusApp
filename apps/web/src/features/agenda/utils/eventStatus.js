@@ -5,7 +5,9 @@ export const EVENT_STATUS = Object.freeze({ LIVE: "live", SOON: "soon" });
 const startOf = (event) => Date.parse(event.firstSlotAt);
 
 export function withTiming(event, nowMs) {
-  const isPast = hasEnded(event.lastSlotAt, nowMs);
+  const isPast = event.endsAt
+    ? Date.parse(event.endsAt) <= nowMs
+    : hasEnded(event.lastSlotAt, nowMs);
   return isPast === event.isPast ? event : { ...event, isPast };
 }
 

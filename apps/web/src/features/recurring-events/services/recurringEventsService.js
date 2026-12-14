@@ -3,101 +3,126 @@ import { apiRequest } from "@/lib/apiClient";
 export const MAX_RECURRING_EVENT_TIMES = 10;
 
 export const WEEKDAY_OPTIONS = [
-  { code: "SUNDAY", label: "Domingo", repeatPrefix: "Repete todo" },
-  { code: "MONDAY", label: "Segunda-feira", repeatPrefix: "Repete toda" },
-  { code: "TUESDAY", label: "Terça-feira", repeatPrefix: "Repete toda" },
-  { code: "WEDNESDAY", label: "Quarta-feira", repeatPrefix: "Repete toda" },
-  { code: "THURSDAY", label: "Quinta-feira", repeatPrefix: "Repete toda" },
-  { code: "FRIDAY", label: "Sexta-feira", repeatPrefix: "Repete toda" },
-  { code: "SATURDAY", label: "Sábado", repeatPrefix: "Repete todo" },
+  { code: "SUNDAY", label: "Domingo", repeatPrefix: "Todo" },
+  { code: "MONDAY", label: "Segunda-feira", repeatPrefix: "Toda" },
+  { code: "TUESDAY", label: "Terça-feira", repeatPrefix: "Toda" },
+  { code: "WEDNESDAY", label: "Quarta-feira", repeatPrefix: "Toda" },
+  { code: "THURSDAY", label: "Quinta-feira", repeatPrefix: "Toda" },
+  { code: "FRIDAY", label: "Sexta-feira", repeatPrefix: "Toda" },
+  { code: "SATURDAY", label: "Sábado", repeatPrefix: "Todo" },
 ];
 
 export function getWeekdayMeta(codeOrLabel) {
   return (
     WEEKDAY_OPTIONS.find(
-      (item) => item.code === codeOrLabel || item.label === codeOrLabel
+      (item) => item.code === codeOrLabel || item.label === codeOrLabel,
     ) || WEEKDAY_OPTIONS[0]
   );
 }
 
 export function normalizeWallTimeValue(rawTime) {
-  const trimmed = String(rawTime ?? "").trim();
-  if (!trimmed) return "";
+  const value = String(rawTime ?? "").trim();
+  const match = /^([01]\d|2[0-3]):([0-5]\d)/.exec(value);
+  return match ? `${match[1]}:${match[2]}` : "";
+}
 
-  const match = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
-  if (match) {
-    const hours = Number(match[1]);
-    const minutes = Number(match[2]);
-    if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
-      return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-    }
-  }
-
-  return trimmed;
+export function defaultEndTimeValue(startTime) {
+  const normalized = normalizeWallTimeValue(startTime);
+  if (!normalized) return "20:00";
+  const [hours, minutes] = normalized.split(":").map(Number);
+  const total = hours * 60 + minutes + 120;
+  if (total >= 24 * 60) return "23:59";
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
 export function normalizeTimesList(times = []) {
-  const clean = [];
-  const seen = new Set();
+  const list = Array.isArray(times) ? times : times ? [times] : [];
+  const normalized = list
+    .map((item) => normalizeWallTimeValue(item))
+    .filter(Boolean);
+  return [...new Set(normalized)].sort();
+}
 
-  for (const raw of times) {
-    const normalized = normalizeWallTimeValue(raw);
-    if (normalized && !seen.has(normalized)) {
-      seen.add(normalized);
-      clean.push(normalized);
+export function normalizeSlotsList(slots, times = [], endTimes = []) {
+  if (Array.isArray(slots) && slots.length > 0) {
+    const map = new Map();
+    for (const slot of slots) {
+      const startTime = normalizeWallTimeValue(slot?.startTime ?? slot?.time);
+      if (!startTime) continue;
+      const candidateEnd = normalizeWallTimeValue(slot?.endTime);
+      const endTime =
+        candidateEnd && candidateEnd > startTime
+          ? candidateEnd
+          : defaultEndTimeValue(startTime);
+      map.set(startTime, { startTime, endTime });
     }
+    return [...map.values()].sort((a, b) =>
+      a.startTime.localeCompare(b.startTime),
+    );
   }
 
-  return clean.sort();
+  const rawTimes = Array.isArray(times) ? times : times ? [times] : [];
+  const rawEndTimes = Array.isArray(endTimes) ? endTimes : [];
+  const map = new Map();
+  rawTimes.forEach((rawStart, index) => {
+    const startTime = normalizeWallTimeValue(rawStart);
+    if (!startTime) return;
+    const candidateEnd = normalizeWallTimeValue(rawEndTimes[index]);
+    const endTime =
+      candidateEnd && candidateEnd > startTime
+        ? candidateEnd
+        : defaultEndTimeValue(startTime);
+    map.set(startTime, { startTime, endTime });
+  });
+  return [...map.values()].sort((a, b) =>
+    a.startTime.localeCompare(b.startTime),
+  );
 }
 
 export function formatRecurringEventForUi(apiEvent) {
-  if (!apiEvent) return null;
-
   const weekdayMeta = getWeekdayMeta(apiEvent.weekday);
-  const normalizedTimes = normalizeTimesList(
-    Array.isArray(apiEvent.times)
+  const slots = normalizeSlotsList(
+    apiEvent.slots,
+    Array.isArray(apiEvent.times) && apiEvent.times.length > 0
       ? apiEvent.times
       : apiEvent.time
         ? [apiEvent.time]
-        : []
+        : ["18:00"],
+    apiEvent.endTimes,
   );
-  const departments = Array.isArray(apiEvent.departments)
-    ? apiEvent.departments.filter((dept) => dept?.id && dept?.name)
-    : apiEvent.department?.id && apiEvent.department?.name
-      ? [apiEvent.department]
-      : [];
-  const departmentIds = departments.map((dept) => dept.id);
-  const isGlobal =
-    typeof apiEvent.isGlobal === "boolean"
-      ? apiEvent.isGlobal
-      : departmentIds.length === 0;
-  const singleDepartment =
-    !isGlobal && departments.length === 1 ? departments[0] : null;
-  const ministryName = isGlobal
-    ? "Todos os ministérios"
-    : departments.length > 0
-      ? departments.map((dept) => dept.name).join(", ")
-      : "Ministérios do líder";
+  const finalSlots =
+    slots.length > 0 ? slots : [{ startTime: "18:00", endTime: "20:00" }];
+  const times = finalSlots.map((slot) => slot.startTime);
+  const endTimes = finalSlots.map((slot) => slot.endTime);
+
+  const isGeneral = Boolean(apiEvent.isGeneral ?? !apiEvent.departmentId);
+  const ministryName = isGeneral
+    ? "Modelo geral"
+    : apiEvent.department?.name ||
+      apiEvent.departmentName ||
+      apiEvent.ministryName ||
+      "Ministério";
 
   return {
     id: apiEvent.id,
-    name: apiEvent.name || "",
-    title: apiEvent.name || "",
-    description: apiEvent.description || "",
+    name: apiEvent.name ?? "",
+    description: apiEvent.description ?? "",
     weekdayCode: weekdayMeta.code,
     weekday: weekdayMeta.label,
     repeatPrefix: weekdayMeta.repeatPrefix,
-    times: normalizedTimes,
-    time: normalizedTimes[0] || "",
-    isGlobal,
-    isGeneral: isGlobal,
-    createdById: apiEvent.createdById ?? null,
-    departments,
-    departmentIds,
-    departmentId: singleDepartment?.id ?? null,
-    department: singleDepartment ?? null,
+    slots: finalSlots,
+    times,
+    endTimes,
+    time: times[0] || "18:00",
+    endTime: endTimes[0] || "20:00",
+    departmentId: apiEvent.departmentId ?? null,
+    department: apiEvent.department ?? null,
+    isGeneral,
     ministryName,
+    createdById: apiEvent.createdBy?.id ?? apiEvent.createdById ?? null,
+    createdByName: apiEvent.createdBy?.name ?? "",
+    createdAt: apiEvent.createdAt ?? null,
+    updatedAt: apiEvent.updatedAt ?? null,
   };
 }
 
@@ -113,21 +138,22 @@ export function createRecurringEvent({
   name,
   description,
   weekday,
+  slots,
   times,
 }) {
-  const trimmedName = String(name ?? "").trim();
-  const trimmedDescription = String(description ?? "").trim();
-  const weekdayMeta = getWeekdayMeta(weekday);
-  const normalizedTimes = normalizeTimesList(times);
-
+  const payload = {
+    name,
+    description: description ?? "",
+    weekday,
+  };
+  if (Array.isArray(slots) && slots.length > 0) {
+    payload.slots = slots;
+  } else {
+    payload.times = times;
+  }
   return apiRequest("/recurring-events", {
     method: "POST",
-    body: {
-      name: trimmedName,
-      ...(trimmedDescription ? { description: trimmedDescription } : {}),
-      weekday: weekdayMeta.code,
-      times: normalizedTimes,
-    },
+    body: payload,
   });
 }
 
@@ -137,22 +163,16 @@ export function promoteRecurringEvent(id) {
   });
 }
 
-export function updateRecurringEvent(id, { name, description, weekday, times }) {
+export function updateRecurringEvent(
+  id,
+  { name, description, weekday, slots, times },
+) {
   const body = {};
-
-  if (name !== undefined) {
-    body.name = String(name).trim();
-  }
-  if (description !== undefined) {
-    body.description =
-      description === null ? null : String(description).trim() || null;
-  }
-  if (weekday !== undefined) {
-    body.weekday = getWeekdayMeta(weekday).code;
-  }
-  if (times !== undefined) {
-    body.times = normalizeTimesList(times);
-  }
+  if (name !== undefined) body.name = name;
+  if (description !== undefined) body.description = description;
+  if (weekday !== undefined) body.weekday = weekday;
+  if (slots !== undefined) body.slots = slots;
+  else if (times !== undefined) body.times = times;
 
   return apiRequest(`/recurring-events/${encodeURIComponent(id)}`, {
     method: "PATCH",

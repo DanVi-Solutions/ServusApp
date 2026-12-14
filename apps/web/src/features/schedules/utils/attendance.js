@@ -19,17 +19,36 @@ const clock = new Intl.DateTimeFormat("pt-BR", {
 
 export const formatClock = (isoDate) => clock.format(new Date(isoDate));
 
+const localDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: APP_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const dayAndMonth = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: APP_TIME_ZONE,
+  day: "2-digit",
+  month: "2-digit",
+});
+
+export function formatDeadline(isoDate, nowMs) {
+  const deadline = new Date(isoDate);
+  const isToday = localDay.format(deadline) === localDay.format(nowMs);
+  return isToday
+    ? `as ${clock.format(deadline)}`
+    : `${dayAndMonth.format(deadline)}, às ${clock.format(deadline)}`;
+}
+
 const CHECK_IN_OPENS_BEFORE_MS = 10 * 60 * 1000;
 
 export const checkInOpensAtOf = (scheduleAt) =>
   new Date(Date.parse(scheduleAt) - CHECK_IN_OPENS_BEFORE_MS).toISOString();
 
-export function attendancePhaseOf({
-  assignment,
-  scheduleAt,
-  checkIn,
-  nowMs,
-}) {
+const attendanceDeadlineMsOf = (scheduleAt, checkIn) =>
+  Date.parse(checkIn?.closesAt ?? scheduleAt);
+
+export function attendancePhaseOf({ assignment, scheduleAt, checkIn, nowMs }) {
   if (assignment.checkedInAt) return ATTENDANCE_PHASE.CHECKED_IN;
   if (assignment.changeStatus === "REQUESTED") {
     return ATTENDANCE_PHASE.SUBSTITUTION_REQUESTED;
@@ -40,7 +59,7 @@ export function attendancePhaseOf({
       : ATTENDANCE_PHASE.CONFIRMATION_MISSED;
   }
   if (!assignment.confirmedAt) {
-    return nowMs < Date.parse(scheduleAt)
+    return nowMs <= attendanceDeadlineMsOf(scheduleAt, checkIn)
       ? ATTENDANCE_PHASE.NEEDS_CONFIRMATION
       : ATTENDANCE_PHASE.CONFIRMATION_MISSED;
   }
@@ -52,6 +71,14 @@ export function attendancePhaseOf({
   }
   return ATTENDANCE_PHASE.CHECK_IN_CLOSED;
 }
+
+const PENDING_PHASES = new Set([
+  ATTENDANCE_PHASE.NEEDS_CONFIRMATION,
+  ATTENDANCE_PHASE.WAITING_CHECK_IN,
+  ATTENDANCE_PHASE.CHECK_IN_OPEN,
+]);
+
+export const isAttendancePending = (phase) => PENDING_PHASES.has(phase);
 
 export function isAttendanceOver(phase) {
   return (

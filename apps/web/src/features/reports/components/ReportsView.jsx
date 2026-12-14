@@ -1,127 +1,112 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
 import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
+import { useToast } from "@/components/ui/ToastProvider";
+import {
+  AlertTriangleIcon,
+  CalendarCheckIcon,
   CheckCircleIcon,
-  CheckIcon,
-  ChevronDownIcon,
+  ClipboardListIcon,
   FilterIcon,
+  SearchIcon,
   TrendingUpIcon,
   UsersIcon,
 } from "@/components/ui/icons";
 import {
-  computeMemberReport,
-  computeTeamReport,
-  fetchMemberReportExtras,
-  fetchReportDataset,
-  getReportDateRange,
-  isActiveReportMember,
+  HISTORY_MONTH_OPTIONS,
+  REPORT_PERIOD_OPTIONS,
+  fetchLeadershipReport,
+  formatDayPeriodPt,
+  formatMonthYearPt,
+  formatRateDisplay,
+  formatScheduleSlotPt,
+  formatShortMonthPt,
+  formatWeekdayPt,
 } from "@/features/reports/services/reportsService";
-import {
-  canViewParticipant,
-  getDepartmentIds,
-  hasScheduleManagementRole,
-  isAdmin,
-  isAtLeast,
-  resolveRoleCode,
-  ROLES,
-} from "@/lib/roles";
-import { ReportsListSkeleton, ReportsSkeleton } from "./ReportsSkeleton";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { canAccessReports, isAdmin } from "@/lib/roles";
+import { ReportsSkeleton } from "./ReportsSkeleton";
 import styles from "./ReportsView.module.css";
 
+const CHART_METRICS = [
+  { id: "coverage", label: "Cobertura", key: "coverageRate" },
+  { id: "confirmation", label: "Confirmação", key: "confirmationRate" },
+  { id: "attendance", label: "Comparecimento", key: "attendanceRate" },
+];
+
+const TEAM_FILTER_CHIPS = [
+  { id: "all", label: "Todos" },
+  { id: "overloaded", label: "Sobrecarregados" },
+  { id: "idle", label: "Sem escala" },
+  { id: "no_availability", label: "Sem grade" },
+];
+
+const LOAD_STATUS_META = {
+  overloaded: { label: "Sobrecarga", tone: "warning" },
+  idle: { label: "Sem escala", tone: "muted" },
+  balanced: { label: "Equilibrado", tone: "success" },
+};
+
+const SEVERITY_LABEL = {
+  critical: "Crítico",
+  warning: "Atenção",
+  ok: "Saudável",
+};
+
 export function ReportsView() {
+  const router = useRouter();
+  const toast = useToast();
   const {
     currentUser,
     activeMinistry,
-    departments,
-    participants,
     schedulesVersion,
+    demandsVersion,
+    syncVersion,
   } = usePrivateWorkspace();
 
-  const filterSelectId = useId();
-  const secondarySelectId = useId();
-  const teamChartTitleId = useId();
-  const coverageTitleId = useId();
-  const announceTimerRef = useRef(null);
-  const memberPickerRef = useRef(null);
-  const hasLoadedRef = useRef(false);
-  const fetchSeqRef = useRef(0);
-  const lastDatasetJsonRef = useRef("");
-
-  const roleCode = resolveRoleCode(currentUser);
+  const hasAccess = canAccessReports(currentUser);
   const userIsAdmin = isAdmin(currentUser);
-  const isVolunteer = !hasScheduleManagementRole(currentUser);
-  const isGeneralManager = roleCode === ROLES.GENERAL_MANAGER;
-  const isManagementOnly = isAtLeast(currentUser, ROLES.GENERAL_MANAGER);
-  const userDepartmentIds = useMemo(
-    () => getDepartmentIds(currentUser),
-    [currentUser]
-  );
 
-  const myDepartments = useMemo(() => {
-    if (userIsAdmin) return departments;
-    const allowed = new Set(userDepartmentIds);
-    const matched = departments.filter((dept) => allowed.has(dept.id));
-    if (matched.length > 0) return matched;
-    return Array.isArray(currentUser.departments)
-      ? currentUser.departments
-      : [];
-  }, [currentUser.departments, departments, userDepartmentIds, userIsAdmin]);
+  const ministrySelectId = useId();
+  const periodSelectId = useId();
+  const searchInputId = useId();
+  const historyTitleId = useId();
+  const bottlenecksTitleId = useId();
+  const alertsTitleId = useId();
+  const teamTitleId = useId();
 
-  const activeDepartment = useMemo(() => {
-    if (!myDepartments.length) return null;
-    if (activeMinistry?.id && !activeMinistry.isGlobal) {
-      const matched = myDepartments.find(
-        (dept) => dept.id === activeMinistry.id
-      );
-      if (matched) return matched;
-    }
-    return myDepartments[0];
-  }, [activeMinistry, myDepartments]);
+  const fetchSeqRef = useRef(0);
+  const hasLoadedRef = useRef(false);
+  const announceTimerRef = useRef(null);
+  const chartScrollRef = useRef(null);
 
-  const departmentsKey = useMemo(
-    () => myDepartments.map((d) => d.id).join(","),
-    [myDepartments]
-  );
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState("");
+  const [selectedPeriod, setSelectedPeriod] = useState("cycle");
+  const [historyMonths, setHistoryMonths] = useState(6);
+  const [chartMetric, setChartMetric] = useState("coverage");
+  const [teamSearch, setTeamSearch] = useState("");
+  const [teamChip, setTeamChip] = useState("all");
 
-  const [dataset, setDataset] = useState(null);
+  const [report, setReport] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState("");
-  const [memberExtrasById, setMemberExtrasById] = useState({});
-  const [selectedScope, setSelectedScope] = useState("");
-  const [selectedMinistryId, setSelectedMinistryId] = useState("");
-  const [selectedMemberId, setSelectedMemberId] = useState("");
-  const [isMemberPickerOpen, setIsMemberPickerOpen] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
 
   useEffect(() => {
-    if (!isMemberPickerOpen) return undefined;
-
-    const handlePointerDown = (event) => {
-      if (
-        memberPickerRef.current &&
-        !memberPickerRef.current.contains(event.target)
-      ) {
-        setIsMemberPickerOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        setIsMemberPickerOpen(false);
-      }
-    };
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isMemberPickerOpen]);
+    if (currentUser?.id && !hasAccess) {
+      router.replace("/schedule");
+    }
+  }, [currentUser?.id, hasAccess, router]);
 
   useEffect(() => {
     return () => {
@@ -137,374 +122,222 @@ export function ReportsView() {
     }
     setLiveAnnouncement("");
     if (!message) return;
-
     announceTimerRef.current = window.setTimeout(() => {
       setLiveAnnouncement(message);
-    }, 200);
+    }, 180);
   }, []);
 
+  const loadReport = useCallback(
+    ({ departmentId, period, months }) => {
+      const seq = ++fetchSeqRef.current;
+      return fetchLeadershipReport({
+        departmentId,
+        period,
+        historyMonths: months,
+      }).then((res) => {
+        if (seq !== fetchSeqRef.current) return;
+        setIsLoading(false);
+        setIsRefreshing(false);
+        if (!res.ok || !res.data) {
+          if (!hasLoadedRef.current) {
+            setLoadError(
+              res.error ||
+                "Não foi possível carregar os relatórios de liderança.",
+            );
+          } else {
+            toast.error(
+              res.error || "Não foi possível atualizar os relatórios.",
+            );
+          }
+          return;
+        }
+        hasLoadedRef.current = true;
+        setLoadError("");
+        setReport(res.data);
+      });
+    },
+    [toast],
+  );
+
   useEffect(() => {
+    if (!hasAccess) return undefined;
     let active = true;
     const seq = ++fetchSeqRef.current;
 
-    fetchReportDataset({
-      currentUser,
-      departments,
+    fetchLeadershipReport({
+      departmentId: selectedDepartmentId,
+      period: selectedPeriod,
+      historyMonths,
     }).then((res) => {
       if (!active || seq !== fetchSeqRef.current) return;
       setIsLoading(false);
-      if (!res.ok) {
+      setIsRefreshing(false);
+      if (!res.ok || !res.data) {
         if (!hasLoadedRef.current) {
           setLoadError(
-            res.error || "Não foi possível carregar os dados dos relatórios."
+            res.error ||
+              "Não foi possível carregar os relatórios de liderança.",
           );
+        } else {
+          toast.error(res.error || "Não foi possível atualizar os relatórios.");
         }
         return;
       }
       hasLoadedRef.current = true;
       setLoadError("");
-      const nextJson = JSON.stringify(res.data);
-      if (nextJson !== lastDatasetJsonRef.current) {
-        lastDatasetJsonRef.current = nextJson;
-        setDataset(res.data);
-        setMemberExtrasById({});
-      }
+      setReport(res.data);
     });
 
     return () => {
       active = false;
     };
   }, [
-    currentUser,
-    departments,
-    departmentsKey,
-    roleCode,
+    hasAccess,
+    selectedDepartmentId,
+    selectedPeriod,
+    historyMonths,
     schedulesVersion,
+    demandsVersion,
+    syncVersion,
+    activeMinistry?.id,
+    toast,
   ]);
 
   const handleRetry = () => {
-    const seq = ++fetchSeqRef.current;
     setIsLoading(true);
     setLoadError("");
-    fetchReportDataset({
-      currentUser,
-      departments,
-    }).then((res) => {
-      if (seq !== fetchSeqRef.current) return;
-      setIsLoading(false);
-      if (!res.ok) {
-        setLoadError(
-          res.error || "Não foi possível carregar os dados dos relatórios."
-        );
-        return;
-      }
-      hasLoadedRef.current = true;
-      setLoadError("");
-      lastDatasetJsonRef.current = JSON.stringify(res.data);
-      setDataset(res.data);
-      setMemberExtrasById({});
+    loadReport({
+      departmentId: selectedDepartmentId,
+      period: selectedPeriod,
+      months: historyMonths,
     });
   };
 
-  const visibleTeamMembers = useMemo(() => {
-    const allowedDepts = new Set(myDepartments.map((d) => d.id));
-    return participants.filter((person) => {
-      if (!isActiveReportMember(person)) return false;
-      if (!canViewParticipant(currentUser, person)) return false;
-      if (userIsAdmin) return true;
-      return person.departmentIds?.some((id) => allowedDepts.has(id));
-    });
-  }, [currentUser, myDepartments, participants, userIsAdmin]);
-
-  const selectableMembers = useMemo(() => {
-    const nonLeadershipMembers = visibleTeamMembers.filter(
-      (person) => !isAtLeast(person, ROLES.GENERAL_MANAGER)
+  const handleDepartmentChange = (nextId) => {
+    setIsRefreshing(true);
+    setSelectedDepartmentId(nextId);
+    const dept = report?.scope?.availableDepartments?.find(
+      (d) => d.id === nextId,
     );
-    if (isGeneralManager && activeDepartment?.id) {
-      return [...nonLeadershipMembers].sort((a, b) => {
-        const aActive = a.departmentIds?.includes(activeDepartment.id) ? 0 : 1;
-        const bActive = b.departmentIds?.includes(activeDepartment.id) ? 0 : 1;
-        if (aActive !== bActive) return aActive - bActive;
-        return a.name.localeCompare(b.name, "pt-BR");
-      });
-    }
-    if (isManagementOnly) {
-      return nonLeadershipMembers;
-    }
-    return nonLeadershipMembers.filter(
-      (person) => person.id !== currentUser.id
+    announce(
+      dept
+        ? `Exibindo relatório do ministério ${dept.name}.`
+        : "Exibindo visão consolidada dos ministérios.",
     );
-  }, [
-    activeDepartment,
-    currentUser.id,
-    isGeneralManager,
-    isManagementOnly,
-    visibleTeamMembers,
-  ]);
+  };
 
-  const scopeOptions = useMemo(() => {
-    if (isVolunteer) {
-      return [{ id: "me", label: "Meu relatório" }];
-    }
+  const handlePeriodChange = (nextPeriod) => {
+    setIsRefreshing(true);
+    setSelectedPeriod(nextPeriod);
+    const option = REPORT_PERIOD_OPTIONS.find((p) => p.id === nextPeriod);
+    if (option) announce(`Período alterado para ${option.label}.`);
+  };
 
-    if (userIsAdmin) {
-      const options = [{ id: "all", label: "Visão geral — Todos os ministérios" }];
-      if (myDepartments.length > 0) {
-        options.push({ id: "ministry", label: "Ministério específico" });
-      }
-      if (selectableMembers.length > 0) {
-        options.push({ id: "member", label: "Membro específico" });
-      }
-      return options;
-    }
+  const handleHistoryMonthsChange = (nextMonths) => {
+    if (nextMonths === historyMonths) return;
+    setIsRefreshing(true);
+    setHistoryMonths(nextMonths);
+    announce(`Série histórica ajustada para ${nextMonths} meses.`);
+  };
 
-    if (isGeneralManager) {
-      const options = [];
-      if (activeDepartment) {
-        options.push({
-          id: "ministry",
-          label: `Visão geral — ${activeDepartment.name}`,
-        });
-      }
-      if (myDepartments.length > 1) {
-        options.push({
-          id: "all",
-          label: "Visão geral — Todos os meus ministérios",
-        });
-      }
-      if (selectableMembers.length > 0) {
-        options.push({ id: "member", label: "Membro específico" });
-      }
-      return options.length > 0
-        ? options
-        : [{ id: "all", label: "Visão geral — Todos os meus ministérios" }];
-    }
-
-    const options = [];
-    if (myDepartments.length > 1) {
-      options.push({ id: "all", label: "Visão geral — Meus ministérios" });
-      options.push({ id: "ministry", label: "Ministério específico" });
-    } else if (myDepartments.length === 1) {
-      options.push({
-        id: "ministry",
-        label: `Visão geral — ${myDepartments[0].name}`,
-      });
-    }
-
-    if (!isManagementOnly) {
-      options.push({ id: "me", label: "Meu relatório" });
-    }
-
-    if (selectableMembers.length > 0) {
-      options.push({ id: "member", label: "Membro específico" });
-    }
-
-    return options;
-  }, [
-    activeDepartment,
-    isGeneralManager,
-    isManagementOnly,
-    isVolunteer,
-    myDepartments,
-    selectableMembers.length,
-    userIsAdmin,
-  ]);
-
-  const effectiveScope = useMemo(() => {
-    if (scopeOptions.some((opt) => opt.id === selectedScope)) {
-      return selectedScope;
-    }
-    return scopeOptions[0]?.id || "me";
-  }, [scopeOptions, selectedScope]);
-
-  const effectiveMinistryId = useMemo(() => {
-    if (isGeneralManager) {
-      return activeDepartment?.id || "";
-    }
-    if (myDepartments.some((d) => d.id === selectedMinistryId)) {
-      return selectedMinistryId;
-    }
-    return myDepartments[0]?.id || "";
-  }, [
-    activeDepartment?.id,
-    isGeneralManager,
-    myDepartments,
-    selectedMinistryId,
-  ]);
-
-  const effectiveMemberId = useMemo(() => {
-    if (selectableMembers.some((m) => m.id === selectedMemberId)) {
-      return selectedMemberId;
-    }
-    return selectableMembers[0]?.id || "";
-  }, [selectableMembers, selectedMemberId]);
-
-  const selectedMember = useMemo(
-    () =>
-      selectableMembers.find((member) => member.id === effectiveMemberId) ||
-      null,
-    [effectiveMemberId, selectableMembers]
+  const availableDepartments = useMemo(
+    () => report?.scope?.availableDepartments || [],
+    [report?.scope?.availableDepartments],
   );
+
+  const canFilterDepartments = availableDepartments.length > 1;
+  const effectiveDepartmentValue = availableDepartments.some(
+    (d) => d.id === selectedDepartmentId,
+  )
+    ? selectedDepartmentId
+    : "";
+
+  const activeMetric = useMemo(
+    () => CHART_METRICS.find((m) => m.id === chartMetric) || CHART_METRICS[0],
+    [chartMetric],
+  );
+
+  const historyBars = useMemo(() => {
+    const list = report?.monthlyHistory || [];
+    const showYear = list.length > 6;
+    return list.map((item) => {
+      const rawRate = item[activeMetric.key];
+      const hasValue = typeof rawRate === "number";
+      return {
+        key: item.yearMonth,
+        monthLabel: showYear
+          ? formatMonthYearPt(item.yearMonth)
+          : formatShortMonthPt(item.yearMonth),
+        subLabel:
+          item.schedulesCount > 0
+            ? `${item.schedulesCount} esc.`
+            : item.source === "snapshot"
+              ? "hist."
+              : "0 esc.",
+        value: hasValue ? rawRate : 0,
+        displayValue: hasValue ? `${rawRate}%` : "—",
+        isCurrent: item.isCurrent,
+        isSnapshot: item.source === "snapshot",
+        isEmpty: !hasValue,
+      };
+    });
+  }, [activeMetric.key, report?.monthlyHistory]);
+
+  const hasSnapshotBars = useMemo(
+    () => historyBars.some((b) => b.isSnapshot),
+    [historyBars],
+  );
+
+  const filteredMembers = useMemo(() => {
+    const members = report?.memberLoad || [];
+    const q = teamSearch.trim().toLowerCase();
+    return members.filter((member) => {
+      if (teamChip === "overloaded" && member.loadStatus !== "overloaded") {
+        return false;
+      }
+      if (teamChip === "idle" && member.loadStatus !== "idle") {
+        return false;
+      }
+      if (teamChip === "no_availability" && member.hasWeeklyAvailability) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = `${member.name} ${member.username || ""}`.toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [report?.memberLoad, teamChip, teamSearch]);
 
   useEffect(() => {
-    if (
-      isVolunteer ||
-      effectiveScope !== "member" ||
-      !effectiveMemberId ||
-      effectiveMemberId === currentUser.id ||
-      memberExtrasById[effectiveMemberId]
-    ) {
-      return undefined;
+    const scroller = chartScrollRef.current;
+    if (!scroller) return;
+    if (scroller.scrollWidth > scroller.clientWidth) {
+      scroller.scrollLeft = scroller.scrollWidth;
     }
-
-    let active = true;
-    const range =
-      dataset?.range || getReportDateRange(dataset?.scheduleWindow || null);
-
-    fetchMemberReportExtras(effectiveMemberId, {
-      from: range.monthStartIso,
-      to: range.to,
-    }).then((extras) => {
-      if (!active) return;
-      setMemberExtrasById((prev) => ({
-        ...prev,
-        [effectiveMemberId]: extras,
-      }));
-    });
-
-    return () => {
-      active = false;
-    };
   }, [
-    currentUser.id,
-    dataset,
-    effectiveMemberId,
-    effectiveScope,
-    isVolunteer,
-    memberExtrasById,
+    isLoading,
+    historyBars.length,
+    historyMonths,
+    selectedDepartmentId,
+    selectedPeriod,
   ]);
 
-  const isLoadingMemberExtras = Boolean(
-    !isVolunteer &&
-      effectiveScope === "member" &&
-      effectiveMemberId &&
-      effectiveMemberId !== currentUser.id &&
-      !memberExtrasById[effectiveMemberId]
-  );
+  if (!hasAccess) {
+    return null;
+  }
 
-  const selectedMemberExtras =
-    effectiveScope === "member" && effectiveMemberId
-      ? memberExtrasById[effectiveMemberId] || null
-      : null;
-
-  const report = useMemo(() => {
-    if (!dataset) return null;
-
-    if (effectiveScope === "me") {
-      return computeMemberReport({
-        member: currentUser,
-        schedules: dataset.schedules,
-        myAssignments: dataset.myAssignments,
-        week: dataset.myWeek,
-        unavailabilities: dataset.myUnavailabilities,
-        scheduleWindow: dataset.scheduleWindow,
-        viewLabel: `Meu relatório (${currentUser.name})`,
-        isSelf: true,
-        isVolunteer,
-      });
-    }
-
-    if (effectiveScope === "member") {
-      const targetMember =
-        selectableMembers.find((m) => m.id === effectiveMemberId) ||
-        currentUser;
-      const isSelf = targetMember.id === currentUser.id;
-      const extras = isSelf ? null : memberExtrasById[targetMember.id];
-
-      return computeMemberReport({
-        member: targetMember,
-        schedules: dataset.schedules,
-        myAssignments: isSelf ? dataset.myAssignments : [],
-        week: isSelf ? dataset.myWeek : extras?.week || [],
-        unavailabilities: isSelf
-          ? dataset.myUnavailabilities
-          : extras?.unavailabilities || [],
-        scheduleWindow: dataset.scheduleWindow,
-        viewLabel: targetMember.name,
-        isSelf,
-        isVolunteer: false,
-      });
-    }
-
-    if (effectiveScope === "ministry") {
-      const targetDept =
-        myDepartments.find((d) => d.id === effectiveMinistryId) ||
-        myDepartments[0] ||
-        null;
-
-      const deptMembers = targetDept
-        ? visibleTeamMembers.filter((m) =>
-            m.departmentIds?.includes(targetDept.id)
-          )
-        : [];
-
-      return computeTeamReport({
-        schedules: dataset.schedules,
-        departmentsInScope: targetDept ? [targetDept] : [],
-        membersInScope: deptMembers,
-        deptAvailabilitiesByDept: dataset.deptAvailabilitiesByDept,
-        deptUnavailabilitiesByDept: dataset.deptUnavailabilitiesByDept,
-        scheduleWindow: dataset.scheduleWindow,
-        viewLabel: targetDept?.name || "Ministério",
-        mode: "ministry",
-      });
-    }
-
-    return computeTeamReport({
-      schedules: dataset.schedules,
-      departmentsInScope: myDepartments,
-      membersInScope: visibleTeamMembers,
-      deptAvailabilitiesByDept: dataset.deptAvailabilitiesByDept,
-      deptUnavailabilitiesByDept: dataset.deptUnavailabilitiesByDept,
-      scheduleWindow: dataset.scheduleWindow,
-      viewLabel: userIsAdmin
-        ? "Visão geral — Todos os ministérios"
-        : "Visão geral — Meus ministérios",
-      mode: "all",
-    });
-  }, [
-    currentUser,
-    dataset,
-    effectiveMemberId,
-    effectiveMinistryId,
-    effectiveScope,
-    isVolunteer,
-    memberExtrasById,
-    myDepartments,
-    selectableMembers,
-    userIsAdmin,
-    visibleTeamMembers,
-  ]);
-
-  const showMinistryPicker =
-    userIsAdmin && effectiveScope === "ministry" && myDepartments.length > 1;
-  const showMemberPicker =
-    !isVolunteer &&
-    effectiveScope === "member" &&
-    selectableMembers.length > 0;
-
-  const pageSubtitle = isVolunteer
-    ? "Acompanhe suas escalas confirmadas e disponibilidade pessoal."
-    : userIsAdmin
-      ? "Acompanhe participação, cobertura e disponibilidade de toda a equipe."
-      : "Acompanhe os indicadores do seu ministério e de sua equipe.";
+  const summary = report?.summary;
+  const demands = report?.demands;
+  const alerts = report?.alerts;
 
   return (
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
           <h1 className={styles.pageTitle}>Relatórios</h1>
-          <p className={styles.pageSubtitle}>{pageSubtitle}</p>
+          <p className={styles.pageSubtitle}>
+            Comparecimento real, confirmações, gargalos de escala e equilíbrio
+            da equipe para decisões da liderança.
+          </p>
         </div>
       </header>
 
@@ -512,171 +345,74 @@ export function ReportsView() {
         {liveAnnouncement}
       </div>
 
-      <section className={styles.filterCard} aria-label="Filtro do relatório">
+      <section className={styles.filterCard} aria-label="Filtros do relatório">
         <div className={styles.filterLead}>
           <span className={styles.filterIconWrap} aria-hidden="true">
             <FilterIcon />
           </span>
           <div className={styles.filterMeta}>
             <span className={styles.filterCurrentLabel}>
-              {report?.viewLabel ||
-                (isVolunteer ? (
-                  currentUser.name
-                ) : (
-                  <Skeleton inline width={110} height={13} />
-                ))}
+              {report?.scope?.departmentName ||
+                (activeMinistry?.isGlobal
+                  ? "Todos os ministérios"
+                  : activeMinistry?.name || "Carregando escopo...")}
+            </span>
+            <span className={styles.filterMetaHint}>
+              {report?.period?.label || "Ciclo atual"}
+              {report?.period?.includesHistoricalSnapshots
+                ? " · Inclui histórico salvo"
+                : ""}
+              {isRefreshing ? " · Atualizando..." : ""}
             </span>
           </div>
         </div>
 
-        {isVolunteer ? (
-          <span className={styles.filterLockedBadge}>Acesso individual</span>
-        ) : (
-          <div className={styles.filterControlWrap}>
-            <label htmlFor={filterSelectId} className="visually-hidden">
-              Escopo do relatório
-            </label>
-            <select
-              id={filterSelectId}
-              name="reportScope"
-              value={effectiveScope}
-              className={styles.filterSelect}
-              onChange={(event) => {
-                const next = event.currentTarget.value;
-                setSelectedScope(next);
-                setIsMemberPickerOpen(false);
-                const nextOption = scopeOptions.find((o) => o.id === next);
-                announce(
-                  `Escopo alterado para ${nextOption?.label || "Visão selecionada"}.`
-                );
-              }}
-            >
-              {scopeOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
+        <div className={styles.filterControlWrap}>
+          {canFilterDepartments && (
+            <>
+              <label htmlFor={ministrySelectId} className="visually-hidden">
+                Filtrar por ministério
+              </label>
+              <select
+                id={ministrySelectId}
+                name="reportDepartment"
+                value={effectiveDepartmentValue}
+                className={styles.filterSelect}
+                onChange={(event) =>
+                  handleDepartmentChange(event.currentTarget.value)
+                }
+              >
+                <option value="">
+                  {userIsAdmin
+                    ? "Todos os ministérios"
+                    : "Todos os meus ministérios"}
                 </option>
-              ))}
-            </select>
+                {availableDepartments.map((dept) => (
+                  <option key={dept.id} value={dept.id}>
+                    {dept.name}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
 
-            {showMinistryPicker && (
-              <>
-                <label htmlFor={secondarySelectId} className="visually-hidden">
-                  Selecionar ministério
-                </label>
-                <select
-                  id={secondarySelectId}
-                  name="reportMinistry"
-                  value={effectiveMinistryId}
-                  className={styles.filterSelect}
-                  onChange={(event) => {
-                    const nextId = event.currentTarget.value;
-                    setSelectedMinistryId(nextId);
-                    const dept = myDepartments.find((d) => d.id === nextId);
-                    if (dept) {
-                      announce(`Exibindo indicadores de ${dept.name}.`);
-                    }
-                  }}
-                >
-                  {myDepartments.map((dept) => (
-                    <option key={dept.id} value={dept.id}>
-                      {dept.name}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-
-            {showMemberPicker && (
-              <div ref={memberPickerRef} className={styles.memberPickerWrap}>
-                <button
-                  id={secondarySelectId}
-                  type="button"
-                  aria-haspopup="listbox"
-                  aria-expanded={isMemberPickerOpen}
-                  aria-label="Selecionar participante"
-                  className={styles.memberPickerTrigger}
-                  onClick={() => setIsMemberPickerOpen((prev) => !prev)}
-                >
-                  <span className={styles.memberPickerTriggerText}>
-                    {selectedMember
-                      ? selectedMember.name
-                      : "Selecionar participante"}
-                  </span>
-                  <ChevronDownIcon
-                    className={`${styles.memberPickerChevron} ${
-                      isMemberPickerOpen ? styles.memberPickerChevronOpen : ""
-                    }`}
-                  />
-                </button>
-
-                {isMemberPickerOpen && (
-                  <div
-                    role="listbox"
-                    aria-label="Selecionar participante"
-                    className={styles.memberPickerPanel}
-                  >
-                    {selectableMembers.map((member) => {
-                      const isSelected = member.id === effectiveMemberId;
-                      return (
-                        <button
-                          key={member.id}
-                          type="button"
-                          role="option"
-                          aria-selected={isSelected}
-                          className={`${styles.memberOptionCard} ${
-                            isSelected ? styles.memberOptionCardSelected : ""
-                          }`}
-                          onClick={() => {
-                            setSelectedMemberId(member.id);
-                            setIsMemberPickerOpen(false);
-                            announce(`Exibindo relatório de ${member.name}.`);
-                          }}
-                        >
-                          <div className={styles.memberOptionCardBody}>
-                            <div className={styles.memberOptionTop}>
-                              <span className={styles.memberOptionName}>
-                                {member.name}
-                              </span>
-                              <span className={styles.memberOptionHandle}>
-                                {member.handle || "Sem apelido"}
-                              </span>
-                            </div>
-
-                            <div className={styles.memberOptionMinistries}>
-                              {member.ministries?.length > 0 ? (
-                                member.ministries.map((ministry) => (
-                                  <span
-                                    key={ministry}
-                                    className={styles.memberOptionMinistryPill}
-                                  >
-                                    {ministry}
-                                  </span>
-                                ))
-                              ) : (
-                                <span className={styles.memberOptionMinistryPill}>
-                                  Sem ministério
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          {isSelected && (
-                            <span
-                              className={styles.memberOptionCheck}
-                              aria-hidden="true"
-                            >
-                              <CheckIcon />
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+          <label htmlFor={periodSelectId} className="visually-hidden">
+            Período do relatório
+          </label>
+          <select
+            id={periodSelectId}
+            name="reportPeriod"
+            value={selectedPeriod}
+            className={styles.filterSelect}
+            onChange={(event) => handlePeriodChange(event.currentTarget.value)}
+          >
+            {REPORT_PERIOD_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
       </section>
 
       {isLoading ? (
@@ -692,20 +428,7 @@ export function ReportsView() {
             Tentar novamente
           </button>
         </div>
-      ) : isLoadingMemberExtras ? (
-        <section className={styles.panelCard} role="status" aria-busy="true">
-          <span className="visually-hidden">
-            Carregando indicadores do participante
-          </span>
-          <div aria-hidden="true">
-            <ReportsListSkeleton />
-          </div>
-        </section>
-      ) : selectedMemberExtras?.error ? (
-        <div className={styles.stateBox} role="alert">
-          <p className={styles.stateTitle}>{selectedMemberExtras.error}</p>
-        </div>
-      ) : !report ? (
+      ) : !report || !summary ? (
         <div className={styles.stateBox}>
           <p className={styles.stateTitle}>
             Nenhum dado disponível para este filtro ainda.
@@ -713,128 +436,467 @@ export function ReportsView() {
         </div>
       ) : (
         <>
-          <section className={styles.kpiGrid} aria-label="Indicadores principais">
+          <section
+            className={styles.kpiGrid}
+            aria-label="Indicadores principais de liderança"
+          >
             <article className={`${styles.kpiCard} ${styles.kpiCardDark}`}>
               <div className={styles.kpiTopRow}>
                 <h2 className={styles.kpiLabelDark}>
-                  {report.primaryKpi.label}
+                  Comparecimento (Check-in)
                 </h2>
-                <span className={styles.kpiBadgeLime} aria-hidden="true">
-                  <TrendingUpIcon />
+                <span className={styles.kpiBadgeAccent} aria-hidden="true">
+                  <CalendarCheckIcon />
                 </span>
               </div>
-              <p className={styles.kpiValueDark}>{report.primaryKpi.value}</p>
-              <p className={styles.kpiDeltaDark}>{report.primaryKpi.detail}</p>
+              <p className={styles.kpiValueDark}>
+                {formatRateDisplay(summary.attendance.rate)}
+              </p>
+              <p className={styles.kpiDeltaDark}>
+                {summary.attendance.eligible > 0
+                  ? `${summary.attendance.checkedIn} de ${summary.attendance.eligible} check-in(s) · ${summary.attendance.confirmedNoShow} falta(s) após confirmar`
+                  : "Aguardando escalas iniciadas no período"}
+              </p>
             </article>
 
             <article className={styles.kpiCard}>
               <div className={styles.kpiTopRow}>
-                <h2 className={styles.kpiLabel}>{report.secondaryKpi.label}</h2>
-                <span className={styles.kpiBadgeNeutral} aria-hidden="true">
-                  <UsersIcon />
-                </span>
-              </div>
-              <p className={styles.kpiValue}>{report.secondaryKpi.value}</p>
-              <p className={styles.kpiDetail}>{report.secondaryKpi.detail}</p>
-            </article>
-
-            <article className={styles.kpiCard}>
-              <div className={styles.kpiTopRow}>
-                <h2 className={styles.kpiLabel}>{report.tertiaryKpi.label}</h2>
+                <h2 className={styles.kpiLabel}>Confirmação real</h2>
                 <span className={styles.kpiBadgeNeutral} aria-hidden="true">
                   <CheckCircleIcon />
                 </span>
               </div>
-              <p className={styles.kpiValue}>{report.tertiaryKpi.value}</p>
-              <p className={styles.kpiDetail}>{report.tertiaryKpi.detail}</p>
+              <p className={styles.kpiValue}>
+                {formatRateDisplay(summary.confirmation.rate)}
+              </p>
+              <p className={styles.kpiDetail}>
+                {summary.confirmation.totalActive > 0
+                  ? `${summary.confirmation.confirmed} confirmada(s) · ${summary.confirmation.pending} pendente(s) · ${summary.confirmation.declined} recusa(s)`
+                  : "Nenhuma atribuição publicada no período"}
+              </p>
             </article>
+
+            <article className={styles.kpiCard}>
+              <div className={styles.kpiTopRow}>
+                <h2 className={styles.kpiLabel}>Cobertura das escalas</h2>
+                <span className={styles.kpiBadgeNeutral} aria-hidden="true">
+                  <TrendingUpIcon />
+                </span>
+              </div>
+              <p className={styles.kpiValue}>
+                {formatRateDisplay(summary.coverage.rate)}
+              </p>
+              <p className={styles.kpiDetail}>
+                {summary.coverage.publishedSchedules > 0
+                  ? `${summary.coverage.filledSchedules}/${summary.coverage.publishedSchedules} publicada(s) preenchida(s) · ${summary.coverage.draftSchedules} rascunho(s) · ${summary.confirmation.pendingChanges} troca(s)`
+                  : summary.coverage.draftSchedules > 0
+                    ? `Nenhuma escala publicada · ${summary.coverage.draftSchedules} rascunho(s)`
+                    : "Nenhuma escala cadastrada no período"}
+              </p>
+            </article>
+
+            <article className={styles.kpiCard}>
+              <div className={styles.kpiTopRow}>
+                <h2 className={styles.kpiLabel}>Saúde da equipe</h2>
+                <span className={styles.kpiBadgeNeutral} aria-hidden="true">
+                  <UsersIcon />
+                </span>
+              </div>
+              <p className={styles.kpiValue}>{summary.team.activeMembers}</p>
+              <p className={styles.kpiDetail}>
+                {`${summary.team.withoutAvailability} sem grade · ${summary.team.idleMembers} sem escala · ${summary.team.overloadedMembers} em sobrecarga`}
+              </p>
+            </article>
+          </section>
+
+          {demands?.enabled && (
+            <section
+              className={styles.demandsStrip}
+              aria-label="Resumo de demandas"
+            >
+              <div className={styles.demandsLead}>
+                <span className={styles.demandsIcon} aria-hidden="true">
+                  <ClipboardListIcon />
+                </span>
+                <div>
+                  <h2 className={styles.demandsTitle}>
+                    Demandas do ministério
+                  </h2>
+                  <p className={styles.demandsSubtitle}>
+                    Acompanhamento de tarefas internas abertas e entregas.
+                  </p>
+                </div>
+              </div>
+
+              <div className={styles.demandsStats}>
+                <div className={styles.demandStat}>
+                  <span className={styles.demandStatValue}>
+                    {demands.inProgress}
+                  </span>
+                  <span className={styles.demandStatLabel}>Em andamento</span>
+                </div>
+                <div
+                  className={`${styles.demandStat} ${
+                    demands.overdue > 0 ? styles.demandStatDanger : ""
+                  }`}
+                >
+                  <span className={styles.demandStatValue}>
+                    {demands.overdue}
+                  </span>
+                  <span className={styles.demandStatLabel}>Atrasadas</span>
+                </div>
+                <div className={styles.demandStat}>
+                  <span className={styles.demandStatValue}>
+                    {demands.unassigned}
+                  </span>
+                  <span className={styles.demandStatLabel}>
+                    Sem responsável
+                  </span>
+                </div>
+                <div className={styles.demandStat}>
+                  <span className={styles.demandStatValue}>
+                    {demands.completed}
+                  </span>
+                  <span className={styles.demandStatLabel}>Concluídas</span>
+                </div>
+              </div>
+
+              <Link href="/demands" className={styles.demandsActionLink}>
+                Abrir Demandas
+              </Link>
+            </section>
+          )}
+
+          <section className={styles.panelCard} aria-labelledby={alertsTitleId}>
+            <div className={styles.panelHeaderRow}>
+              <div>
+                <h2 id={alertsTitleId} className={styles.panelTitle}>
+                  Pontos de atenção
+                </h2>
+                <p className={styles.panelSubtitle}>
+                  Itens práticos que pedem ação da liderança agora.
+                </p>
+              </div>
+              <span
+                className={`${styles.alertTotalBadge} ${
+                  alerts.totals.total > 0
+                    ? styles.alertTotalBadgeWarn
+                    : styles.alertTotalBadgeOk
+                }`}
+              >
+                <AlertTriangleIcon />
+                <span>
+                  {alerts.totals.total === 0
+                    ? "Tudo em dia"
+                    : `${alerts.totals.total} pendência(s)`}
+                </span>
+              </span>
+            </div>
+
+            {alerts.totals.total === 0 ? (
+              <p className={styles.allClearText}>
+                Nenhuma pendência crítica neste filtro: sem recusas em aberto,
+                escalas futuras cobertas e disponibilidade preenchida pela
+                equipe.
+              </p>
+            ) : (
+              <div className={styles.alertsGrid}>
+                <div className={styles.alertGroup}>
+                  <div className={styles.alertGroupHeader}>
+                    <span className={styles.alertGroupTitle}>
+                      Substituições e vagas (
+                      {alerts.totals.declined + alerts.totals.unfilled})
+                    </span>
+                    <Link href="/schedule" className={styles.alertGroupLink}>
+                      Resolver em Escalas
+                    </Link>
+                  </div>
+                  {alerts.declinedAssignments.length === 0 &&
+                  alerts.unfilledSchedules.length === 0 ? (
+                    <p className={styles.alertEmpty}>
+                      Nenhuma escala futura sem cobertura.
+                    </p>
+                  ) : (
+                    <ul className={styles.alertList}>
+                      {alerts.declinedAssignments
+                        .slice(0, 4)
+                        .map((item, idx) => (
+                          <li
+                            key={`${item.scheduleId}-dec-${idx}`}
+                            className={`${styles.alertItem} ${styles.alertItemDanger}`}
+                          >
+                            <span className={styles.alertItemTitle}>
+                              {item.memberName} recusou · {item.scheduleName}
+                            </span>
+                            <span className={styles.alertItemMeta}>
+                              {item.departmentName} ·{" "}
+                              {formatScheduleSlotPt(item.scheduleAt)}
+                            </span>
+                          </li>
+                        ))}
+                      {alerts.unfilledSchedules.slice(0, 4).map((item) => (
+                        <li
+                          key={`${item.scheduleId}-unfilled`}
+                          className={`${styles.alertItem} ${styles.alertItemWarning}`}
+                        >
+                          <span className={styles.alertItemTitle}>
+                            {item.scheduleName} ({item.missingSlots} vaga
+                            {item.missingSlots > 1 ? "s" : ""})
+                          </span>
+                          <span className={styles.alertItemMeta}>
+                            {item.departmentName} ·{" "}
+                            {formatScheduleSlotPt(item.scheduleAt)}
+                            {item.published ? "" : " · Rascunho"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className={styles.alertGroup}>
+                  <div className={styles.alertGroupHeader}>
+                    <span className={styles.alertGroupTitle}>
+                      Eventos próximos ({alerts.totals.unconfirmedSoon})
+                    </span>
+                    <Link href="/schedule" className={styles.alertGroupLink}>
+                      Ver escalas
+                    </Link>
+                  </div>
+                  {alerts.unconfirmedSoon.length === 0 ? (
+                    <p className={styles.alertEmpty}>
+                      Todas as escalas dos próximos 7 dias estão confirmadas.
+                    </p>
+                  ) : (
+                    <ul className={styles.alertList}>
+                      {alerts.unconfirmedSoon.slice(0, 5).map((item) => (
+                        <li key={item.scheduleId} className={styles.alertItem}>
+                          <span className={styles.alertItemTitle}>
+                            {item.scheduleName}
+                          </span>
+                          <span className={styles.alertItemMeta}>
+                            {item.departmentName} ·{" "}
+                            {formatScheduleSlotPt(item.scheduleAt)} ·{" "}
+                            {item.unconfirmedCount}/{item.totalActive} sem
+                            confirmação
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className={styles.alertGroup}>
+                  <div className={styles.alertGroupHeader}>
+                    <span className={styles.alertGroupTitle}>
+                      Sem grade semanal ({alerts.totals.withoutAvailability})
+                      {demands?.enabled && alerts.totals.overdueDemands > 0
+                        ? ` · Demandas vencidas (${alerts.totals.overdueDemands})`
+                        : ""}
+                    </span>
+                    <Link
+                      href="/participants"
+                      className={styles.alertGroupLink}
+                    >
+                      Participantes
+                    </Link>
+                  </div>
+                  {alerts.membersWithoutAvailability.length === 0 &&
+                  alerts.overdueDemands.length === 0 ? (
+                    <p className={styles.alertEmpty}>
+                      Toda a equipe preencheu disponibilidade semanal.
+                    </p>
+                  ) : (
+                    <ul className={styles.alertList}>
+                      {alerts.overdueDemands.slice(0, 3).map((d) => (
+                        <li
+                          key={d.id}
+                          className={`${styles.alertItem} ${styles.alertItemDanger}`}
+                        >
+                          <span className={styles.alertItemTitle}>
+                            Demanda vencida: {d.title}
+                          </span>
+                          <span className={styles.alertItemMeta}>
+                            {d.departmentName} · Prazo{" "}
+                            {formatScheduleSlotPt(d.dueAt)}
+                          </span>
+                        </li>
+                      ))}
+                      {alerts.membersWithoutAvailability
+                        .slice(0, 4)
+                        .map((m) => (
+                          <li key={m.id} className={styles.alertItem}>
+                            <span className={styles.alertItemTitle}>
+                              {m.name} {m.username ? `(@${m.username})` : ""}
+                            </span>
+                            <span className={styles.alertItemMeta}>
+                              {m.departments.map((d) => d.name).join(", ") ||
+                                "Sem ministério"}{" "}
+                              · Grade semanal vazia
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            )}
           </section>
 
           <div className={styles.analyticsGrid}>
             <section
               className={styles.panelCard}
-              aria-labelledby={teamChartTitleId}
+              aria-labelledby={historyTitleId}
             >
               <div className={styles.panelHeaderRow}>
                 <div>
-                  <h2 id={teamChartTitleId} className={styles.panelTitle}>
-                    {report.chartTitle}
+                  <h2 id={historyTitleId} className={styles.panelTitle}>
+                    Evolução mensal — {activeMetric.label}
                   </h2>
+                  <p className={styles.panelSubtitle}>
+                    {hasSnapshotBars
+                      ? "Inclui meses encerrados preservados por snapshot."
+                      : "Baseado nas escalas registradas em cada mês."}
+                  </p>
                 </div>
 
-                <span className={styles.scopePill}>
-                  <span className={styles.scopeDot} aria-hidden="true" />
-                  {report.viewLabel}
-                </span>
+                <div className={styles.chartControls}>
+                  <div
+                    className={styles.segmentedGroup}
+                    role="group"
+                    aria-label="Indicador do gráfico"
+                  >
+                    {CHART_METRICS.map((metric) => (
+                      <button
+                        key={metric.id}
+                        type="button"
+                        aria-pressed={chartMetric === metric.id}
+                        className={`${styles.segmentButton} ${
+                          chartMetric === metric.id
+                            ? styles.segmentButtonActive
+                            : ""
+                        }`}
+                        onClick={() => setChartMetric(metric.id)}
+                      >
+                        {metric.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div
+                    className={styles.segmentedGroup}
+                    role="group"
+                    aria-label="Janela de meses"
+                  >
+                    {HISTORY_MONTH_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={historyMonths === opt.value}
+                        className={`${styles.segmentButton} ${
+                          historyMonths === opt.value
+                            ? styles.segmentButtonActive
+                            : ""
+                        }`}
+                        onClick={() => handleHistoryMonthsChange(opt.value)}
+                      >
+                        {opt.value}m
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
-              <ul
-                className={styles.barChart}
-                style={{
-                  "--bar-columns": Math.max(1, report.monthlyBars.length),
-                }}
-                aria-label={report.chartTitle}
-              >
-                {report.monthlyBars.map((item) => (
-                  <li key={item.key} className={styles.barColumn}>
-                    <span className={styles.barValue}>{item.displayValue}</span>
-                    <div className={styles.barTrack}>
-                      <span
-                        className={`${styles.barFill} ${
-                          item.highlight ? styles.barFillCurrent : ""
-                        }`}
-                        style={{ "--bar-height": `${item.value}%` }}
-                      />
-                    </div>
-                    <span className={styles.barMonth}>{item.month}</span>
-                    <span className={styles.barSubLabel}>{item.subLabel}</span>
-                  </li>
-                ))}
-              </ul>
+              <div ref={chartScrollRef} className={styles.barChartScroll}>
+                <ul
+                  className={styles.barChart}
+                  style={{
+                    "--bar-columns": Math.max(1, historyBars.length),
+                  }}
+                  aria-label={`Evolução mensal de ${activeMetric.label}`}
+                >
+                  {historyBars.map((item) => (
+                    <li key={item.key} className={styles.barColumn}>
+                      <span className={styles.barValue}>
+                        {item.displayValue}
+                      </span>
+                      <div className={styles.barTrack}>
+                        <span
+                          className={`${styles.barFill} ${
+                            item.isCurrent ? styles.barFillCurrent : ""
+                          } ${item.isSnapshot ? styles.barFillSnapshot : ""} ${
+                            item.isEmpty ? styles.barFillEmpty : ""
+                          }`}
+                          style={{ "--bar-height": `${item.value}%` }}
+                        />
+                      </div>
+                      <span className={styles.barMonth}>{item.monthLabel}</span>
+                      <span className={styles.barSubLabel}>
+                        {item.subLabel}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </section>
 
             <section
               className={styles.panelCard}
-              aria-labelledby={coverageTitleId}
+              aria-labelledby={bottlenecksTitleId}
             >
               <div className={styles.panelHeaderStacked}>
-                <h2 id={coverageTitleId} className={styles.panelTitle}>
-                  {report.breakdownTitle}
+                <h2 id={bottlenecksTitleId} className={styles.panelTitle}>
+                  Gargalos por dia e turno
                 </h2>
+                <p className={styles.panelSubtitle}>
+                  Cruza as escalas com a disponibilidade semanal da equipe.
+                </p>
               </div>
 
-              {report.breakdownItems.length === 0 ? (
+              {report.availabilityBottlenecks.length === 0 ? (
                 <p className={styles.panelEmptyHint}>
-                  Nenhum registro encontrado para este detalhamento ainda.
+                  Nenhuma escala no período para mapear disponibilidade por
+                  turno.
                 </p>
               ) : (
-                <ul
-                  className={styles.coverageList}
-                  aria-label={report.breakdownTitle}
-                >
-                  {report.breakdownItems.map((area) => (
-                    <li key={area.id} className={styles.coverageItem}>
+                <ul className={styles.coverageList}>
+                  {report.availabilityBottlenecks.map((slot) => (
+                    <li
+                      key={`${slot.weekday}-${slot.period}`}
+                      className={styles.coverageItem}
+                    >
                       <div className={styles.coverageLabels}>
                         <div className={styles.coverageHeadingCol}>
                           <span className={styles.coverageName}>
-                            {area.name}
+                            {formatWeekdayPt(slot.weekday)} ·{" "}
+                            {formatDayPeriodPt(slot.period)}
                           </span>
-                          {area.meta && (
-                            <span className={styles.coverageMeta}>
-                              {area.meta}
-                            </span>
-                          )}
+                          <span className={styles.coverageMeta}>
+                            {slot.schedulesCount} escala(s) ·{" "}
+                            {slot.availableMembers} de {slot.totalMembers}{" "}
+                            disponível(is)
+                          </span>
                         </div>
-                        <span className={styles.coveragePercent}>
-                          {area.valueText}
-                        </span>
+                        <div className={styles.coverageRight}>
+                          <span
+                            className={`${styles.severityBadge} ${
+                              styles[`severity_${slot.severity}`]
+                            }`}
+                          >
+                            {SEVERITY_LABEL[slot.severity]}
+                          </span>
+                          <span className={styles.coveragePercent}>
+                            {slot.availabilityRate}%
+                          </span>
+                        </div>
                       </div>
                       <progress
                         max={100}
-                        value={area.percent}
-                        aria-label={`${area.name}: ${area.valueText}`}
-                        className={styles.coverageProgress}
-                        style={{ "--progress-bar-fill": area.color }}
+                        value={slot.availabilityRate}
+                        aria-label={`${formatWeekdayPt(slot.weekday)} ${formatDayPeriodPt(slot.period)}: ${slot.availabilityRate}% disponíveis`}
+                        className={`${styles.coverageProgress} ${
+                          styles[`progress_${slot.severity}`]
+                        }`}
                       />
                     </li>
                   ))}
@@ -842,6 +904,207 @@ export function ReportsView() {
               )}
             </section>
           </div>
+
+          {report.departmentBreakdown.length > 1 && (
+            <section
+              className={styles.panelCard}
+              aria-label="Desempenho por ministério"
+            >
+              <div className={styles.panelHeaderRow}>
+                <div>
+                  <h2 className={styles.panelTitle}>
+                    Desempenho por ministério
+                  </h2>
+                  <p className={styles.panelSubtitle}>
+                    Clique em um ministério para filtrar todo o painel.
+                  </p>
+                </div>
+              </div>
+
+              <div className={styles.deptGrid}>
+                {report.departmentBreakdown.map((dept) => (
+                  <button
+                    key={dept.id}
+                    type="button"
+                    className={styles.deptCard}
+                    onClick={() => handleDepartmentChange(dept.id)}
+                  >
+                    <div className={styles.deptCardTop}>
+                      <span className={styles.deptName}>{dept.name}</span>
+                      <span className={styles.deptMeta}>
+                        {dept.schedulesCount} esc. · {dept.activeMembersCount}{" "}
+                        ativos
+                      </span>
+                    </div>
+                    <div className={styles.deptMetrics}>
+                      <div>
+                        <span className={styles.deptMetricVal}>
+                          {formatRateDisplay(dept.coverageRate)}
+                        </span>
+                        <span className={styles.deptMetricLabel}>
+                          Cobertura
+                        </span>
+                      </div>
+                      <div>
+                        <span className={styles.deptMetricVal}>
+                          {formatRateDisplay(dept.confirmationRate)}
+                        </span>
+                        <span className={styles.deptMetricLabel}>
+                          Confirmação
+                        </span>
+                      </div>
+                      <div>
+                        <span className={styles.deptMetricVal}>
+                          {formatRateDisplay(dept.attendanceRate)}
+                        </span>
+                        <span className={styles.deptMetricLabel}>Check-in</span>
+                      </div>
+                      <div>
+                        <span className={styles.deptMetricVal}>
+                          {dept.declinedCount}
+                        </span>
+                        <span className={styles.deptMetricLabel}>Recusas</span>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className={styles.panelCard} aria-labelledby={teamTitleId}>
+            <div className={styles.panelHeaderRow}>
+              <div>
+                <h2 id={teamTitleId} className={styles.panelTitle}>
+                  Equilíbrio de carga da equipe
+                </h2>
+                <p className={styles.panelSubtitle}>
+                  Média do filtro: {summary.team.averageAssignments} escala(s)
+                  por participante ativo.
+                </p>
+              </div>
+
+              <div className={styles.teamToolbar}>
+                <div className={styles.searchWrap}>
+                  <SearchIcon className={styles.searchIcon} />
+                  <label htmlFor={searchInputId} className="visually-hidden">
+                    Buscar participante
+                  </label>
+                  <input
+                    id={searchInputId}
+                    type="search"
+                    value={teamSearch}
+                    onChange={(event) => setTeamSearch(event.target.value)}
+                    placeholder="Buscar por nome ou @apelido"
+                    className={styles.searchInput}
+                  />
+                </div>
+
+                <div
+                  className={styles.chipsRow}
+                  role="group"
+                  aria-label="Filtrar equipe"
+                >
+                  {TEAM_FILTER_CHIPS.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      aria-pressed={teamChip === chip.id}
+                      className={`${styles.filterChip} ${
+                        teamChip === chip.id ? styles.filterChipActive : ""
+                      }`}
+                      onClick={() => setTeamChip(chip.id)}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {filteredMembers.length === 0 ? (
+              <p className={styles.panelEmptyHint}>
+                Nenhum participante encontrado com os filtros aplicados.
+              </p>
+            ) : (
+              <div className={styles.tableWrap}>
+                <table className={styles.memberTable} role="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Participante</th>
+                      <th scope="col">Escalas</th>
+                      <th scope="col">Confirmação</th>
+                      <th scope="col">Check-in</th>
+                      <th scope="col">Recusas</th>
+                      <th scope="col">Grade</th>
+                      <th scope="col">Carga</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredMembers.map((member) => {
+                      const statusMeta =
+                        LOAD_STATUS_META[member.loadStatus] ||
+                        LOAD_STATUS_META.balanced;
+                      return (
+                        <tr key={member.id}>
+                          <td data-label="Participante">
+                            <div className={styles.memberCell}>
+                              <span className={styles.memberName}>
+                                {member.name}
+                              </span>
+                              <span className={styles.memberMeta}>
+                                {member.username
+                                  ? `@${member.username} · `
+                                  : ""}
+                                {member.departments
+                                  .map((d) => d.name)
+                                  .join(", ")}
+                              </span>
+                            </div>
+                          </td>
+                          <td data-label="Escalas" className={styles.numCell}>
+                            {member.assignmentsCount}
+                          </td>
+                          <td
+                            data-label="Confirmação"
+                            className={styles.numCell}
+                          >
+                            {formatRateDisplay(member.confirmationRate)}
+                          </td>
+                          <td data-label="Check-in" className={styles.numCell}>
+                            {formatRateDisplay(member.attendanceRate)}
+                          </td>
+                          <td data-label="Recusas" className={styles.numCell}>
+                            {member.declinedCount}
+                          </td>
+                          <td data-label="Grade">
+                            {member.hasWeeklyAvailability ? (
+                              <span className={styles.availOk}>
+                                {member.availableDaysCount}/7 dias
+                              </span>
+                            ) : (
+                              <span className={styles.availMissing}>
+                                Sem grade
+                              </span>
+                            )}
+                          </td>
+                          <td data-label="Carga">
+                            <span
+                              className={`${styles.loadPill} ${
+                                styles[`load_${statusMeta.tone}`]
+                              }`}
+                            >
+                              {statusMeta.label}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>

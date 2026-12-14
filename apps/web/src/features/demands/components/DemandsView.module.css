@@ -1442,3 +1442,7 @@
     min-height: 40px;
   }
 }
+
+.drawerSelect {
+  composes: select from "../../recurring-events/components/RecurringEventsView.module.css";
+}
