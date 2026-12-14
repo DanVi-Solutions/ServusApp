@@ -5,7 +5,55 @@
 
 ### Funcionalidades
 
-* implementa relatorios da lideranca, eventos multi-dia e subescalas ([83c184b](https://github.com/DanVi-Solutions/ServusApp/commit/83c184b4854bfb10e1c7e363dc5d269ed8fe4864))
+#### Relatórios da liderança
+
+- Os relatórios deixam de usar dados de exemplo e passam a mostrar métricas reais de cada ministério: cobertura das escalas, confirmação, check-in, recusas, trocas pendentes, faltas e saúde da equipe por participante.
+- Disponíveis para Responsável das Escalas, Gerente do Ministério, Líder Geral e Administração.
+- Os números de cada mês ficam guardados por ministério durante **12 meses**, e os meses mais antigos são apagados automaticamente.
+
+#### Eventos de vários dias e subescalas
+
+- Eventos da Agenda Anual, cultos modelo e escalas passam a ter horário de **início e de término**.
+- Eventos podem durar **vários dias**, como um congresso de sexta a domingo.
+- Escalas de vários dias podem ser divididas em **subescalas por dia** pelo novo interruptor **Dividir em subescalas por dia**, cada uma com a própria equipe.
+- Ao mudar as datas de uma escala de vários dias, as subescalas acompanham a mudança, e as que ficam fora do novo período são canceladas.
+- Escalas com subescalas ganham um ícone próprio no card.
+- A aba **Músicas** agrupa os repertórios por dia.
+
+#### Antecedência por ministério
+
+- A opção "1 hora antes" da Agenda Anual virou uma **antecedência em minutos definida por ministério**, com 60 minutos como padrão.
+- Novo seletor de ministérios no evento, com a antecedência de cada um e melhor aproveitamento de espaço no celular.
+
+#### Culto modelo na Agenda Anual
+
+- Ao criar um evento na Agenda Anual, é possível partir de um **culto modelo**: cada horário do dia vira um evento separado, e o formulário mostra quantos eventos serão criados.
+
+#### Prazo de presença
+
+- A confirmação de presença e o check-in ficam liberados até **23:59 do último dia da escala**. Antes, a confirmação era bloqueada assim que a escala começava.
+- Enquanto a confirmação ou o check-in estiver pendente, a escala aparece **no topo da lista** em vez de ir para **Escalas anteriores**.
+- Em eventos de vários dias cobertos por um único voluntário, o prazo vai até o fim do último dia do evento.
+
+### Melhorias
+
+- **Gavetas padronizadas:** as gavetas de criação e edição de Eventos Anuais, Participantes, Ministérios, Cultos Modelos e Demandas seguem o mesmo visual da gaveta de escalas.
+- **Escalas no celular:** nos cards de escalas com subescalas, o botão de publicar vem primeiro, seguido do botão de adicionar subescala e da lista de subescalas.
+- **Notificação de check-in:** o texto agora começa informando que o check-in da escala está liberado e depois mostra o horário de início.
+- Ajustes de estilo na página de **Participantes**.
+
+### Correções
+
+- Eventos antigos da Agenda Anual com vários horários num mesmo registro são separados em um evento por horário, mantendo as escalas de cada horário.
+- Pedidos de troca passam a respeitar o horário de término da escala.
+- Vigílias que atravessam a madrugada não são mais tratadas automaticamente como evento de vários dias.
+- A situação das subescalas aparece corretamente na Agenda Anual.
+- Corrigido o layout da exportação da agenda em imagem.
+
+### Projeto
+
+- README atualizado com as telas da v1.2.0 e um carrossel animado no topo.
+- Traduções em inglês do README, do Guia de contribuição, do Código de Conduta, da Política de Segurança e do CLA.
 
 ## [1.2.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.1.0...v1.2.0) (2026-12-11)
 
