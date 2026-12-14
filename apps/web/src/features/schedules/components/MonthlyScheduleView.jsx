@@ -25,6 +25,7 @@ import {
   DownloadIcon,
   GripVerticalIcon,
   InfoCircleIcon,
+  ListTreeIcon,
   MapPinIcon,
   MusicIcon,
   PencilIcon,
@@ -2287,14 +2288,16 @@ export function MonthlyScheduleView() {
               />
             )}
             {!isSubSchedule && event.agendaEventId && (
-              <span
-                role="img"
-                aria-label="Evento da Agenda Anual"
-                title="Evento da Agenda Anual"
-                className={styles.eventAgendaBadge}
-              >
-                <CalendarDaysIcon />
-              </span>
+              <div className={styles.eventTileBadges}>
+                <span
+                  role="img"
+                  aria-label="Evento da Agenda Anual"
+                  title="Evento da Agenda Anual"
+                  className={styles.eventAgendaBadge}
+                >
+                  <CalendarDaysIcon />
+                </span>
+              </div>
             )}
           </div>
 
@@ -2526,16 +2529,26 @@ export function MonthlyScheduleView() {
               {topEvent.dayLabel || topEvent.day}
             </span>
             <span className={styles.eventMonth}>{topEvent.monthShort}</span>
-            {topEvent.agendaEventId && (
+            <div className={styles.eventTileBadges}>
+              {topEvent.agendaEventId && (
+                <span
+                  role="img"
+                  aria-label="Evento da Agenda Anual"
+                  title="Evento da Agenda Anual"
+                  className={styles.eventAgendaBadge}
+                >
+                  <CalendarDaysIcon />
+                </span>
+              )}
               <span
                 role="img"
-                aria-label="Evento da Agenda Anual"
-                title="Evento da Agenda Anual"
+                aria-label="Escala com subescalas"
+                title="Escala com subescalas"
                 className={styles.eventAgendaBadge}
               >
-                <CalendarDaysIcon />
+                <ListTreeIcon />
               </span>
-            )}
+            </div>
           </div>
 
           <div className={styles.eventHeading}>
@@ -2552,7 +2565,6 @@ export function MonthlyScheduleView() {
                 <UsersIcon />
                 {topEvent.ministryName}
               </span>
-              <span className={styles.eventChip}>Vários dias</span>
               {!isPublished && (
                 <span className={styles.eventChip}>{topEvent.statusLabel}</span>
               )}

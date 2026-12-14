@@ -753,15 +753,20 @@
   box-shadow: var(--shadow-card);
 }
 
-.eventAgendaBadge {
+.eventTileBadges {
   position: absolute;
-  inset-block-end: -7px;
-  inset-inline-start: 50%;
+  inset-block-end: -10px;
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.eventAgendaBadge {
   display: grid;
   place-items: center;
   width: 18px;
   height: 18px;
-  margin-inline-start: -9px;
   border-radius: 999px;
   background-color: var(--surface-card);
   box-shadow:
