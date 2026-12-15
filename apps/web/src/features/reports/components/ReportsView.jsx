@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
+import { HelpHint } from "@/components/ui/HelpHint";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertTriangleIcon,
@@ -33,7 +34,7 @@ import {
   formatShortMonthPt,
   formatWeekdayPt,
 } from "@/features/reports/services/reportsService";
-import { canAccessReports, isAdmin } from "@/lib/roles";
+import { canAccessReports, getDepartmentIds, isAdmin } from "@/lib/roles";
 import { ReportsSkeleton } from "./ReportsSkeleton";
 import styles from "./ReportsView.module.css";
 
@@ -75,6 +76,10 @@ export function ReportsView() {
 
   const hasAccess = canAccessReports(currentUser);
   const userIsAdmin = isAdmin(currentUser);
+  const userDepartmentIds = useMemo(
+    () => getDepartmentIds(currentUser),
+    [currentUser],
+  );
 
   const ministrySelectId = useId();
   const periodSelectId = useId();
@@ -95,6 +100,22 @@ export function ReportsView() {
   const [chartMetric, setChartMetric] = useState("coverage");
   const [teamSearch, setTeamSearch] = useState("");
   const [teamChip, setTeamChip] = useState("all");
+
+  const nonAdminDepartmentId = useMemo(() => {
+    if (userIsAdmin) return "";
+    if (
+      activeMinistry?.id &&
+      !activeMinistry.isGlobal &&
+      userDepartmentIds.includes(activeMinistry.id)
+    ) {
+      return activeMinistry.id;
+    }
+    return userDepartmentIds[0] || "";
+  }, [activeMinistry, userDepartmentIds, userIsAdmin]);
+
+  const targetDepartmentId = userIsAdmin
+    ? selectedDepartmentId
+    : nonAdminDepartmentId;
 
   const [report, setReport] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -165,7 +186,7 @@ export function ReportsView() {
     const seq = ++fetchSeqRef.current;
 
     fetchLeadershipReport({
-      departmentId: selectedDepartmentId,
+      departmentId: targetDepartmentId,
       period: selectedPeriod,
       historyMonths,
     }).then((res) => {
@@ -193,13 +214,12 @@ export function ReportsView() {
     };
   }, [
     hasAccess,
-    selectedDepartmentId,
+    targetDepartmentId,
     selectedPeriod,
     historyMonths,
     schedulesVersion,
     demandsVersion,
     syncVersion,
-    activeMinistry?.id,
     toast,
   ]);
 
@@ -207,13 +227,14 @@ export function ReportsView() {
     setIsLoading(true);
     setLoadError("");
     loadReport({
-      departmentId: selectedDepartmentId,
+      departmentId: targetDepartmentId,
       period: selectedPeriod,
       months: historyMonths,
     });
   };
 
   const handleDepartmentChange = (nextId) => {
+    if (!userIsAdmin) return;
     setIsRefreshing(true);
     setSelectedDepartmentId(nextId);
     const dept = report?.scope?.availableDepartments?.find(
@@ -245,7 +266,7 @@ export function ReportsView() {
     [report?.scope?.availableDepartments],
   );
 
-  const canFilterDepartments = availableDepartments.length > 1;
+  const canFilterDepartments = userIsAdmin && availableDepartments.length > 1;
   const effectiveDepartmentValue = availableDepartments.some(
     (d) => d.id === selectedDepartmentId,
   )
@@ -317,7 +338,7 @@ export function ReportsView() {
     isLoading,
     historyBars.length,
     historyMonths,
-    selectedDepartmentId,
+    targetDepartmentId,
     selectedPeriod,
   ]);
 
@@ -352,10 +373,12 @@ export function ReportsView() {
           </span>
           <div className={styles.filterMeta}>
             <span className={styles.filterCurrentLabel}>
-              {report?.scope?.departmentName ||
-                (activeMinistry?.isGlobal
-                  ? "Todos os ministérios"
-                  : activeMinistry?.name || "Carregando escopo...")}
+              {!userIsAdmin && activeMinistry && !activeMinistry.isGlobal
+                ? report?.scope?.departmentName || activeMinistry.name
+                : report?.scope?.departmentName ||
+                  (activeMinistry?.isGlobal
+                    ? "Todos os ministérios"
+                    : activeMinistry?.name || "Carregando escopo...")}
             </span>
             <span className={styles.filterMetaHint}>
               {report?.period?.label || "Ciclo atual"}
@@ -382,11 +405,7 @@ export function ReportsView() {
                   handleDepartmentChange(event.currentTarget.value)
                 }
               >
-                <option value="">
-                  {userIsAdmin
-                    ? "Todos os ministérios"
-                    : "Todos os meus ministérios"}
-                </option>
+                <option value="">Todos os ministérios</option>
                 {availableDepartments.map((dept) => (
                   <option key={dept.id} value={dept.id}>
                     {dept.name}
@@ -442,9 +461,19 @@ export function ReportsView() {
           >
             <article className={`${styles.kpiCard} ${styles.kpiCardDark}`}>
               <div className={styles.kpiTopRow}>
-                <h2 className={styles.kpiLabelDark}>
-                  Comparecimento (Check-in)
-                </h2>
+                <span className={styles.kpiLabelWithHelp}>
+                  <h2 className={styles.kpiLabelDark}>
+                    Comparecimento (Check-in)
+                  </h2>
+                  <HelpHint
+                    tone="inverse"
+                    label="Como entender Comparecimento"
+                    title="Comparecimento (Check-in)"
+                  >
+                    Percentual de check-ins realizados nas escalas publicadas já
+                    iniciadas no período, além das faltas após confirmação.
+                  </HelpHint>
+                </span>
                 <span className={styles.kpiBadgeAccent} aria-hidden="true">
                   <CalendarCheckIcon />
                 </span>
@@ -461,7 +490,16 @@ export function ReportsView() {
 
             <article className={styles.kpiCard}>
               <div className={styles.kpiTopRow}>
-                <h2 className={styles.kpiLabel}>Confirmação real</h2>
+                <span className={styles.kpiLabelWithHelp}>
+                  <h2 className={styles.kpiLabel}>Confirmação real</h2>
+                  <HelpHint
+                    label="Como entender Confirmação real"
+                    title="Confirmação real"
+                  >
+                    Percentual de atribuições ativas em escalas publicadas já
+                    confirmadas pelos participantes, descontando recusas.
+                  </HelpHint>
+                </span>
                 <span className={styles.kpiBadgeNeutral} aria-hidden="true">
                   <CheckCircleIcon />
                 </span>
@@ -478,7 +516,16 @@ export function ReportsView() {
 
             <article className={styles.kpiCard}>
               <div className={styles.kpiTopRow}>
-                <h2 className={styles.kpiLabel}>Cobertura das escalas</h2>
+                <span className={styles.kpiLabelWithHelp}>
+                  <h2 className={styles.kpiLabel}>Cobertura das escalas</h2>
+                  <HelpHint
+                    label="Como entender Cobertura das escalas"
+                    title="Cobertura das escalas"
+                  >
+                    Proporção de escalas publicadas com vagas preenchidas no
+                    período. Rascunhos não entram neste cálculo.
+                  </HelpHint>
+                </span>
                 <span className={styles.kpiBadgeNeutral} aria-hidden="true">
                   <TrendingUpIcon />
                 </span>
@@ -497,14 +544,30 @@ export function ReportsView() {
 
             <article className={styles.kpiCard}>
               <div className={styles.kpiTopRow}>
-                <h2 className={styles.kpiLabel}>Saúde da equipe</h2>
+                <span className={styles.kpiLabelWithHelp}>
+                  <h2 className={styles.kpiLabel}>Participantes ativos</h2>
+                  <HelpHint
+                    label="Como entender Participantes ativos"
+                    title="Participantes ativos"
+                  >
+                    Total de membros ativos no filtro, destacando quem está sem
+                    grade semanal, sem escala no período ou com carga muito
+                    acima da média.
+                  </HelpHint>
+                </span>
                 <span className={styles.kpiBadgeNeutral} aria-hidden="true">
                   <UsersIcon />
                 </span>
               </div>
               <p className={styles.kpiValue}>{summary.team.activeMembers}</p>
               <p className={styles.kpiDetail}>
-                {`${summary.team.withoutAvailability} sem grade · ${summary.team.idleMembers} sem escala · ${summary.team.overloadedMembers} em sobrecarga`}
+                {summary.team.activeMembers === 0
+                  ? "Nenhum participante ativo neste filtro"
+                  : summary.team.withoutAvailability === 0 &&
+                      summary.team.idleMembers === 0 &&
+                      summary.team.overloadedMembers === 0
+                    ? "Todos com grade preenchida e carga equilibrada"
+                    : `${summary.team.withoutAvailability} sem grade · ${summary.team.idleMembers} sem escala · ${summary.team.overloadedMembers} em sobrecarga`}
               </p>
             </article>
           </section>
@@ -596,8 +659,8 @@ export function ReportsView() {
             {alerts.totals.total === 0 ? (
               <p className={styles.allClearText}>
                 Nenhuma pendência crítica neste filtro: sem recusas em aberto,
-                escalas futuras cobertas e disponibilidade preenchida pela
-                equipe.
+                escalas publicadas futuras cobertas e disponibilidade preenchida
+                pela equipe.
               </p>
             ) : (
               <div className={styles.alertsGrid}>
@@ -614,7 +677,7 @@ export function ReportsView() {
                   {alerts.declinedAssignments.length === 0 &&
                   alerts.unfilledSchedules.length === 0 ? (
                     <p className={styles.alertEmpty}>
-                      Nenhuma escala futura sem cobertura.
+                      Nenhuma escala publicada futura sem cobertura.
                     </p>
                   ) : (
                     <ul className={styles.alertList}>
@@ -646,7 +709,6 @@ export function ReportsView() {
                           <span className={styles.alertItemMeta}>
                             {item.departmentName} ·{" "}
                             {formatScheduleSlotPt(item.scheduleAt)}
-                            {item.published ? "" : " · Rascunho"}
                           </span>
                         </li>
                       ))}
@@ -657,7 +719,7 @@ export function ReportsView() {
                 <div className={styles.alertGroup}>
                   <div className={styles.alertGroupHeader}>
                     <span className={styles.alertGroupTitle}>
-                      Eventos próximos ({alerts.totals.unconfirmedSoon})
+                      Pendências próximas ({alerts.totals.unconfirmedSoon})
                     </span>
                     <Link href="/schedule" className={styles.alertGroupLink}>
                       Ver escalas
@@ -665,7 +727,8 @@ export function ReportsView() {
                   </div>
                   {alerts.unconfirmedSoon.length === 0 ? (
                     <p className={styles.alertEmpty}>
-                      Todas as escalas dos próximos 7 dias estão confirmadas.
+                      Todas as escalas publicadas dos próximos 7 dias estão
+                      confirmadas.
                     </p>
                   ) : (
                     <ul className={styles.alertList}>
@@ -845,9 +908,19 @@ export function ReportsView() {
               aria-labelledby={bottlenecksTitleId}
             >
               <div className={styles.panelHeaderStacked}>
-                <h2 id={bottlenecksTitleId} className={styles.panelTitle}>
-                  Gargalos por dia e turno
-                </h2>
+                <span className={styles.panelTitleWithHelp}>
+                  <h2 id={bottlenecksTitleId} className={styles.panelTitle}>
+                    Gargalos por dia e turno
+                  </h2>
+                  <HelpHint
+                    label="Como entender Gargalos por dia e turno"
+                    title="Gargalos por dia e turno"
+                  >
+                    Cruza os turnos com escalas no período e a disponibilidade
+                    semanal da equipe (abaixo de 20% é crítico; abaixo de 40%,
+                    atenção).
+                  </HelpHint>
+                </span>
                 <p className={styles.panelSubtitle}>
                   Cruza as escalas com a disponibilidade semanal da equipe.
                 </p>
@@ -905,7 +978,7 @@ export function ReportsView() {
             </section>
           </div>
 
-          {report.departmentBreakdown.length > 1 && (
+          {userIsAdmin && report.departmentBreakdown.length > 1 && (
             <section
               className={styles.panelCard}
               aria-label="Desempenho por ministério"

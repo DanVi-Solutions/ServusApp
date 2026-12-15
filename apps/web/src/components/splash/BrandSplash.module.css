@@ -6,8 +6,8 @@
 
 .splash {
   --brand-blue: #1570f2;
-  --ribbon-from: var(--brand-ribbon-from);
-  --ribbon-to: var(--brand-ribbon-to);
+  --ribbon-from: var(--splash-ribbon-from);
+  --ribbon-to: var(--splash-ribbon-to);
   --screen-middle: 50vh;
   --logo-width: min(220px, 52vw);
   --cross-x: 50vw;
@@ -19,7 +19,7 @@
   inset: 0;
   z-index: 2147483000;
   display: none;
-  background-color: var(--brand-night);
+  background-color: var(--splash-bg);
   overflow: hidden;
   touch-action: none;
   user-select: none;
@@ -112,7 +112,7 @@
 }
 
 .word {
-  fill: #ffffff;
+  fill: var(--splash-word);
 }
 
 .letter {
@@ -144,7 +144,7 @@
   width: 56px;
   height: 3px;
   border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.14);
+  background-color: var(--splash-loader-track);
   overflow: hidden;
   opacity: 0;
 }
@@ -164,7 +164,7 @@
   font-size: 0.84rem;
   font-weight: 500;
   letter-spacing: 0.01em;
-  color: rgba(255, 255, 255, 0.74);
+  color: var(--splash-status-ink);
   opacity: 0;
 }
 
