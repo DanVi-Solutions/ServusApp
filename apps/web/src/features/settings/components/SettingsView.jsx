@@ -3,16 +3,21 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { FloatingSaveButton } from "@/components/ui/FloatingSaveButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
   AlertTriangleIcon,
-  CheckIcon,
+  ClockIcon,
   DownloadIcon,
+  IdCardIcon,
+  LayersIcon,
   LogOutIcon,
   QrCodeIcon,
   RefreshCwIcon,
   ShieldCheckIcon,
+  SmartphoneIcon,
   WrenchIcon,
 } from "@/components/ui/icons";
 import { generateQrMatrix } from "@/lib/qrCode";
@@ -32,11 +37,65 @@ import {
   canRotateCheckInQr,
   isDeveloper,
 } from "@/lib/roles";
-import { TypedConfirmDialog } from "./TypedConfirmDialog";
 import styles from "./SettingsView.module.css";
 
 const ROTATE_CONFIRM_WORD = "REDEFINIR";
 const END_SESSIONS_CONFIRM_PHRASE = "ENCERRAR TODAS AS SESSÕES";
+
+const CHECK_IN_GUIDE = [
+  {
+    icon: <SmartphoneIcon />,
+    text: "O check-in é feito com a câmera do celular. Computadores ficam bloqueados.",
+  },
+  {
+    icon: <LayersIcon />,
+    text: "Um único código vale para todos os ministérios e escalas.",
+  },
+  {
+    icon: <RefreshCwIcon />,
+    text: "Se for redefinido, o cartaz antigo para de funcionar na hora.",
+  },
+];
+
+const ROTATE_FACTS = [
+  { icon: <RefreshCwIcon />, text: "Um novo QR Code é gerado na hora." },
+  {
+    icon: <AlertTriangleIcon />,
+    tone: "danger",
+    text: "O código atual deixa de funcionar.",
+  },
+  {
+    icon: <QrCodeIcon />,
+    tone: "muted",
+    text: "O cartaz impresso precisa ser trocado.",
+  },
+];
+
+const END_SESSIONS_FACTS = [
+  {
+    icon: <LogOutIcon />,
+    tone: "danger",
+    text: "Todos são desconectados de todos os aparelhos.",
+  },
+  {
+    icon: <IdCardIcon />,
+    tone: "muted",
+    text: "Cada pessoa entra de novo com o código de acesso.",
+  },
+  {
+    icon: <ShieldCheckIcon />,
+    tone: "success",
+    text: "Só este aparelho continua conectado.",
+  },
+];
+
+const normalizePhrase = (value) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toUpperCase();
 
 function describeEndedSessions(count) {
   if (!count) return "Nenhuma outra sessão estava aberta.";
@@ -54,6 +113,32 @@ function formatUpdatedAt(isoString) {
   }).format(date);
 }
 
+function TypedPhraseField({ inputRef, phrase, value, hasError, onChange }) {
+  const inputId = useId();
+
+  return (
+    <div className={styles.confirmField}>
+      <label htmlFor={inputId} className={styles.fieldLabel}>
+        Digite <strong>{phrase}</strong> para confirmar
+      </label>
+      <input
+        ref={inputRef}
+        id={inputId}
+        type="text"
+        value={value}
+        placeholder={phrase}
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        aria-invalid={hasError ? "true" : "false"}
+        className={`${styles.input} ${hasError ? styles.inputError : ""}`}
+        onChange={(event) => onChange(event.currentTarget.value)}
+      />
+    </div>
+  );
+}
+
 export function SettingsView() {
   const router = useRouter();
   const toast = useToast();
@@ -62,13 +147,14 @@ export function SettingsView() {
     maintenanceMode,
     setMaintenanceMode,
     broadcastWorkspaceSync,
+    setUnsavedChangesNotice,
   } = usePrivateWorkspace();
 
-  const maintenanceHeadingId = useId();
+  const systemHeadingId = useId();
   const maintenanceSwitchId = useId();
   const maintenanceHintId = useId();
   const qrHeadingId = useId();
-  const endSessionsHeadingId = useId();
+  const dangerHeadingId = useId();
 
   const announceTimerRef = useRef(null);
   const rotateDialogRef = useRef(null);
@@ -94,10 +180,15 @@ export function SettingsView() {
   const [qrLoadError, setQrLoadError] = useState("");
   const [exportingKind, setExportingKind] = useState("");
 
+  const [rotateTyped, setRotateTyped] = useState("");
   const [rotateError, setRotateError] = useState("");
   const [isRotatingQr, setIsRotatingQr] = useState(false);
+  const [endSessionsTyped, setEndSessionsTyped] = useState("");
   const [endSessionsError, setEndSessionsError] = useState("");
   const [isEndingSessions, setIsEndingSessions] = useState(false);
+
+  const hasUnsavedChanges =
+    userIsDeveloper && !isLoading && draftMaintenanceMode !== maintenanceMode;
 
   useEffect(() => {
     if (currentUser?.id && !userCanAccessSettings) {
@@ -112,6 +203,18 @@ export function SettingsView() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    setUnsavedChangesNotice(
+      hasUnsavedChanges
+        ? {
+            title: "Alterações não salvas.",
+            description: 'Clique em "Salvar alterações" para aplicar.',
+          }
+        : null,
+    );
+    return () => setUnsavedChangesNotice(null);
+  }, [hasUnsavedChanges, setUnsavedChangesNotice]);
 
   useEffect(() => {
     if (!userIsDeveloper) {
@@ -132,7 +235,8 @@ export function SettingsView() {
         setLoadError("");
       } else {
         setLoadError(
-          result.error || "Não foi possível carregar as configurações do sistema."
+          result.error ||
+            "Não foi possível carregar as configurações do sistema.",
         );
       }
     });
@@ -156,7 +260,7 @@ export function SettingsView() {
         setQrLoadError("");
       } else {
         setQrLoadError(
-          result.error || "Não foi possível carregar o QR Code de check-in."
+          result.error || "Não foi possível carregar o QR Code de check-in.",
         );
       }
     });
@@ -187,18 +291,9 @@ export function SettingsView() {
     }, 180);
   };
 
-  const hasUnsavedChanges =
-    userIsDeveloper && !isLoading && draftMaintenanceMode !== maintenanceMode;
-
   const handleToggleMaintenance = (event) => {
     if (isLoading || isSaving) return;
     setDraftMaintenanceMode(event.currentTarget.checked);
-    setLoadError("");
-  };
-
-  const handleDiscard = () => {
-    if (isLoading || isSaving) return;
-    setDraftMaintenanceMode(maintenanceMode);
     setLoadError("");
   };
 
@@ -260,21 +355,27 @@ export function SettingsView() {
     }
   };
 
-  const openRotateModal = () => {
-    if (!userCanRotateQr || isLoadingQr || isRotatingQr) return;
-    const dialog = rotateDialogRef.current;
+  const openDialog = (dialogRef, inputRef) => {
+    const dialog = dialogRef.current;
     if (!dialog || dialog.open) return;
-
-    setRotateError("");
     dialog.returnValue = "";
     dialog.showModal();
     window.requestAnimationFrame(() => {
-      rotateInputRef.current?.focus();
+      inputRef.current?.focus();
     });
   };
 
-  const handleConfirmRotate = async () => {
+  const openRotateModal = () => {
+    if (!userCanRotateQr || isLoadingQr || isRotatingQr) return;
+    setRotateTyped("");
+    setRotateError("");
+    openDialog(rotateDialogRef, rotateInputRef);
+  };
+
+  const handleConfirmRotate = async (event) => {
+    event.preventDefault();
     if (!userCanRotateQr || isRotatingQr) return;
+    if (normalizePhrase(rotateTyped) !== ROTATE_CONFIRM_WORD) return;
 
     setIsRotatingQr(true);
     setRotateError("");
@@ -304,19 +405,20 @@ export function SettingsView() {
 
   const openEndSessionsModal = () => {
     if (!userIsDeveloper || isEndingSessions) return;
-    const dialog = endSessionsDialogRef.current;
-    if (!dialog || dialog.open) return;
-
+    setEndSessionsTyped("");
     setEndSessionsError("");
-    dialog.returnValue = "";
-    dialog.showModal();
-    window.requestAnimationFrame(() => {
-      endSessionsInputRef.current?.focus();
-    });
+    openDialog(endSessionsDialogRef, endSessionsInputRef);
   };
 
-  const handleConfirmEndSessions = async () => {
+  const handleConfirmEndSessions = async (event) => {
+    event.preventDefault();
     if (!userIsDeveloper || isEndingSessions) return;
+    if (
+      normalizePhrase(endSessionsTyped) !==
+      normalizePhrase(END_SESSIONS_CONFIRM_PHRASE)
+    ) {
+      return;
+    }
 
     setIsEndingSessions(true);
     setEndSessionsError("");
@@ -342,11 +444,15 @@ export function SettingsView() {
 
   const formattedUpdatedAt = formatUpdatedAt(updatedAt);
   const formattedQrUpdatedAt = formatUpdatedAt(qrUpdatedAt);
+  const canDownloadQr = !isLoadingQr && Boolean(qrMatrix) && !exportingKind;
   const headerSubtitle = userIsDeveloper
-    ? "Gerencie opções globais do sistema e o QR Code oficial de check-in."
-    : userCanRotateQr
-      ? "Gerencie e exporte o QR Code oficial usado pelos voluntários para validar presença no local."
-      : "Visualize e exporte o QR Code oficial usado pelos voluntários para validar presença no local.";
+    ? "Acesso ao sistema e QR Code oficial de check-in."
+    : "QR Code oficial que os voluntários usam para confirmar presença.";
+  const systemStatus = isLoading
+    ? { tone: "muted", label: "Verificando..." }
+    : maintenanceMode
+      ? { tone: "warning", label: "Em manutenção" }
+      : { tone: "success", label: "Sistema online" };
 
   return (
     <div className={styles.page}>
@@ -357,20 +463,11 @@ export function SettingsView() {
         </div>
 
         {userIsDeveloper && (
-          <span
-            className={`${styles.statusBadge} ${
-              maintenanceMode
-                ? styles.statusBadgeWarning
-                : styles.statusBadgeOnline
-            }`}
-          >
-            <span className={styles.statusDot} aria-hidden="true" />
-            {isLoading
-              ? "Verificando estado..."
-              : maintenanceMode
-                ? "Manutenção ativa"
-                : "Sistema online"}
-          </span>
+          <FloatingSaveButton
+            isSaving={isSaving}
+            disabled={isLoading || !hasUnsavedChanges}
+            onClick={handleSave}
+          />
         )}
       </header>
 
@@ -379,21 +476,20 @@ export function SettingsView() {
       </div>
 
       {userIsDeveloper && (
-        <section
-          className={styles.card}
-          aria-labelledby={maintenanceHeadingId}
-        >
+        <section className={styles.card} aria-labelledby={systemHeadingId}>
           <div className={styles.cardHeader}>
             <div>
-              <h2 id={maintenanceHeadingId} className={styles.cardTitle}>
-                Modo de manutenção
+              <h2 id={systemHeadingId} className={styles.cardTitle}>
+                Sistema
               </h2>
               <p className={styles.cardSubtitle}>
-                Bloqueia o login e o uso da plataforma para todos os demais
-                usuários enquanto ajustes ou manutenções estiverem em andamento.
+                Controle quem consegue entrar na plataforma.
               </p>
             </div>
-            <WrenchIcon className={styles.cardCornerIcon} />
+            <span className={styles.statusChip} data-tone={systemStatus.tone}>
+              <span className={styles.statusDot} aria-hidden="true" />
+              {systemStatus.label}
+            </span>
           </div>
 
           {loadError && (
@@ -404,145 +500,52 @@ export function SettingsView() {
           )}
 
           <div
-            className={`${styles.switchCard} ${
-              draftMaintenanceMode ? styles.switchCardActive : ""
-            }`}
+            className={styles.optionRow}
+            data-active={draftMaintenanceMode ? "" : undefined}
           >
-            <div className={styles.switchHeaderRow}>
-              <div className={styles.switchLead}>
-                <label
-                  htmlFor={maintenanceSwitchId}
-                  className={styles.switchTitle}
-                >
-                  Ativar modo de manutenção
-                </label>
-                <p id={maintenanceHintId} className={styles.switchHint}>
-                  Quando ligado e salvo, nenhum usuário (incluindo
-                  administradores) consegue fazer login ou permanecer
-                  autenticado até que esta opção seja desligada.
-                </p>
-              </div>
-
-              <input
-                id={maintenanceSwitchId}
-                type="checkbox"
-                role="switch"
-                name="maintenanceMode"
-                checked={draftMaintenanceMode}
-                disabled={isLoading || isSaving}
-                aria-describedby={maintenanceHintId}
-                className={styles.switchInput}
-                onChange={handleToggleMaintenance}
-              />
-            </div>
-
-            {draftMaintenanceMode ? (
-              <div className={styles.activeCallout} role="status">
-                <AlertTriangleIcon className={styles.activeCalloutIcon} />
-                <div className={styles.activeCalloutBody}>
-                  <p className={styles.activeCalloutTitle}>
-                    Acesso restrito a desenvolvedores
-                  </p>
-                  <p className={styles.activeCalloutText}>
-                    Somente contas com papel de desenvolvedor conseguem entrar e
-                    operar o sistema enquanto o modo de manutenção permanecer
-                    ligado.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className={styles.onlineNote}>
-                <ShieldCheckIcon className={styles.onlineNoteIcon} />
-                <span>
-                  O sistema está operando normalmente e aceitando logins de todos
-                  os usuários autorizados.
-                </span>
-              </div>
-            )}
+            <span className={styles.optionIcon} aria-hidden="true">
+              <WrenchIcon />
+            </span>
+            <span className={styles.optionText}>
+              <label
+                htmlFor={maintenanceSwitchId}
+                className={styles.optionTitle}
+              >
+                Modo de manutenção
+              </label>
+              <span id={maintenanceHintId} className={styles.optionDesc}>
+                Bloqueia o login de todos, inclusive administradores.
+              </span>
+            </span>
+            <input
+              id={maintenanceSwitchId}
+              type="checkbox"
+              role="switch"
+              name="maintenanceMode"
+              checked={draftMaintenanceMode}
+              disabled={isLoading || isSaving}
+              aria-describedby={maintenanceHintId}
+              className={styles.switchInput}
+              onChange={handleToggleMaintenance}
+            />
           </div>
 
-          {hasUnsavedChanges && (
-            <div className={styles.unsavedNotice} role="status">
-              <AlertTriangleIcon className={styles.errorIcon} />
+          {draftMaintenanceMode && (
+            <div className={styles.warningNote} role="status">
+              <AlertTriangleIcon />
               <span>
-                Alteração pendente:{" "}
-                {draftMaintenanceMode
-                  ? "o sistema entrará em modo de manutenção"
-                  : "o acesso ao sistema será liberado"}{" "}
-                após clicar em &ldquo;Salvar alterações&rdquo;.
+                Só contas de desenvolvedor conseguem entrar enquanto o modo de
+                manutenção estiver ligado.
               </span>
             </div>
           )}
 
-          <div className={styles.cardFooter}>
-            <div>
-              {formattedUpdatedAt && (
-                <p className={styles.metaText}>
-                  Última atualização: {formattedUpdatedAt}
-                </p>
-              )}
-            </div>
-
-            <div className={styles.footerActions}>
-              {hasUnsavedChanges && (
-                <button
-                  type="button"
-                  className={styles.secondaryButton}
-                  disabled={isSaving}
-                  onClick={handleDiscard}
-                >
-                  Descartar
-                </button>
-              )}
-              <button
-                type="button"
-                className={styles.primaryButton}
-                disabled={isLoading || isSaving || !hasUnsavedChanges}
-                aria-busy={isSaving}
-                onClick={handleSave}
-              >
-                <CheckIcon />
-                <span>{isSaving ? "Salvando..." : "Salvar alterações"}</span>
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {userIsDeveloper && (
-        <section
-          className={styles.card}
-          aria-labelledby={endSessionsHeadingId}
-        >
-          <div className={styles.cardHeader}>
-            <div>
-              <h2 id={endSessionsHeadingId} className={styles.cardTitle}>
-                Sessões
-              </h2>
-              <p className={styles.cardSubtitle}>
-                Desconecta todas as pessoas de todos os aparelhos, inclusive
-                quem não está usando o app agora. Cada uma precisará entrar de
-                novo com o código de acesso. Só este aparelho continua
-                conectado.
-              </p>
-            </div>
-            <LogOutIcon className={styles.cardCornerIcon} />
-          </div>
-
-          <div className={styles.cardFooter}>
-            <div />
-            <div className={styles.footerActions}>
-              <button
-                type="button"
-                className={styles.dangerOutlineButton}
-                disabled={isEndingSessions}
-                onClick={openEndSessionsModal}
-              >
-                <LogOutIcon />
-                <span>Encerrar todas as sessões</span>
-              </button>
-            </div>
-          </div>
+          {formattedUpdatedAt && (
+            <p className={styles.metaText}>
+              <ClockIcon />
+              <span>Atualizado em {formattedUpdatedAt}</span>
+            </p>
+          )}
         </section>
       )}
 
@@ -553,12 +556,10 @@ export function SettingsView() {
               QR Code de check-in
             </h2>
             <p className={styles.cardSubtitle}>
-              Imprima este QR Code e fixe em um local visível da igreja. Ao
-              liberar o check-in, o voluntário lê este código com a câmera do
-              celular para confirmar que está presente no dia.
+              Imprima e fixe em um lugar visível da igreja. No dia, o voluntário
+              lê o código para confirmar presença.
             </p>
           </div>
-          <QrCodeIcon className={styles.cardCornerIcon} />
         </div>
 
         {qrLoadError && (
@@ -569,7 +570,7 @@ export function SettingsView() {
         )}
 
         <div className={styles.qrLayout}>
-          <div className={styles.qrPreviewCard}>
+          <div className={styles.qrStage}>
             {isLoadingQr ? (
               <div
                 className={styles.qrSkeleton}
@@ -601,161 +602,207 @@ export function SettingsView() {
                           height={1}
                           fill="#0f172a"
                         />
-                      ) : null
-                    )
+                      ) : null,
+                    ),
                   )}
                 </svg>
               </div>
             ) : (
               <div className={styles.qrUnavailable}>
-                <AlertCircleIcon />
+                <QrCodeIcon />
                 <span>QR Code indisponível</span>
               </div>
             )}
-          </div>
-
-          <div className={styles.qrInfoColumn}>
-            <div className={styles.qrGuideBox}>
-              <p className={styles.qrGuideTitle}>Como funciona no dia do culto</p>
-              <ul className={styles.qrGuideList}>
-                <li>
-                  O check-in exige a câmera de um celular (computadores ficam
-                  bloqueados para evitar confirmações remotas).
-                </li>
-                <li>
-                  O mesmo QR Code vale para todos os ministérios e escalas até
-                  que uma conta de administração decida redefini-lo.
-                </li>
-                <li>
-                  Se redefinido, o código anterior deixa de funcionar na hora e o
-                  cartaz na parede precisará ser substituído.
-                </li>
-              </ul>
-            </div>
 
             {formattedQrUpdatedAt && (
               <p className={styles.metaText}>
-                Última redefinição: {formattedQrUpdatedAt}
+                <ClockIcon />
+                <span>Gerado em {formattedQrUpdatedAt}</span>
               </p>
             )}
           </div>
-        </div>
 
-        <div className={styles.exportGrid}>
-          <div className={styles.exportOptionCard}>
-            <div className={styles.exportOptionHeader}>
-              <div>
-                <h3 className={styles.exportOptionTitle}>Banner do Servus</h3>
-                <p className={styles.exportOptionDesc}>
-                  Cartaz pronto para imprimir, com o QR Code em destaque e a
-                  marca do Servus. Fixe em um lugar fácil de ver na igreja.
-                </p>
+          <div className={styles.qrSide}>
+            <ul className={styles.guideList} aria-label="Como funciona">
+              {CHECK_IN_GUIDE.map((item) => (
+                <li key={item.text} className={styles.guideItem}>
+                  <span className={styles.guideIcon} aria-hidden="true">
+                    {item.icon}
+                  </span>
+                  <span>{item.text}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className={styles.downloadList}>
+              <div className={styles.downloadRow}>
+                <span className={styles.optionIcon} aria-hidden="true">
+                  <DownloadIcon />
+                </span>
+                <span className={styles.optionText}>
+                  <span className={styles.optionTitle}>Banner do Servus</span>
+                  <span className={styles.optionDesc}>
+                    Cartaz pronto para imprimir.
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className={styles.primaryPill}
+                  disabled={!canDownloadQr}
+                  aria-busy={exportingKind === "servus"}
+                  onClick={handleExportServus}
+                >
+                  {exportingKind === "servus" ? "Gerando..." : "Baixar"}
+                </button>
+              </div>
+
+              <div className={styles.downloadRow}>
+                <span className={styles.optionIcon} aria-hidden="true">
+                  <QrCodeIcon />
+                </span>
+                <span className={styles.optionText}>
+                  <span className={styles.optionTitle}>Só o QR Code</span>
+                  <span className={styles.optionDesc}>
+                    Em alta resolução, para usar em artes próprias.
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className={styles.pillButton}
+                  disabled={!canDownloadQr}
+                  aria-busy={exportingKind === "raw"}
+                  onClick={handleExportRaw}
+                >
+                  {exportingKind === "raw" ? "Baixando..." : "Baixar"}
+                </button>
               </div>
             </div>
-            <div className={styles.exportOptionActions}>
-              <button
-                type="button"
-                className={styles.primaryButton}
-                disabled={isLoadingQr || !qrMatrix || Boolean(exportingKind)}
-                aria-busy={exportingKind === "servus"}
-                onClick={handleExportServus}
-              >
-                <DownloadIcon />
-                <span>
-                  {exportingKind === "servus"
-                    ? "Gerando banner..."
-                    : "Baixar banner"}
-                </span>
-              </button>
-            </div>
-          </div>
 
-          <div className={styles.exportOptionCard}>
-            <div className={styles.exportOptionHeader}>
-              <div>
-                <h3 className={styles.exportOptionTitle}>Só o QR Code</h3>
-                <p className={styles.exportOptionDesc}>
-                  Apenas o código em alta resolução sobre fundo branco, sem
-                  textos nem moldura, para usar em artes próprias.
-                </p>
-              </div>
-            </div>
-            <div className={styles.exportOptionActions}>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                disabled={isLoadingQr || !qrMatrix || Boolean(exportingKind)}
-                aria-busy={exportingKind === "raw"}
-                onClick={handleExportRaw}
-              >
-                <DownloadIcon />
-                <span>
-                  {exportingKind === "raw"
-                    ? "Baixando..."
-                    : "Baixar só QR Code"}
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className={styles.cardFooter}>
-          <div>
             {!userCanRotateQr && (
               <p className={styles.metaText}>
-                A redefinição do QR Code é restrita a contas de administração.
+                <ShieldCheckIcon />
+                <span>Só administradores podem redefinir o QR Code.</span>
               </p>
             )}
           </div>
-
-          {userCanRotateQr && (
-            <div className={styles.footerActions}>
-              <button
-                type="button"
-                className={styles.dangerOutlineButton}
-                disabled={isLoadingQr || isRotatingQr}
-                onClick={openRotateModal}
-              >
-                <RefreshCwIcon />
-                <span>Redefinir QR Code</span>
-              </button>
-            </div>
-          )}
         </div>
       </section>
 
+      {(userCanRotateQr || userIsDeveloper) && (
+        <section
+          className={`${styles.card} ${styles.dangerCard}`}
+          aria-labelledby={dangerHeadingId}
+        >
+          <p id={dangerHeadingId} className={styles.dangerEyebrow}>
+            Zona de perigo
+          </p>
+
+          <div className={styles.dangerList}>
+            {userCanRotateQr && (
+              <div className={styles.dangerRow}>
+                <div className={styles.dangerText}>
+                  <h3 className={styles.cardTitle}>Redefinir QR Code</h3>
+                  <p className={styles.cardSubtitle}>
+                    O código atual para de funcionar e o cartaz precisa ser
+                    trocado.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className={styles.dangerButton}
+                  disabled={isLoadingQr || isRotatingQr}
+                  onClick={openRotateModal}
+                >
+                  <RefreshCwIcon />
+                  <span>Redefinir QR Code</span>
+                </button>
+              </div>
+            )}
+
+            {userIsDeveloper && (
+              <div className={styles.dangerRow}>
+                <div className={styles.dangerText}>
+                  <h3 className={styles.cardTitle}>Encerrar sessões</h3>
+                  <p className={styles.cardSubtitle}>
+                    Desconecta todo mundo de todos os aparelhos, menos este.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className={styles.dangerButton}
+                  disabled={isEndingSessions}
+                  onClick={openEndSessionsModal}
+                >
+                  <LogOutIcon />
+                  <span>Encerrar todas as sessões</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       {userCanRotateQr && (
-        <TypedConfirmDialog
+        <ActionDialog
           dialogRef={rotateDialogRef}
-          inputRef={rotateInputRef}
-          title="Redefinir QR Code de check-in?"
-          description="O QR Code atual será invalidado imediatamente. Qualquer cartaz impresso com o código antigo deixará de validar a presença dos voluntários na hora."
-          phrase={ROTATE_CONFIRM_WORD}
+          tone="danger"
           icon={<RefreshCwIcon />}
-          confirmLabel="Confirmar redefinição"
-          busyLabel="Redefinindo..."
-          isBusy={isRotatingQr}
+          title="Redefinir o QR Code?"
+          facts={ROTATE_FACTS}
           error={rotateError}
+          confirmLabel="Redefinir QR Code"
+          confirmDisabled={normalizePhrase(rotateTyped) !== ROTATE_CONFIRM_WORD}
+          isBusy={isRotatingQr}
           onConfirm={handleConfirmRotate}
-          onClearError={() => setRotateError("")}
-        />
+          onClose={() => {
+            setRotateTyped("");
+            setRotateError("");
+          }}
+        >
+          <TypedPhraseField
+            inputRef={rotateInputRef}
+            phrase={ROTATE_CONFIRM_WORD}
+            value={rotateTyped}
+            hasError={Boolean(rotateError)}
+            onChange={(value) => {
+              setRotateTyped(value);
+              if (rotateError) setRotateError("");
+            }}
+          />
+        </ActionDialog>
       )}
 
       {userIsDeveloper && (
-        <TypedConfirmDialog
+        <ActionDialog
           dialogRef={endSessionsDialogRef}
-          inputRef={endSessionsInputRef}
-          title="Encerrar todas as sessões?"
-          description="Todas as pessoas serão desconectadas de todos os aparelhos na hora, inclusive administradores, outros desenvolvedores e quem não está usando o app. Só este aparelho continua conectado."
-          phrase={END_SESSIONS_CONFIRM_PHRASE}
+          tone="danger"
           icon={<LogOutIcon />}
-          confirmLabel="Encerrar sessões"
-          busyLabel="Encerrando..."
-          isBusy={isEndingSessions}
+          title="Encerrar todas as sessões?"
+          facts={END_SESSIONS_FACTS}
           error={endSessionsError}
+          confirmLabel="Encerrar sessões"
+          confirmDisabled={
+            normalizePhrase(endSessionsTyped) !==
+            normalizePhrase(END_SESSIONS_CONFIRM_PHRASE)
+          }
+          isBusy={isEndingSessions}
           onConfirm={handleConfirmEndSessions}
-          onClearError={() => setEndSessionsError("")}
-        />
+          onClose={() => {
+            setEndSessionsTyped("");
+            setEndSessionsError("");
+          }}
+        >
+          <TypedPhraseField
+            inputRef={endSessionsInputRef}
+            phrase={END_SESSIONS_CONFIRM_PHRASE}
+            value={endSessionsTyped}
+            hasError={Boolean(endSessionsError)}
+            onChange={(value) => {
+              setEndSessionsTyped(value);
+              if (endSessionsError) setEndSessionsError("");
+            }}
+          />
+        </ActionDialog>
       )}
     </div>
   );

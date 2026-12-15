@@ -39,30 +39,6 @@ export function lastDayOfMonthIso(monthKey) {
   return `${monthKey}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
 }
 
-export function weekStartOf(iso) {
-  return addDaysIso(iso, -toUtcDate(iso).getUTCDay());
-}
-
-const dayAndMonth = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-
-export function weeksOfMonth(monthKey) {
-  const lastDay = lastDayOfMonthIso(monthKey);
-  const weeks = [];
-  for (
-    let start = weekStartOf(`${monthKey}-01`);
-    start <= lastDay;
-    start = addDaysIso(start, 7)
-  ) {
-    const end = addDaysIso(start, 6);
-    weeks.push({
-      start,
-      end,
-      label: `${dayAndMonth(start)} a ${dayAndMonth(end)}`,
-    });
-  }
-  return weeks;
-}
-
 export const WEEKDAY_INITIALS = ["D", "S", "T", "Q", "Q", "S", "S"];
 export const MAX_CALENDAR_DOTS = 3;
 
@@ -79,7 +55,11 @@ export function groupByMonth(events) {
     if (!groups.has(event.monthKey)) groups.set(event.monthKey, []);
     groups.get(event.monthKey).push(event);
   }
-  return [...groups.entries()].map(([monthKey, items]) => ({ monthKey, label: monthLabelOf(monthKey), items }));
+  return [...groups.entries()].map(([monthKey, items]) => ({
+    monthKey,
+    label: monthLabelOf(monthKey),
+    items,
+  }));
 }
 
 export function calendarCellsOf(monthKey) {

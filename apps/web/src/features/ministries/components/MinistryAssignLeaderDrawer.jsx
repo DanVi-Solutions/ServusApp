@@ -11,19 +11,21 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
+import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
-  AlertTriangleIcon,
-  CheckIcon,
   CloseIcon,
   SearchIcon,
   UserPlusIcon,
 } from "@/components/ui/icons";
+import actionStyles from "@/components/ui/ActionDialog.module.css";
+import formStyles from "@/components/ui/FormDrawer.module.css";
 import {
   changeCredentialRole,
   setCredentialDepartments,
 } from "@/features/participants/services/credentialsService";
+import { MemberOptionCard } from "@/features/schedules/components/MemberOptionCard";
 import {
   clearRightDrawerAttrs,
   closeAnimatedRightDrawer,
@@ -32,18 +34,28 @@ import {
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
 import { CREDENTIAL_STATUS, getRoleLabel, isAdmin, ROLES } from "@/lib/roles";
-import styles from "./MinistriesView.module.css";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
+import ministryStyles from "./MinistriesView.module.css";
+import styles from "./MinistryAssignLeaderDrawer.module.css";
 
 const CANDIDATE_BATCH_SIZE = 24;
-const DEFERRED_CARD_THRESHOLD = 10;
+
+const SCOPES = [
+  { value: "all", label: "Todos" },
+  { value: "members", label: "Membros" },
+  { value: "managers", label: "Outros líderes" },
+];
 
 function normalizeSearchText(value) {
   return String(value ?? "")
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .trim();
 }
+
+const submitLabelOf = (count) =>
+  count === 0 ? "Adicionar" : `Adicionar (${count})`;
 
 export function MinistryAssignLeaderDrawer({ ministryId, onClose }) {
   const router = useRouter();
@@ -59,89 +71,56 @@ export function MinistryAssignLeaderDrawer({ ministryId, onClose }) {
   const toast = useToast();
 
   const drawerTitleId = useId();
-  const gmHelpPopoverId = useId();
+  const currentLeadersHeadingId = useId();
+  const candidatesHeadingId = useId();
   const candidateSearchId = useId();
-  const candidateErrorId = useId();
 
   const dialogRef = useRef(null);
-  const gmHelpPopoverRef = useRef(null);
+  const closeButtonRef = useRef(null);
   const candidateSearchRef = useRef(null);
-  const announceTimerRef = useRef(null);
   const isCleaningUpRef = useRef(false);
 
   const [selectedCandidateIds, setSelectedCandidateIds] = useState([]);
   const [candidateQuery, setCandidateQuery] = useState("");
   const [candidateScope, setCandidateScope] = useState("all");
-  const [candidateVisibleCount, setCandidateVisibleCount] = useState(
-    CANDIDATE_BATCH_SIZE
-  );
-  const [candidateError, setCandidateError] = useState("");
-  const [assignFormError, setAssignFormError] = useState("");
-  const [isSavingAssign, setIsSavingAssign] = useState(false);
-  const [isGmHelpOpen, setIsGmHelpOpen] = useState(false);
-  const [announcement, setAnnouncement] = useState("");
+  const [candidateVisibleCount, setCandidateVisibleCount] =
+    useState(CANDIDATE_BATCH_SIZE);
+  const [formError, setFormError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [removingLeaderId, setRemovingLeaderId] = useState(null);
+  const isBusy = isSaving || removingLeaderId !== null;
 
   const deferredCandidateQuery = useDeferredValue(candidateQuery);
 
   const assignTarget = useMemo(
     () => ministries.find((item) => item.id === ministryId) || null,
-    [ministries, ministryId]
+    [ministries, ministryId],
   );
-
-  useEffect(() => {
-    return () => {
-      if (announceTimerRef.current !== null) {
-        window.clearTimeout(announceTimerRef.current);
-      }
-    };
-  }, []);
-
-  const announce = useCallback((message) => {
-    if (announceTimerRef.current !== null) {
-      window.clearTimeout(announceTimerRef.current);
-    }
-    setAnnouncement("");
-    if (!message) return;
-
-    announceTimerRef.current = window.setTimeout(() => {
-      setAnnouncement(message);
-    }, 200);
-  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return undefined;
 
-    const helpPopover = gmHelpPopoverRef.current;
     isCleaningUpRef.current = false;
     openRightDrawer(dialog);
     const rafId = window.requestAnimationFrame(() => {
-      candidateSearchRef.current?.focus();
+      closeButtonRef.current?.focus({ preventScroll: true });
     });
 
     return () => {
       window.cancelAnimationFrame(rafId);
       isCleaningUpRef.current = true;
-      try {
-        if (helpPopover?.matches(":popover-open")) {
-          helpPopover.hidePopover();
-        }
-      } catch {
-        // Ignore if popover is already closed
-      }
       clearRightDrawerAttrs(dialog);
       dialog.removeAttribute("data-closing");
-      if (dialog.open) {
-        dialog.close();
-      }
+      if (dialog.open) dialog.close();
     };
   }, []);
 
   useEffect(() => {
     return setupRightDrawerOutsideCollapse(dialogRef.current, {
-      canCollapse: () => !isSavingAssign,
+      canCollapse: () => !isBusy,
     });
-  }, [isSavingAssign]);
+  }, [isBusy]);
 
   const handleDialogClose = () => {
     const dialog = dialogRef.current;
@@ -153,56 +132,49 @@ export function MinistryAssignLeaderDrawer({ ministryId, onClose }) {
       return;
     }
     dialog.returnValue = "";
-    try {
-      if (gmHelpPopoverRef.current?.matches(":popover-open")) {
-        gmHelpPopoverRef.current.hidePopover();
-      }
-    } catch {
-      // Ignore if popover is already closed
-    }
     onClose?.();
+  };
+
+  const closeDrawer = () => {
+    if (!isBusy) closeAnimatedRightDrawer(dialogRef.current);
   };
 
   const assignCandidates = useMemo(() => {
     if (!assignTarget) {
       return {
-        activeMembers: [],
         currentGeneralManagers: [],
         promotableMembers: [],
         otherGeneralManagers: [],
       };
     }
 
+    const isActive = (person) => person.status !== CREDENTIAL_STATUS.INACTIVE;
     const activeMembers = participants.filter(
       (person) =>
-        person.status !== CREDENTIAL_STATUS.INACTIVE &&
-        person.departmentIds?.includes(assignTarget.id)
-    );
-    const currentGeneralManagers = activeMembers.filter(
-      (person) => person.roleCode === ROLES.GENERAL_MANAGER
-    );
-    const promotableMembers = activeMembers.filter(
-      (person) =>
-        person.roleCode !== ROLES.GENERAL_MANAGER && !isAdmin(person)
-    );
-    const otherGeneralManagers = participants.filter(
-      (person) =>
-        person.status !== CREDENTIAL_STATUS.INACTIVE &&
-        person.roleCode === ROLES.GENERAL_MANAGER &&
-        !person.departmentIds?.includes(assignTarget.id)
+        isActive(person) && person.departmentIds?.includes(assignTarget.id),
     );
 
     return {
-      activeMembers,
-      currentGeneralManagers,
-      promotableMembers,
-      otherGeneralManagers,
+      currentGeneralManagers: activeMembers.filter(
+        (person) => person.roleCode === ROLES.GENERAL_MANAGER,
+      ),
+      promotableMembers: activeMembers.filter(
+        (person) =>
+          person.roleCode !== ROLES.GENERAL_MANAGER && !isAdmin(person),
+      ),
+      otherGeneralManagers: participants.filter(
+        (person) =>
+          isActive(person) &&
+          person.roleCode === ROLES.GENERAL_MANAGER &&
+          !person.departmentIds?.includes(assignTarget.id),
+      ),
     };
   }, [assignTarget, participants]);
 
   const indexedCandidates = useMemo(() => {
-    const buildIndex = (person) =>
-      normalizeSearchText(
+    const withSearchIndex = (person) => ({
+      person,
+      searchIndex: normalizeSearchText(
         [
           person.name,
           person.username,
@@ -211,63 +183,45 @@ export function MinistryAssignLeaderDrawer({ ministryId, onClose }) {
           ...(person.ministries || []),
         ]
           .filter(Boolean)
-          .join(" ")
-      );
+          .join(" "),
+      ),
+    });
 
     return {
-      promotable: assignCandidates.promotableMembers.map((person) => ({
-        person,
-        searchIndex: buildIndex(person),
-      })),
-      otherGms: assignCandidates.otherGeneralManagers.map((person) => ({
-        person,
-        searchIndex: buildIndex(person),
-      })),
+      promotable: assignCandidates.promotableMembers.map(withSearchIndex),
+      otherGms: assignCandidates.otherGeneralManagers.map(withSearchIndex),
     };
   }, [assignCandidates]);
 
   const filteredCandidates = useMemo(() => {
     const normalizedQuery = normalizeSearchText(deferredCandidateQuery);
     const tokens = normalizedQuery ? normalizedQuery.split(/\s+/) : [];
-
     const matchesQuery = (entry) =>
-      tokens.length === 0 ||
       tokens.every((token) => entry.searchIndex.includes(token));
+    const matchingPeople = (entries) =>
+      entries.filter(matchesQuery).map((entry) => entry.person);
 
     const matchedPromotable =
       candidateScope === "managers"
         ? []
-        : indexedCandidates.promotable
-            .filter(matchesQuery)
-            .map((entry) => entry.person);
-
+        : matchingPeople(indexedCandidates.promotable);
     const matchedOtherGms =
       candidateScope === "members"
         ? []
-        : indexedCandidates.otherGms
-            .filter(matchesQuery)
-            .map((entry) => entry.person);
+        : matchingPeople(indexedCandidates.otherGms);
 
     const promotable = matchedPromotable.slice(0, candidateVisibleCount);
-    const remainingBudget = Math.max(
+    const otherGms = matchedOtherGms.slice(
       0,
-      candidateVisibleCount - promotable.length
+      Math.max(0, candidateVisibleCount - promotable.length),
     );
-    const otherGms = matchedOtherGms.slice(0, remainingBudget);
-
-    const totalPromotable = matchedPromotable.length;
-    const totalOtherGms = matchedOtherGms.length;
-    const totalFiltered = totalPromotable + totalOtherGms;
-    const shownCount = promotable.length + otherGms.length;
+    const totalFiltered = matchedPromotable.length + matchedOtherGms.length;
 
     return {
       promotable,
       otherGms,
-      totalPromotable,
-      totalOtherGms,
       totalFiltered,
-      shownCount,
-      hiddenCount: Math.max(0, totalFiltered - shownCount),
+      hiddenCount: totalFiltered - promotable.length - otherGms.length,
     };
   }, [
     candidateScope,
@@ -276,48 +230,33 @@ export function MinistryAssignLeaderDrawer({ ministryId, onClose }) {
     indexedCandidates,
   ]);
 
-  const selectableById = useMemo(() => {
-    const map = new Map();
-    for (const person of assignCandidates.promotableMembers) {
-      map.set(person.id, person);
-    }
-    for (const person of assignCandidates.otherGeneralManagers) {
-      map.set(person.id, person);
-    }
-    return map;
-  }, [assignCandidates]);
-
-  const selectedCandidates = useMemo(
-    () => selectedCandidateIds.map((id) => selectableById.get(id)).filter(Boolean),
-    [selectableById, selectedCandidateIds]
-  );
-
-  const selectedCandidateIdSet = useMemo(
-    () => new Set(selectedCandidates.map((person) => person.id)),
-    [selectedCandidates]
-  );
+  const selectedCandidates = useMemo(() => {
+    const selectableById = new Map(
+      [
+        ...assignCandidates.promotableMembers,
+        ...assignCandidates.otherGeneralManagers,
+      ].map((person) => [person.id, person]),
+    );
+    return selectedCandidateIds
+      .map((id) => selectableById.get(id))
+      .filter(Boolean);
+  }, [assignCandidates, selectedCandidateIds]);
 
   const toggleCandidate = useCallback((personId) => {
     setSelectedCandidateIds((prev) =>
       prev.includes(personId)
         ? prev.filter((id) => id !== personId)
-        : [...prev, personId]
+        : [...prev, personId],
     );
-    setCandidateError("");
-    setAssignFormError("");
+    setFormError("");
   }, []);
 
-  const removeSelectedCandidate = useCallback((personId) => {
-    setSelectedCandidateIds((prev) => prev.filter((id) => id !== personId));
-    setCandidateError("");
-    setAssignFormError("");
-  }, []);
-
-  const clearSelectedCandidates = useCallback(() => {
-    setSelectedCandidateIds([]);
-    setCandidateError("");
-    setAssignFormError("");
-  }, []);
+  const resetCandidateFilters = () => {
+    setCandidateQuery("");
+    setCandidateScope("all");
+    setCandidateVisibleCount(CANDIDATE_BATCH_SIZE);
+    candidateSearchRef.current?.focus();
+  };
 
   const handleGoToCreateParticipant = () => {
     if (!assignTarget) return;
@@ -331,21 +270,21 @@ export function MinistryAssignLeaderDrawer({ ministryId, onClose }) {
     router.push("/participants");
   };
 
+  const refreshAfterChange = async () => {
+    await Promise.all([
+      refreshParticipants({ silent: true }),
+      refreshDepartments(),
+      refreshCurrentUser(),
+    ]);
+    notifySchedulesChanged();
+  };
+
   const handleAssignSubmit = async (event) => {
     event.preventDefault();
-    if (isSavingAssign || !assignTarget) return;
+    if (isBusy || !assignTarget || selectedCandidates.length === 0) return;
 
-    setAssignFormError("");
-    if (selectedCandidates.length === 0) {
-      const msg =
-        "Selecione ao menos uma pessoa para definir como Líder Geral.";
-      setCandidateError(msg);
-      announce(msg);
-      candidateSearchRef.current?.focus();
-      return;
-    }
-
-    setIsSavingAssign(true);
+    setFormError("");
+    setIsSaving(true);
     const outcomes = await Promise.all(
       selectedCandidates.map(async (candidate) => {
         const nextDepartmentIds = [
@@ -359,535 +298,298 @@ export function MinistryAssignLeaderDrawer({ ministryId, onClose }) {
                 departmentIds: nextDepartmentIds,
               });
         return { candidate, result };
-      })
+      }),
     );
-    setIsSavingAssign(false);
 
     const succeeded = outcomes.filter((entry) => entry.result.ok);
     const failed = outcomes.filter((entry) => !entry.result.ok);
 
-    if (succeeded.length > 0) {
-      await Promise.all([
-        refreshParticipants({ silent: true }),
-        refreshDepartments(),
-        refreshCurrentUser(),
-      ]);
-      notifySchedulesChanged();
-    }
+    if (succeeded.length > 0) await refreshAfterChange();
 
     if (failed.length === 0) {
-      await closeAnimatedRightDrawer(dialogRef.current);
+      await closeDrawerAfterSave(dialogRef.current);
+      setIsSaving(false);
       toast.success(
         succeeded.length === 1
-          ? `${succeeded[0].candidate.name} definido(a) como Líder Geral de "${assignTarget.name}".`
-          : `${succeeded.length} pessoas definidas como Líderes Gerais de "${assignTarget.name}".`
+          ? `${succeeded[0].candidate.name} agora é Líder Geral de "${assignTarget.name}".`
+          : `${succeeded.length} pessoas agora são Líderes Gerais de "${assignTarget.name}".`,
       );
       return;
     }
 
-    if (succeeded.length > 0) {
-      setSelectedCandidateIds(failed.map((item) => item.candidate.id));
-      toast.success(
-        `${succeeded.length} ${
-          succeeded.length === 1
-            ? "Líder Geral adicionado"
-            : "Líderes Gerais adicionados"
-        } a "${assignTarget.name}".`
-      );
-      const failedNames = failed.map((item) => item.candidate.name).join(", ");
-      setAssignFormError(
-        `Não foi possível vincular ${failedNames}. ${
-          failed[0].result.error || "Tente novamente."
-        }`
-      );
-      return;
-    }
-
-    setAssignFormError(
-      failed.length === 1
-        ? failed[0].result.error ||
-            "Não foi possível vincular o Líder Geral a este ministério."
-        : `Não foi possível vincular ${failed.length} pessoas selecionadas. ${
-            failed[0].result.error || "Tente novamente."
-          }`
+    setIsSaving(false);
+    setSelectedCandidateIds(failed.map((item) => item.candidate.id));
+    const failedNames = failed.map((item) => item.candidate.name).join(", ");
+    setFormError(
+      `Não foi possível adicionar ${failedNames}. ${
+        failed[0].result.error || "Tente novamente."
+      }`,
     );
   };
 
-  const handleUnlinkGeneralManager = async (manager) => {
-    if (isSavingAssign || !assignTarget) return;
+  const handleRemoveLeader = async (manager) => {
+    if (isBusy || !assignTarget) return;
 
     const remainingIds = (manager.departmentIds || []).filter(
-      (id) => id !== assignTarget.id
+      (id) => id !== assignTarget.id,
     );
-    const hasOtherDepartments = remainingIds.length > 0;
+    const leadsOtherMinistries = remainingIds.length > 0;
 
-    setAssignFormError("");
-    setIsSavingAssign(true);
-    const result = hasOtherDepartments
+    setFormError("");
+    setRemovingLeaderId(manager.id);
+    const result = leadsOtherMinistries
       ? await setCredentialDepartments(manager.id, remainingIds)
       : await changeCredentialRole(manager.id, {
           role: ROLES.VOLUNTEER,
           departmentIds: [assignTarget.id],
         });
-    setIsSavingAssign(false);
 
     if (!result.ok) {
-      setAssignFormError(
-        result.error ||
-          "Não foi possível remover este Líder Geral do ministério."
+      setRemovingLeaderId(null);
+      setFormError(
+        result.error || "Não foi possível remover este Líder Geral.",
       );
       return;
     }
 
-    await Promise.all([
-      refreshParticipants({ silent: true }),
-      refreshDepartments(),
-      refreshCurrentUser(),
-    ]);
-    notifySchedulesChanged();
+    await refreshAfterChange();
+    setRemovingLeaderId(null);
     toast.success(
-      hasOtherDepartments
-        ? `${manager.name} desvinculado(a) de "${assignTarget.name}".`
-        : `${manager.name} deixou de ser Líder Geral e permaneceu como Membro Voluntário em "${assignTarget.name}".`
+      leadsOtherMinistries
+        ? `${manager.name} não lidera mais "${assignTarget.name}".`
+        : `${manager.name} deixou de ser Líder Geral e continua como Membro Voluntário em "${assignTarget.name}".`,
     );
   };
 
-  const hasSelectableCandidates =
-    assignCandidates.promotableMembers.length > 0 ||
-    assignCandidates.otherGeneralManagers.length > 0;
+  const { currentGeneralManagers, promotableMembers, otherGeneralManagers } =
+    assignCandidates;
   const totalSelectableCount =
-    assignCandidates.promotableMembers.length +
-    assignCandidates.otherGeneralManagers.length;
+    promotableMembers.length + otherGeneralManagers.length;
+  const hasSelectableCandidates = totalSelectableCount > 0;
   const hasBothCandidateGroups =
-    assignCandidates.promotableMembers.length > 0 &&
-    assignCandidates.otherGeneralManagers.length > 0;
-  const isCandidateListFiltered =
-    Boolean(normalizeSearchText(deferredCandidateQuery)) ||
-    candidateScope !== "all";
+    promotableMembers.length > 0 && otherGeneralManagers.length > 0;
+  const showGroupTitles =
+    filteredCandidates.promotable.length > 0 &&
+    filteredCandidates.otherGms.length > 0;
 
-  const renderCandidateCard = (person, subtitle, globalIndex) => {
-    const isSelected = selectedCandidateIdSet.has(person.id);
+  const renderCandidate = (person, detail) => (
+    <MemberOptionCard
+      key={person.id}
+      name="candidateIds"
+      value={person.id}
+      initials={person.initials}
+      displayName={person.name}
+      handle={`${person.handle || "Primeiro acesso"} · ${detail}`}
+      checked={selectedCandidateIds.includes(person.id)}
+      onChange={() => toggleCandidate(person.id)}
+    />
+  );
 
-    return (
-      <label
-        key={person.id}
-        className={`${styles.candidateCard} ${
-          isSelected ? styles.candidateCardSelected : ""
-        } ${
-          globalIndex >= DEFERRED_CARD_THRESHOLD
-            ? styles.candidateCardDeferred
-            : ""
-        }`}
-      >
-        <input
-          type="checkbox"
-          name="candidateIds"
-          value={person.id}
-          checked={isSelected}
-          disabled={isSavingAssign}
-          className="visually-hidden"
-          onChange={() => toggleCandidate(person.id)}
-        />
-
-        <span className={styles.candidateCardAvatar} aria-hidden="true">
-          {person.initials}
-        </span>
-
-        <span className={styles.candidateCardText}>
-          <span className={styles.candidateCardName} title={person.name}>
-            {person.name}
-          </span>
-          <span className={styles.candidateCardMeta}>
-            {person.handle || "Primeiro acesso pendente"}
-          </span>
-          <span className={styles.candidateCardRole} title={subtitle}>
-            {subtitle}
-          </span>
-        </span>
-
-        {isSelected && (
-          <span className={styles.candidateCardCheck} aria-hidden="true">
-            <CheckIcon />
-          </span>
-        )}
-      </label>
-    );
-  };
+  const createParticipantButton = (
+    <button
+      type="button"
+      className={styles.ghostButton}
+      disabled={isBusy}
+      onClick={handleGoToCreateParticipant}
+    >
+      <UserPlusIcon />
+      Cadastrar nova pessoa
+    </button>
+  );
 
   return (
     <dialog
       ref={dialogRef}
       data-side-drawer="right"
       aria-labelledby={drawerTitleId}
-      className={styles.createDrawer}
+      className={ministryStyles.createDrawer}
       onCancel={(event) => {
         if (event.cancelable) {
           event.preventDefault();
-          if (!isSavingAssign) {
-            closeAnimatedRightDrawer(dialogRef.current);
-          }
+          closeDrawer();
         }
       }}
       onClose={handleDialogClose}
     >
-      <div className="visually-hidden" aria-live="polite" role="status">
-        {announcement}
-      </div>
-
-      <div className={styles.drawerHeader}>
-        <div className={styles.drawerHeaderText}>
-          <p className={styles.drawerEyebrow}>GESTÃO DO MINISTÉRIO</p>
-          <div className={styles.drawerTitleRow}>
-            <h2 id={drawerTitleId} className={styles.drawerTitle}>
-              {assignTarget
-                ? `Líder Geral — ${assignTarget.name}`
-                : "Líder Geral"}
-            </h2>
-
-            <button
-              type="button"
-              popoverTarget={gmHelpPopoverId}
-              aria-label="O que faz o Líder Geral do ministério?"
-              aria-expanded={isGmHelpOpen}
-              className={styles.helpTriggerButton}
-            >
-              <span aria-hidden="true">?</span>
-            </button>
-
-            <div
-              ref={gmHelpPopoverRef}
-              id={gmHelpPopoverId}
-              popover="auto"
-              role="tooltip"
-              className={styles.helpPopover}
-              onToggle={(event) => {
-                const nextState = event?.nativeEvent?.newState;
-                setIsGmHelpOpen(
-                  nextState
-                    ? nextState === "open"
-                    : Boolean(event.currentTarget?.matches?.(":popover-open"))
-                );
-              }}
-            >
-              <div className={styles.helpPopoverHeader}>
-                <div>
-                  <p className={styles.helpPopoverEyebrow}>PAPEL &amp; ESCOPO</p>
-                  <h3 className={styles.helpPopoverTitle}>
-                    O que faz o Líder Geral?
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  popoverTarget={gmHelpPopoverId}
-                  popoverTargetAction="hide"
-                  aria-label="Fechar explicação"
-                  className={styles.helpPopoverClose}
-                >
-                  <CloseIcon />
-                </button>
-              </div>
-
-              <p className={styles.helpPopoverLead}>
-                Responsável pela liderança operacional de um ou mais
-                ministérios:
-              </p>
-
-              <ul className={styles.helpPopoverList}>
-                <li>
-                  <strong>Múltiplos ministérios:</strong> pode gerenciar um ou
-                  mais ministérios simultaneamente.
-                </li>
-                <li>
-                  <strong>Gestão da equipe:</strong> cadastra membros, altera
-                  papéis abaixo do seu e desativa, reativa ou exclui contas dos
-                  seus ministérios.
-                </li>
-                <li>
-                  <strong>Credenciais e acessos:</strong> gera códigos
-                  temporários de recuperação e encerra sessões de membros sob
-                  sua gestão.
-                </li>
-                <li>
-                  <strong>Transferências:</strong> solicita ou aprova trocas de
-                  participantes entre ministérios (não edita nem exclui
-                  ministérios).
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
+      <div className={formStyles.header}>
         <button
+          ref={closeButtonRef}
           type="button"
-          aria-label="Fechar painel"
-          className={styles.drawerCloseButton}
-          disabled={isSavingAssign}
-          onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
+          aria-label="Fechar"
+          className={actionStyles.closeButton}
+          disabled={isBusy}
+          onClick={closeDrawer}
         >
           <CloseIcon />
         </button>
+
+        <h2 id={drawerTitleId} className={actionStyles.title}>
+          Líder Geral
+        </h2>
+        {assignTarget && (
+          <p className={formStyles.windowNote}>{assignTarget.name}</p>
+        )}
       </div>
 
       <form
-        className={styles.drawerForm}
+        className={ministryStyles.drawerForm}
         noValidate
         onSubmit={handleAssignSubmit}
       >
-        <div className={styles.drawerBody}>
-          {assignTarget && assignCandidates.activeMembers.length === 0 && (
-            <div className={styles.warningCallout}>
-              <span className={styles.warningBadge} aria-hidden="true">
-                <AlertTriangleIcon />
-              </span>
-              <div className={styles.warningBody}>
-                <h3 className={styles.warningTitle}>
-                  Nenhum usuário vinculado a este ministério
-                </h3>
-                <p className={styles.warningText}>
-                  Primeiro crie um usuário vinculado a{" "}
-                  <strong>{assignTarget.name}</strong> na área de Participantes
-                  para que ele possa gerenciar este ministério.
-                  {assignCandidates.otherGeneralManagers.length > 0 &&
-                    " Se preferir, você também pode vincular abaixo um Líder Geral de outro ministério."}
-                </p>
-                <button
-                  type="button"
-                  className={styles.warningActionBtn}
-                  onClick={handleGoToCreateParticipant}
-                >
-                  <UserPlusIcon />
-                  <span>Criar usuário para este ministério</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {assignCandidates.currentGeneralManagers.length > 0 && (
-            <section className={styles.currentManagersBox}>
-              <h3 className={styles.sectionTitle}>
-                Líderes Gerais atuais neste ministério
-              </h3>
-              <ul className={styles.managersList}>
-                {assignCandidates.currentGeneralManagers.map((manager) => {
-                  const hasOtherDepartments =
+        <div className={ministryStyles.drawerBody}>
+          <section
+            className={styles.section}
+            aria-labelledby={currentLeadersHeadingId}
+          >
+            <h3 id={currentLeadersHeadingId} className={styles.sectionLabel}>
+              Líderes atuais
+            </h3>
+            {currentGeneralManagers.length === 0 ? (
+              <p className={styles.emptyNote}>
+                Este ministério ainda não tem Líder Geral.
+              </p>
+            ) : (
+              <ul className={styles.leaderList}>
+                {currentGeneralManagers.map((manager) => {
+                  const leadsOtherMinistries =
                     (manager.departmentIds?.length || 0) > 1;
                   return (
-                    <li key={manager.id} className={styles.managerListItem}>
-                      <div className={styles.managerIdentity}>
-                        <span className={styles.avatarChip} aria-hidden="true">
-                          {manager.initials}
+                    <li key={manager.id} className={styles.leaderRow}>
+                      <span className={styles.leaderAvatar} aria-hidden="true">
+                        {manager.initials}
+                      </span>
+                      <span className={styles.leaderText}>
+                        <span className={styles.leaderName}>
+                          {manager.name}
                         </span>
-                        <div className={styles.managerIdentityText}>
-                          <p className={styles.managerName}>{manager.name}</p>
-                          <p className={styles.managerMeta}>
-                            {manager.handle || "Primeiro acesso pendente"}
-                            {!hasOtherDepartments &&
-                              " · Líder Geral exclusivo deste ministério"}
-                          </p>
-                        </div>
-                      </div>
+                        <span className={styles.leaderHandle}>
+                          {manager.handle || "Primeiro acesso"}
+                        </span>
+                      </span>
                       <button
                         type="button"
-                        disabled={isSavingAssign}
+                        disabled={isBusy}
+                        aria-busy={removingLeaderId === manager.id}
+                        aria-label={`Remover ${manager.name} da liderança`}
                         title={
-                          hasOtherDepartments
-                            ? `Desvincular ${manager.name} deste ministério`
-                            : "Remove do cargo de Líder Geral e mantém como Membro Voluntário neste ministério"
+                          leadsOtherMinistries
+                            ? "Continua liderando os outros ministérios"
+                            : "Volta a ser Membro Voluntário deste ministério"
                         }
-                        className={styles.unlinkButton}
-                        onClick={() => handleUnlinkGeneralManager(manager)}
+                        className={styles.removeButton}
+                        onClick={() => handleRemoveLeader(manager)}
                       >
-                        {hasOtherDepartments
-                          ? "Desvincular"
-                          : "Remover liderança"}
+                        {removingLeaderId === manager.id
+                          ? "Removendo..."
+                          : "Remover"}
                       </button>
                     </li>
                   );
                 })}
               </ul>
-            </section>
-          )}
+            )}
+          </section>
 
-          {hasSelectableCandidates && assignTarget && (
-            <fieldset
-              className={styles.candidateFieldset}
-              aria-describedby={candidateError ? candidateErrorId : undefined}
-            >
-              <div className={styles.candidateFieldHeader}>
-                <legend className={styles.fieldLabel}>
-                  Selecionar novos Líderes Gerais
-                </legend>
-                <span className={styles.candidateCountBadge}>
-                  {isCandidateListFiltered
-                    ? `${filteredCandidates.totalFiltered} de ${totalSelectableCount}`
-                    : `${totalSelectableCount} ${
-                        totalSelectableCount === 1 ? "pessoa" : "pessoas"
-                      }`}
-                </span>
-              </div>
-
-              <div className={styles.candidateSearchWrap}>
-                <label htmlFor={candidateSearchId} className="visually-hidden">
-                  Buscar pessoas para definir como Líder Geral
-                </label>
-                <SearchIcon className={styles.candidateSearchIcon} />
-                <input
-                  ref={candidateSearchRef}
-                  id={candidateSearchId}
-                  type="search"
-                  value={candidateQuery}
-                  placeholder="Buscar por nome, @apelido, papel ou ministério..."
-                  autoCorrect="off"
-                  spellCheck={false}
-                  className={styles.candidateSearchInput}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                    }
-                  }}
-                  onChange={(event) => {
-                    setCandidateQuery(event.currentTarget.value);
-                    setCandidateVisibleCount(CANDIDATE_BATCH_SIZE);
-                    if (candidateError) setCandidateError("");
-                  }}
-                />
-                {candidateQuery && (
-                  <button
-                    type="button"
-                    aria-label="Limpar busca"
-                    className={styles.candidateSearchClear}
-                    onClick={() => {
-                      setCandidateQuery("");
-                      setCandidateVisibleCount(CANDIDATE_BATCH_SIZE);
-                      candidateSearchRef.current?.focus();
-                    }}
-                  >
-                    <CloseIcon />
-                  </button>
-                )}
-              </div>
-
-              {hasBothCandidateGroups && (
-                <div
-                  className={styles.candidateScopeRow}
-                  role="group"
-                  aria-label="Filtrar origem dos candidatos"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={candidateScope === "all"}
-                    className={`${styles.candidateScopePill} ${
-                      candidateScope === "all"
-                        ? styles.candidateScopePillActive
-                        : ""
-                    }`}
-                    onClick={() => {
-                      setCandidateScope("all");
-                      setCandidateVisibleCount(CANDIDATE_BATCH_SIZE);
-                    }}
-                  >
-                    Todos ({totalSelectableCount})
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={candidateScope === "members"}
-                    className={`${styles.candidateScopePill} ${
-                      candidateScope === "members"
-                        ? styles.candidateScopePillActive
-                        : ""
-                    }`}
-                    onClick={() => {
-                      setCandidateScope("members");
-                      setCandidateVisibleCount(CANDIDATE_BATCH_SIZE);
-                    }}
-                  >
-                    Deste ministério ({assignCandidates.promotableMembers.length})
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={candidateScope === "managers"}
-                    className={`${styles.candidateScopePill} ${
-                      candidateScope === "managers"
-                        ? styles.candidateScopePillActive
-                        : ""
-                    }`}
-                    onClick={() => {
-                      setCandidateScope("managers");
-                      setCandidateVisibleCount(CANDIDATE_BATCH_SIZE);
-                    }}
-                  >
-                    Líderes de outros (
-                    {assignCandidates.otherGeneralManagers.length})
-                  </button>
-                </div>
-              )}
-
+          <section
+            className={styles.section}
+            aria-labelledby={candidatesHeadingId}
+          >
+            <div className={styles.sectionHeader}>
+              <h3 id={candidatesHeadingId} className={styles.sectionLabel}>
+                Adicionar líderes
+              </h3>
               {selectedCandidates.length > 0 && (
-                <div className={styles.selectedCandidateBanner}>
-                  <div className={styles.selectedCandidateHeader}>
-                    <span className={styles.selectedCandidateTitle}>
-                      {selectedCandidates.length === 1
-                        ? "1 pessoa selecionada"
-                        : `${selectedCandidates.length} pessoas selecionadas`}
-                    </span>
+                <span className={styles.sectionCount}>
+                  {selectedCandidates.length === 1
+                    ? "1 selecionado"
+                    : `${selectedCandidates.length} selecionados`}
+                </span>
+              )}
+            </div>
 
+            {!hasSelectableCandidates ? (
+              <>
+                <p className={styles.emptyNote}>
+                  Ninguém disponível para liderar este ministério. Cadastre uma
+                  pessoa nele primeiro.
+                </p>
+                {createParticipantButton}
+              </>
+            ) : (
+              <>
+                <div className={styles.searchWrap}>
+                  <label
+                    htmlFor={candidateSearchId}
+                    className="visually-hidden"
+                  >
+                    Buscar pessoas
+                  </label>
+                  <SearchIcon className={styles.searchIcon} />
+                  <input
+                    ref={candidateSearchRef}
+                    id={candidateSearchId}
+                    type="search"
+                    value={candidateQuery}
+                    placeholder="Buscar pessoa"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className={styles.searchInput}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.preventDefault();
+                    }}
+                    onChange={(event) => {
+                      setCandidateQuery(event.currentTarget.value);
+                      setCandidateVisibleCount(CANDIDATE_BATCH_SIZE);
+                    }}
+                  />
+                  {candidateQuery && (
                     <button
                       type="button"
-                      disabled={isSavingAssign}
-                      className={styles.selectedCandidateClear}
-                      onClick={clearSelectedCandidates}
+                      aria-label="Limpar busca"
+                      className={styles.searchClear}
+                      onClick={() => {
+                        setCandidateQuery("");
+                        setCandidateVisibleCount(CANDIDATE_BATCH_SIZE);
+                        candidateSearchRef.current?.focus();
+                      }}
                     >
-                      Limpar seleção
+                      <CloseIcon />
                     </button>
-                  </div>
+                  )}
+                </div>
 
-                  <div className={styles.selectedCandidateChips}>
-                    {selectedCandidates.map((person) => (
-                      <span
-                        key={person.id}
-                        className={styles.selectedCandidateChip}
+                {hasBothCandidateGroups && (
+                  <div
+                    className={styles.scopeGroup}
+                    role="group"
+                    aria-label="Mostrar"
+                  >
+                    {SCOPES.map((scope) => (
+                      <button
+                        key={scope.value}
+                        type="button"
+                        aria-pressed={candidateScope === scope.value}
+                        className={`${styles.scopeButton} ${
+                          candidateScope === scope.value
+                            ? styles.scopeButtonActive
+                            : ""
+                        }`}
+                        onClick={() => {
+                          setCandidateScope(scope.value);
+                          setCandidateVisibleCount(CANDIDATE_BATCH_SIZE);
+                        }}
                       >
-                        <span
-                          className={styles.selectedCandidateChipAvatar}
-                          aria-hidden="true"
-                        >
-                          {person.initials}
-                        </span>
-                        <span
-                          className={styles.selectedCandidateChipName}
-                          title={person.name}
-                        >
-                          {person.name}
-                        </span>
-                        <span className={styles.selectedCandidateChipTag}>
-                          {person.roleCode === ROLES.GENERAL_MANAGER
-                            ? "Vincular"
-                            : "Promover"}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={isSavingAssign}
-                          aria-label={`Remover ${person.name} da seleção`}
-                          className={styles.selectedCandidateChipRemove}
-                          onClick={() => removeSelectedCandidate(person.id)}
-                        >
-                          <CloseIcon />
-                        </button>
-                      </span>
+                        {scope.label}
+                      </button>
                     ))}
                   </div>
-                </div>
-              )}
+                )}
 
-              <div
-                className={`${styles.candidateListViewport} ${
-                  candidateError ? styles.candidateListViewportError : ""
-                }`}
-              >
                 {filteredCandidates.totalFiltered === 0 ? (
-                  <div className={styles.candidateEmpty}>
-                    <p>
-                      Nenhuma pessoa encontrada
+                  <div className={styles.noResults}>
+                    <p className={styles.emptyNote}>
+                      Ninguém encontrado
                       {candidateQuery.trim()
                         ? ` para "${candidateQuery.trim()}"`
                         : ""}
@@ -895,37 +597,30 @@ export function MinistryAssignLeaderDrawer({ ministryId, onClose }) {
                     </p>
                     <button
                       type="button"
-                      className={styles.candidateEmptyReset}
-                      onClick={() => {
-                        setCandidateQuery("");
-                        setCandidateScope("all");
-                        setCandidateVisibleCount(CANDIDATE_BATCH_SIZE);
-                        candidateSearchRef.current?.focus();
-                      }}
+                      className={styles.ghostButton}
+                      onClick={resetCandidateFilters}
                     >
-                      Limpar filtros
+                      Limpar busca
                     </button>
                   </div>
                 ) : (
-                  <>
+                  <fieldset className={styles.candidates} disabled={isBusy}>
+                    <legend className="visually-hidden">
+                      Pessoas que podem liderar
+                    </legend>
                     {filteredCandidates.promotable.length > 0 && (
                       <div className={styles.candidateGroup}>
-                        <div className={styles.candidateGroupHeader}>
-                          <span className={styles.candidateGroupTitle}>
-                            Membros de {assignTarget.name} · Promover a Líder
-                            Geral
-                          </span>
-                          <span className={styles.candidateGroupCount}>
-                            {filteredCandidates.totalPromotable}
-                          </span>
-                        </div>
+                        {showGroupTitles && (
+                          <p className={styles.candidateGroupTitle}>
+                            Membros de {assignTarget.name}
+                          </p>
+                        )}
                         <div className={styles.candidateGrid}>
-                          {filteredCandidates.promotable.map((person, idx) =>
-                            renderCandidateCard(
+                          {filteredCandidates.promotable.map((person) =>
+                            renderCandidate(
                               person,
                               getRoleLabel(person.roleCode),
-                              idx
-                            )
+                            ),
                           )}
                         </div>
                       </div>
@@ -933,113 +628,84 @@ export function MinistryAssignLeaderDrawer({ ministryId, onClose }) {
 
                     {filteredCandidates.otherGms.length > 0 && (
                       <div className={styles.candidateGroup}>
-                        <div className={styles.candidateGroupHeader}>
-                          <span className={styles.candidateGroupTitle}>
-                            Líderes Gerais de outros ministérios · Vincular
-                          </span>
-                          <span className={styles.candidateGroupCount}>
-                            {filteredCandidates.totalOtherGms}
-                          </span>
-                        </div>
+                        {showGroupTitles && (
+                          <p className={styles.candidateGroupTitle}>
+                            Líderes de outros ministérios
+                          </p>
+                        )}
                         <div className={styles.candidateGrid}>
-                          {filteredCandidates.otherGms.map((person, idx) =>
-                            renderCandidateCard(
+                          {filteredCandidates.otherGms.map((person) =>
+                            renderCandidate(
                               person,
                               person.ministries?.length
                                 ? person.ministries.join(", ")
                                 : "Líder Geral",
-                              filteredCandidates.promotable.length + idx
-                            )
+                            ),
                           )}
                         </div>
                       </div>
                     )}
 
                     {filteredCandidates.hiddenCount > 0 && (
-                      <div className={styles.candidateLoadMoreRow}>
-                        <span className={styles.candidateLoadMoreText}>
-                          Mostrando {filteredCandidates.shownCount} de{" "}
-                          {filteredCandidates.totalFiltered} pessoas
-                        </span>
-                        <button
-                          type="button"
-                          className={styles.candidateLoadMoreBtn}
-                          onClick={() =>
-                            setCandidateVisibleCount(
-                              (prev) => prev + CANDIDATE_BATCH_SIZE
-                            )
-                          }
-                        >
-                          Mostrar mais (+
-                          {Math.min(
-                            CANDIDATE_BATCH_SIZE,
-                            filteredCandidates.hiddenCount
-                          )}
+                      <button
+                        type="button"
+                        className={styles.ghostButton}
+                        onClick={() =>
+                          setCandidateVisibleCount(
+                            (prev) => prev + CANDIDATE_BATCH_SIZE,
                           )
-                        </button>
-                      </div>
+                        }
+                      >
+                        Mostrar mais{" "}
+                        {Math.min(
+                          CANDIDATE_BATCH_SIZE,
+                          filteredCandidates.hiddenCount,
+                        )}
+                      </button>
                     )}
-                  </>
+                  </fieldset>
                 )}
-              </div>
 
-              {candidateError && (
-                <div id={candidateErrorId} className={styles.errorMsg}>
-                  <AlertCircleIcon className={styles.errorIcon} />
-                  <span>{candidateError}</span>
-                </div>
-              )}
-            </fieldset>
-          )}
+                {createParticipantButton}
+              </>
+            )}
+          </section>
 
-          {assignTarget && assignCandidates.activeMembers.length > 0 && (
-            <div className={styles.infoNote}>
-              Precisa cadastrar uma nova pessoa vinculada a{" "}
-              <strong>{assignTarget.name}</strong> para depois defini-la como
-              Líder Geral?{" "}
-              <button
-                type="button"
-                className={styles.inlineLinkButton}
-                onClick={handleGoToCreateParticipant}
-              >
-                Criar usuário em Participantes
-              </button>
-              .
-            </div>
-          )}
-
-          {assignFormError && (
-            <div className={styles.formBannerError} role="alert">
-              <AlertCircleIcon className={styles.errorIcon} />
-              <span>{assignFormError}</span>
+          {formError && (
+            <div className={ministryStyles.formBannerError} role="alert">
+              <AlertCircleIcon className={ministryStyles.errorIcon} />
+              <span>{formError}</span>
             </div>
           )}
         </div>
 
-        <div className={styles.drawerFooter}>
-          <button
-            type="button"
-            className={styles.drawerCancelButton}
-            disabled={isSavingAssign}
-            onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
-          >
-            Fechar
-          </button>
-
-          {hasSelectableCandidates && (
+        <div className={`${formStyles.footer} ${saveFooterClassName}`}>
+          {hasSelectableCandidates ? (
+            <>
+              <button
+                type="button"
+                className={actionStyles.cancelButton}
+                disabled={isBusy}
+                onClick={closeDrawer}
+              >
+                Cancelar
+              </button>
+              <SaveButton
+                isSaving={isSaving}
+                disabled={isBusy || selectedCandidates.length === 0}
+                className={actionStyles.confirmButton}
+              >
+                {submitLabelOf(selectedCandidates.length)}
+              </SaveButton>
+            </>
+          ) : (
             <button
-              type="submit"
-              className={styles.drawerSubmitButton}
-              disabled={isSavingAssign}
-              aria-busy={isSavingAssign}
+              type="button"
+              className={actionStyles.confirmButton}
+              disabled={isBusy}
+              onClick={closeDrawer}
             >
-              {isSavingAssign
-                ? "Salvando..."
-                : selectedCandidates.length === 0
-                  ? "Adicionar Líderes Gerais"
-                  : selectedCandidates.length === 1
-                    ? "Adicionar 1 Líder Geral"
-                    : `Adicionar ${selectedCandidates.length} Líderes Gerais`}
+              Fechar
             </button>
           )}
         </div>

@@ -3,7 +3,6 @@
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
-  AlertCircleIcon,
   AlertTriangleIcon,
   CheckIcon,
   ClockIcon,
@@ -84,14 +83,12 @@ function CredentialCodeModalContent({
 }) {
   const toast = useToast();
   const confirmCheckboxId = useId();
-  const confirmErrorId = useId();
   const guardNoticeId = useId();
   const messageLabelId = useId();
 
   const copyTimerRef = useRef(null);
   const [copiedTarget, setCopiedTarget] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
-  const [confirmError, setConfirmError] = useState("");
 
   useEffect(() => {
     return () => {
@@ -128,12 +125,7 @@ function CredentialCodeModalContent({
   };
 
   const handleFinish = () => {
-    if (isHashedSelf && !confirmed) {
-      setConfirmError("Confirme que copiou ou anotou o novo código antes de fechar.");
-      confirmCheckboxRef.current?.focus();
-      return;
-    }
-
+    if (isHashedSelf && !confirmed) return;
     onRequestDismiss("done");
   };
 
@@ -234,17 +226,11 @@ function CredentialCodeModalContent({
               id={confirmCheckboxId}
               type="checkbox"
               checked={confirmed}
-              aria-invalid={confirmError ? "true" : "false"}
-              aria-describedby={
-                [confirmError ? confirmErrorId : "", cancelGuardNotice ? guardNoticeId : ""]
-                  .filter(Boolean)
-                  .join(" ") || undefined
-              }
+              aria-describedby={cancelGuardNotice ? guardNoticeId : undefined}
               className={styles.checkbox}
               onChange={(event) => {
                 setConfirmed(event.currentTarget.checked);
                 if (event.currentTarget.checked) {
-                  setConfirmError("");
                   onClearCancelGuard();
                 }
               }}
@@ -253,13 +239,6 @@ function CredentialCodeModalContent({
               Confirmo que copiei ou anotei meu novo código de acesso.
             </label>
           </div>
-
-          {confirmError && (
-            <div id={confirmErrorId} className={styles.errorMsg}>
-              <AlertCircleIcon className={styles.errorIcon} />
-              <span>{confirmError}</span>
-            </div>
-          )}
 
           <p
             id={guardNoticeId}
@@ -275,7 +254,12 @@ function CredentialCodeModalContent({
 
       <div className={actionStyles.actions}>
         {isHashedSelf ? (
-          <button type="button" className={actionStyles.confirmButton} onClick={handleFinish}>
+          <button
+            type="button"
+            disabled={!confirmed}
+            className={actionStyles.confirmButton}
+            onClick={handleFinish}
+          >
             <CheckIcon />
             <span>Concluir</span>
           </button>

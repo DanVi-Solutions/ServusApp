@@ -3,7 +3,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
+import { ActionDialog } from "@/components/ui/ActionDialog";
 import { CredentialCodeModal } from "@/components/ui/CredentialCodeModal";
+import { FloatingSaveButton } from "@/components/ui/FloatingSaveButton";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
@@ -12,13 +14,13 @@ import {
   CheckIcon,
   IdCardIcon,
   KeyIcon,
+  LayersIcon,
   MonitorIcon,
   MoonIcon,
   RefreshCwIcon,
   ShieldCheckIcon,
   SunIcon,
   TrashIcon,
-  UserIcon,
 } from "@/components/ui/icons";
 import {
   clearThemePreview,
@@ -51,40 +53,53 @@ import {
 } from "@/lib/phone";
 import styles from "./ProfileView.module.css";
 
-function setupClosedByFallback(dialog) {
-  if (!dialog || "closedBy" in HTMLDialogElement.prototype) {
-    return undefined;
-  }
+const THEME_OPTIONS = [
+  {
+    id: THEME_PREFERENCE.SYSTEM,
+    label: "Automático",
+    description: "Igual ao seu aparelho",
+    Icon: MonitorIcon,
+  },
+  {
+    id: THEME_PREFERENCE.LIGHT,
+    label: "Claro",
+    description: "Fundo claro",
+    Icon: SunIcon,
+  },
+  {
+    id: THEME_PREFERENCE.DARK,
+    label: "Escuro",
+    description: "Fundo escuro",
+    Icon: MoonIcon,
+  },
+];
 
-  const isOutside = (event) => {
-    const rect = dialog.getBoundingClientRect();
-    return (
-      event.clientX < rect.left ||
-      event.clientX > rect.right ||
-      event.clientY < rect.top ||
-      event.clientY > rect.bottom
-    );
-  };
+const ROTATE_FACTS = [
+  { icon: <RefreshCwIcon />, text: "Um novo código é gerado na hora." },
+  {
+    icon: <AlertTriangleIcon />,
+    tone: "danger",
+    text: "O código atual deixa de funcionar.",
+  },
+  {
+    icon: <MonitorIcon />,
+    tone: "muted",
+    text: "Seus outros aparelhos serão desconectados.",
+  },
+];
 
-  let pressedOutside = false;
-  const handlePointerDown = (event) => {
-    pressedOutside = isOutside(event);
-  };
-  const handlePointerUp = (event) => {
-    if (pressedOutside && isOutside(event)) {
-      dialog.close("cancel");
-    }
-    pressedOutside = false;
-  };
-
-  dialog.addEventListener("pointerdown", handlePointerDown);
-  dialog.addEventListener("pointerup", handlePointerUp);
-
-  return () => {
-    dialog.removeEventListener("pointerdown", handlePointerDown);
-    dialog.removeEventListener("pointerup", handlePointerUp);
-  };
-}
+const DELETE_FACTS = [
+  {
+    icon: <AlertTriangleIcon />,
+    tone: "danger",
+    text: "Essa ação não pode ser desfeita.",
+  },
+  {
+    icon: <KeyIcon />,
+    tone: "muted",
+    text: "Sua credencial para de funcionar na hora.",
+  },
+];
 
 export function ProfileView() {
   const router = useRouter();
@@ -99,7 +114,7 @@ export function ProfileView() {
   } = usePrivateWorkspace();
 
   const profileFormId = useId();
-  const identHeadingId = useId();
+  const dataHeadingId = useId();
   const accessHeadingId = useId();
   const appearanceHeadingId = useId();
   const dangerHeadingId = useId();
@@ -111,10 +126,7 @@ export function ProfileView() {
   const usernameErrorId = useId();
   const phoneId = useId();
   const phoneErrorId = useId();
-  const rotateModalTitleId = useId();
-  const deleteModalTitleId = useId();
   const confirmUsernameId = useId();
-  const deleteErrorId = useId();
 
   const fullNameRef = useRef(null);
   const usernameRef = useRef(null);
@@ -156,7 +168,7 @@ export function ProfileView() {
             title: "Alterações não salvas.",
             description: 'Clique em "Salvar alterações" para aplicar.',
           }
-        : null
+        : null,
     );
     return () => setUnsavedChangesNotice(null);
   }, [hasUnsavedChanges, setUnsavedChangesNotice]);
@@ -190,16 +202,6 @@ export function ProfileView() {
       if (announceTimerRef.current !== null) {
         window.clearTimeout(announceTimerRef.current);
       }
-    };
-  }, []);
-
-  useEffect(() => {
-    const cleanRotate = setupClosedByFallback(rotateDialogRef.current);
-    const cleanDelete = setupClosedByFallback(deleteDialogRef.current);
-
-    return () => {
-      if (cleanRotate) cleanRotate();
-      if (cleanDelete) cleanDelete();
     };
   }, []);
 
@@ -255,7 +257,10 @@ export function ProfileView() {
     fullNameTouchedRef.current = true;
     setNameDraft(nextValue);
 
-    if (fullNameError && !validateDisplayName(nextValue, { unchangedFrom: currentUser.name })) {
+    if (
+      fullNameError &&
+      !validateDisplayName(nextValue, { unchangedFrom: currentUser.name })
+    ) {
       setFullNameError("");
     }
   };
@@ -287,7 +292,9 @@ export function ProfileView() {
     fullNameTouchedRef.current = true;
     usernameTouchedRef.current = true;
 
-    const nextFullNameError = validateDisplayName(fullName, { unchangedFrom: currentUser.name });
+    const nextFullNameError = validateDisplayName(fullName, {
+      unchangedFrom: currentUser.name,
+    });
     const nextUsernameError = validateUsername(username);
     const nextPhoneError = hasPhoneChanged ? validatePhone(phone) : "";
 
@@ -360,13 +367,11 @@ export function ProfileView() {
     if (!result.ok) {
       if (result.status === 409) {
         setUsernameStatus("taken");
-        setUsernameError(
-          result.error || "Este apelido já está em uso."
-        );
+        setUsernameError(result.error || "Este apelido já está em uso.");
         usernameRef.current?.focus();
       } else {
         toast.error(
-          result.error || "Não foi possível salvar as alterações do perfil."
+          result.error || "Não foi possível salvar as alterações do perfil.",
         );
       }
       return;
@@ -421,7 +426,7 @@ export function ProfileView() {
 
     if (!result.ok || !result.data?.credentialNumber) {
       toast.error(
-        result.error || "Não foi possível gerar um novo código de credencial."
+        result.error || "Não foi possível gerar um novo código de credencial.",
       );
       return;
     }
@@ -431,8 +436,7 @@ export function ProfileView() {
     setCodeModalState({
       variant: "hashed-self",
       title: "Seu novo código de acesso",
-      subtitle:
-        "Sua credencial foi substituída por um novo código.",
+      subtitle: "Sua credencial foi substituída por um novo código.",
       personName: currentUser.name,
       status: CREDENTIAL_STATUS.ACTIVE,
       credentialNumber: result.data.credentialNumber,
@@ -501,6 +505,11 @@ export function ProfileView() {
   const previewName = fullName.trim() || currentUser.name;
   const previewUsername = normalizeUsername(username) || expectedUsername;
   const previewInitials = computeInitials(previewName);
+  const ministryLabels =
+    currentUser.ministries?.length > 0
+      ? currentUser.ministries
+      : [isDeveloper(currentUser) ? "Acesso global" : "Administração geral"];
+  const isAccessActive = currentUser.status === CREDENTIAL_STATUS.ACTIVE;
 
   return (
     <div className={styles.page}>
@@ -508,101 +517,120 @@ export function ProfileView() {
         <div className={styles.headerLead}>
           <h1 className={styles.pageTitle}>Meu perfil</h1>
           <p className={styles.pageSubtitle}>
-            Atualize seus dados pessoais ou troque sua credencial de acesso.
+            Seus dados, seu acesso e suas preferências.
           </p>
         </div>
 
-        <button
+        <FloatingSaveButton
           type="submit"
           form={profileFormId}
-          disabled={isSaving || !hasUnsavedChanges}
-          aria-busy={isSaving}
-          className={styles.saveButton}
-        >
-          <CheckIcon />
-          <span>{isSaving ? "Salvando..." : "Salvar alterações"}</span>
-        </button>
+          isSaving={isSaving}
+          disabled={!hasUnsavedChanges}
+        />
       </header>
 
       <div className="visually-hidden" aria-live="polite" role="status">
         {liveAnnouncement}
       </div>
 
-      <div className={styles.layoutGrid}>
-        <aside className={styles.identityCard} aria-label="Resumo do perfil">
-          <div className={styles.avatarRing} aria-hidden="true">
-            <span className={styles.avatarCircle}>{previewInitials}</span>
-          </div>
-          <h2 className={styles.identityName}>{previewName}</h2>
-          <p className={styles.identityHandle}>
+      <section className={styles.heroCard} aria-label="Resumo do perfil">
+        <span className={styles.avatar} aria-hidden="true">
+          {previewInitials}
+        </span>
+        <div className={styles.heroBody}>
+          <h2 className={styles.heroName}>{previewName}</h2>
+          <p className={styles.heroHandle}>
             {previewUsername ? `@${previewUsername}` : "Sem apelido"}
           </p>
-          <span className={styles.accessBadge}>
-            {currentUser.accessBadgeLabel}
-          </span>
-        </aside>
+          <ul className={styles.heroChips} aria-label="Seu acesso">
+            <li className={styles.chip}>
+              <IdCardIcon />
+              {currentUser.roleLabel}
+            </li>
+            {ministryLabels.map((ministry) => (
+              <li key={ministry} className={styles.chip}>
+                <LayersIcon />
+                {ministry}
+              </li>
+            ))}
+            <li
+              className={`${styles.chip} ${
+                isAccessActive ? styles.chipSuccess : styles.chipWarning
+              }`}
+            >
+              <ShieldCheckIcon />
+              {currentUser.accessBadgeLabel}
+            </li>
+          </ul>
+        </div>
+      </section>
 
-        <div className={styles.cardsColumn}>
-          <section className={styles.card} aria-labelledby={identHeadingId}>
-            <div className={styles.cardHeader}>
-              <div>
-                <h2 id={identHeadingId} className={styles.cardTitle}>
-                  Identificação
-                </h2>
-                <p className={styles.cardSubtitle}>
-                  {asksForPhone(currentUser)
-                    ? "Atualize seu nome e sobrenome, o identificador exibido no sistema e seu telefone."
-                    : "Atualize seu nome e sobrenome e o identificador exibido no sistema."}
-                </p>
-              </div>
-              <UserIcon className={styles.cardCornerIcon} />
+      <div className={styles.columns}>
+        <section className={styles.card} aria-labelledby={dataHeadingId}>
+          <div className={styles.cardHeader}>
+            <div>
+              <h2 id={dataHeadingId} className={styles.cardTitle}>
+                Seus dados
+              </h2>
+              <p className={styles.cardSubtitle}>
+                Como você aparece para a equipe.
+              </p>
+            </div>
+          </div>
+
+          <form
+            id={profileFormId}
+            method="POST"
+            noValidate
+            className={styles.profileForm}
+            onSubmit={handleSaveProfile}
+          >
+            <div className={styles.fieldGroup}>
+              <label htmlFor={fullNameId} className={styles.fieldLabel}>
+                Nome e sobrenome
+              </label>
+              <input
+                ref={fullNameRef}
+                id={fullNameId}
+                name="fullName"
+                type="text"
+                value={fullName}
+                autoComplete="name"
+                required
+                minLength={2}
+                maxLength={80}
+                aria-invalid={fullNameError ? "true" : "false"}
+                aria-describedby={fullNameError ? fullNameErrorId : undefined}
+                className={`${styles.input} ${
+                  fullNameError ? styles.inputError : ""
+                }`}
+                onChange={handleFullNameChange}
+                onBlur={() => {
+                  if (fullNameTouchedRef.current) {
+                    setFullNameError(
+                      validateDisplayName(fullName, {
+                        unchangedFrom: currentUser.name,
+                      }),
+                    );
+                  }
+                }}
+              />
+              {fullNameError && (
+                <div id={fullNameErrorId} className={styles.errorMsg}>
+                  <AlertCircleIcon className={styles.errorIcon} />
+                  <span>{fullNameError}</span>
+                </div>
+              )}
             </div>
 
-            <form
-              id={profileFormId}
-              method="POST"
-              noValidate
-              className={styles.profileForm}
-              onSubmit={handleSaveProfile}
-            >
-              <div className={styles.fieldGroup}>
-                <label htmlFor={fullNameId} className={styles.fieldLabel}>
-                  Nome e sobrenome
-                </label>
-                <input
-                  ref={fullNameRef}
-                  id={fullNameId}
-                  name="fullName"
-                  type="text"
-                  value={fullName}
-                  autoComplete="name"
-                  required
-                  minLength={2}
-                  maxLength={80}
-                  aria-invalid={fullNameError ? "true" : "false"}
-                  aria-describedby={fullNameError ? fullNameErrorId : undefined}
-                  className={`${styles.input} ${
-                    fullNameError ? styles.inputError : ""
-                  }`}
-                  onChange={handleFullNameChange}
-                  onBlur={() => {
-                    if (fullNameTouchedRef.current) {
-                      setFullNameError(validateDisplayName(fullName, { unchangedFrom: currentUser.name }));
-                    }
-                  }}
-                />
-                {fullNameError && (
-                  <div id={fullNameErrorId} className={styles.errorMsg}>
-                    <AlertCircleIcon className={styles.errorIcon} />
-                    <span>{fullNameError}</span>
-                  </div>
-                )}
-              </div>
-
-              <div className={styles.fieldGroup}>
-                <label htmlFor={usernameId} className={styles.fieldLabel}>
-                  Apelido
-                </label>
+            <div className={styles.fieldGroup}>
+              <label htmlFor={usernameId} className={styles.fieldLabel}>
+                Apelido
+              </label>
+              <div className={styles.prefixedInput}>
+                <span className={styles.inputPrefix} aria-hidden="true">
+                  @
+                </span>
                 <input
                   ref={usernameRef}
                   id={usernameId}
@@ -620,7 +648,7 @@ export function ProfileView() {
                   aria-describedby={`${usernameHintId}${
                     usernameError ? ` ${usernameErrorId}` : ""
                   }`}
-                  className={`${styles.input} ${
+                  className={`${styles.input} ${styles.inputWithPrefix} ${
                     usernameError ? styles.inputError : ""
                   }`}
                   onChange={handleUsernameChange}
@@ -630,412 +658,248 @@ export function ProfileView() {
                     }
                   }}
                 />
-                <span id={usernameHintId} className={styles.fieldHint}>
-                  3 a 15 caracteres: letras, números, _ ou .
-                </span>
-                {usernameError ? (
-                  <div id={usernameErrorId} className={styles.errorMsg}>
-                    <AlertCircleIcon className={styles.errorIcon} />
-                    <span>{usernameError}</span>
-                  </div>
-                ) : usernameStatus === "checking" ? (
-                  <span className={styles.availabilityChecking}>
-                    Verificando disponibilidade...
-                  </span>
-                ) : usernameStatus === "available" ? (
-                  <span className={styles.availabilityOk}>
-                    <CheckIcon />
-                    <span>Apelido disponível</span>
-                  </span>
-                ) : null}
               </div>
-
-              {asksForPhone(currentUser) && (
-                <div className={styles.fieldGroup}>
-                  <span className={styles.fieldLabelWithHelp}>
-                    <label htmlFor={phoneId} className={styles.fieldLabel}>
-                      Número de telefone
-                    </label>
-                    <HelpHint
-                      label="Por que pedimos o seu telefone?"
-                      title="Por que pedimos o seu telefone?"
-                    >
-                      {PHONE_USAGE_HELP}
-                    </HelpHint>
-                  </span>
-                  <input
-                    ref={phoneRef}
-                    id={phoneId}
-                    name="phone"
-                    type="tel"
-                    inputMode="tel"
-                    value={phone}
-                    placeholder="(61) 99999-8888"
-                    autoComplete="tel-national"
-                    aria-invalid={phoneError ? "true" : "false"}
-                    aria-describedby={phoneError ? phoneErrorId : undefined}
-                    className={`${styles.input} ${
-                      phoneError ? styles.inputError : ""
-                    }`}
-                    onChange={handlePhoneChange}
-                    onBlur={() => {
-                      if (hasPhoneChanged) setPhoneError(validatePhone(phone));
-                    }}
-                  />
-                  {phoneError && (
-                    <div id={phoneErrorId} className={styles.errorMsg}>
-                      <AlertCircleIcon className={styles.errorIcon} />
-                      <span>{phoneError}</span>
-                    </div>
-                  )}
+              {usernameError ? (
+                <div id={usernameErrorId} className={styles.errorMsg}>
+                  <AlertCircleIcon className={styles.errorIcon} />
+                  <span>{usernameError}</span>
                 </div>
-              )}
-            </form>
-          </section>
+              ) : usernameStatus === "checking" ? (
+                <span className={styles.fieldHint}>
+                  Verificando disponibilidade...
+                </span>
+              ) : usernameStatus === "available" ? (
+                <span className={styles.availabilityOk}>
+                  <CheckIcon />
+                  <span>Apelido disponível</span>
+                </span>
+              ) : null}
+              <span id={usernameHintId} className={styles.fieldHint}>
+                3 a 15 caracteres: letras, números, _ ou .
+              </span>
+            </div>
 
+            {asksForPhone(currentUser) && (
+              <div className={styles.fieldGroup}>
+                <span className={styles.fieldLabelWithHelp}>
+                  <label htmlFor={phoneId} className={styles.fieldLabel}>
+                    Telefone
+                  </label>
+                  <HelpHint
+                    label="Por que pedimos o seu telefone?"
+                    title="Por que pedimos o seu telefone?"
+                  >
+                    {PHONE_USAGE_HELP}
+                  </HelpHint>
+                </span>
+                <input
+                  ref={phoneRef}
+                  id={phoneId}
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  value={phone}
+                  placeholder="(61) 99999-8888"
+                  autoComplete="tel-national"
+                  aria-invalid={phoneError ? "true" : "false"}
+                  aria-describedby={phoneError ? phoneErrorId : undefined}
+                  className={`${styles.input} ${
+                    phoneError ? styles.inputError : ""
+                  }`}
+                  onChange={handlePhoneChange}
+                  onBlur={() => {
+                    if (hasPhoneChanged) setPhoneError(validatePhone(phone));
+                  }}
+                />
+                {phoneError && (
+                  <div id={phoneErrorId} className={styles.errorMsg}>
+                    <AlertCircleIcon className={styles.errorIcon} />
+                    <span>{phoneError}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </form>
+        </section>
+
+        <div className={styles.sideColumn}>
           <section className={styles.card} aria-labelledby={accessHeadingId}>
             <div className={styles.cardHeader}>
               <div>
                 <h2 id={accessHeadingId} className={styles.cardTitle}>
-                  Informações pessoais e de acesso
+                  Código de acesso
                 </h2>
                 <p className={styles.cardSubtitle}>
-                  Somente você sabe o seu código de acesso, e ele não fica
-                  visível após o primeiro acesso. Você pode gerar um novo código
-                  a qualquer momento.
+                  Só você sabe o seu código. Se esquecer ou desconfiar de
+                  alguém, gere um novo.
                 </p>
               </div>
-              <ShieldCheckIcon className={styles.cardCornerIcon} />
             </div>
 
-            <dl className={styles.readonlyGrid}>
-              <div className={styles.readonlyTile}>
-                <span className={styles.tileIconWrap} aria-hidden="true">
-                  <IdCardIcon />
-                </span>
-                <div>
-                  <dt>PERFIL DE ACESSO</dt>
-                  <dd>{currentUser.roleLabel}</dd>
-                </div>
+            <div className={styles.credentialRow}>
+              <span className={styles.credentialIcon} aria-hidden="true">
+                <KeyIcon />
+              </span>
+              <div className={styles.credentialText}>
+                <span className={styles.credentialLabel}>Seu código</span>
+                <span className={styles.credentialValue}>Protegido</span>
               </div>
-
-              <div className={styles.readonlyTile}>
-                <span className={styles.tileIconWrap} aria-hidden="true">
-                  <UserIcon />
-                </span>
-                <div>
-                  <dt>MINISTÉRIO</dt>
-                  <dd>
-                    {currentUser.ministries?.length > 0
-                      ? currentUser.ministries.join(", ")
-                      : isDeveloper(currentUser)
-                        ? "Acesso Global"
-                        : "Administração Geral"}
-                  </dd>
-                </div>
-              </div>
-
-              <div className={styles.readonlyTile}>
-                <span className={styles.tileIconWrap} aria-hidden="true">
-                  <KeyIcon />
-                </span>
-                <div className={styles.credentialTileBody}>
-                  <div>
-                    <dt>CÓDIGO DE CREDENCIAL</dt>
-                    <dd className={styles.monoValue}>
-                      Protegido
-                    </dd>
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.rotateCredentialBtn}
-                    onClick={handleOpenRotateDialog}
-                  >
-                    <RefreshCwIcon />
-                    <span>Trocar código</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className={styles.readonlyTile}>
-                <span className={styles.tileIconWrap} aria-hidden="true">
-                  <ShieldCheckIcon />
-                </span>
-                <div>
-                  <dt>STATUS</dt>
-                  <dd>{currentUser.statusLabel}</dd>
-                </div>
-              </div>
-            </dl>
+              <button
+                type="button"
+                className={styles.pillButton}
+                onClick={handleOpenRotateDialog}
+              >
+                <RefreshCwIcon />
+                <span>Trocar</span>
+              </button>
+            </div>
           </section>
 
-          <section className={styles.card} aria-labelledby={appearanceHeadingId}>
+          <section
+            className={styles.card}
+            aria-labelledby={appearanceHeadingId}
+          >
             <div className={styles.cardHeader}>
               <div>
                 <h2 id={appearanceHeadingId} className={styles.cardTitle}>
                   Aparência
                 </h2>
-                <p className={styles.cardSubtitle}>
-                  Escolha o tema visual da plataforma. Sua preferência fica
-                  salva neste navegador.
-                </p>
+                <p className={styles.cardSubtitle}>Vale para este navegador.</p>
               </div>
-              {theme === "dark" ? (
-                <MoonIcon className={styles.cardCornerIcon} />
-              ) : (
-                <SunIcon className={styles.cardCornerIcon} />
-              )}
             </div>
 
             <div
               role="radiogroup"
-              aria-label="Tema da interface"
-              className={styles.themeOptionsGrid}
+              aria-labelledby={appearanceHeadingId}
+              className={styles.themeOptions}
             >
-              {[
-                {
-                  id: THEME_PREFERENCE.SYSTEM,
-                  label: "Seguir o sistema",
-                  badge: "Padrão",
-                  description: "Acompanha o modo do celular ou computador",
-                  Icon: MonitorIcon,
-                  message: "O tema agora segue o seu dispositivo.",
-                },
-                {
-                  id: THEME_PREFERENCE.LIGHT,
-                  label: "Modo claro",
-                  badge: null,
-                  description: "Fundo claro com alto contraste",
-                  Icon: SunIcon,
-                  message: "Modo claro ativado.",
-                },
-                {
-                  id: THEME_PREFERENCE.DARK,
-                  label: "Modo escuro",
-                  badge: null,
-                  description: "Fundo escuro com alto contraste",
-                  Icon: MoonIcon,
-                  message: "Modo escuro ativado.",
-                },
-              ].map(({ id: optionId, label, badge, description, Icon }) => {
-                const isSelected = selectedThemePreference === optionId;
-                return (
-                  <button
-                    key={optionId}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    className={`${styles.themeOption} ${
-                      isSelected ? styles.themeOptionActive : ""
-                    }`}
-                    onClick={() => {
-                      if (selectedThemePreference === optionId) {
-                        return;
-                      }
-                      setThemePreferenceDraft(
-                        optionId === preference ? null : optionId
-                      );
-                    }}
-                  >
-                    <span className={styles.themeOptionIcon} aria-hidden="true">
-                      <Icon />
-                    </span>
-                    <span className={styles.themeOptionBody}>
-                      <span className={styles.themeOptionTitleRow}>
-                        <span className={styles.themeOptionTitle}>{label}</span>
-                        {badge ? (
-                          <span className={styles.themeOptionTag}>{badge}</span>
-                        ) : null}
-                      </span>
-                      <span className={styles.themeOptionDesc}>
-                        {description}
-                      </span>
-                    </span>
-                    {isSelected ? (
+              {THEME_OPTIONS.map(
+                ({ id: optionId, label, description, Icon }) => {
+                  const isSelected = selectedThemePreference === optionId;
+                  return (
+                    <button
+                      key={optionId}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      className={styles.themeOption}
+                      onClick={() => {
+                        if (isSelected) return;
+                        setThemePreferenceDraft(
+                          optionId === preference ? null : optionId,
+                        );
+                      }}
+                    >
                       <span
-                        className={styles.themeOptionCheck}
+                        className={styles.themeOptionIcon}
                         aria-hidden="true"
                       >
-                        <CheckIcon />
+                        <Icon />
                       </span>
-                    ) : null}
-                  </button>
-                );
-              })}
+                      <span className={styles.themeOptionText}>
+                        <span className={styles.themeOptionTitle}>{label}</span>
+                        <span className={styles.themeOptionDesc}>
+                          {description}
+                        </span>
+                      </span>
+                      {isSelected && (
+                        <span
+                          className={styles.themeOptionCheck}
+                          aria-hidden="true"
+                        >
+                          <CheckIcon />
+                        </span>
+                      )}
+                    </button>
+                  );
+                },
+              )}
             </div>
           </section>
-
-          {!isAdmin(currentUser) && <DevicePushCard />}
-
-          {!isAdmin(currentUser) && (
-            <section
-              className={`${styles.card} ${styles.dangerCard}`}
-              aria-labelledby={dangerHeadingId}
-            >
-              <div className={styles.cardHeader}>
-                <div>
-                  <h2 id={dangerHeadingId} className={styles.cardTitle}>
-                    Excluir conta
-                  </h2>
-                  <p className={styles.cardSubtitle}>
-                    Ao excluir sua conta, seu acesso individual e sua participação
-                    nas escalas serão removidos permanentemente.
-                  </p>
-                </div>
-              </div>
-
-              <div className={styles.dangerActions}>
-                <button
-                  type="button"
-                  className={styles.deleteTriggerButton}
-                  onClick={handleOpenDeleteDialog}
-                >
-                  <TrashIcon />
-                  <span>Excluir minha conta</span>
-                </button>
-              </div>
-            </section>
-          )}
         </div>
       </div>
 
-      <dialog
-        ref={rotateDialogRef}
-        closedby="any"
-        aria-labelledby={rotateModalTitleId}
-        className={styles.deleteDialog}
-        onCancel={(event) => {
-          if (isRegeneratingCode) event.preventDefault();
-        }}
-        onClose={handleRotateDialogClose}
-      >
-        <form className={styles.modalForm} onSubmit={handleConfirmRotateCredential}>
-          <div className={styles.modalHeader}>
-            <span className={styles.modalWarningBadge} aria-hidden="true">
-              <AlertTriangleIcon />
-            </span>
-            <div>
-              <h2 id={rotateModalTitleId} className={styles.modalTitle}>
-                Trocar seu código de credencial?
-              </h2>
-              <p className={styles.modalSubtitle}>
-                Um novo código será gerado imediatamente. Seu código atual deixará de funcionar
-                e todos os outros dispositivos conectados serão desconectados.
-              </p>
-            </div>
-          </div>
-
-          <div className={styles.modalActions}>
-            <button
-              type="button"
-              autoFocus
-              disabled={isRegeneratingCode}
-              className={styles.modalCancelButton}
-              onClick={() => rotateDialogRef.current?.close("cancel")}
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={isRegeneratingCode}
-              aria-busy={isRegeneratingCode}
-              className={styles.modalPrimaryButton}
-            >
-              <RefreshCwIcon />
-              <span>
-                {isRegeneratingCode ? "Gerando..." : "Gerar novo código"}
-              </span>
-            </button>
-          </div>
-        </form>
-      </dialog>
+      {!isAdmin(currentUser) && <DevicePushCard />}
 
       {!isAdmin(currentUser) && (
-        <dialog
-          ref={deleteDialogRef}
-          closedby="any"
-          aria-labelledby={deleteModalTitleId}
-          className={styles.deleteDialog}
-          onCancel={(event) => {
-            if (isDeleting) event.preventDefault();
-          }}
+        <section
+          className={`${styles.card} ${styles.dangerCard}`}
+          aria-labelledby={dangerHeadingId}
+        >
+          <div className={styles.dangerText}>
+            <p className={styles.dangerEyebrow}>Zona de perigo</p>
+            <h2 id={dangerHeadingId} className={styles.cardTitle}>
+              Excluir conta
+            </h2>
+            <p className={styles.cardSubtitle}>
+              Remove seu acesso e sua participação nas escalas.
+            </p>
+          </div>
+          <button
+            type="button"
+            className={styles.dangerButton}
+            onClick={handleOpenDeleteDialog}
+          >
+            <TrashIcon />
+            <span>Excluir minha conta</span>
+          </button>
+        </section>
+      )}
+
+      <ActionDialog
+        dialogRef={rotateDialogRef}
+        tone="warning"
+        icon={<KeyIcon />}
+        title="Trocar seu código de acesso?"
+        facts={ROTATE_FACTS}
+        confirmLabel="Trocar código"
+        isBusy={isRegeneratingCode}
+        onConfirm={handleConfirmRotateCredential}
+        onClose={handleRotateDialogClose}
+      />
+
+      {!isAdmin(currentUser) && (
+        <ActionDialog
+          dialogRef={deleteDialogRef}
+          tone="danger"
+          icon={<TrashIcon />}
+          title="Excluir sua conta?"
+          subject={`@${expectedUsername}`}
+          facts={DELETE_FACTS}
+          error={deleteError}
+          confirmLabel="Excluir conta"
+          confirmDisabled={
+            normalizeUsername(confirmUsername) !== expectedUsername
+          }
+          isBusy={isDeleting}
+          onConfirm={handleConfirmDelete}
           onClose={handleDeleteDialogClose}
         >
-          <form
-            className={styles.modalForm}
-            noValidate
-            onSubmit={handleConfirmDelete}
-          >
-            <div className={styles.modalHeader}>
-              <span className={styles.modalDangerBadge} aria-hidden="true">
-                <TrashIcon />
-              </span>
-              <div>
-                <h2 id={deleteModalTitleId} className={styles.modalTitle}>
-                  Excluir sua conta?
-                </h2>
-                <p className={styles.modalSubtitle}>
-                  Esta ação não pode ser desfeita. Sua credencial deixará de
-                  funcionar imediatamente.
-                </p>
-              </div>
-            </div>
-
-            <div className={styles.fieldGroup}>
-              <label htmlFor={confirmUsernameId} className={styles.fieldLabel}>
-                Digite <strong>{expectedUsername}</strong> para confirmar
-              </label>
-              <input
-                ref={confirmUsernameRef}
-                id={confirmUsernameId}
-                type="text"
-                value={confirmUsername}
-                placeholder={expectedUsername}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                aria-invalid={deleteError ? "true" : "false"}
-                aria-describedby={deleteError ? deleteErrorId : undefined}
-                className={`${styles.input} ${
-                  deleteError ? styles.inputError : ""
-                }`}
-                onChange={(event) => {
-                  setConfirmUsername(event.currentTarget.value);
-                  if (deleteError) setDeleteError("");
-                }}
-              />
-              {deleteError && (
-                <div id={deleteErrorId} className={styles.errorMsg}>
-                  <AlertCircleIcon className={styles.errorIcon} />
-                  <span>{deleteError}</span>
-                </div>
-              )}
-            </div>
-
-            <div className={styles.modalActions}>
-              <button
-                type="button"
-                autoFocus
-                disabled={isDeleting}
-                className={styles.modalCancelButton}
-                onClick={() => deleteDialogRef.current?.close("cancel")}
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={isDeleting}
-                aria-busy={isDeleting}
-                className={styles.modalDeleteButton}
-              >
-                {isDeleting
-                  ? "Excluindo conta..."
-                  : "Excluir conta permanentemente"}
-              </button>
-            </div>
-          </form>
-        </dialog>
+          <div className={styles.confirmField}>
+            <label htmlFor={confirmUsernameId} className={styles.fieldLabel}>
+              Digite <strong>{expectedUsername}</strong> para confirmar
+            </label>
+            <input
+              ref={confirmUsernameRef}
+              id={confirmUsernameId}
+              type="text"
+              value={confirmUsername}
+              placeholder={expectedUsername}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={deleteError ? "true" : "false"}
+              className={`${styles.input} ${
+                deleteError ? styles.inputError : ""
+              }`}
+              onChange={(event) => {
+                setConfirmUsername(event.currentTarget.value);
+                if (deleteError) setDeleteError("");
+              }}
+            />
+          </div>
+        </ActionDialog>
       )}
 
       <CredentialCodeModal
