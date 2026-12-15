@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useToast } from "@/components/ui/ToastProvider";
 import { getRoleLabel } from "@/lib/roles";
 import {
@@ -64,40 +65,45 @@ export function LiturgyView() {
   const [editResponsible, setEditResponsible] = useState("");
   const [editNotes, setEditNotes] = useState("");
 
-  const loadList = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    const res = await listLiturgies();
-    setLoading(false);
+  useEffect(() => {
+    let active = true;
 
-    if (!res.ok || !res.data) {
-      setError(res.error || "Não foi possível carregar as liturgias.");
-      return;
-    }
+    async function fetchInitial() {
+      const res = await listLiturgies();
+      if (!active) return;
 
-    setCanManage(Boolean(res.data.canManage));
-    const canAuthorize = Boolean(res.data.canAuthorizeViewers);
-    setCanAuthorizeViewers(canAuthorize);
-    setSchedules(res.data.schedules ?? []);
-    setServerOffsetMs(computeServerOffsetMs(res.data.serverNow));
+      if (!res.ok || !res.data) {
+        setError(res.error || "Não foi possível carregar as liturgias.");
+        setLoading(false);
+        return;
+      }
 
-    if (canAuthorize) {
-      const viewersRes = await listLiturgyViewers();
-      if (viewersRes.ok && Array.isArray(viewersRes.data)) {
-        setViewers(viewersRes.data);
+      const canAuthorize = Boolean(res.data.canAuthorizeViewers);
+      setCanManage(Boolean(res.data.canManage));
+      setCanAuthorizeViewers(canAuthorize);
+      setSchedules(res.data.schedules ?? []);
+      setServerOffsetMs(computeServerOffsetMs(res.data.serverNow));
+      setSelectedScheduleId((prev) => {
+        const list = res.data.schedules ?? [];
+        if (prev && list.some((item) => item.id === prev)) return prev;
+        return list[0]?.id ?? "";
+      });
+      setLoading(false);
+
+      if (canAuthorize) {
+        const viewersRes = await listLiturgyViewers();
+        if (active && viewersRes.ok && Array.isArray(viewersRes.data)) {
+          setViewers(viewersRes.data);
+        }
       }
     }
 
-    setSelectedScheduleId((prev) => {
-      const list = res.data.schedules ?? [];
-      if (prev && list.some((item) => item.id === prev)) return prev;
-      return list[0]?.id ?? "";
-    });
-  }, []);
+    fetchInitial();
 
-  useEffect(() => {
-    loadList();
-  }, [loadList]);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const selectedSchedule = useMemo(
     () => schedules.find((item) => item.id === selectedScheduleId) ?? null,
@@ -118,13 +124,15 @@ export function LiturgyView() {
     );
   }, []);
 
+  const selectedScheduleIdForStream = selectedSchedule?.id ?? "";
+  const isSelectedPublished = Boolean(selectedSchedule?.liturgy?.published);
+
   useEffect(() => {
-    if (!selectedSchedule?.id || !selectedSchedule?.liturgy?.published) {
-      setStreamConnected(false);
+    if (!selectedScheduleIdForStream || !isSelectedPublished) {
       return undefined;
     }
 
-    const url = getPublicLiturgyStreamUrl(selectedSchedule.id);
+    const url = getPublicLiturgyStreamUrl(selectedScheduleIdForStream);
     const source = new EventSource(url);
 
     const handlePayload = (event) => {
@@ -142,14 +150,11 @@ export function LiturgyView() {
     source.addEventListener("update", handlePayload);
 
     return () => {
-      setStreamConnected(false);
       source.close();
     };
-  }, [
-    selectedSchedule?.id,
-    selectedSchedule?.liturgy?.published,
-    applyDetailUpdate,
-  ]);
+  }, [selectedScheduleIdForStream, isSelectedPublished, applyDetailUpdate]);
+
+  const isStreamActive = isSelectedPublished && streamConnected;
 
   const liturgy = selectedSchedule?.liturgy ?? null;
   const {
@@ -316,7 +321,7 @@ export function LiturgyView() {
             {canManage ? "Modo Programador" : "Modo Espectador"}
           </span>
           {selectedSchedule?.liturgy?.published && canManage && (
-            <a
+            <Link
               href={`/liturgia/palco?culto=${encodeURIComponent(selectedSchedule.id)}`}
               target="_blank"
               rel="noopener noreferrer"
@@ -324,7 +329,7 @@ export function LiturgyView() {
               style={{ textDecoration: "none" }}
             >
               Tela do palco
-            </a>
+            </Link>
           )}
         </div>
       </header>
@@ -396,7 +401,7 @@ export function LiturgyView() {
                       <span className={styles.serviceDate}>
                         {formatServiceDate(selectedSchedule.scheduleAt)} · Total
                         planejado: {formatDuration(totalPlannedSeconds)}
-                        {streamConnected ? " · Sincronizado ao vivo" : ""}
+                        {isStreamActive ? " · Sincronizado ao vivo" : ""}
                       </span>
                     </div>
 

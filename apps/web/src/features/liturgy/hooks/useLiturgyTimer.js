@@ -33,15 +33,21 @@ export function computeServerOffsetMs(serverNow) {
 }
 
 export function useLiturgyTimer(liturgy, serverOffsetMs = 0) {
-  const [tick, setTick] = useState(() => Date.now());
+  const [tick, setTick] = useState(null);
   const isRunning = liturgy?.timerStatus === "RUNNING";
 
   useEffect(() => {
     if (!isRunning) return undefined;
-    const interval = setInterval(() => {
+    const immediate = window.setTimeout(() => {
+      setTick(Date.now());
+    }, 0);
+    const interval = window.setInterval(() => {
       setTick(Date.now());
     }, 250);
-    return () => clearInterval(interval);
+    return () => {
+      window.clearTimeout(immediate);
+      window.clearInterval(interval);
+    };
   }, [isRunning]);
 
   return useMemo(() => {
@@ -57,7 +63,7 @@ export function useLiturgyTimer(liturgy, serverOffsetMs = 0) {
     const activeBlock = activeIndex >= 0 ? blocks[activeIndex] : null;
 
     let elapsedSeconds = Number(liturgy?.blockElapsedSeconds) || 0;
-    if (isRunning && liturgy?.blockStartedAt) {
+    if (isRunning && liturgy?.blockStartedAt && tick !== null) {
       const startedMs = Date.parse(liturgy.blockStartedAt);
       if (!Number.isNaN(startedMs)) {
         const estimatedServerNowMs = tick + serverOffsetMs;
@@ -69,7 +75,9 @@ export function useLiturgyTimer(liturgy, serverOffsetMs = 0) {
       }
     }
 
-    const activeDuration = activeBlock ? Number(activeBlock.durationSeconds) || 0 : 0;
+    const activeDuration = activeBlock
+      ? Number(activeBlock.durationSeconds) || 0
+      : 0;
     const remainingSeconds = activeBlock ? activeDuration - elapsedSeconds : 0;
     const isOvertime = Boolean(activeBlock) && remainingSeconds < 0;
     const progressPercent =

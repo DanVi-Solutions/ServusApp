@@ -35,50 +35,61 @@ export function StageLiturgyView() {
   const [scheduleId, setScheduleId] = useState(requestedScheduleId);
   const [liturgy, setLiturgy] = useState(null);
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
-  const [clockText, setClockText] = useState(() => formatClockTime(Date.now()));
+  const [nowMs, setNowMs] = useState(null);
 
   useEffect(() => {
-    const updateClock = () => {
-      setClockText(formatClockTime(Date.now() + serverOffsetMs));
+    const immediate = window.setTimeout(() => {
+      setNowMs(Date.now());
+    }, 0);
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 500);
+    return () => {
+      window.clearTimeout(immediate);
+      window.clearInterval(interval);
     };
-    updateClock();
-    const interval = setInterval(updateClock, 500);
-    return () => clearInterval(interval);
-  }, [serverOffsetMs]);
+  }, []);
 
-  const loadInitial = useCallback(async () => {
-    if (requestedScheduleId) {
-      const res = await getPublicLiturgy(requestedScheduleId);
-      if (res.ok && res.data) {
-        setScheduleId(res.data.schedule.id);
-        setLiturgy(res.data.liturgy);
-        setServerOffsetMs(computeServerOffsetMs(res.data.serverNow));
+  useEffect(() => {
+    let active = true;
+
+    async function fetchInitial() {
+      if (requestedScheduleId) {
+        const res = await getPublicLiturgy(requestedScheduleId);
+        if (!active) return;
+        if (res.ok && res.data) {
+          setScheduleId(res.data.schedule.id);
+          setLiturgy(res.data.liturgy);
+          setServerOffsetMs(computeServerOffsetMs(res.data.serverNow));
+          return;
+        }
+      }
+
+      const listRes = await listPublicLiturgies();
+      if (!active || !listRes.ok || !listRes.data) return;
+
+      setServerOffsetMs(computeServerOffsetMs(listRes.data.serverNow));
+      const items = listRes.data.items ?? [];
+      if (items.length === 0) {
+        setScheduleId("");
+        setLiturgy(null);
         return;
       }
+
+      const running = items.find(
+        (item) => item.liturgy?.timerStatus === "RUNNING"
+      );
+      const chosen = running ?? items[0];
+      setScheduleId(chosen.schedule.id);
+      setLiturgy(chosen.liturgy);
     }
 
-    const listRes = await listPublicLiturgies();
-    if (!listRes.ok || !listRes.data) return;
+    fetchInitial();
 
-    setServerOffsetMs(computeServerOffsetMs(listRes.data.serverNow));
-    const items = listRes.data.items ?? [];
-    if (items.length === 0) {
-      setScheduleId("");
-      setLiturgy(null);
-      return;
-    }
-
-    const running = items.find(
-      (item) => item.liturgy?.timerStatus === "RUNNING"
-    );
-    const chosen = running ?? items[0];
-    setScheduleId(chosen.schedule.id);
-    setLiturgy(chosen.liturgy);
+    return () => {
+      active = false;
+    };
   }, [requestedScheduleId]);
-
-  useEffect(() => {
-    loadInitial();
-  }, [loadInitial]);
 
   useEffect(() => {
     if (!scheduleId) return undefined;
@@ -155,6 +166,9 @@ export function StageLiturgyView() {
     : blocks[0]
       ? formatDuration(blocks[0].durationSeconds)
       : "00:00";
+
+  const clockText =
+    nowMs !== null ? formatClockTime(nowMs + serverOffsetMs) : "--:--:--";
 
   return (
     <main
