@@ -1,14 +1,15 @@
 "use client";
 
+import { ActionDialog } from "@/components/ui/ActionDialog";
 import { useEffect, useId, useRef, useState } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
+  AlertTriangleIcon,
   CalendarXIcon,
-  CheckIcon,
-  CloseIcon,
   ChurchIcon,
+  CloseIcon,
   SwapIcon,
 } from "@/components/ui/icons";
 import {
@@ -24,6 +25,7 @@ import {
 } from "@/lib/rightDrawer";
 import { computeInitials } from "@/lib/roles";
 import { worshipServiceLabel } from "@/lib/worshipServices";
+import { MemberOptionCard } from "./MemberOptionCard";
 import styles from "./MonthlyScheduleView.module.css";
 
 const isUnavailable = (candidate) => !candidate.available;
@@ -48,7 +50,6 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
   const toast = useToast();
 
   const titleId = useId();
-  const warningTitleId = useId();
   const dialogRef = useRef(null);
   const warningDialogRef = useRef(null);
   const closeBtnRef = useRef(null);
@@ -206,76 +207,24 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
               </p>
             ) : (
               <div className={styles.memberSelectorGrid}>
-                {candidates.map((candidate) => {
-                  const isSelected = chosenId === candidate.credential.id;
-                  return (
-                    <label
-                      key={candidate.credential.id}
-                      className={`${styles.memberCard} ${
-                        isSelected ? styles.memberCardSelected : ""
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="replacement"
-                        value={candidate.credential.id}
-                        checked={isSelected}
-                        className="visually-hidden"
-                        onChange={() => setChosenId(candidate.credential.id)}
-                      />
-                      <span className={styles.memberCardAvatar} aria-hidden="true">
-                        {computeInitials(candidate.credential.name)}
-                      </span>
-                      <span className={styles.memberCardText}>
-                        <span className={styles.memberCardName}>
-                          <span className={styles.memberCardNameText}>
-                            {candidate.credential.name}
-                          </span>
-                          {isUnavailable(candidate) && (
-                            <CalendarXIcon
-                              className={styles.memberUnavailableIcon}
-                            />
-                          )}
-                          {candidate.worshipConflict && (
-                            <ChurchIcon
-                              className={styles.memberWorshipIcon}
-                            />
-                          )}
-                        </span>
-                        <span className={styles.memberCardHandle}>
-                          {candidate.credential.username
-                            ? `@${candidate.credential.username}`
-                            : "Primeiro acesso"}
-                        </span>
-                        <span
-                          className={`${styles.memberAvailabilityTag} ${
-                            candidate.available
-                              ? styles.memberAvailabilityOk
-                              : candidate.isUnavailable
-                                ? styles.memberAvailabilityDanger
-                                : styles.memberAvailabilityWarn
-                          }`}
-                        >
-                          {candidate.available
-                            ? "Disponível"
-                            : candidate.isUnavailable
-                              ? "Ausência no horário"
-                              : "Sem disponibilidade"}
-                        </span>
-                        {candidate.worshipConflict && (
-                          <span className={styles.memberWorshipTag}>
-                            No horário do culto
-                          </span>
-                        )}
-                      </span>
-                      {isSelected && (
-                        <span className={styles.memberCardCheck} aria-hidden="true">
-                          <CheckIcon />
-                        </span>
-                      )}
-                    </label>
-                  );
-                })}
+                {candidates.map((candidate) => (
+                  <MemberOptionCard
+                    key={candidate.credential.id}
+                    type="radio"
+                    name="replacement"
+                    value={candidate.credential.id}
+                    initials={computeInitials(candidate.credential.name)}
+                    displayName={candidate.credential.name}
+                    handle={
+                      candidate.credential.username
+                        ? `@${candidate.credential.username}`
+                        : ""
+                    }
+                    availability={candidate}
+                    checked={chosenId === candidate.credential.id}
+                    onChange={() => setChosenId(candidate.credential.id)}
+                  />
+                ))}
               </div>
             )}
           </fieldset>
@@ -310,55 +259,35 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
         </div>
       </div>
 
-      <dialog
-        ref={warningDialogRef}
-        aria-labelledby={warningTitleId}
-        className={styles.modalDialog}
-      >
-        <div className={styles.modalForm}>
-          <h2 id={warningTitleId} className={styles.modalTitle}>
-            Confirmar substituição?
-          </h2>
-          <p className={styles.modalSubtitle}>
-            Vale conversar com a pessoa antes de colocá-la na escala.
-          </p>
-          {chosen && (
-            <ul className={styles.unavailablePickList}>
-              <li className={styles.unavailablePickItem}>
-                {isUnavailable(chosen) ? (
-                  <CalendarXIcon className={styles.memberUnavailableIcon} />
-                ) : (
-                  <ChurchIcon className={styles.memberWorshipIcon} />
-                )}
-                <span>
-                  <strong>{chosen.credential.name}</strong>{" "}
-                  {chosenReasons.join(" e ")}
-                </span>
-              </li>
-            </ul>
-          )}
-          <div className={styles.modalActions}>
-            <button
-              type="button"
-              autoFocus
-              className={styles.modalCancelButton}
-              onClick={() => warningDialogRef.current?.close()}
-            >
-              Escolher outra pessoa
-            </button>
-            <button
-              type="button"
-              className={styles.modalConfirmButton}
-              onClick={() => {
-                warningDialogRef.current?.close();
-                replace();
-              }}
-            >
-              Colocar mesmo assim
-            </button>
-          </div>
-        </div>
-      </dialog>
+      <ActionDialog
+        dialogRef={warningDialogRef}
+        tone="warning"
+        icon={<AlertTriangleIcon />}
+        title="Confirmar substituição?"
+        subject="Vale conversar com a pessoa antes"
+        facts={
+          chosen
+            ? [
+                {
+                  icon: isUnavailable(chosen) ? <CalendarXIcon /> : <ChurchIcon />,
+                  text: (
+                    <>
+                      <strong>{chosen.credential.name}</strong>{" "}
+                      {chosenReasons.join(" e ")}
+                    </>
+                  ),
+                },
+              ]
+            : []
+        }
+        cancelLabel="Escolher outra pessoa"
+        confirmLabel="Colocar mesmo assim"
+        onConfirm={(event) => {
+          event.preventDefault();
+          warningDialogRef.current?.close();
+          replace();
+        }}
+      />
     </dialog>
   );
 }

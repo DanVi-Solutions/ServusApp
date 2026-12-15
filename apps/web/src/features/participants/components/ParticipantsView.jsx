@@ -1,22 +1,27 @@
 "use client";
 
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { QuickActions } from "@/components/ui/QuickActions";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
-  AlertTriangleIcon,
   CheckIcon,
   ChevronDownIcon,
-  CloseIcon,
+  ClockIcon,
   CopyIcon,
+  KeyIcon,
   PencilIcon,
   RefreshCwIcon,
   SearchIcon,
   ShieldCheckIcon,
   ShieldOffIcon,
+  SmartphoneIcon,
   TrashIcon,
+  UndoOffIcon,
   UserPlusIcon,
+  UsersIcon,
 } from "@/components/ui/icons";
 import {
   changeCredentialStatus,
@@ -136,6 +141,49 @@ function doesParticipantMatchQuery(
   return haystack.includes(normalizedQuery);
 }
 
+const PARTICIPANT_CONFIRM_CONTENT = {
+  regenerate: {
+    tone: "warning",
+    icon: <KeyIcon />,
+    title: "Gerar novo código?",
+    confirmLabel: "Gerar novo código",
+    facts: [
+      { icon: <ClockIcon />, text: "O código novo vale por 7 dias" },
+      { icon: <SmartphoneIcon />, text: "Todos os aparelhos conectados saem" },
+    ],
+  },
+  revoke: {
+    tone: "danger",
+    icon: <ShieldOffIcon />,
+    title: "Desativar credencial?",
+    confirmLabel: "Desativar acesso",
+    facts: [
+      { icon: <KeyIcon />, text: "O acesso fica bloqueado" },
+      { icon: <SmartphoneIcon />, text: "As sessões abertas são encerradas na hora" },
+    ],
+  },
+  restore: {
+    tone: "success",
+    icon: <ShieldCheckIcon />,
+    title: "Reativar credencial?",
+    confirmLabel: "Reativar acesso",
+    facts: [
+      { icon: <RefreshCwIcon />, text: "A conta volta em modo de recuperação" },
+      { icon: <KeyIcon />, text: "Um código novo de 7 dias é gerado para você enviar" },
+    ],
+  },
+  delete: {
+    tone: "danger",
+    icon: <TrashIcon />,
+    title: "Excluir participante?",
+    confirmLabel: "Excluir membro",
+    facts: [
+      { icon: <UsersIcon />, text: "Sai da equipe definitivamente" },
+      { icon: <UndoOffIcon />, text: "Não dá para desfazer" },
+    ],
+  },
+};
+
 export function ParticipantsView() {
   const {
     currentUser,
@@ -162,7 +210,6 @@ export function ParticipantsView() {
   const ministryFilterId = useId();
   const statusFilterId = useId();
   const tableCaptionId = useId();
-  const confirmModalTitleId = useId();
 
   const confirmDialogRef = useRef(null);
   const confirmCancelBtnRef = useRef(null);
@@ -451,7 +498,7 @@ export function ParticipantsView() {
         variant: "temporary",
         title: "Novo código temporário gerado",
         subtitle:
-          "Copie a mensagem pronta e envie ao participante: ela já explica como entrar.",
+          "Envie o código ou a mensagem pronta, que já explica como entrar.",
         personName: target.name,
         status: result.data.status,
         credentialNumber: generatedCode,
@@ -494,7 +541,7 @@ export function ParticipantsView() {
             variant: "temporary",
             title: "Conta reativada — código de recuperação",
             subtitle:
-              "Copie a mensagem pronta e envie ao participante para que ele conclua a recuperação.",
+              "Envie o código ou a mensagem pronta para concluir a recuperação.",
             personName: target.name,
             status: result.data.status,
             credentialNumber: recoveryCode,
@@ -534,7 +581,6 @@ export function ParticipantsView() {
       <div className={styles.page}>
         <header className={styles.pageHeader}>
           <div className={styles.headerLead}>
-            <p className={styles.pageEyebrow}>PESSOAS &amp; ACESSO</p>
             <h1 className={styles.pageTitle}>Participantes</h1>
           </div>
         </header>
@@ -576,20 +622,22 @@ export function ParticipantsView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>PESSOAS &amp; ACESSO</p>
           <h1 className={styles.pageTitle}>Participantes</h1>
           <p className={styles.pageSubtitle}>{pageSubtitleText}</p>
         </div>
 
         {canCreate && (
-          <button
-            type="button"
-            className={styles.addButton}
-            onClick={handleOpenCreateDrawer}
-          >
-            <UserPlusIcon />
-            <span>Adicionar membro</span>
-          </button>
+          <QuickActions>
+            <button
+              type="button"
+              data-tone="primary"
+              className={styles.addButton}
+              onClick={handleOpenCreateDrawer}
+            >
+              <UserPlusIcon />
+              <span>Adicionar membro</span>
+            </button>
+          </QuickActions>
         )}
       </header>
 
@@ -840,10 +888,6 @@ export function ParticipantsView() {
                         <span
                           className={`${styles.statusPill} ${statusPillClass}`}
                         >
-                          <span
-                            className={styles.statusDot}
-                            aria-hidden="true"
-                          />
                           {displayStatusLabel}
                         </span>
                       </td>
@@ -952,153 +996,16 @@ export function ParticipantsView() {
         </div>
       )}
 
-      {/* Confirmation Modal (<dialog>) for Regenerate / Revoke / Restore / Delete */}
-      <dialog
-        ref={confirmDialogRef}
-        closedby="any"
-        aria-labelledby={confirmModalTitleId}
-        className={styles.confirmDialog}
-        onCancel={(event) => {
-          if (isConfirmingAction) {
-            event.preventDefault();
-          }
-        }}
+      <ActionDialog
+        dialogRef={confirmDialogRef}
+        cancelButtonRef={confirmCancelBtnRef}
+        {...(PARTICIPANT_CONFIRM_CONTENT[confirmModal?.type] ??
+          PARTICIPANT_CONFIRM_CONTENT.delete)}
+        subject={confirmModal?.participant?.name}
+        isBusy={isConfirmingAction}
+        onConfirm={handleConfirmAction}
         onClose={handleConfirmDialogClose}
-      >
-        <form className={styles.confirmForm} onSubmit={handleConfirmAction}>
-          <div className={styles.confirmHeader}>
-            <div>
-              <p className={styles.confirmEyebrow}>CONFIRMAÇÃO NECESSÁRIA</p>
-              <h2 id={confirmModalTitleId} className={styles.confirmTitle}>
-                {confirmModal?.type === "regenerate"
-                  ? "Gerar novo código de recuperação?"
-                  : confirmModal?.type === "revoke"
-                    ? "Desativar credencial?"
-                    : confirmModal?.type === "restore"
-                      ? "Reativar credencial?"
-                      : "Excluir participante?"}
-              </h2>
-            </div>
-
-            <button
-              type="button"
-              aria-label="Fechar confirmação"
-              className={styles.confirmCloseBtn}
-              disabled={isConfirmingAction}
-              onClick={() => confirmDialogRef.current?.close("cancel")}
-            >
-              <CloseIcon />
-            </button>
-          </div>
-
-          <div className={styles.confirmBody}>
-            <div
-              className={`${styles.confirmCallout} ${
-                confirmModal?.type === "regenerate"
-                  ? styles.confirmCalloutWarning
-                  : confirmModal?.type === "restore"
-                    ? styles.confirmCalloutSuccess
-                    : styles.confirmCalloutDanger
-              }`}
-            >
-              <span
-                className={`${styles.confirmBadge} ${
-                  confirmModal?.type === "regenerate"
-                    ? styles.confirmBadgeWarning
-                    : confirmModal?.type === "restore"
-                      ? styles.confirmBadgeSuccess
-                      : styles.confirmBadgeDanger
-                }`}
-                aria-hidden="true"
-              >
-                {confirmModal?.type === "restore" ? (
-                  <ShieldCheckIcon />
-                ) : (
-                  <AlertTriangleIcon />
-                )}
-              </span>
-
-              <div>
-                <h3 className={styles.confirmCalloutTitle}>
-                  Revise antes de continuar
-                </h3>
-                <p className={styles.confirmCalloutDesc}>
-                  {confirmModal?.type === "regenerate" &&
-                    confirmModal.participant && (
-                      <>
-                        Um novo código temporário (válido por 7 dias) será gerado
-                        para <strong>{confirmModal.participant.name}</strong> e
-                        todos os dispositivos conectados serão desconectados.
-                      </>
-                    )}
-                  {confirmModal?.type === "revoke" &&
-                    confirmModal.participant && (
-                      <>
-                        O acesso de{" "}
-                        <strong>{confirmModal.participant.name}</strong> será
-                        desativado e todas as sessões abertas serão encerradas
-                        imediatamente.
-                      </>
-                    )}
-                  {confirmModal?.type === "restore" &&
-                    confirmModal.participant && (
-                      <>
-                        A conta de{" "}
-                        <strong>{confirmModal.participant.name}</strong> será
-                        reativada em modo de recuperação, gerando um novo código
-                        temporário (válido por 7 dias) para você enviar.
-                      </>
-                    )}
-                  {confirmModal?.type === "delete" &&
-                    confirmModal.participant && (
-                      <>
-                        O participante{" "}
-                        <strong>{confirmModal.participant.name}</strong> será
-                        removido definitivamente da equipe. Esta ação não poderá
-                        ser desfeita.
-                      </>
-                    )}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className={styles.confirmFooter}>
-            <button
-              ref={confirmCancelBtnRef}
-              type="button"
-              autoFocus
-              className={styles.confirmCancelBtn}
-              disabled={isConfirmingAction}
-              onClick={() => confirmDialogRef.current?.close("cancel")}
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="submit"
-              disabled={isConfirmingAction}
-              aria-busy={isConfirmingAction}
-              className={
-                confirmModal?.type === "regenerate" ||
-                confirmModal?.type === "restore"
-                  ? styles.confirmPrimaryBtn
-                  : styles.confirmDangerBtn
-              }
-            >
-              {isConfirmingAction
-                ? "Processando..."
-                : confirmModal?.type === "regenerate"
-                  ? "Gerar novo código"
-                  : confirmModal?.type === "revoke"
-                    ? "Desativar acesso"
-                    : confirmModal?.type === "restore"
-                      ? "Reativar acesso"
-                      : "Excluir membro"}
-            </button>
-          </div>
-        </form>
-      </dialog>
+      />
     </div>
   );
 }

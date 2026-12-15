@@ -235,7 +235,13 @@ export function dismissHiddenModalDialogs() {
 const SHEET_QUERY = "(max-width: 559px), (max-width: 640px) and (min-height: 501px)";
 const SHEET_GRAB_AREA = 72;
 const SHEET_COLLAPSE_DISTANCE = 110;
+const SHEET_FLICK_DISTANCE = 32;
+const SHEET_FLICK_VELOCITY = 0.55;
+const SHEET_OVERSCROLL_LIMIT = 28;
 const sheetGestureReady = new WeakSet();
+
+const rubberBand = (distance) =>
+  -SHEET_OVERSCROLL_LIMIT * (1 - Math.exp(distance / SHEET_OVERSCROLL_LIMIT / 2));
 
 function enableSheetSwipeToCollapse(dialog) {
   if (sheetGestureReady.has(dialog) || typeof window === "undefined") return;
@@ -243,12 +249,17 @@ function enableSheetSwipeToCollapse(dialog) {
 
   let startY = null;
   let offset = 0;
+  let lastY = 0;
+  let lastTime = 0;
+  let velocity = 0;
 
   const reset = () => {
     startY = null;
     offset = 0;
+    velocity = 0;
     dialog.removeAttribute("data-sheet-dragging");
     dialog.style.removeProperty("transform");
+    dialog.style.removeProperty("--sheet-drag-progress");
   };
 
   dialog.addEventListener(
@@ -258,6 +269,8 @@ function enableSheetSwipeToCollapse(dialog) {
       const touchY = event.touches[0].clientY;
       if (touchY - dialog.getBoundingClientRect().top > SHEET_GRAB_AREA) return;
       startY = touchY;
+      lastY = touchY;
+      lastTime = event.timeStamp;
     },
     { passive: true }
   );
@@ -266,16 +279,26 @@ function enableSheetSwipeToCollapse(dialog) {
     "touchmove",
     (event) => {
       if (startY === null) return;
-      offset = Math.max(0, event.touches[0].clientY - startY);
+      const touchY = event.touches[0].clientY;
+      const elapsed = event.timeStamp - lastTime;
+      if (elapsed > 0) velocity = (touchY - lastY) / elapsed;
+      lastY = touchY;
+      lastTime = event.timeStamp;
+
+      const distance = touchY - startY;
+      offset = distance >= 0 ? distance : rubberBand(distance);
       dialog.setAttribute("data-sheet-dragging", "");
       dialog.style.transform = `translateY(${offset}px)`;
+      const progress = Math.max(0, offset) / dialog.getBoundingClientRect().height;
+      dialog.style.setProperty("--sheet-drag-progress", progress.toFixed(3));
     },
     { passive: true }
   );
 
   const finish = () => {
     if (startY === null) return;
-    const shouldCollapse = offset > SHEET_COLLAPSE_DISTANCE;
+    const isFlick = offset > SHEET_FLICK_DISTANCE && velocity > SHEET_FLICK_VELOCITY;
+    const shouldCollapse = offset > SHEET_COLLAPSE_DISTANCE || isFlick;
     reset();
     if (shouldCollapse) collapseRightDrawer(dialog);
   };

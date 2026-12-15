@@ -1,4 +1,4 @@
-import { SwapIcon } from "@/components/ui/icons";
+import { LoopIcon } from "@/components/ui/icons";
 import styles from "./SubstitutionTag.module.css";
 
 export function SubstitutionTag({ children, className = "" }) {
@@ -7,7 +7,7 @@ export function SubstitutionTag({ children, className = "" }) {
       <svg className={styles.outline} aria-hidden="true">
         <rect className={styles.track} />
       </svg>
-      <SwapIcon className={styles.icon} />
+      <LoopIcon className={styles.icon} />
       <span className={styles.label}>{children}</span>
     </span>
   );

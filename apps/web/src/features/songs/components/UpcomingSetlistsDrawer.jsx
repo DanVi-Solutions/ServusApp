@@ -120,7 +120,7 @@ export function UpcomingSetlistsDrawer({
             {schedules.map((schedule) => {
               const { dateIso, time } = extractDateAndTimeInZone(
                 schedule.scheduleAt,
-                APP_TIME_ZONE
+                APP_TIME_ZONE,
               );
               const display = formatScheduleDateDisplay(dateIso);
               const songsCount = schedule.songs?.length ?? 0;
@@ -157,8 +157,7 @@ export function UpcomingSetlistsDrawer({
                         </span>
                       </span>
                       <span className={styles.songCountBadge}>
-                        {songsCount}{" "}
-                        {songsCount === 1 ? "música" : "músicas"}
+                        {songsCount} {songsCount === 1 ? "música" : "músicas"}
                       </span>
                     </div>
 

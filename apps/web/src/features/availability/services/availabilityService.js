@@ -102,7 +102,7 @@ export function buildUnavailabilityRangeIso(
   startDateIso,
   endDateIso,
   startTime = "",
-  endTime = ""
+  endTime = "",
 ) {
   const cleanStartTime = normalizeWallTime(startTime);
   const cleanEndTime = normalizeWallTime(endTime);
@@ -166,7 +166,7 @@ export function sortUnavailabilities(items) {
     const endDiff = compareIsoDates(left.endDate, right.endDate);
     if (endDiff !== 0) return endDiff;
     return String(left.startAt || "").localeCompare(
-      String(right.startAt || "")
+      String(right.startAt || ""),
     );
   });
 }
@@ -177,13 +177,13 @@ export function getMyWeeklyAvailability() {
 
 export function getCredentialWeeklyAvailability(credentialId) {
   return apiRequest(
-    `/availabilities/credentials/${encodeURIComponent(credentialId)}`
+    `/availabilities/credentials/${encodeURIComponent(credentialId)}`,
   );
 }
 
 export function listDepartmentWeeklyAvailabilities(departmentId) {
   return apiRequest(
-    `/availabilities/departments/${encodeURIComponent(departmentId)}`
+    `/availabilities/departments/${encodeURIComponent(departmentId)}`,
   );
 }
 
@@ -213,7 +213,10 @@ export function listMyUnavailabilities({ from, to } = {}) {
   return apiRequest(`/unavailabilities/me${query ? `?${query}` : ""}`);
 }
 
-export function listCredentialUnavailabilities(credentialId, { from, to } = {}) {
+export function listCredentialUnavailabilities(
+  credentialId,
+  { from, to } = {},
+) {
   const params = new URLSearchParams();
   if (from) params.set("from", from);
   if (to) params.set("to", to);
@@ -221,13 +224,13 @@ export function listCredentialUnavailabilities(credentialId, { from, to } = {}) 
   return apiRequest(
     `/unavailabilities/credentials/${encodeURIComponent(credentialId)}${
       query ? `?${query}` : ""
-    }`
+    }`,
   );
 }
 
 export function listDepartmentUnavailabilities(
   departmentId,
-  { from, to } = {}
+  { from, to } = {},
 ) {
   const params = new URLSearchParams();
   if (from) params.set("from", from);
@@ -236,7 +239,7 @@ export function listDepartmentUnavailabilities(
   return apiRequest(
     `/unavailabilities/departments/${encodeURIComponent(departmentId)}${
       query ? `?${query}` : ""
-    }`
+    }`,
   );
 }
 

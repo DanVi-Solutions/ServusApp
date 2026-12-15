@@ -25,6 +25,21 @@ export const username = z
     example: "@maria",
   });
 
+const BRAZILIAN_PHONE = /^[1-9]{2}(?:9\d{8}|[2-8]\d{7})$/;
+
+export const phone = z
+  .string("Informe o número de telefone")
+  .trim()
+  .transform((value) => value.replace(/\D/g, ""))
+  .transform((digits) => (digits.length > 11 && digits.startsWith("55") ? digits.slice(2) : digits))
+  .pipe(z.string().regex(BRAZILIAN_PHONE, "Informe um telefone válido com DDD"))
+  .transform((digits) => `+55${digits}`)
+  .meta({
+    description:
+      "Telefone brasileiro com DDD, com ou sem máscara e com ou sem o +55. É salvo no formato E.164 (`+5561999998888`).",
+    example: "(61) 99999-8888",
+  });
+
 const uuid = z.uuid("ID inválido");
 
 const departmentIds = z
@@ -63,6 +78,9 @@ const activationToken = z
 export const firstAccessBody = z.object({
   name: name.optional().meta({ description: "Opcional: corrige o nome cadastrado pelo gestor." }),
   username,
+  phone: phone.optional().meta({
+    description: "Obrigatório para todos, menos administradores e desenvolvedores, que não informam telefone.",
+  }),
   activationToken: activationToken.optional(),
 });
 
@@ -71,8 +89,8 @@ export const completeRecoveryBody = z.object({
 });
 
 export const updateMeBody = z
-  .object({ name: name.optional(), username: username.optional() })
-  .refine((data) => data.name || data.username, "Informe name e/ou username");
+  .object({ name: name.optional(), username: username.optional(), phone: phone.optional() })
+  .refine((data) => data.name || data.username || data.phone, "Informe name, username e/ou phone");
 
 export const usernameQuery = z.object({ username });
 

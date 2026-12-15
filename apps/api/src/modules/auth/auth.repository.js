@@ -1,8 +1,6 @@
 import { prisma } from "../../config/database.js";
 import { sessionCredentialSelect } from "../../shared/auth/session.js";
-
-const deleteExpiredRefreshTokens = (credentialId) =>
-  prisma.refreshToken.deleteMany({ where: { credentialId, expiresAt: { lt: new Date() } } });
+import { sessionsRepository } from "../sessions/sessions.repository.js";
 
 export const authRepository = {
   findCredentialByNumber(credentialNumber, credentialNumberHash) {
@@ -12,15 +10,8 @@ export const authRepository = {
     });
   },
 
-  async openSession(credentialId, { tokenHash, expiresAt, userAgent }) {
-    const [, session] = await prisma.$transaction([
-      deleteExpiredRefreshTokens(credentialId),
-      prisma.refreshToken.create({
-        data: { credentialId, tokenHash, expiresAt, userAgent },
-        select: { id: true },
-      }),
-    ]);
-    return session.id;
+  openSession(credentialId, session, { maxDevices }) {
+    return sessionsRepository.open(credentialId, session, { maxDevices });
   },
 
   findRefreshToken(tokenHash) {

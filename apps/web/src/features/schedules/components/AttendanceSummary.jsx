@@ -13,9 +13,18 @@ function describeMoment(isoDateTime) {
   return { dateLabel: fullDateLabel, time: formatClock(isoDateTime) };
 }
 
-export function AttendanceSummary({ title, ministryName, scheduleAt, checkInOpensAt }) {
+export function AttendanceSummary({
+  title,
+  ministryName,
+  scheduleAt,
+  checkInOpensAt,
+  checkInClosesAt,
+}) {
   const start = describeMoment(scheduleAt);
   const checkIn = checkInOpensAt ? describeMoment(checkInOpensAt) : null;
+  const checkInDeadline = checkInClosesAt
+    ? describeMoment(checkInClosesAt)
+    : null;
 
   return (
     <div className={styles.summary}>
@@ -31,7 +40,9 @@ export function AttendanceSummary({ title, ministryName, scheduleAt, checkInOpen
           <dt>Evento</dt>
           <dd>
             {title}
-            {ministryName && <span className={styles.ministry}>{ministryName}</span>}
+            {ministryName && (
+              <span className={styles.ministry}>{ministryName}</span>
+            )}
           </dd>
         </div>
         <div className={styles.row}>
@@ -45,6 +56,16 @@ export function AttendanceSummary({ title, ministryName, scheduleAt, checkInOpen
               {checkIn.dateLabel === start.dateLabel
                 ? `Às ${checkIn.time}`
                 : `${checkIn.dateLabel}, às ${checkIn.time}`}
+            </dd>
+          </div>
+        )}
+        {checkInDeadline && (
+          <div className={styles.row}>
+            <dt>Check-in</dt>
+            <dd>
+              {checkInDeadline.dateLabel === start.dateLabel
+                ? `Liberado ao confirmar, até as ${checkInDeadline.time}`
+                : `Liberado ao confirmar, até ${checkInDeadline.dateLabel}, às ${checkInDeadline.time}`}
             </dd>
           </div>
         )}

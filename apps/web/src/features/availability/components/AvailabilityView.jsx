@@ -1,99 +1,119 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { FloatingSaveButton } from "@/components/ui/FloatingSaveButton";
+import { QuickActions } from "@/components/ui/QuickActions";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
   AlertTriangleIcon,
+  CalendarCheckIcon,
   CalendarXIcon,
   CheckIcon,
+  ClockIcon,
   CloseIcon,
   PencilIcon,
-  PlusIcon,
   RefreshCwIcon,
   TrashIcon,
 } from "@/components/ui/icons";
 import {
-  buildUnavailabilityRangeIso,
-  createUnavailability,
   DAY_SLOTS,
   deleteUnavailability,
   EMPTY_WEEKLY_AVAILABILITY,
   formatUnavailabilityForUi,
   getMyWeeklyAvailability,
   getMyWorshipService,
-  saveMyWorshipService,
   listMyUnavailabilities,
   mapApiWeekToUi,
   mapUiWeekToApiDays,
   replaceMyWeeklyAvailability,
+  saveMyWorshipService,
   sortUnavailabilities,
-  updateUnavailability,
   WEEK_DAYS,
 } from "@/features/availability/services/availabilityService";
+import { formatDateTimePtBrInZone } from "@/features/availability/utils/calendarDates";
 import {
-  compareIsoDates,
-  countInclusiveDays,
-  formatCalendarDatePtBr,
-  formatDateTimePtBrInZone,
-  formatDurationDaysPtBr,
-  formatIntervalDurationPtBr,
-  formatTotalUnavailableDurationPtBr,
-} from "@/features/availability/utils/calendarDates";
-import {
-  getTodayIsoInZone,
-  normalizeWallTime,
+  formatScheduleDateDisplay,
+  MONTH_FULL_PT,
 } from "@/features/schedules/utils/scheduleDates";
 import { isAdmin } from "@/lib/roles";
 import { WORSHIP_SERVICE_OPTIONS } from "@/lib/worshipServices";
 import { AvailabilitySkeleton } from "./AvailabilitySkeleton";
 import styles from "./AvailabilityView.module.css";
 
-function updateDaySlots(currentSlots, slotId, checked) {
-  if (slotId === "unavailable") {
-    return checked ? ["unavailable"] : [];
-  }
+const SHIFT_IDS = ["morning", "afternoon", "evening"];
+const SHIFTS = DAY_SLOTS.filter((slot) => SHIFT_IDS.includes(slot.id));
 
-  if (slotId === "allDay") {
-    return checked ? ["allDay"] : [];
-  }
-
-  const withoutExclusive = currentSlots.filter(
-    (id) => id !== "unavailable" && id !== "allDay"
-  );
-
-  if (checked) {
-    const next = withoutExclusive.includes(slotId)
-      ? withoutExclusive
-      : [...withoutExclusive, slotId];
-    if (
-      next.includes("morning") &&
-      next.includes("afternoon") &&
-      next.includes("evening")
-    ) {
-      return ["allDay"];
-    }
-    return next;
-  }
-
-  return withoutExclusive.filter((id) => id !== slotId);
+function shiftsOf(slots = []) {
+  if (slots.includes("allDay")) return SHIFT_IDS;
+  return SHIFT_IDS.filter((id) => slots.includes(id));
 }
 
-function formatExceptionDisplay(item) {
-  if (!item) return "";
-  if (item.isFullDay) {
-    return item.mode === "single"
-      ? formatCalendarDatePtBr(item.startDate)
-      : `${formatCalendarDatePtBr(item.startDate)} → ${formatCalendarDatePtBr(item.endDate)}`;
-  }
+function toggleShift(slots, shiftId) {
+  const current = shiftsOf(slots);
+  const next = current.includes(shiftId)
+    ? current.filter((id) => id !== shiftId)
+    : [...current, shiftId];
+  if (next.length === SHIFT_IDS.length) return ["allDay"];
+  if (next.length === 0) return ["unavailable"];
+  return SHIFT_IDS.filter((id) => next.includes(id));
+}
 
+function blockTileOf(item) {
+  const start = formatScheduleDateDisplay(item.startDate);
   if (item.startDate === item.endDate) {
-    return `${formatCalendarDatePtBr(item.startDate)} (${item.startTime} – ${item.endTime})`;
+    return { isRange: false, day: start.day, month: start.monthShort };
   }
+  const end = formatScheduleDateDisplay(item.endDate);
+  const sameMonth = item.startDate.slice(0, 7) === item.endDate.slice(0, 7);
+  return {
+    isRange: true,
+    day: `${start.day}–${end.day}`,
+    month: sameMonth
+      ? start.monthShort
+      : `${start.monthShort}–${end.monthShort}`,
+  };
+}
 
-  return `${formatCalendarDatePtBr(item.startDate)} ${item.startTime} → ${formatCalendarDatePtBr(item.endDate)} ${item.endTime}`;
+const shortDate = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+function dayMonthOf(iso) {
+  const day = Number(iso.slice(8, 10));
+  const month = MONTH_FULL_PT[Number(iso.slice(5, 7)) - 1].toLowerCase();
+  return { day, month };
+}
+
+function blockTitleOf(item) {
+  const start = dayMonthOf(item.startDate);
+  if (item.startDate === item.endDate) {
+    return `${start.day} de ${start.month}`;
+  }
+  const end = dayMonthOf(item.endDate);
+  if (
+    start.month === end.month &&
+    item.startDate.slice(0, 4) === item.endDate.slice(0, 4)
+  ) {
+    return `${start.day} a ${end.day} de ${end.month}`;
+  }
+  return `${start.day} de ${start.month} a ${end.day} de ${end.month}`;
+}
+
+function blockTimeOf(item) {
+  if (item.isFullDay) return "Dia inteiro";
+  if (item.startDate === item.endDate) {
+    return `${item.startTime} – ${item.endTime}`;
+  }
+  return `${shortDate(item.startDate)} ${item.startTime} – ${shortDate(item.endDate)} ${item.endTime}`;
 }
 
 async function fetchAvailabilityData() {
@@ -114,17 +134,14 @@ async function fetchAvailabilityData() {
     };
   }
 
-  const mappedWeek = mapApiWeekToUi(weekRes.data);
-  const mappedExceptions = sortUnavailabilities(
-    (Array.isArray(unavailRes.data) ? unavailRes.data : [])
-      .map(formatUnavailabilityForUi)
-      .filter(Boolean)
-  );
-
   return {
     ok: true,
-    mappedWeek,
-    mappedExceptions,
+    mappedWeek: mapApiWeekToUi(weekRes.data),
+    mappedExceptions: sortUnavailabilities(
+      (Array.isArray(unavailRes.data) ? unavailRes.data : [])
+        .map(formatUnavailabilityForUi)
+        .filter(Boolean),
+    ),
     worshipService: worshipRes.data?.worshipService ?? "",
   };
 }
@@ -134,6 +151,7 @@ export function AvailabilityView() {
     currentUser,
     syncVersion,
     notifySchedulesChanged,
+    openWorkspaceDrawer,
     setUnsavedChangesNotice,
   } = usePrivateWorkspace();
   const toast = useToast();
@@ -141,73 +159,36 @@ export function AvailabilityView() {
 
   const weeklyHeadingId = useId();
   const worshipHeadingId = useId();
-  const exceptionsHeadingId = useId();
-  const singleDateId = useId();
-  const rangeStartId = useId();
-  const rangeEndId = useId();
-  const startTimeId = useId();
-  const endTimeId = useId();
-  const timeHintId = useId();
-  const reasonInputId = useId();
-  const reasonHintId = useId();
-  const formErrorId = useId();
+  const blockedHeadingId = useId();
 
-  const singleDateRef = useRef(null);
-  const rangeStartRef = useRef(null);
-  const rangeEndRef = useRef(null);
-  const startTimeRef = useRef(null);
-  const endTimeRef = useRef(null);
-  const announceTimerRef = useRef(null);
+  const deleteDialogRef = useRef(null);
   const hasLoadedRef = useRef(false);
   const fetchSeqRef = useRef(0);
   const hasUnsavedWeeklyRef = useRef(false);
   const hasUnsavedWorshipRef = useRef(false);
   const isSavingWeeklyRef = useRef(false);
-  const isEditingExceptionRef = useRef(false);
-  const isSubmittingExceptionRef = useRef(false);
-  const deletingExceptionIdRef = useRef("");
 
-  const [todayIso] = useState(() => getTodayIsoInZone());
   const [isLoading, setIsLoading] = useState(() => !isAvailabilityRestricted);
   const [loadError, setLoadError] = useState("");
-  const [weeklyAvailability, setWeeklyAvailability] = useState(
-    () => ({ ...EMPTY_WEEKLY_AVAILABILITY })
-  );
+  const [weeklyAvailability, setWeeklyAvailability] = useState(() => ({
+    ...EMPTY_WEEKLY_AVAILABILITY,
+  }));
   const [savedWeeklySnapshot, setSavedWeeklySnapshot] = useState(null);
   const [worshipService, setWorshipService] = useState("");
   const [savedWorshipService, setSavedWorshipService] = useState("");
   const [isSavingWeekly, setIsSavingWeekly] = useState(false);
-
-  const [exceptionMode, setExceptionMode] = useState("single");
-  const [singleDate, setSingleDate] = useState("");
-  const [rangeStart, setRangeStart] = useState("");
-  const [rangeEnd, setRangeEnd] = useState("");
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
-  const [reason, setReason] = useState("");
-  const [editingException, setEditingException] = useState(null);
   const [exceptions, setExceptions] = useState([]);
-  const [formError, setFormError] = useState("");
-  const [errorField, setErrorField] = useState("");
-  const [isSubmittingException, setIsSubmittingException] = useState(false);
-  const [deletingExceptionId, setDeletingExceptionId] = useState("");
   const [conflictNotice, setConflictNotice] = useState(null);
-  const [liveAnnouncement, setLiveAnnouncement] = useState("");
-
-  useEffect(() => {
-    return () => {
-      if (announceTimerRef.current !== null) {
-        window.clearTimeout(announceTimerRef.current);
-      }
-    };
-  }, []);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const applyLoadedData = useCallback((result) => {
     hasLoadedRef.current = true;
     setLoadError("");
     setWeeklyAvailability(result.mappedWeek);
     setSavedWeeklySnapshot(
-      JSON.stringify(mapUiWeekToApiDays(result.mappedWeek))
+      JSON.stringify(mapUiWeekToApiDays(result.mappedWeek)),
     );
     setExceptions(result.mappedExceptions);
     setWorshipService(result.worshipService);
@@ -222,13 +203,11 @@ export function AvailabilityView() {
 
     fetchAvailabilityData().then((result) => {
       if (!active || seq !== fetchSeqRef.current) return;
-
       if (!result.ok) {
         setLoadError(result.error);
         setIsLoading(false);
         return;
       }
-
       applyLoadedData(result);
     });
 
@@ -255,38 +234,20 @@ export function AvailabilityView() {
       if (!hasUnsavedWeeklyRef.current && !isSavingWeeklyRef.current) {
         setWeeklyAvailability(result.mappedWeek);
         setSavedWeeklySnapshot(
-          JSON.stringify(mapUiWeekToApiDays(result.mappedWeek))
+          JSON.stringify(mapUiWeekToApiDays(result.mappedWeek)),
         );
       }
       if (!hasUnsavedWorshipRef.current && !isSavingWeeklyRef.current) {
         setWorshipService(result.worshipService);
         setSavedWorshipService(result.worshipService);
       }
-      if (
-        !isEditingExceptionRef.current &&
-        !isSubmittingExceptionRef.current &&
-        !deletingExceptionIdRef.current
-      ) {
-        setExceptions(result.mappedExceptions);
-      }
+      setExceptions(result.mappedExceptions);
     });
 
     return () => {
       active = false;
     };
   }, [isAvailabilityRestricted, syncVersion]);
-
-  const announce = (message) => {
-    if (announceTimerRef.current !== null) {
-      window.clearTimeout(announceTimerRef.current);
-    }
-    setLiveAnnouncement("");
-    if (!message) return;
-
-    announceTimerRef.current = window.setTimeout(() => {
-      setLiveAnnouncement(message);
-    }, 200);
-  };
 
   const handleRetryLoad = async () => {
     if (isAvailabilityRestricted) return;
@@ -301,7 +262,6 @@ export function AvailabilityView() {
       setIsLoading(false);
       return;
     }
-
     applyLoadedData(result);
   };
 
@@ -323,7 +283,7 @@ export function AvailabilityView() {
             title: "Alterações não salvas.",
             description: 'Clique em "Salvar alterações" para aplicar.',
           }
-        : null
+        : null,
     );
     return () => setUnsavedChangesNotice(null);
   }, [
@@ -336,463 +296,130 @@ export function AvailabilityView() {
 
   useEffect(() => {
     hasUnsavedWeeklyRef.current = hasUnsavedWeeklyChanges;
-  }, [hasUnsavedWeeklyChanges]);
-
-  useEffect(() => {
     hasUnsavedWorshipRef.current = hasUnsavedWorshipChanges;
-  }, [hasUnsavedWorshipChanges]);
-
-  useEffect(() => {
     isSavingWeeklyRef.current = isSavingWeekly;
-  }, [isSavingWeekly]);
+  }, [hasUnsavedWeeklyChanges, hasUnsavedWorshipChanges, isSavingWeekly]);
 
-  useEffect(() => {
-    isEditingExceptionRef.current = Boolean(editingException);
-  }, [editingException]);
-
-  useEffect(() => {
-    isSubmittingExceptionRef.current = isSubmittingException;
-  }, [isSubmittingException]);
-
-  useEffect(() => {
-    deletingExceptionIdRef.current = deletingExceptionId;
-  }, [deletingExceptionId]);
-
-  const previewDurationLabel = useMemo(() => {
-    const startIso = exceptionMode === "single" ? singleDate : rangeStart;
-    const endIso = exceptionMode === "single" ? singleDate : rangeEnd;
-    if (!startIso || !endIso || compareIsoDates(endIso, startIso) < 0) {
-      return "";
-    }
-
-    const cleanStart = normalizeWallTime(startTime);
-    const cleanEnd = normalizeWallTime(endTime);
-    const hasAnyTime = Boolean(startTime.trim() || endTime.trim());
-
-    if (hasAnyTime) {
-      if (!cleanStart || !cleanEnd) return "";
-      const { startAt, endAt } = buildUnavailabilityRangeIso(
-        startIso,
-        endIso,
-        cleanStart,
-        cleanEnd
-      );
-      if (!startAt || !endAt || Date.parse(endAt) <= Date.parse(startAt)) {
-        return "";
+  const handleBlockSaved = useCallback(
+    (savedData) => {
+      const formatted = formatUnavailabilityForUi(savedData);
+      if (formatted) {
+        setExceptions((prev) =>
+          sortUnavailabilities([
+            ...prev.filter((entry) => entry.id !== formatted.id),
+            formatted,
+          ]),
+        );
       }
-      return formatIntervalDurationPtBr({ startAt, endAt, isFullDay: false });
-    }
 
-    if (exceptionMode === "single") return "";
-    return formatDurationDaysPtBr(countInclusiveDays(startIso, endIso));
-  }, [exceptionMode, singleDate, rangeStart, rangeEnd, startTime, endTime]);
-
-  const totalUnavailableLabel = useMemo(
-    () => formatTotalUnavailableDurationPtBr(exceptions),
-    [exceptions]
+      const conflicts = Array.isArray(savedData?.conflictingAssignments)
+        ? savedData.conflictingAssignments
+        : [];
+      setConflictNotice((prev) => {
+        if (conflicts.length > 0) {
+          return { unavailabilityId: savedData.id, conflicts };
+        }
+        return prev?.unavailabilityId === savedData?.id ? null : prev;
+      });
+      if (conflicts.length > 0) {
+        toast.error(
+          `Você já está escalado em ${conflicts.length} ${
+            conflicts.length === 1 ? "evento" : "eventos"
+          } nessas datas. Peça troca na página de Escala.`,
+        );
+      }
+    },
+    [toast],
   );
 
-  const handleToggleSlot = (dayId, slotId, checked) => {
+  const openBlockDrawer = (unavailability) => {
+    openWorkspaceDrawer("unavailability-form", {
+      unavailability,
+      existing: exceptions,
+      onSaved: handleBlockSaved,
+    });
+  };
+
+  const openDeleteDialog = (item) => {
+    const dialog = deleteDialogRef.current;
+    if (!dialog || dialog.open || !item) return;
+    setPendingDelete(item);
+    setDeleteError("");
+    setIsDeleting(false);
+    dialog.returnValue = "";
+    dialog.showModal();
+  };
+
+  const handleDeleteDialogClose = () => {
+    setPendingDelete(null);
+    setDeleteError("");
+    setIsDeleting(false);
+  };
+
+  const handleDeleteConfirm = async (event) => {
+    event.preventDefault();
+    if (isDeleting || !pendingDelete) return;
+
+    const target = pendingDelete;
+    setDeleteError("");
+    setIsDeleting(true);
+    const result = await deleteUnavailability(target.id);
+    setIsDeleting(false);
+
+    if (!result.ok) {
+      setDeleteError(
+        result.error || "Não foi possível desbloquear essas datas.",
+      );
+      return;
+    }
+
+    deleteDialogRef.current?.close("confirm");
+    setExceptions((prev) => prev.filter((entry) => entry.id !== target.id));
+    setConflictNotice((prev) =>
+      prev?.unavailabilityId === target.id ? null : prev,
+    );
+    notifySchedulesChanged();
+    toast.success("Datas desbloqueadas.");
+  };
+
+  const handleToggleShift = (dayId, shiftId) => {
     setWeeklyAvailability((prev) => ({
       ...prev,
-      [dayId]: updateDaySlots(prev[dayId] ?? [], slotId, checked),
+      [dayId]: toggleShift(prev[dayId] ?? [], shiftId),
     }));
   };
 
-  const clearFormError = () => {
-    if (formError) setFormError("");
-    if (errorField) setErrorField("");
-  };
-
-  const resetExceptionForm = () => {
-    setEditingException(null);
-    setExceptionMode("single");
-    setSingleDate("");
-    setRangeStart("");
-    setRangeEnd("");
-    setStartTime("");
-    setEndTime("");
-    setReason("");
-    setFormError("");
-    setErrorField("");
-  };
-
-  const handleModeChange = (nextMode) => {
-    setExceptionMode(nextMode);
-    setFormError("");
-    setErrorField("");
-    announce("");
-  };
-
-  const handleStartEditException = (item) => {
-    if (!item || isSubmittingException) return;
-    setEditingException(item);
-    setExceptionMode(item.mode);
-    if (item.mode === "single") {
-      setSingleDate(item.startDate);
-      setRangeStart("");
-      setRangeEnd("");
-    } else {
-      setRangeStart(item.startDate);
-      setRangeEnd(item.endDate);
-      setSingleDate("");
-    }
-    setStartTime(item.isFullDay ? "" : item.startTime || "");
-    setEndTime(item.isFullDay ? "" : item.endTime || "");
-    setReason(item.reason || "");
-    setFormError("");
-    setErrorField("");
-
-    window.requestAnimationFrame(() => {
-      if (item.mode === "single") {
-        singleDateRef.current?.focus();
-      } else {
-        rangeStartRef.current?.focus();
-      }
-    });
-  };
-
-  const applySavedConflictNotice = (savedData) => {
-    const conflicts = Array.isArray(savedData?.conflictingAssignments)
-      ? savedData.conflictingAssignments
-      : [];
-
-    if (conflicts.length > 0) {
-      setConflictNotice({
-        unavailabilityId: savedData.id,
-        conflicts,
-      });
-      toast.error(
-        `Atenção: você já está escalado em ${conflicts.length} ${
-          conflicts.length === 1 ? "evento" : "eventos"
-        } neste período. Peça troca na página de Escala.`
-      );
-    } else if (conflictNotice?.unavailabilityId === savedData?.id) {
-      setConflictNotice(null);
-    }
-  };
-
-  const handleAddOrUpdateException = async (event) => {
-    event.preventDefault();
-    if (isSubmittingException || isLoading || Boolean(loadError)) return;
-
-    const failValidation = (msg, field, ref) => {
-      setFormError(msg);
-      setErrorField(field);
-      announce(msg);
-      toast.error(msg);
-      ref?.current?.focus();
-    };
-
-    let startIso = "";
-    let endIso = "";
-
-    if (exceptionMode === "single") {
-      if (!singleDate) {
-        failValidation(
-          "Selecione uma data específica para adicionar.",
-          "singleDate",
-          singleDateRef
-        );
-        return;
-      }
-      startIso = singleDate;
-      endIso = singleDate;
-    } else {
-      if (!rangeStart) {
-        failValidation(
-          "Informe a data de início do período indisponível.",
-          "rangeStart",
-          rangeStartRef
-        );
-        return;
-      }
-      if (!rangeEnd) {
-        failValidation(
-          "Informe a data de término do período indisponível.",
-          "rangeEnd",
-          rangeEndRef
-        );
-        return;
-      }
-      if (compareIsoDates(rangeEnd, rangeStart) < 0) {
-        failValidation(
-          "A data de término deve ser igual ou posterior à data de início.",
-          "rangeEnd",
-          rangeEndRef
-        );
-        return;
-      }
-      startIso = rangeStart;
-      endIso = rangeEnd;
-    }
-
-    const hasStartTime = Boolean(startTime.trim());
-    const hasEndTime = Boolean(endTime.trim());
-    if (hasStartTime && !hasEndTime) {
-      failValidation(
-        "Informe também o horário de término, ou deixe os dois horários em branco para o dia inteiro.",
-        "endTime",
-        endTimeRef
-      );
-      return;
-    }
-    if (!hasStartTime && hasEndTime) {
-      failValidation(
-        "Informe também o horário de início, ou deixe os dois horários em branco para o dia inteiro.",
-        "startTime",
-        startTimeRef
-      );
-      return;
-    }
-
-    const cleanStartTime = hasStartTime ? normalizeWallTime(startTime) : "";
-    const cleanEndTime = hasEndTime ? normalizeWallTime(endTime) : "";
-    if (hasStartTime && !cleanStartTime) {
-      failValidation(
-        "Informe um horário de início válido.",
-        "startTime",
-        startTimeRef
-      );
-      return;
-    }
-    if (hasEndTime && !cleanEndTime) {
-      failValidation(
-        "Informe um horário de término válido.",
-        "endTime",
-        endTimeRef
-      );
-      return;
-    }
-
-    const rangeIso = buildUnavailabilityRangeIso(
-      startIso,
-      endIso,
-      cleanStartTime,
-      cleanEndTime
-    );
-    const nextStartMs = Date.parse(rangeIso.startAt);
-    const nextEndMs = Date.parse(rangeIso.endAt);
-
-    if (
-      Number.isNaN(nextStartMs) ||
-      Number.isNaN(nextEndMs) ||
-      nextEndMs <= nextStartMs
-    ) {
-      failValidation(
-        "O horário de término deve ser posterior ao horário de início.",
-        "endTime",
-        endTimeRef
-      );
-      return;
-    }
-
-    if (compareIsoDates(endIso, todayIso) < 0) {
-      failValidation(
-        exceptionMode === "single"
-          ? "Não é possível registrar uma data que já passou."
-          : "A data de término não pode estar no passado.",
-        exceptionMode === "single" ? "singleDate" : "rangeEnd",
-        exceptionMode === "single" ? singleDateRef : rangeEndRef
-      );
-      return;
-    }
-
-    if (nextEndMs <= Date.now()) {
-      failValidation(
-        "O horário de término precisa estar no futuro.",
-        "endTime",
-        endTimeRef
-      );
-      return;
-    }
-
-    const isDuplicate = exceptions.some(
-      (item) =>
-        item.id !== editingException?.id &&
-        Date.parse(item.startAt) === nextStartMs &&
-        Date.parse(item.endAt) === nextEndMs
-    );
-    if (isDuplicate) {
-      failValidation(
-        "Esta data ou período com esse horário já está registrado.",
-        exceptionMode === "single" ? "singleDate" : "rangeStart",
-        exceptionMode === "single" ? singleDateRef : rangeStartRef
-      );
-      return;
-    }
-
-    const trimmedReason = reason.trim();
-
-    if (editingException) {
-      const rangeChanged =
-        Date.parse(editingException.startAt) !== nextStartMs ||
-        Date.parse(editingException.endAt) !== nextEndMs;
-      const prevReason = (editingException.reason || "").trim();
-      const reasonChanged = trimmedReason !== prevReason;
-
-      const patch = {};
-      if (rangeChanged) {
-        patch.startAt = rangeIso.startAt;
-        patch.endAt = rangeIso.endAt;
-      }
-      if (reasonChanged) {
-        patch.reason = trimmedReason || null;
-      }
-
-      if (Object.keys(patch).length === 0) {
-        resetExceptionForm();
-        return;
-      }
-
-      setFormError("");
-      setErrorField("");
-      setIsSubmittingException(true);
-      const result = await updateUnavailability(editingException.id, patch);
-      setIsSubmittingException(false);
-
-      if (!result.ok || !result.data) {
-        const msg =
-          result.error || "Não foi possível atualizar a indisponibilidade.";
-        setFormError(msg);
-        announce(msg);
-        toast.error(msg);
-        return;
-      }
-
-      const formatted = formatUnavailabilityForUi(result.data);
-      if (formatted) {
-        setExceptions((prev) =>
-          sortUnavailabilities(
-            prev.map((entry) =>
-              entry.id === formatted.id ? formatted : entry
-            )
-          )
-        );
-      }
-
-      resetExceptionForm();
-      applySavedConflictNotice(result.data);
-      notifySchedulesChanged();
-      const okMsg = "Indisponibilidade atualizada com sucesso.";
-      announce(okMsg);
-      toast.success(okMsg);
-      return;
-    }
-
-    setFormError("");
-    setErrorField("");
-    setIsSubmittingException(true);
-    const result = await createUnavailability({
-      startAt: rangeIso.startAt,
-      endAt: rangeIso.endAt,
-      reason: trimmedReason,
-    });
-    setIsSubmittingException(false);
-
-    if (!result.ok || !result.data) {
-      const msg =
-        result.error || "Não foi possível registrar a indisponibilidade.";
-      setFormError(msg);
-      announce(msg);
-      toast.error(msg);
-      return;
-    }
-
-    const formatted = formatUnavailabilityForUi(result.data);
-    if (formatted) {
-      setExceptions((prev) =>
-        sortUnavailabilities([
-          ...prev.filter((entry) => entry.id !== formatted.id),
-          formatted,
-        ])
-      );
-    }
-
-    setSingleDate("");
-    setRangeStart("");
-    setRangeEnd("");
-    setStartTime("");
-    setEndTime("");
-    setReason("");
-    setErrorField("");
-    applySavedConflictNotice(result.data);
-    notifySchedulesChanged();
-
-    const displayLabel = formatted
-      ? formatExceptionDisplay(formatted)
-      : formatCalendarDatePtBr(startIso);
-    const durationSummary = formatted
-      ? formatIntervalDurationPtBr(formatted)
-      : formatDurationDaysPtBr(countInclusiveDays(startIso, endIso));
-
-    const successMsg =
-      (formatted?.mode ?? exceptionMode) === "single"
-        ? `Indisponibilidade registrada: ${displayLabel} (${durationSummary}).`
-        : `Período indisponível registrado: ${displayLabel} (${durationSummary}).`;
-    announce(successMsg);
-    toast.success(successMsg);
-  };
-
-  const handleRemoveException = async (item) => {
-    if (!item?.id || deletingExceptionId) return;
-
-    setDeletingExceptionId(item.id);
-    const result = await deleteUnavailability(item.id);
-    setDeletingExceptionId("");
-
-    if (!result.ok) {
-      const msg =
-        result.error || "Não foi possível remover esta indisponibilidade.";
-      announce(msg);
-      toast.error(msg);
-      return;
-    }
-
-    setExceptions((prev) => prev.filter((entry) => entry.id !== item.id));
-    if (editingException?.id === item.id) {
-      resetExceptionForm();
-    }
-    if (conflictNotice?.unavailabilityId === item.id) {
-      setConflictNotice(null);
-    }
-    notifySchedulesChanged();
-
-    const label = formatExceptionDisplay(item);
-    const okMsg = `Exceção removida: ${label}.`;
-    announce(okMsg);
-    toast.success(okMsg);
-  };
-
   const handleSaveChanges = async () => {
-    if (isSavingWeekly || isLoading || Boolean(loadError) || !hasUnsavedChanges) {
+    if (
+      isSavingWeekly ||
+      isLoading ||
+      Boolean(loadError) ||
+      !hasUnsavedChanges
+    ) {
       return;
     }
 
     setIsSavingWeekly(true);
-    const payloadDays = mapUiWeekToApiDays(weeklyAvailability);
     const [result, worshipResult] = await Promise.all([
-      replaceMyWeeklyAvailability(payloadDays),
-      worshipService !== savedWorshipService
+      replaceMyWeeklyAvailability(mapUiWeekToApiDays(weeklyAvailability)),
+      hasUnsavedWorshipChanges
         ? saveMyWorshipService(worshipService)
         : Promise.resolve({ ok: true, data: { worshipService } }),
     ]);
     setIsSavingWeekly(false);
 
     if (!worshipResult.ok) {
-      const msg =
-        worshipResult.error || "Não foi possível salvar seu horário de culto.";
-      announce(msg);
-      toast.error(msg);
+      toast.error(
+        worshipResult.error || "Não foi possível salvar seu culto de domingo.",
+      );
     } else {
       setSavedWorshipService(worshipResult.data?.worshipService ?? "");
     }
 
     if (!result.ok) {
-      const msg =
-        result.error || "Não foi possível salvar sua disponibilidade semanal.";
-      announce(msg);
-      toast.error(msg);
+      toast.error(
+        result.error || "Não foi possível salvar sua rotina semanal.",
+      );
       return;
     }
     if (!worshipResult.ok) return;
@@ -801,25 +428,14 @@ export function AvailabilityView() {
     setWeeklyAvailability(mappedWeek);
     setSavedWeeklySnapshot(JSON.stringify(mapUiWeekToApiDays(mappedWeek)));
     notifySchedulesChanged();
-    const okMsg = "Disponibilidade salva com sucesso.";
-    announce(okMsg);
-    toast.success(okMsg);
+    toast.success("Disponibilidade salva.");
   };
-
-  const hasError = Boolean(formError);
-  const singleDateHasError = hasError && errorField === "singleDate";
-  const rangeStartHasError = hasError && errorField === "rangeStart";
-  const rangeEndHasError = hasError && errorField === "rangeEnd";
-  const startTimeHasError = hasError && errorField === "startTime";
-  const endTimeHasError = hasError && errorField === "endTime";
-  const isEditing = Boolean(editingException);
 
   if (isAvailabilityRestricted) {
     return (
       <div className={styles.page}>
         <header className={styles.pageHeader}>
           <div className={styles.headerLead}>
-            <p className={styles.pageEyebrow}>PLANEJAMENTO PESSOAL</p>
             <h1 className={styles.pageTitle}>Disponibilidade</h1>
           </div>
         </header>
@@ -844,46 +460,48 @@ export function AvailabilityView() {
     );
   }
 
+  const isReady = !isLoading && !loadError;
+
   return (
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>PLANEJAMENTO PESSOAL</p>
           <h1 className={styles.pageTitle}>Minha disponibilidade</h1>
           <p className={styles.pageSubtitle}>
-            Informe quando você costuma estar disponível para servir.
+            Conte quando você pode servir e bloqueie os dias em que não vai
+            poder.
           </p>
         </div>
 
-        <button
-          type="button"
-          className={styles.saveButton}
-          disabled={
-            isLoading || Boolean(loadError) || isSavingWeekly || !hasUnsavedChanges
-          }
-          aria-busy={isSavingWeekly}
-          onClick={handleSaveChanges}
-        >
-          <CheckIcon />
-          <span>{isSavingWeekly ? "Salvando..." : "Salvar alterações"}</span>
-        </button>
+        {isReady && (
+          <div className={styles.headerActions}>
+            <QuickActions>
+              <button
+                type="button"
+                data-tone="primary"
+                className={styles.createButton}
+                onClick={() => openBlockDrawer(null)}
+              >
+                <CalendarXIcon />
+                <span>Bloquear dias</span>
+              </button>
+            </QuickActions>
+            <FloatingSaveButton
+              tone="secondary"
+              isSaving={isSavingWeekly}
+              disabled={!hasUnsavedChanges}
+              onClick={handleSaveChanges}
+            />
+          </div>
+        )}
       </header>
-
-      <div className="visually-hidden" aria-live="polite" role="status">
-        {liveAnnouncement}
-      </div>
 
       {isLoading ? (
         <AvailabilitySkeleton />
       ) : loadError ? (
-        <div className={styles.errorCard} role="alert">
-          <AlertCircleIcon className={styles.errorIcon} />
-          <div className={styles.errorCopy}>
-            <p className={styles.errorTitle}>
-              Não foi possível carregar sua disponibilidade
-            </p>
-            <p className={styles.errorDesc}>{loadError}</p>
-          </div>
+        <div className={styles.restrictedCard} role="alert">
+          <AlertCircleIcon />
+          <p className={styles.restrictedTitle}>{loadError}</p>
           <button
             type="button"
             className={styles.retryButton}
@@ -896,123 +514,60 @@ export function AvailabilityView() {
       ) : (
         <>
           <section className={styles.card} aria-labelledby={weeklyHeadingId}>
-            <div className={styles.sectionHeaderRow}>
-              <div className={styles.sectionHeader}>
-                <h2 id={weeklyHeadingId} className={styles.sectionTitle}>
-                  Rotina semanal
-                </h2>
-                <p className={styles.sectionSubtitle}>
-                  Selecione um ou mais períodos para cada dia.
-                </p>
-              </div>
+            <div>
+              <h2 id={weeklyHeadingId} className={styles.sectionTitle}>
+                Rotina semanal
+              </h2>
+              <p className={styles.sectionSubtitle}>
+                Toque nos turnos em que você costuma poder servir.
+              </p>
             </div>
 
-            <div
-              tabIndex={0}
-              role="region"
-              aria-labelledby={weeklyHeadingId}
-              className={styles.tableWrapper}
-            >
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th scope="col">Dia</th>
-                    {DAY_SLOTS.map((slot) => (
-                      <th key={slot.id} scope="col">
-                        {slot.label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {WEEK_DAYS.map((day) => {
-                    const selectedSlots = weeklyAvailability[day.id] ?? [];
-
-                    return (
-                      <tr key={day.id}>
-                        <th scope="row" className={styles.dayHeaderCell}>
-                          {day.label}
-                        </th>
-
-                        {DAY_SLOTS.map((slot) => {
-                          const isChecked = selectedSlots.includes(slot.id);
-                          const isUnavailable = slot.tone === "unavailable";
-                          const inputId = `${day.id}-${slot.id}`;
-
-                          return (
-                            <td key={slot.id} className={styles.slotCell}>
-                              <label
-                                htmlFor={inputId}
-                                className={`${styles.slotControl} ${
-                                  isChecked
-                                    ? isUnavailable
-                                      ? styles.slotControlUnavailable
-                                      : styles.slotControlAvailable
-                                    : ""
-                                }`}
-                              >
-                                <input
-                                  id={inputId}
-                                  name={`availability-${day.id}`}
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  disabled={isSavingWeekly}
-                                  className={`visually-hidden ${styles.slotInput}`}
-                                  onChange={(event) =>
-                                    handleToggleSlot(
-                                      day.id,
-                                      slot.id,
-                                      event.currentTarget.checked
-                                    )
-                                  }
-                                />
-                                <span
-                                  aria-hidden="true"
-                                  className={`${styles.checkboxBox} ${
-                                    isChecked
-                                      ? isUnavailable
-                                        ? styles.checkboxBoxUnavailable
-                                        : styles.checkboxBoxAvailable
-                                      : ""
-                                  }`}
-                                >
-                                  {isChecked && (
-                                    <CheckIcon className={styles.checkGlyph} />
-                                  )}
-                                </span>
-                                <span
-                                  aria-hidden="true"
-                                  className={styles.slotMobileLabel}
-                                >
-                                  {slot.label}
-                                </span>
-                                <span className="visually-hidden">
-                                  {day.label}: {slot.label}
-                                </span>
-                              </label>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <ul className={styles.weekGrid}>
+              {WEEK_DAYS.map((day) => {
+                const activeShifts = shiftsOf(weeklyAvailability[day.id]);
+                return (
+                  <li key={day.id} className={styles.dayCard}>
+                    <div className={styles.dayHead}>
+                      <span className={styles.dayName}>{day.label}</span>
+                    </div>
+                    <div
+                      className={styles.shiftList}
+                      role="group"
+                      aria-label={`Turnos de ${day.label}`}
+                    >
+                      {SHIFTS.map((shift) => {
+                        const isActive = activeShifts.includes(shift.id);
+                        return (
+                          <button
+                            key={shift.id}
+                            type="button"
+                            aria-pressed={isActive}
+                            disabled={isSavingWeekly}
+                            className={styles.shiftButton}
+                            onClick={() => handleToggleShift(day.id, shift.id)}
+                          >
+                            {isActive && <CheckIcon />}
+                            {shift.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
 
           <section className={styles.card} aria-labelledby={worshipHeadingId}>
-            <div className={styles.sectionHeaderRow}>
-              <div className={styles.sectionHeader}>
-                <h2 id={worshipHeadingId} className={styles.sectionTitle}>
-                  Seu culto de domingo
-                </h2>
-                <p className={styles.sectionSubtitle}>
-                  Em qual culto você costuma estar? Evitamos escalar você nesse
-                  horário para que não perca o seu culto.
-                </p>
-              </div>
+            <div>
+              <h2 id={worshipHeadingId} className={styles.sectionTitle}>
+                Seu culto de domingo
+              </h2>
+              <p className={styles.sectionSubtitle}>
+                Evitamos escalar você nesse horário para que não perca o seu
+                culto.
+              </p>
             </div>
 
             <div
@@ -1043,7 +598,12 @@ export function AvailabilityView() {
                       {option.label}
                     </span>
                     {isSelected && (
-                      <CheckIcon className={styles.worshipOptionCheck} />
+                      <span
+                        className={styles.worshipOptionCheck}
+                        aria-hidden="true"
+                      >
+                        <CheckIcon />
+                      </span>
                     )}
                   </label>
                 );
@@ -1052,453 +612,124 @@ export function AvailabilityView() {
           </section>
 
           <section
-            className={styles.card}
-            aria-labelledby={exceptionsHeadingId}
+            className={styles.blockedSection}
+            aria-labelledby={blockedHeadingId}
           >
-            <div className={styles.exceptionsTopRow}>
+            <div className={styles.sectionHeader}>
               <div>
-                <p className={styles.exceptionsEyebrow}>EXCEÇÕES</p>
-                <h2 id={exceptionsHeadingId} className={styles.sectionTitle}>
-                  Datas ou períodos indisponíveis
+                <h2 id={blockedHeadingId} className={styles.sectionTitle}>
+                  Dias bloqueados
                 </h2>
                 <p className={styles.sectionSubtitle}>
-                  Viagens, compromissos ou situações pontuais já salvos
-                  automaticamente ao registrar.
+                  Você não será escalado nessas datas.
                 </p>
               </div>
-
-              {exceptions.length > 0 && (
-                <span className={styles.totalDurationBadge}>
-                  Tempo total indisponível:{" "}
-                  <strong>{totalUnavailableLabel}</strong>
-                </span>
-              )}
             </div>
 
             {conflictNotice?.conflicts?.length > 0 && (
               <div className={styles.conflictBanner} role="alert">
                 <div className={styles.conflictHeader}>
-                  <div className={styles.conflictLead}>
-                    <AlertTriangleIcon className={styles.conflictIcon} />
-                    <div>
-                      <p className={styles.conflictTitle}>
-                        Você já está escalado durante esta ausência
-                      </p>
-                      <p className={styles.conflictDesc}>
-                        Registrar indisponibilidade não remove sua participação
-                        automaticamente. Solicite uma troca para os eventos
-                        abaixo:
-                      </p>
-                    </div>
+                  <AlertTriangleIcon className={styles.conflictIcon} />
+                  <div className={styles.conflictText}>
+                    <p className={styles.conflictTitle}>
+                      Você já está escalado nessas datas
+                    </p>
+                    <p className={styles.conflictDesc}>
+                      O bloqueio não tira você das escalas abaixo. Peça uma
+                      troca:
+                    </p>
                   </div>
                   <button
                     type="button"
-                    aria-label="Dispensar aviso de conflito na escala"
-                    className={styles.conflictDismissButton}
+                    aria-label="Dispensar aviso"
+                    className={styles.conflictDismiss}
                     onClick={() => setConflictNotice(null)}
                   >
                     <CloseIcon />
                   </button>
                 </div>
-
                 <ul className={styles.conflictList}>
                   {conflictNotice.conflicts.map((conflict) => {
                     const schedule = conflict.schedule || {};
                     const deptName = schedule.department?.name;
                     return (
-                      <li key={conflict.id} className={styles.conflictItem}>
+                      <li key={conflict.id}>
                         <strong>{schedule.name || "Escala"}</strong>
-                        {deptName ? ` • ${deptName}` : ""}
+                        {deptName ? ` · ${deptName}` : ""}
                         {schedule.scheduleAt
-                          ? ` — ${formatDateTimePtBrInZone(schedule.scheduleAt)}`
+                          ? ` · ${formatDateTimePtBrInZone(schedule.scheduleAt)}`
                           : ""}
                       </li>
                     );
                   })}
                 </ul>
-
-                <div className={styles.conflictFooter}>
-                  <Link href="/schedule" className={styles.conflictLink}>
-                    Ver escalas e pedir troca
-                  </Link>
-                </div>
+                <Link href="/schedule" className={styles.conflictLink}>
+                  Ver escalas e pedir troca
+                </Link>
               </div>
             )}
 
-            <form
-              className={styles.exceptionForm}
-              aria-labelledby={exceptionsHeadingId}
-              noValidate
-              onSubmit={handleAddOrUpdateException}
-            >
-              {isEditing && (
-                <div className={styles.editingBanner}>
-                  <span className={styles.editingText}>
-                    Editando exceção de{" "}
-                    <strong>{formatExceptionDisplay(editingException)}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    className={styles.cancelEditButton}
-                    disabled={isSubmittingException}
-                    onClick={resetExceptionForm}
-                  >
-                    Cancelar edição
-                  </button>
-                </div>
-              )}
-
-              <fieldset className={styles.modeFieldset}>
-                <legend className="visually-hidden">
-                  Tipo de indisponibilidade
-                </legend>
-
-                <label
-                  className={`${styles.modeOption} ${
-                    exceptionMode === "single" ? styles.modeOptionActive : ""
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="exceptionMode"
-                    value="single"
-                    checked={exceptionMode === "single"}
-                    disabled={isSubmittingException}
-                    className={`visually-hidden ${styles.modeRadio}`}
-                    onChange={() => handleModeChange("single")}
-                  />
-                  <span>Data específica</span>
-                </label>
-
-                <label
-                  className={`${styles.modeOption} ${
-                    exceptionMode === "range" ? styles.modeOptionActive : ""
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="exceptionMode"
-                    value="range"
-                    checked={exceptionMode === "range"}
-                    disabled={isSubmittingException}
-                    className={`visually-hidden ${styles.modeRadio}`}
-                    onChange={() => handleModeChange("range")}
-                  />
-                  <span>Período</span>
-                </label>
-              </fieldset>
-
-              {exceptionMode === "single" ? (
-                <div className={styles.inputsRow}>
-                  <div className={styles.dateField}>
-                    <div className={styles.fieldLabelRow}>
-                      <label
-                        htmlFor={singleDateId}
-                        className={styles.dateLabel}
-                      >
-                        Data
-                      </label>
-                      <span className={styles.requiredTag}>Obrigatório</span>
-                    </div>
-                    <input
-                      ref={singleDateRef}
-                      id={singleDateId}
-                      name="singleDate"
-                      type="date"
-                      value={singleDate}
-                      min={isEditing ? undefined : todayIso}
-                      required
-                      disabled={isSubmittingException}
-                      aria-invalid={singleDateHasError ? "true" : "false"}
-                      aria-describedby={
-                        singleDateHasError ? formErrorId : undefined
-                      }
-                      className={`${styles.dateInput} ${
-                        singleDateHasError ? styles.dateInputError : ""
-                      }`}
-                      onChange={(event) => {
-                        setSingleDate(event.currentTarget.value);
-                        clearFormError();
-                      }}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className={styles.inputsRow}>
-                  <div className={styles.dateField}>
-                    <div className={styles.fieldLabelRow}>
-                      <label
-                        htmlFor={rangeStartId}
-                        className={styles.dateLabel}
-                      >
-                        Data de início
-                      </label>
-                      <span className={styles.requiredTag}>Obrigatório</span>
-                    </div>
-                    <input
-                      ref={rangeStartRef}
-                      id={rangeStartId}
-                      name="rangeStart"
-                      type="date"
-                      value={rangeStart}
-                      min={isEditing ? undefined : todayIso}
-                      required
-                      disabled={isSubmittingException}
-                      aria-invalid={rangeStartHasError ? "true" : "false"}
-                      aria-describedby={
-                        rangeStartHasError ? formErrorId : undefined
-                      }
-                      className={`${styles.dateInput} ${
-                        rangeStartHasError ? styles.dateInputError : ""
-                      }`}
-                      onChange={(event) => {
-                        setRangeStart(event.currentTarget.value);
-                        clearFormError();
-                      }}
-                    />
-                  </div>
-
-                  <div className={styles.dateField}>
-                    <div className={styles.fieldLabelRow}>
-                      <label htmlFor={rangeEndId} className={styles.dateLabel}>
-                        Data de término
-                      </label>
-                      <span className={styles.requiredTag}>Obrigatório</span>
-                    </div>
-                    <input
-                      ref={rangeEndRef}
-                      id={rangeEndId}
-                      name="rangeEnd"
-                      type="date"
-                      value={rangeEnd}
-                      min={rangeStart || (isEditing ? undefined : todayIso)}
-                      required
-                      disabled={isSubmittingException}
-                      aria-invalid={rangeEndHasError ? "true" : "false"}
-                      aria-describedby={
-                        rangeEndHasError ? formErrorId : undefined
-                      }
-                      className={`${styles.dateInput} ${
-                        rangeEndHasError ? styles.dateInputError : ""
-                      }`}
-                      onChange={(event) => {
-                        setRangeEnd(event.currentTarget.value);
-                        clearFormError();
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className={styles.timeSection}>
-                <div className={styles.inputsRow}>
-                  <div className={styles.timeField}>
-                    <div className={styles.fieldLabelRow}>
-                      <label
-                        htmlFor={startTimeId}
-                        className={styles.dateLabel}
-                      >
-                        Horário de início
-                      </label>
-                      <span className={styles.optionalTag}>Opcional</span>
-                    </div>
-                    <input
-                      ref={startTimeRef}
-                      id={startTimeId}
-                      name="startTime"
-                      type="time"
-                      value={startTime}
-                      disabled={isSubmittingException}
-                      aria-invalid={startTimeHasError ? "true" : "false"}
-                      aria-describedby={
-                        startTimeHasError
-                          ? `${timeHintId} ${formErrorId}`
-                          : timeHintId
-                      }
-                      className={`${styles.timeInput} ${
-                        startTimeHasError ? styles.dateInputError : ""
-                      }`}
-                      onChange={(event) => {
-                        setStartTime(event.currentTarget.value);
-                        clearFormError();
-                      }}
-                    />
-                  </div>
-
-                  <div className={styles.timeField}>
-                    <div className={styles.fieldLabelRow}>
-                      <label htmlFor={endTimeId} className={styles.dateLabel}>
-                        Horário de término
-                      </label>
-                      <span className={styles.optionalTag}>Opcional</span>
-                    </div>
-                    <input
-                      ref={endTimeRef}
-                      id={endTimeId}
-                      name="endTime"
-                      type="time"
-                      value={endTime}
-                      disabled={isSubmittingException}
-                      aria-invalid={endTimeHasError ? "true" : "false"}
-                      aria-describedby={
-                        endTimeHasError
-                          ? `${timeHintId} ${formErrorId}`
-                          : timeHintId
-                      }
-                      className={`${styles.timeInput} ${
-                        endTimeHasError ? styles.dateInputError : ""
-                      }`}
-                      onChange={(event) => {
-                        setEndTime(event.currentTarget.value);
-                        clearFormError();
-                      }}
-                    />
-                  </div>
-
-                  {previewDurationLabel && (
-                    <span className={styles.previewBadge}>
-                      {previewDurationLabel}
-                    </span>
-                  )}
-
-                  <button
-                    type="submit"
-                    className={styles.addExceptionButton}
-                    disabled={isSubmittingException}
-                    aria-busy={isSubmittingException}
-                  >
-                    {isEditing ? <CheckIcon /> : <PlusIcon />}
-                    <span>
-                      {isSubmittingException
-                        ? isEditing
-                          ? "Atualizando..."
-                          : "Adicionando..."
-                        : isEditing
-                          ? exceptionMode === "single"
-                            ? "Salvar data"
-                            : "Salvar período"
-                          : exceptionMode === "single"
-                            ? "Adicionar data"
-                            : "Adicionar período"}
-                    </span>
-                  </button>
-                </div>
-
-                <p id={timeHintId} className={styles.fieldHint}>
-                  Opcional — deixe os horários em branco para marcar o dia
-                  inteiro.
-                </p>
-              </div>
-
-              <div className={styles.reasonField}>
-                <div className={styles.fieldLabelRow}>
-                  <label htmlFor={reasonInputId} className={styles.dateLabel}>
-                    Motivo
-                  </label>
-                  <span className={styles.optionalTag}>Opcional</span>
-                </div>
-                <input
-                  id={reasonInputId}
-                  name="reason"
-                  type="text"
-                  value={reason}
-                  maxLength={255}
-                  placeholder="Ex.: Viagem, compromisso familiar..."
-                  disabled={isSubmittingException}
-                  aria-describedby={reasonHintId}
-                  className={styles.reasonInput}
-                  onChange={(event) => {
-                    setReason(event.currentTarget.value);
-                    if (formError) setFormError("");
-                  }}
-                />
-                <p id={reasonHintId} className={styles.fieldHint}>
-                  Visível apenas para você — os líderes veem apenas o período.
-                </p>
-              </div>
-
-              {hasError && (
-                <div id={formErrorId} className={styles.formError} role="alert">
-                  <AlertCircleIcon className={styles.errorIcon} />
-                  <span>{formError}</span>
-                </div>
-              )}
-            </form>
-
             {exceptions.length === 0 ? (
-              <div className={styles.emptyExceptions}>
-                <CalendarXIcon className={styles.emptyIcon} />
-                <span>Nenhuma exceção registrada no momento.</span>
+              <div className={styles.emptyCard}>
+                <span className={styles.emptyIcon} aria-hidden="true">
+                  <CalendarCheckIcon />
+                </span>
+                <p className={styles.emptyTitle}>Nenhum dia bloqueado</p>
+                <p className={styles.emptyDesc}>
+                  Vai viajar ou tem um compromisso? Use &quot;Bloquear
+                  dias&quot; para não ser escalado.
+                </p>
               </div>
             ) : (
-              <ul
-                className={styles.exceptionsList}
-                aria-label="Lista de datas e períodos indisponíveis"
-              >
+              <ul className={styles.blockedList}>
                 {exceptions.map((item) => {
-                  const formattedDate = formatExceptionDisplay(item);
-                  const durationLabel = formatIntervalDurationPtBr(item);
-                  const typeLabel =
-                    item.mode === "single"
-                      ? item.isFullDay
-                        ? "Dia inteiro"
-                        : "Data e horário"
-                      : item.isFullDay
-                        ? "Período"
-                        : "Período e horário";
-                  const isDeletingItem = deletingExceptionId === item.id;
-                  const isBeingEdited = editingException?.id === item.id;
-
+                  const tile = blockTileOf(item);
+                  const title = blockTitleOf(item);
                   return (
-                    <li
-                      key={item.id}
-                      className={`${styles.exceptionItem} ${
-                        isBeingEdited ? styles.exceptionItemEditing : ""
-                      }`}
-                    >
-                      <div className={styles.exceptionMain}>
-                        <div className={styles.exceptionDetails}>
-                          <span className={styles.exceptionDateText}>
-                            {formattedDate}
-                          </span>
-                          <span className={styles.exceptionTypeBadge}>
-                            {typeLabel}
-                          </span>
-                        </div>
+                    <li key={item.id} className={styles.blockCard}>
+                      <div className={styles.blockTile} aria-hidden="true">
+                        <span
+                          className={`${styles.blockTileDay} ${
+                            tile.isRange ? styles.blockTileDayRange : ""
+                          }`}
+                        >
+                          {tile.day}
+                        </span>
+                        <span className={styles.blockTileMonth}>
+                          {tile.month}
+                        </span>
+                      </div>
+
+                      <div className={styles.blockBody}>
+                        <p className={styles.blockTitle}>{title}</p>
+                        <p className={styles.blockMeta}>
+                          <ClockIcon />
+                          {blockTimeOf(item)}
+                        </p>
                         {item.reason && (
-                          <p className={styles.exceptionReason}>
-                            Motivo: {item.reason}
-                          </p>
+                          <p className={styles.blockReason}>{item.reason}</p>
                         )}
                       </div>
 
-                      <div className={styles.exceptionRight}>
-                        <span className={styles.exceptionDurationBadge}>
-                          {durationLabel}
-                        </span>
-                        <div className={styles.exceptionActions}>
-                          <button
-                            type="button"
-                            aria-label={`Editar indisponibilidade de ${formattedDate}`}
-                            title="Editar indisponibilidade"
-                            disabled={isSubmittingException || isDeletingItem}
-                            className={styles.editExceptionButton}
-                            onClick={() => handleStartEditException(item)}
-                          >
-                            <PencilIcon />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Remover indisponibilidade de ${formattedDate}`}
-                            title="Remover indisponibilidade"
-                            disabled={isSubmittingException || isDeletingItem}
-                            aria-busy={isDeletingItem}
-                            className={styles.removeExceptionButton}
-                            onClick={() => handleRemoveException(item)}
-                          >
-                            <TrashIcon />
-                          </button>
-                        </div>
+                      <div className={styles.blockActions}>
+                        <button
+                          type="button"
+                          aria-label={`Editar bloqueio de ${title}`}
+                          title="Editar"
+                          className={styles.iconAction}
+                          onClick={() => openBlockDrawer(item)}
+                        >
+                          <PencilIcon />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Desbloquear ${title}`}
+                          title="Desbloquear"
+                          className={styles.iconActionDanger}
+                          onClick={() => openDeleteDialog(item)}
+                        >
+                          <TrashIcon />
+                        </button>
                       </div>
                     </li>
                   );
@@ -1508,6 +739,26 @@ export function AvailabilityView() {
           </section>
         </>
       )}
+
+      <ActionDialog
+        dialogRef={deleteDialogRef}
+        tone="danger"
+        icon={<TrashIcon />}
+        title="Desbloquear essas datas?"
+        subject={pendingDelete ? blockTitleOf(pendingDelete) : ""}
+        facts={[
+          {
+            icon: <CalendarCheckIcon />,
+            tone: "success",
+            text: "Você volta a poder ser escalado nelas",
+          },
+        ]}
+        error={deleteError}
+        confirmLabel="Desbloquear"
+        isBusy={isDeleting}
+        onConfirm={handleDeleteConfirm}
+        onClose={handleDeleteDialogClose}
+      />
     </div>
   );
 }

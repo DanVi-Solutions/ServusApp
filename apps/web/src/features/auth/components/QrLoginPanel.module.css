@@ -1,0 +1,147 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.title {
+  font-size: clamp(1.6rem, 2.1vw, 1.95rem);
+  font-weight: 650;
+  line-height: 1.16;
+  letter-spacing: -0.03em;
+  color: var(--ink-primary);
+  margin-block-end: 0.5rem;
+}
+
+.subtitle {
+  font-size: 0.94rem;
+  line-height: 1.52;
+  color: var(--ink-secondary);
+}
+
+.qrBox {
+  position: relative;
+  width: min(100%, 248px);
+  aspect-ratio: 1;
+  align-self: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+
+.qrSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.2s ease;
+}
+
+.qrStale {
+  opacity: 0.12;
+}
+
+.qrSkeleton {
+  width: 100%;
+  height: 100%;
+  background-color: var(--surface-subtle);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .qrSkeleton {
+    animation: qrPulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes qrPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.qrOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  text-align: center;
+}
+
+.qrOverlayText {
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #1a1a1f;
+}
+
+.regenerateButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 10px;
+  background-color: #1a1a1f;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.regenerateButton:focus-visible {
+  outline: 2px solid #1a1a1f;
+  outline-offset: 2px;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.steps strong {
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: 46px;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background-color: var(--surface-card);
+  color: var(--ink-primary);
+  font-size: 0.9rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .backButton:hover {
+    background-color: var(--surface-workspace);
+  }
+}
+
+.backButton:focus-visible {
+  outline: 3px solid var(--ink-primary);
+  outline-offset: 2px;
+}

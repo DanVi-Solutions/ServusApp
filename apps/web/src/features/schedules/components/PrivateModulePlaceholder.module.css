@@ -5,15 +5,6 @@
   background-color: var(--surface-card);
 }
 
-.eyebrow {
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-  margin-block-end: 0.45rem;
-}
-
 .title {
   font-size: clamp(1.5rem, 2.1vw, 1.9rem);
   font-weight: 700;

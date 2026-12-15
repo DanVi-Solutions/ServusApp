@@ -19,6 +19,7 @@ const PRIVATE_ROUTE_PREFIXES = [
   "/availability",
   "/reports",
   "/profile",
+  "/devices",
   "/settings",
 ];
 

@@ -29,13 +29,14 @@ export const notificationsRouter = createDocumentedRouter({
     "- escala publicada com você, você incluído ou retirado de uma escala publicada, mudança de horário ou nome, " +
       "cancelamento;",
     "- lembrete automático 24 horas antes de cada escala (pedindo a confirmação de presença, se ainda faltar);",
+    "- aviso de check-in liberado quando ele abre (10 minutos antes do início), para quem ainda não fez;",
     "- vagas abertas para inscrição voluntária no seu ministério;",
     "- pedidos de substituição: recebido, aceito, recusado ou cancelado;",
     "- mudança de papel ou de ministério, transferências aguardando aprovação ou recusadas;",
-    "- para quem gerencia escalas: alguém do ministério informou ausência num horário em que está escalado, e a " +
-      "virada do ciclo (um novo mês liberado para montar as escalas);",
-    "- para gerentes do ministério e líderes gerais: alguém escalado avisou que não vai participar sem indicar " +
-      "substituto, ou a escala começou e alguém não confirmou presença (para verificarem se a pessoa está no local).",
+    "- para quem gerencia escalas (responsáveis pelas escalas, gerentes do ministério e líderes gerais): a virada " +
+      "do ciclo (um novo mês liberado para montar as escalas); alguém escalado informou ausência no horário, avisou " +
+      "que não vai participar sem indicar substituto ou teve a conta excluída (para escolherem outra pessoa); a " +
+      "escala começou e alguém não confirmou presença (para verificarem se a pessoa está no local).",
     "",
     "**Limpeza automática** (a cada 15 minutos): somem as notificações lidas há mais de 15 dias, qualquer " +
       "notificação com mais de 60 dias e as ligadas a escalas que já aconteceram há mais de um dia. Quando uma " +

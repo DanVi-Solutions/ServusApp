@@ -3,6 +3,7 @@
 import { AgendaEventDetailDrawer } from "@/features/agenda/components/AgendaEventDetailDrawer";
 import { AgendaEventFormDrawer } from "@/features/agenda/components/AgendaEventFormDrawer";
 import { AgendaExportDrawer } from "@/features/agenda/components/AgendaExportDrawer";
+import { UnavailabilityFormDrawer } from "@/features/availability/components/UnavailabilityFormDrawer";
 import { DemandDetailDrawer } from "@/features/demands/components/DemandDetailDrawer";
 import { DemandFormDrawer } from "@/features/demands/components/DemandFormDrawer";
 import { MinistryAssignLeaderDrawer } from "@/features/ministries/components/MinistryAssignLeaderDrawer";
@@ -12,6 +13,7 @@ import { RecurringEventFormDrawer } from "@/features/recurring-events/components
 import { AutoAssignDrawer } from "@/features/schedules/components/AutoAssignDrawer";
 import { ReplaceDeclinedDrawer } from "@/features/schedules/components/ReplaceDeclinedDrawer";
 import { ScheduleFormDrawer } from "@/features/schedules/components/ScheduleFormDrawer";
+import { SubScheduleFormDrawer } from "@/features/schedules/components/SubScheduleFormDrawer";
 import { SubstitutionDrawer } from "@/features/schedules/components/SubstitutionDrawer";
 import { SongCopySetDrawer } from "@/features/songs/components/SongCopySetDrawer";
 import { SongLyricsDrawer } from "@/features/songs/components/SongLyricsDrawer";
@@ -30,8 +32,8 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
         <AgendaExportDrawer
           key={key}
           events={payload.events}
-          monthOptions={payload.monthOptions}
-          defaultMonth={payload.defaultMonth}
+          minDate={payload.minDate}
+          maxDate={payload.maxDate}
           onClose={handleClose}
         />
       );
@@ -51,6 +53,16 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
           mode={payload.mode}
           event={payload.event}
           window={payload.window}
+          onSaved={payload.onSaved}
+          onClose={handleClose}
+        />
+      );
+    case "unavailability-form":
+      return (
+        <UnavailabilityFormDrawer
+          key={key}
+          unavailability={payload.unavailability}
+          existing={payload.existing}
           onSaved={payload.onSaved}
           onClose={handleClose}
         />
@@ -125,6 +137,18 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
           key={key}
           mode={payload.mode}
           event={payload.event}
+          scheduleWindow={payload.scheduleWindow}
+          onClose={handleClose}
+        />
+      );
+    case "sub-schedule-form":
+      return (
+        <SubScheduleFormDrawer
+          key={key}
+          mode={payload.mode}
+          parentSchedule={payload.parentSchedule}
+          subSchedule={payload.subSchedule}
+          existingSubSchedules={payload.existingSubSchedules}
           scheduleWindow={payload.scheduleWindow}
           onClose={handleClose}
         />

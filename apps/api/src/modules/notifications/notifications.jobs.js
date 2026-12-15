@@ -1,4 +1,5 @@
 import { scheduleWindow } from "../../shared/time/scheduleWindow.js";
+import { CHECK_IN_OPENS_BEFORE } from "../schedules/schedules.attendance.js";
 import { toZoned } from "../../shared/time/zonedTime.js";
 import { jobMarkersRepository } from "./job-markers.repository.js";
 import { messages } from "./notifications.messages.js";
@@ -10,6 +11,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 const JOB_INTERVAL = 5 * MINUTE;
+const CHECK_IN_JOB_INTERVAL = MINUTE;
 const REMINDER_LEAD_TIME = DAY;
 
 export const RETENTION = Object.freeze({
@@ -39,6 +41,30 @@ export async function sendDueReminders({
   return due.length;
 }
 
+export async function sendCheckInReminders({
+  repository = notificationsRepository,
+  notifier = defaultNotifier,
+  now = new Date(),
+} = {}) {
+  const due = await repository.findDueCheckInReminders({
+    from: now,
+    until: new Date(now.getTime() + CHECK_IN_OPENS_BEFORE),
+  });
+  if (due.length === 0) return 0;
+
+  await repository.markCheckInRemindersSent(
+    due.map((assignment) => assignment.id),
+    now,
+  );
+  await notifier.send(
+    due.map((assignment) => ({
+      credentialId: assignment.credentialId,
+      message: messages.checkInOpened(assignment.schedule, { confirmed: Boolean(assignment.confirmedAt) }),
+    })),
+  );
+  return due.length;
+}
+
 export async function warnUnconfirmedPresence({
   repository = notificationsRepository,
   notifier = defaultNotifier,
@@ -55,7 +81,7 @@ export async function warnUnconfirmedPresence({
   const pending = started.filter((schedule) => schedule.credentials.length > 0);
   const entries = await Promise.all(
     pending.map(async (schedule) => {
-      const leaders = await repository.departmentLeadersOf(schedule.department.id);
+      const leaders = await repository.scheduleManagersOf(schedule.department.id);
       const message = messages.presenceNotConfirmed(
         schedule.credentials.map((assignment) => assignment.credential.name),
         schedule,
@@ -160,4 +186,18 @@ export function startNotificationJobs() {
 
   run();
   return setInterval(run, JOB_INTERVAL).unref();
+}
+
+export function startCheckInReminderJob() {
+  const run = async () => {
+    try {
+      const reminded = await sendCheckInReminders();
+      if (reminded > 0) console.log(`Lembretes de check-in enviados: ${reminded}`);
+    } catch (error) {
+      console.error("Falha ao enviar lembretes de check-in", error);
+    }
+  };
+
+  run();
+  return setInterval(run, CHECK_IN_JOB_INTERVAL).unref();
 }

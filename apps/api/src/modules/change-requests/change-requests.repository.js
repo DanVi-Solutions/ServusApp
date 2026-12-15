@@ -12,6 +12,7 @@ const requestSelect = {
       id: true,
       name: true,
       scheduleAt: true,
+      endsAt: true,
       published: true,
       department: { select: { id: true, name: true } },
     },
@@ -85,9 +86,9 @@ export const changeRequestsRepository = {
         changeStatus: "NONE",
         credentialChangeId: null,
         reminderSentAt: null,
+        checkInReminderSentAt: null,
         confirmedAt: new Date(),
         checkedInAt: null,
-        googleCalendarEventId: null,
       },
     });
     return count === 1;

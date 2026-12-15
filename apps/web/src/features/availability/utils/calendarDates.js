@@ -22,7 +22,7 @@ function toEpochDay(iso) {
   const parts = parseIsoParts(iso);
   if (!parts) return 0;
   return Math.floor(
-    Date.UTC(parts.year, parts.month - 1, parts.day) / 86_400_000
+    Date.UTC(parts.year, parts.month - 1, parts.day) / 86_400_000,
   );
 }
 
@@ -31,7 +31,7 @@ export function compareIsoDates(a, b) {
   if (TemporalApi?.PlainDate) {
     return TemporalApi.PlainDate.compare(
       TemporalApi.PlainDate.from(a),
-      TemporalApi.PlainDate.from(b)
+      TemporalApi.PlainDate.from(b),
     );
   }
   return toEpochDay(a) - toEpochDay(b);
@@ -68,7 +68,7 @@ export function countUniqueUnavailableDays(exceptions) {
 
   return merged.reduce(
     (total, span) => total + countInclusiveDays(span.startDate, span.endDate),
-    0
+    0,
   );
 }
 
@@ -93,7 +93,10 @@ export function formatCalendarDatePtBr(iso) {
 export function formatDurationDaysPtBr(days) {
   const safeDays = Math.max(0, Number(days) || 0);
 
-  if (typeof Intl !== "undefined" && typeof Intl.DurationFormat === "function") {
+  if (
+    typeof Intl !== "undefined" &&
+    typeof Intl.DurationFormat === "function"
+  ) {
     try {
       const formatter = new Intl.DurationFormat("pt-BR", { style: "long" });
       return formatter.format({ days: safeDays });
@@ -121,7 +124,7 @@ export function addDaysIso(iso, deltaDays) {
   const parts = parseIsoParts(iso);
   if (!parts) return String(iso ?? "");
   const dateObj = new Date(
-    Date.UTC(parts.year, parts.month - 1, parts.day + safeDelta)
+    Date.UTC(parts.year, parts.month - 1, parts.day + safeDelta),
   );
   const year = String(dateObj.getUTCFullYear()).padStart(4, "0");
   const month = String(dateObj.getUTCMonth() + 1).padStart(2, "0");
@@ -138,7 +141,7 @@ export function buildZonedStartOfDayIso(isoDate, timeZone = APP_TIME_ZONE) {
     try {
       const zoned = TemporalApi.ZonedDateTime.from(
         `${cleanDate}T00:00:00[${timeZone}]`,
-        { disambiguation: "compatible" }
+        { disambiguation: "compatible" },
       );
       return zoned.toString({ timeZoneName: "never" });
     } catch {
@@ -152,7 +155,7 @@ export function buildZonedStartOfDayIso(isoDate, timeZone = APP_TIME_ZONE) {
 export function buildZonedDateTimeIso(
   isoDate,
   wallTime,
-  timeZone = APP_TIME_ZONE
+  timeZone = APP_TIME_ZONE,
 ) {
   const cleanDate = String(isoDate ?? "").trim();
   const cleanTime = normalizeWallTime(wallTime);
@@ -181,7 +184,10 @@ function diffMinutesBetweenIso(startAt, endAt) {
     try {
       const start = TemporalApi.Instant.from(startAt);
       const end = TemporalApi.Instant.from(endAt);
-      const dur = start.until(end, { largestUnit: "minute", smallestUnit: "minute" });
+      const dur = start.until(end, {
+        largestUnit: "minute",
+        smallestUnit: "minute",
+      });
       return Math.max(0, Math.round(dur.minutes));
     } catch {
       // Fallback below
@@ -212,7 +218,10 @@ export function formatMinutesDurationPtBr(totalMinutes) {
     ...(minutes > 0 || (days === 0 && hours === 0) ? { minutes } : {}),
   };
 
-  if (typeof Intl !== "undefined" && typeof Intl.DurationFormat === "function") {
+  if (
+    typeof Intl !== "undefined" &&
+    typeof Intl.DurationFormat === "function"
+  ) {
     try {
       const formatter = new Intl.DurationFormat("pt-BR", { style: "short" });
       return formatter.format(durationParts);
@@ -228,7 +237,12 @@ export function formatMinutesDurationPtBr(totalMinutes) {
   return fallback.join(", ");
 }
 
-export function formatIntervalDurationPtBr({ startAt, endAt, isFullDay, days }) {
+export function formatIntervalDurationPtBr({
+  startAt,
+  endAt,
+  isFullDay,
+  days,
+}) {
   if (isFullDay) {
     return formatDurationDaysPtBr(days);
   }
@@ -249,7 +263,7 @@ export function formatTotalUnavailableDurationPtBr(exceptions) {
       (span) =>
         !Number.isNaN(span.startMs) &&
         !Number.isNaN(span.endMs) &&
-        span.endMs > span.startMs
+        span.endMs > span.startMs,
     )
     .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
 
@@ -269,7 +283,7 @@ export function formatTotalUnavailableDurationPtBr(exceptions) {
 
   const totalMinutes = merged.reduce(
     (sum, span) => sum + Math.round((span.endMs - span.startMs) / 60_000),
-    0
+    0,
   );
 
   const allFullDay = exceptions.every((item) => item?.isFullDay);
@@ -282,7 +296,7 @@ export function formatTotalUnavailableDurationPtBr(exceptions) {
 
 export function formatDateTimePtBrInZone(
   isoDateTime,
-  timeZone = APP_TIME_ZONE
+  timeZone = APP_TIME_ZONE,
 ) {
   const dateObj =
     isoDateTime instanceof Date ? isoDateTime : new Date(isoDateTime);

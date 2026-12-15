@@ -1,5 +1,7 @@
 "use client";
 
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { QuickActions } from "@/components/ui/QuickActions";
 import {
   useCallback,
   useEffect,
@@ -11,18 +13,20 @@ import {
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
-  AlertCircleIcon,
-  AlertTriangleIcon,
+  BellIcon,
   CalendarDaysIcon,
+  CalendarIcon,
+  CalendarXIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ClipboardListIcon,
   ClockIcon,
   DownloadIcon,
   EyeIcon,
+  LinkIcon,
   ListIcon,
   MapPinIcon,
   PencilIcon,
-  LinkIcon,
   PlusIcon,
   SearchIcon,
   SendIcon,
@@ -37,6 +41,7 @@ import {
 } from "@/features/agenda/services/agendaService";
 import {
   APP_TIME_ZONE,
+  enumerateDatesBetween,
   formatIsoDatePtBr,
   getTodayIsoInZone,
   MONTH_FULL_PT,
@@ -49,7 +54,6 @@ import {
   monthLabelOf,
   monthsBetween,
   normalizeSearch,
-  shortMonthLabelOf,
 } from "@/features/agenda/utils/agendaDates";
 import {
   EVENT_STATUS,
@@ -63,7 +67,7 @@ import { AgendaSkeleton } from "./AgendaSkeleton";
 import { StaffingChip, StaffingLegend } from "./StaffingChip";
 import styles from "./AgendaView.module.css";
 
-const ALL_MONTHS = "all";
+const TIME_SCOPE = Object.freeze({ UPCOMING: "upcoming", PAST: "past" });
 const STATUS_CLOCK_INTERVAL_MS = 30 * 1000;
 const PUBLIC_AGENDA_PATH = "/agenda-anual";
 const PUBLIC_HINT_STORAGE_KEY = "servus_public_agenda_hint_v1";
@@ -97,6 +101,17 @@ function usePublicAgendaHint() {
 }
 const VIEW_LIST = "list";
 const VIEW_CALENDAR = "calendar";
+
+const startMsOf = (event) => Date.parse(event.firstSlotAt);
+
+function upcomingOrderOf(nowMs) {
+  const isOngoing = (event) => startMsOf(event) <= nowMs;
+  return (a, b) =>
+    Number(isOngoing(b)) - Number(isOngoing(a)) || startMsOf(a) - startMsOf(b);
+}
+
+const pastOrder = (a, b) => startMsOf(b) - startMsOf(a);
+
 function MinistryMultiSelect({ options, selectedIds, onChange }) {
   const wrapRef = useRef(null);
   const panelId = useId();
@@ -213,48 +228,70 @@ function AgendaEventCard({
         event.isPast ? styles.agendaCardPast : ""
       }`}
     >
-      <div className={styles.dateColumn}>
-        <span className={styles.dateDay}>{event.day}</span>
-        <span className={styles.dateMonth}>{event.monthShort}</span>
-        <span className={styles.dateWeekday}>{event.weekdayFull}</span>
-        {hasTimingTag && (
-          <div className={styles.dateCornerTag}>{timingTag}</div>
-        )}
-      </div>
-
-      <div className={styles.cardBody}>
-        <div className={styles.cardTopRow}>
-          <h3 className={styles.cardTitle}>{event.name}</h3>
-          <div className={styles.cardBadges}>
-            {hasTimingTag && (
-              <span className={styles.desktopTimingTag}>{timingTag}</span>
-            )}
-            {isDraft && (
-              <span className={styles.draftPill}>
-                <span className={styles.statusDot} aria-hidden="true" />
-                Rascunho
-              </span>
-            )}
-          </div>
+      <header className={styles.cardHeader}>
+        <div className={styles.dateTile}>
+          <span
+            className={`${styles.dateDay} ${event.isMultiDay ? styles.dateDayRange : ""}`}
+          >
+            {event.dayLabel || event.day}
+          </span>
+          <span className={styles.dateMonth}>{event.monthShort}</span>
         </div>
 
-        <div className={styles.cardMeta}>
-          <span className={styles.cardMetaItem}>
-            <ClockIcon />
-            {event.timesLabel}
-          </span>
+        <div className={styles.cardHeading}>
+          <h3 className={styles.cardTitle}>{event.name}</h3>
+          <p className={styles.cardMeta}>
+            <span className={styles.cardMetaTime}>
+              <ClockIcon />
+              {event.timesLabel}
+            </span>
+            <span>{event.weekdayFull}</span>
+          </p>
           {event.location && (
-            <span className={styles.cardMetaItem}>
+            <p className={styles.cardLocation}>
               <MapPinIcon />
               {event.location}
-            </span>
+            </p>
+          )}
+          {(hasTimingTag || isDraft) && (
+            <div className={styles.cardChips}>
+              {hasTimingTag && timingTag}
+              {isDraft && <span className={styles.draftPill}>Rascunho</span>}
+            </div>
           )}
         </div>
 
-        {event.description && (
-          <p className={styles.cardDescription}>{event.description}</p>
+        {canEdit && (
+          <div className={styles.cardIconActions}>
+            <button
+              type="button"
+              aria-label={`Excluir ${event.name}`}
+              title="Excluir"
+              className={styles.iconButtonDanger}
+              onClick={() => onCancel(event)}
+            >
+              <TrashIcon />
+            </button>
+            {canChange && (
+              <button
+                type="button"
+                aria-label={`Editar ${event.name}`}
+                title="Editar"
+                className={styles.iconButton}
+                onClick={() => onEdit(event)}
+              >
+                <PencilIcon />
+              </button>
+            )}
+          </div>
         )}
+      </header>
 
+      {event.description && (
+        <p className={styles.cardDescription}>{event.description}</p>
+      )}
+
+      <div className={styles.cardFooter}>
         {event.departments.length > 0 && (
           <ul
             className={styles.ministryList}
@@ -277,6 +314,18 @@ function AgendaEventCard({
         )}
 
         <div className={styles.actionsBar}>
+          {canChange && isDraft && (
+            <button
+              type="button"
+              className={styles.publishButton}
+              disabled={isPublishing}
+              aria-busy={isPublishing}
+              onClick={() => onPublish(event)}
+            >
+              <SendIcon />
+              <span>{isPublishing ? "Publicando..." : "Publicar"}</span>
+            </button>
+          )}
           <button
             type="button"
             aria-label={`Ver detalhes de ${event.name}`}
@@ -286,40 +335,6 @@ function AgendaEventCard({
             <EyeIcon />
             <span>Ver detalhes</span>
           </button>
-          {canChange && (
-            <>
-              {isDraft && (
-                <button
-                  type="button"
-                  className={styles.publishButton}
-                  disabled={isPublishing}
-                  aria-busy={isPublishing}
-                  onClick={() => onPublish(event)}
-                >
-                  <SendIcon />
-                  <span>{isPublishing ? "Publicando..." : "Publicar"}</span>
-                </button>
-              )}
-              <button
-                type="button"
-                aria-label={`Editar ${event.name}`}
-                className={styles.editButton}
-                onClick={() => onEdit(event)}
-              >
-                <PencilIcon />
-                <span>Editar</span>
-              </button>
-              <button
-                type="button"
-                aria-label={`Excluir ${event.name}`}
-                className={styles.deleteButton}
-                onClick={() => onCancel(event)}
-              >
-                <TrashIcon />
-                <span>Excluir</span>
-              </button>
-            </>
-          )}
         </div>
       </div>
     </article>
@@ -336,9 +351,7 @@ export function AgendaView() {
   const toast = useToast();
 
   const searchInputId = useId();
-  const monthFilterId = useId();
-  const cancelTitleId = useId();
-  const cancelDescId = useId();
+  const timeScopeId = useId();
   const cancelDialogRef = useRef(null);
   const todayIso = useMemo(() => getTodayIsoInZone(APP_TIME_ZONE), []);
   const currentMonthKey = todayIso.slice(0, 7);
@@ -350,7 +363,8 @@ export function AgendaView() {
   const [loadError, setLoadError] = useState("");
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [monthFilter, setMonthFilter] = useState(currentMonthKey);
+  const [timeScope, setTimeScope] = useState(TIME_SCOPE.UPCOMING);
+  const [calendarMonthKey, setCalendarMonthKey] = useState(currentMonthKey);
   const [ministryFilter, setMinistryFilter] = useState([]);
   const [view, setView] = useState(VIEW_LIST);
   const [selectedDay, setSelectedDay] = useState(null);
@@ -438,12 +452,9 @@ export function AgendaView() {
     );
   }, [events]);
 
-  const effectiveMonth =
-    monthFilter === ALL_MONTHS || monthOptions.includes(monthFilter)
-      ? monthFilter
-      : ALL_MONTHS;
-  const calendarMonth =
-    effectiveMonth === ALL_MONTHS ? currentMonthKey : effectiveMonth;
+  const calendarMonth = monthOptions.includes(calendarMonthKey)
+    ? calendarMonthKey
+    : currentMonthKey;
 
   const matchingEvents = useMemo(() => {
     const query = normalizeSearch(searchQuery);
@@ -455,22 +466,27 @@ export function AgendaView() {
     );
   }, [events, searchQuery, ministryFilter]);
 
-  const listMonths = useMemo(
-    () =>
-      groupByMonth(
-        effectiveMonth === ALL_MONTHS
-          ? matchingEvents
-          : matchingEvents.filter((event) => event.monthKey === effectiveMonth),
-      ),
-    [matchingEvents, effectiveMonth],
-  );
+  const listMonths = useMemo(() => {
+    const isPastScope = timeScope === TIME_SCOPE.PAST;
+    const inScope = matchingEvents.filter(
+      (event) => event.isPast === isPastScope,
+    );
+    return groupByMonth(
+      inScope.sort(isPastScope ? pastOrder : upcomingOrderOf(nowMs)),
+    );
+  }, [matchingEvents, timeScope, nowMs]);
 
   const eventsByDay = useMemo(() => {
     const byDay = new Map();
     for (const event of matchingEvents) {
-      if (event.monthKey !== calendarMonth) continue;
-      if (!byDay.has(event.dateIso)) byDay.set(event.dateIso, []);
-      byDay.get(event.dateIso).push(event);
+      for (const dayIso of enumerateDatesBetween(
+        event.dateIso,
+        event.endDateIso || event.dateIso,
+      )) {
+        if (!dayIso.startsWith(calendarMonth)) continue;
+        if (!byDay.has(dayIso)) byDay.set(dayIso, []);
+        byDay.get(dayIso).push(event);
+      }
     }
     return byDay;
   }, [matchingEvents, calendarMonth]);
@@ -487,7 +503,7 @@ export function AgendaView() {
   const goToMonth = (offset) => {
     const target = monthOptions[calendarIndex + offset];
     if (target) {
-      setMonthFilter(target);
+      setCalendarMonthKey(target);
       setSelectedDay(null);
     }
   };
@@ -511,9 +527,8 @@ export function AgendaView() {
     if (!canEdit) return;
     openWorkspaceDrawer("agenda-export", {
       events,
-      monthOptions,
-      defaultMonth:
-        effectiveMonth === ALL_MONTHS ? currentMonthKey : effectiveMonth,
+      minDate: `${agendaWindow.cycleYear}-01-01`,
+      maxDate: agendaWindow.lastEditableDay,
     });
   };
 
@@ -549,12 +564,15 @@ export function AgendaView() {
 
   const openCancel = (event) => {
     const dialog = cancelDialogRef.current;
-    if (!dialog || dialog.open || !canEdit || event.isPast) return;
+    if (!dialog || dialog.open || !canEdit) return;
     setPendingCancel(event);
     setCancelError("");
     setIsCancelling(false);
     dialog.showModal();
   };
+
+  const isCancellingLiveEvent =
+    Boolean(pendingCancel?.published) && !pendingCancel?.isPast;
 
   const handleCancelConfirm = async (submitEvent) => {
     submitEvent.preventDefault();
@@ -575,9 +593,11 @@ export function AgendaView() {
     cancelDialogRef.current?.close("confirm");
     await refreshAfterChange();
     toast.success(
-      cancelled.published
-        ? `Evento "${cancelled.name}" cancelado.`
-        : `Rascunho "${cancelled.name}" excluído.`,
+      cancelled.isPast
+        ? `Evento "${cancelled.name}" excluído.`
+        : cancelled.published
+          ? `Evento "${cancelled.name}" cancelado.`
+          : `Rascunho "${cancelled.name}" excluído.`,
     );
   };
 
@@ -634,7 +654,6 @@ export function AgendaView() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headerLead}>
-          <p className={styles.pageEyebrow}>PROGRAMAÇÃO ANUAL</p>
           <div className={styles.titleRow}>
             <h1 className={styles.pageTitle}>Agenda Anual</h1>
             <span className={styles.publicLinkWrap}>
@@ -664,9 +683,10 @@ export function AgendaView() {
         </div>
 
         {canEdit && (
-          <div className={styles.headerActions}>
+          <QuickActions className={styles.headerActions}>
             <button
               type="button"
+              data-tone="primary"
               className={styles.createButton}
               onClick={openCreate}
             >
@@ -681,7 +701,7 @@ export function AgendaView() {
               <DownloadIcon />
               <span>Exportar agenda</span>
             </button>
-          </div>
+          </QuickActions>
         )}
       </header>
 
@@ -707,8 +727,13 @@ export function AgendaView() {
             <LiveEventsCarousel events={liveEvents} onOpenDetail={openDetail} />
           )}
 
-          <div className={styles.toolbar}>
-            <search aria-label="Buscar eventos" className={styles.searchWrap}>
+          <search
+            aria-label="Filtrar eventos"
+            className={`${styles.filterCard} ${
+              view === VIEW_LIST ? "" : styles.filterCardNoScope
+            }`}
+          >
+            <div className={styles.searchFieldWrap}>
               <label htmlFor={searchInputId} className="visually-hidden">
                 Buscar evento
               </label>
@@ -718,193 +743,188 @@ export function AgendaView() {
                 type="search"
                 value={searchQuery}
                 placeholder="Buscar evento pelo nome..."
+                autoCorrect="off"
+                spellCheck={false}
                 className={styles.searchInput}
                 onChange={(changeEvent) =>
                   setSearchQuery(changeEvent.currentTarget.value)
                 }
               />
-            </search>
+            </div>
 
-            <div className={styles.toolbarFilters}>
-              <div className={styles.filterWrap}>
-                <label htmlFor={monthFilterId} className="visually-hidden">
-                  Filtrar por mês
+            {view === VIEW_LIST && (
+              <div className={styles.scopeArea}>
+                <label htmlFor={timeScopeId} className="visually-hidden">
+                  Mostrar eventos
                 </label>
                 <select
-                  id={monthFilterId}
-                  value={effectiveMonth}
-                  className={styles.filterSelect}
-                  onChange={(changeEvent) => {
-                    setMonthFilter(changeEvent.currentTarget.value);
-                    setSelectedDay(null);
-                  }}
+                  id={timeScopeId}
+                  value={timeScope}
+                  className={styles.scopeSelect}
+                  onChange={(changeEvent) =>
+                    setTimeScope(changeEvent.currentTarget.value)
+                  }
                 >
-                  <option value={ALL_MONTHS}>Todos os meses</option>
-                  {monthOptions.map((monthKey) => (
-                    <option key={monthKey} value={monthKey}>
-                      {shortMonthLabelOf(monthKey)}
-                    </option>
-                  ))}
+                  <option value={TIME_SCOPE.UPCOMING}>Próximos eventos</option>
+                  <option value={TIME_SCOPE.PAST}>Eventos anteriores</option>
                 </select>
               </div>
+            )}
 
-              <div className={styles.filterWrap}>
-                <MinistryMultiSelect
-                  options={ministryOptions}
-                  selectedIds={ministryFilter}
-                  onChange={setMinistryFilter}
-                />
-              </div>
+            <div className={styles.ministryArea}>
+              <MinistryMultiSelect
+                options={ministryOptions}
+                selectedIds={ministryFilter}
+                onChange={setMinistryFilter}
+              />
             </div>
-          </div>
+
+            {viewToggle}
+          </search>
 
           {showStaffingLegend && <StaffingLegend />}
 
           {view === VIEW_CALENDAR ? (
-            <div className={styles.viewSection}>
-              <div className={styles.viewRow}>{viewToggle}</div>
-              <section
-                className={styles.calendarSection}
-                aria-label="Calendário da agenda"
-              >
-                <div className={styles.calendarColumn}>
-                  <div className={styles.calendar}>
-                    <div className={styles.calendarHeader}>
-                      <button
-                        type="button"
-                        aria-label="Mês anterior"
-                        className={styles.calendarNavButton}
-                        disabled={calendarIndex <= 0}
-                        onClick={() => goToMonth(-1)}
-                      >
-                        <ChevronLeftIcon />
-                      </button>
-                      <h2 className={styles.calendarTitle}>
-                        {monthLabelOf(calendarMonth)}
-                      </h2>
-                      <button
-                        type="button"
-                        aria-label="Próximo mês"
-                        className={styles.calendarNavButton}
-                        disabled={
-                          calendarIndex < 0 ||
-                          calendarIndex >= monthOptions.length - 1
-                        }
-                        onClick={() => goToMonth(1)}
-                      >
-                        <ChevronRightIcon />
-                      </button>
-                    </div>
+            <section
+              className={styles.calendarSection}
+              aria-label="Calendário da agenda"
+            >
+              <div className={styles.calendarColumn}>
+                <div className={styles.calendar}>
+                  <div className={styles.calendarHeader}>
+                    <button
+                      type="button"
+                      aria-label="Mês anterior"
+                      className={styles.calendarNavButton}
+                      disabled={calendarIndex <= 0}
+                      onClick={() => goToMonth(-1)}
+                    >
+                      <ChevronLeftIcon />
+                    </button>
+                    <h2 className={styles.calendarTitle}>
+                      {monthLabelOf(calendarMonth)}
+                    </h2>
+                    <button
+                      type="button"
+                      aria-label="Próximo mês"
+                      className={styles.calendarNavButton}
+                      disabled={
+                        calendarIndex < 0 ||
+                        calendarIndex >= monthOptions.length - 1
+                      }
+                      onClick={() => goToMonth(1)}
+                    >
+                      <ChevronRightIcon />
+                    </button>
+                  </div>
 
-                    <div className={styles.calendarGrid}>
-                      {WEEKDAY_INITIALS.map((initial, index) => (
-                        <span
-                          key={index}
-                          className={styles.calendarWeekday}
-                          aria-hidden="true"
-                        >
-                          {initial}
-                        </span>
-                      ))}
-                      {calendarCellsOf(calendarMonth).map((dayIso, index) => {
-                        if (!dayIso)
-                          return (
-                            <span key={`blank-${index}`} aria-hidden="true" />
-                          );
-                        const dayEvents = eventsByDay.get(dayIso) || [];
-                        const dayNumber = Number(dayIso.slice(8));
+                  <div className={styles.calendarGrid}>
+                    {WEEKDAY_INITIALS.map((initial, index) => (
+                      <span
+                        key={index}
+                        className={styles.calendarWeekday}
+                        aria-hidden="true"
+                      >
+                        {initial}
+                      </span>
+                    ))}
+                    {calendarCellsOf(calendarMonth).map((dayIso, index) => {
+                      if (!dayIso)
                         return (
-                          <button
-                            key={dayIso}
-                            type="button"
-                            aria-pressed={dayIso === activeDay}
-                            aria-label={`${dayNumber} de ${MONTH_FULL_PT[Number(dayIso.slice(5, 7)) - 1]}${
-                              dayEvents.length > 0
-                                ? `, ${dayEvents.length} ${dayEvents.length === 1 ? "evento" : "eventos"}`
-                                : ""
-                            }`}
-                            className={`${styles.calendarDay} ${dayIso === todayIso ? styles.calendarDayToday : ""} ${
-                              dayIso < todayIso ? styles.calendarDayPast : ""
-                            }`}
-                            onClick={() => setSelectedDay(dayIso)}
-                          >
-                            <span className={styles.calendarDayNumber}>
-                              {dayNumber}
-                            </span>
-                            <span
-                              className={styles.calendarDots}
-                              aria-hidden="true"
-                            >
-                              {dayEvents
-                                .slice(0, MAX_CALENDAR_DOTS)
-                                .map((event) => (
-                                  <span
-                                    key={event.id}
-                                    className={
-                                      event.published
-                                        ? styles.calendarDot
-                                        : styles.calendarDotDraft
-                                    }
-                                  />
-                                ))}
-                            </span>
-                          </button>
+                          <span key={`blank-${index}`} aria-hidden="true" />
                         );
-                      })}
-                    </div>
+                      const dayEvents = eventsByDay.get(dayIso) || [];
+                      const dayNumber = Number(dayIso.slice(8));
+                      return (
+                        <button
+                          key={dayIso}
+                          type="button"
+                          aria-pressed={dayIso === activeDay}
+                          aria-label={`${dayNumber} de ${MONTH_FULL_PT[Number(dayIso.slice(5, 7)) - 1]}${
+                            dayEvents.length > 0
+                              ? `, ${dayEvents.length} ${dayEvents.length === 1 ? "evento" : "eventos"}`
+                              : ""
+                          }`}
+                          className={`${styles.calendarDay} ${dayIso === todayIso ? styles.calendarDayToday : ""} ${
+                            dayIso < todayIso ? styles.calendarDayPast : ""
+                          }`}
+                          onClick={() => setSelectedDay(dayIso)}
+                        >
+                          <span className={styles.calendarDayNumber}>
+                            {dayNumber}
+                          </span>
+                          <span
+                            className={styles.calendarDots}
+                            aria-hidden="true"
+                          >
+                            {dayEvents
+                              .slice(0, MAX_CALENDAR_DOTS)
+                              .map((event) => (
+                                <span
+                                  key={event.id}
+                                  className={
+                                    event.published
+                                      ? styles.calendarDot
+                                      : styles.calendarDotDraft
+                                  }
+                                />
+                              ))}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
+              </div>
 
-                <div className={styles.dayEvents}>
-                  <div className={styles.monthHeadingRow}>
-                    <h3 className={styles.monthHeading}>
-                      {activeDay
-                        ? formatIsoDatePtBr(activeDay)
-                        : "Selecione um dia"}
-                      {activeDay && (
-                        <span className={styles.monthCount}>
-                          {activeDayEvents.length}{" "}
-                          {activeDayEvents.length === 1 ? "evento" : "eventos"}
-                        </span>
-                      )}
-                    </h3>
-                  </div>
-                  {activeDay && activeDayEvents.length === 0 ? (
-                    <p className={styles.dayEmpty}>Nenhum evento neste dia.</p>
-                  ) : (
-                    <div className={styles.monthList}>
-                      {activeDayEvents.map(renderCard)}
-                    </div>
-                  )}
+              <div className={styles.dayEvents}>
+                <div className={styles.monthHeadingRow}>
+                  <h3 className={styles.monthHeading}>
+                    {activeDay
+                      ? formatIsoDatePtBr(activeDay)
+                      : "Selecione um dia"}
+                    {activeDay && (
+                      <span className={styles.monthCount}>
+                        {activeDayEvents.length}{" "}
+                        {activeDayEvents.length === 1 ? "evento" : "eventos"}
+                      </span>
+                    )}
+                  </h3>
                 </div>
-              </section>
-            </div>
+                {activeDay && activeDayEvents.length === 0 ? (
+                  <p className={styles.dayEmpty}>Nenhum evento neste dia.</p>
+                ) : (
+                  <div className={styles.monthList}>
+                    {activeDayEvents.map(renderCard)}
+                  </div>
+                )}
+              </div>
+            </section>
           ) : listMonths.length === 0 ? (
-            <div className={styles.viewSection}>
-              <div className={styles.viewRow}>{viewToggle}</div>
-              <section className={styles.emptyState} aria-label="Nenhum evento">
-                <span className={styles.emptyIconBadge} aria-hidden="true">
-                  <CalendarDaysIcon />
-                </span>
-                <h2 className={styles.emptyTitle}>
-                  {hasActiveFilters
-                    ? "Nenhum evento encontrado"
-                    : effectiveMonth === ALL_MONTHS
-                      ? "Nenhum evento na agenda"
-                      : `Nenhum evento em ${monthLabelOf(effectiveMonth)}`}
-                </h2>
-                <p className={styles.emptyDesc}>
-                  {hasActiveFilters
-                    ? "Revise a busca ou os filtros selecionados."
+            <section className={styles.emptyState} aria-label="Nenhum evento">
+              <span className={styles.emptyIconBadge} aria-hidden="true">
+                <CalendarDaysIcon />
+              </span>
+              <h2 className={styles.emptyTitle}>
+                {hasActiveFilters
+                  ? "Nenhum evento encontrado"
+                  : timeScope === TIME_SCOPE.PAST
+                    ? "Nenhum evento anterior"
+                    : "Nenhum evento pela frente"}
+              </h2>
+              <p className={styles.emptyDesc}>
+                {hasActiveFilters
+                  ? "Revise a busca ou os filtros selecionados."
+                  : timeScope === TIME_SCOPE.PAST
+                    ? "Os eventos que já aconteceram aparecem aqui."
                     : canEdit
                       ? "Use o botão Novo evento para marcar os eventos do ano."
                       : "Os eventos marcados pela liderança aparecem aqui."}
-                </p>
-              </section>
-            </div>
+              </p>
+            </section>
           ) : (
             <div className={styles.months}>
-              {listMonths.map((month, index) => (
+              {listMonths.map((month) => (
                 <section
                   key={month.monthKey}
                   className={styles.monthSection}
@@ -918,7 +938,6 @@ export function AgendaView() {
                         {month.items.length === 1 ? "evento" : "eventos"}
                       </span>
                     </h2>
-                    {index === 0 && viewToggle}
                   </div>
                   <div className={styles.monthList}>
                     {month.items.map(renderCard)}
@@ -930,71 +949,55 @@ export function AgendaView() {
         </>
       )}
 
-      <dialog
-        ref={cancelDialogRef}
-        closedby="any"
-        aria-labelledby={cancelTitleId}
-        aria-describedby={cancelDescId}
-        className={styles.modalDialog}
-        onCancel={(cancelEvent) => {
-          if (isCancelling) cancelEvent.preventDefault();
-        }}
+      <ActionDialog
+        dialogRef={cancelDialogRef}
+        tone="danger"
+        icon={isCancellingLiveEvent ? <CalendarXIcon /> : <TrashIcon />}
+        title={
+          isCancellingLiveEvent
+            ? "Cancelar evento?"
+            : pendingCancel?.isPast
+              ? "Excluir evento?"
+              : "Excluir rascunho?"
+        }
+        subject={pendingCancel?.name}
+        facts={[
+          { icon: <CalendarIcon />, text: "Sai da agenda" },
+          ...(pendingHasSchedules
+            ? [
+                {
+                  icon: <ClipboardListIcon />,
+                  text: pendingCancel?.isPast
+                    ? "As escalas e presenças dele são apagadas"
+                    : "As escalas geradas por ele são apagadas",
+                },
+                ...(isCancellingLiveEvent
+                  ? [
+                      {
+                        icon: <BellIcon />,
+                        text: "Quem estava escalado é avisado",
+                      },
+                    ]
+                  : []),
+              ]
+            : []),
+        ]}
+        error={cancelError}
+        cancelLabel="Voltar"
+        confirmLabel={
+          isCancellingLiveEvent
+            ? "Cancelar evento"
+            : pendingCancel?.isPast
+              ? "Excluir evento"
+              : "Excluir rascunho"
+        }
+        isBusy={isCancelling}
+        onConfirm={handleCancelConfirm}
         onClose={() => {
           setPendingCancel(null);
           setCancelError("");
         }}
-      >
-        <form className={styles.modalForm} onSubmit={handleCancelConfirm}>
-          <div className={styles.deleteModalLead}>
-            <span className={styles.deleteModalBadge} aria-hidden="true">
-              <AlertTriangleIcon />
-            </span>
-            <div>
-              <h2 id={cancelTitleId} className={styles.modalTitle}>
-                {pendingCancel?.published
-                  ? "Cancelar evento?"
-                  : "Excluir rascunho?"}
-              </h2>
-              <p id={cancelDescId} className={styles.modalSubtitle}>
-                <strong>{pendingCancel?.name}</strong> sai da agenda.
-                {pendingHasSchedules &&
-                  " As escalas geradas por ele serão apagadas, e quem estava escalado será avisado."}
-              </p>
-            </div>
-          </div>
-
-          {cancelError && (
-            <div className={styles.formBannerError} role="alert">
-              <AlertCircleIcon className={styles.errorIcon} />
-              <span>{cancelError}</span>
-            </div>
-          )}
-
-          <div className={styles.modalActions}>
-            <button
-              type="button"
-              autoFocus
-              disabled={isCancelling}
-              className={styles.modalCancelButton}
-              onClick={() => cancelDialogRef.current?.close("cancel")}
-            >
-              Voltar
-            </button>
-            <button
-              type="submit"
-              disabled={isCancelling}
-              aria-busy={isCancelling}
-              className={styles.modalDangerButton}
-            >
-              {isCancelling
-                ? "Excluindo..."
-                : pendingCancel?.published
-                  ? "Cancelar evento"
-                  : "Excluir rascunho"}
-            </button>
-          </div>
-        </form>
-      </dialog>
+      />
     </div>
   );
 }

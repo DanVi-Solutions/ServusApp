@@ -2,10 +2,9 @@ import Link from "next/link";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import styles from "./PrivateModulePlaceholder.module.css";
 
-export function PrivateModulePlaceholder({ eyebrow, title, description }) {
+export function PrivateModulePlaceholder({ title, description }) {
   return (
     <section className={styles.card}>
-      <p className={styles.eyebrow}>{eyebrow}</p>
       <h1 className={styles.title}>{title}</h1>
       <p className={styles.description}>{description}</p>
       <Link href="/schedule" className={styles.backLink}>

@@ -128,9 +128,9 @@ r.delete(
   {
     summary: "Cancelar evento da agenda",
     description: markdown(
-      "Apaga o evento e as escalas geradas por ele. Quem estava escalado é avisado.",
+      "Apaga o evento e as escalas geradas por ele. Quem estava escalado em escalas futuras é avisado.",
       "",
-      "Eventos que já aconteceram não podem ser cancelados (409).",
+      "Eventos que já aconteceram também podem ser apagados; nesse caso ninguém é avisado.",
       "",
       editRule,
     ),

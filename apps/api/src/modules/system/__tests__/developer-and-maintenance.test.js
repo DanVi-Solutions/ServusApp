@@ -43,6 +43,7 @@ const policy = require("../../credentials/credentials.policy.js");
 const { generateCredentialNumber } = require("../../credentials/credential-number.js");
 const { createCredentialsService } = require("../../credentials/credentials.service.js");
 const { createSystemService, systemService } = require("../system.service.js");
+const { generateCheckInQrCode, hashCheckInQrCode } = require("../check-in-qr.js");
 const { createAuthService } = require("../../auth/auth.service.js");
 const { hashToken } = require("../../../shared/auth/tokens.js");
 const { authenticate } = require("../../../shared/middlewares/authenticate.js");
@@ -123,7 +124,7 @@ describe("DEVELOPER role and hierarchy", () => {
 });
 
 describe("SystemService and Maintenance Mode", () => {
-  function createMockSystem(initial = false) {
+  function createMockSystem(initial = false, { openSessions = 0 } = {}) {
     let state = { maintenanceMode: initial, updatedAt: null };
     const repository = {
       async getConfig() {
@@ -134,7 +135,11 @@ describe("SystemService and Maintenance Mode", () => {
         return state;
       },
     };
-    return createSystemService({ repository });
+    const sessions = {
+      endEveryoneExcept: jest.fn(async () => openSessions),
+    };
+    const service = createSystemService({ repository, sessions, audit: { record() {} } });
+    return Object.assign(service, { sessions });
   }
 
   test("only DEVELOPER can read or update system config while status is public", async () => {
@@ -154,6 +159,30 @@ describe("SystemService and Maintenance Mode", () => {
     expect(updated.maintenanceMode).toBe(true);
     expect(updated.updatedAt).toBeInstanceOf(Date);
     await expect(service.getStatus()).resolves.toEqual({ maintenanceMode: true });
+  });
+
+  test("turning maintenance on or off never ends sessions", async () => {
+    const service = createMockSystem(false, { openSessions: 7 });
+    const dev = makeActor(ROLES.DEVELOPER);
+
+    await expect(service.updateConfig(dev, { maintenanceMode: true })).resolves.toEqual({
+      maintenanceMode: true,
+      updatedAt: expect.any(Date),
+    });
+    await service.updateConfig(dev, { maintenanceMode: false });
+    expect(service.sessions.endEveryoneExcept).not.toHaveBeenCalled();
+  });
+
+  test("only a developer can end every session, and their own session stays open", async () => {
+    const service = createMockSystem(false, { openSessions: 12 });
+    const dev = { ...makeActor(ROLES.DEVELOPER), sessionId: "dev-session" };
+    const admin = { ...makeActor(ROLES.ADMINISTRATOR), sessionId: "admin-session" };
+
+    await expect(service.endAllSessions(admin)).rejects.toMatchObject({ statusCode: 403 });
+    expect(service.sessions.endEveryoneExcept).not.toHaveBeenCalled();
+
+    await expect(service.endAllSessions(dev)).resolves.toEqual({ ended: 12 });
+    expect(service.sessions.endEveryoneExcept).toHaveBeenCalledWith("dev-session");
   });
 
   test("authService blocks login and refresh for non-developers during maintenance mode", async () => {
@@ -282,6 +311,33 @@ describe("SystemService and Maintenance Mode", () => {
     expect(refreshedDev.accessToken).toEqual(expect.any(String));
   });
 
+  test("refresh with a session ended by maintenance reports maintenance instead of an invalid session", async () => {
+    let maintenance = true;
+    const auth = createAuthService({
+      repository: {
+        async findRefreshToken() {
+          return null;
+        },
+        async findSessionByPreviousRefreshToken() {
+          return null;
+        },
+      },
+      system: {
+        async isMaintenanceMode() {
+          return maintenance;
+        },
+      },
+    });
+
+    await expect(auth.refresh({ refreshToken: "ended-by-maintenance" })).rejects.toMatchObject({
+      statusCode: 503,
+      details: { code: "MAINTENANCE_MODE" },
+    });
+
+    maintenance = false;
+    await expect(auth.refresh({ refreshToken: "ended-by-maintenance" })).rejects.toMatchObject({ statusCode: 401 });
+  });
+
   test("authenticate middleware blocks active non-developer sessions during maintenance mode", async () => {
     const dev = makeActor(ROLES.DEVELOPER, "dev-auth-id");
     const admin = makeActor(ROLES.ADMINISTRATOR, "admin-auth-id");
@@ -306,6 +362,28 @@ describe("SystemService and Maintenance Mode", () => {
       await expect(authenticate(devReq, {}, next)).resolves.toBeUndefined();
       expect(next).toHaveBeenCalledTimes(1);
       expect(devReq.auth).toMatchObject({ id: dev.id, role: ROLES.DEVELOPER, sessionId: "session-1" });
+    } finally {
+      findAuthSpy.mockRestore();
+      sessionSpy.mockRestore();
+      maintSpy.mockRestore();
+    }
+  });
+
+  test("authenticate middleware reports maintenance to a non-developer whose session was ended by it", async () => {
+    const admin = makeActor(ROLES.ADMINISTRATOR, "admin-ended-id");
+    const findAuthSpy = jest.spyOn(credentialsRepository, "findAuthById").mockResolvedValue(admin);
+    const sessionSpy = jest.spyOn(sessionsRepository, "isOpen").mockResolvedValue(false);
+    const maintSpy = jest.spyOn(systemService, "isMaintenanceMode").mockResolvedValue(true);
+
+    try {
+      const req = { headers: { authorization: `Bearer mock-jwt:${admin.id}` } };
+      await expect(authenticate(req, {}, () => {})).rejects.toMatchObject({
+        statusCode: 503,
+        details: { code: "MAINTENANCE_MODE" },
+      });
+
+      maintSpy.mockResolvedValue(false);
+      await expect(authenticate(req, {}, () => {})).rejects.toMatchObject({ statusCode: 401 });
     } finally {
       findAuthSpy.mockRestore();
       sessionSpy.mockRestore();
@@ -372,5 +450,85 @@ describe("DEVELOPER credential code prefix", () => {
       departmentIds: [],
     });
     expect(createdAdmin.credentialNumber).toMatch(/^SVS-[A-HJKMNP-Z2-9]{10}$/);
+  });
+});
+
+describe("SystemService Check-in QR Code management", () => {
+  function createMockQrSystem() {
+    let current = null;
+    const repository = {
+      async ensureCheckInQrCode() {
+        if (!current) {
+          const code = generateCheckInQrCode();
+          current = {
+            code,
+            hash: hashCheckInQrCode(code),
+            updatedAt: new Date("2026-12-10T00:00:00.000Z"),
+            created: true,
+          };
+        }
+        return { ...current, created: false };
+      },
+      async rotateCheckInQrCode() {
+        const code = generateCheckInQrCode();
+        current = {
+          code,
+          hash: hashCheckInQrCode(code),
+          updatedAt: new Date("2026-12-10T01:00:00.000Z"),
+        };
+        return { code: current.code, updatedAt: current.updatedAt };
+      },
+    };
+    const audit = { record: jest.fn() };
+    return { service: createSystemService({ repository, audit }), audit };
+  }
+
+  test("GENERAL_MANAGER and above can read check-in QR code while only ADMINISTRATOR and DEVELOPER can rotate it", async () => {
+    const { service, audit } = createMockQrSystem();
+    const dev = makeActor(ROLES.DEVELOPER);
+    const admin = makeActor(ROLES.ADMINISTRATOR);
+    const generalManager = makeActor(ROLES.GENERAL_MANAGER, "gm-1", ["dept-1"]);
+    const deptManager = makeActor(ROLES.DEPARTMENT_MANAGER, "dm-1", ["dept-1"]);
+    const schedulerManager = makeActor(ROLES.SCHEDULER_MANAGER, "sm-1", ["dept-1"]);
+    const volunteer = makeActor(ROLES.VOLUNTEER, "vol-1", ["dept-1"]);
+
+    for (const actor of [deptManager, schedulerManager, volunteer]) {
+      await expect(service.getCheckInQr(actor)).rejects.toMatchObject({ statusCode: 403 });
+      await expect(service.rotateCheckInQr(actor)).rejects.toMatchObject({ statusCode: 403 });
+    }
+
+    const gmRead = await service.getCheckInQr(generalManager);
+    expect(gmRead.code).toMatch(/^SERVUS:CI:[A-Za-z0-9_-]{22}$/);
+    await expect(service.rotateCheckInQr(generalManager)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(service.getConfig(generalManager)).rejects.toMatchObject({ statusCode: 403 });
+
+    const adminRead = await service.getCheckInQr(admin);
+    expect(adminRead.code).toBe(gmRead.code);
+    const devRead = await service.getCheckInQr(dev);
+    expect(devRead.code).toBe(adminRead.code);
+
+    const rotated = await service.rotateCheckInQr(admin);
+    expect(rotated.code).toMatch(/^SERVUS:CI:[A-Za-z0-9_-]{22}$/);
+    expect(rotated.code).not.toBe(adminRead.code);
+    expect(audit.record).toHaveBeenCalledWith("system.check_in_qr.rotated", { actorId: admin.id });
+
+    const rotatedByDev = await service.rotateCheckInQr(dev);
+    expect(rotatedByDev.code).toMatch(/^SERVUS:CI:[A-Za-z0-9_-]{22}$/);
+    expect(rotatedByDev.code).not.toBe(rotated.code);
+  });
+
+  test("verifyCheckInQr accepts current code, rejects invalid codes, and invalidates old code after rotation", async () => {
+    const { service } = createMockQrSystem();
+    const admin = makeActor(ROLES.ADMINISTRATOR);
+
+    const initial = await service.getCheckInQr(admin);
+    await expect(service.verifyCheckInQr(initial.code)).resolves.toBe(true);
+    await expect(service.verifyCheckInQr(`  ${initial.code}  `)).resolves.toBe(true);
+    await expect(service.verifyCheckInQr("SERVUS:CI:invalido")).resolves.toBe(false);
+    await expect(service.verifyCheckInQr("")).resolves.toBe(false);
+
+    const rotated = await service.rotateCheckInQr(admin);
+    await expect(service.verifyCheckInQr(initial.code)).resolves.toBe(false);
+    await expect(service.verifyCheckInQr(rotated.code)).resolves.toBe(true);
   });
 });

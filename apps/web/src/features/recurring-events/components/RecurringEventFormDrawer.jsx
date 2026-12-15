@@ -1,15 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
-import { useToast } from "@/components/ui/ToastProvider";
 import {
-  AlertCircleIcon,
-  CloseIcon,
-  PlusIcon,
-} from "@/components/ui/icons";
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
+import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
+import { AlertCircleIcon, CloseIcon, PlusIcon } from "@/components/ui/icons";
 import {
   createRecurringEvent,
+  defaultEndTimeValue,
   MAX_RECURRING_EVENT_TIMES,
   normalizeWallTimeValue,
   updateRecurringEvent,
@@ -23,6 +27,9 @@ import {
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
 import { getAssignableDepartments, isAdmin } from "@/lib/roles";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
+import actionStyles from "@/components/ui/ActionDialog.module.css";
+import formStyles from "@/components/ui/FormDrawer.module.css";
 import styles from "./RecurringEventsView.module.css";
 
 function validateEventTitle(value) {
@@ -47,13 +54,25 @@ function validateEventDescription(value) {
 
 const WALL_TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-function createInitialTimeSlots(rawTimes = ["18:00"]) {
+function createInitialTimeSlots(rawSlots, rawTimes = ["18:00"]) {
+  if (Array.isArray(rawSlots) && rawSlots.length > 0) {
+    return rawSlots.map((slot, idx) => {
+      const startTime = normalizeWallTimeValue(slot?.startTime) || "18:00";
+      const endTime =
+        normalizeWallTimeValue(slot?.endTime) || defaultEndTimeValue(startTime);
+      return { id: idx + 1, startTime, endTime };
+    });
+  }
   const values =
     Array.isArray(rawTimes) && rawTimes.length > 0 ? rawTimes : ["18:00"];
-  return values.map((val, idx) => ({
-    id: idx + 1,
-    value: normalizeWallTimeValue(val),
-  }));
+  return values.map((val, idx) => {
+    const startTime = normalizeWallTimeValue(val) || "18:00";
+    return {
+      id: idx + 1,
+      startTime,
+      endTime: defaultEndTimeValue(startTime),
+    };
+  });
 }
 
 export function RecurringEventFormDrawer({
@@ -67,13 +86,12 @@ export function RecurringEventFormDrawer({
     refreshRecurringEvents,
     broadcastWorkspaceSync,
   } = usePrivateWorkspace();
-  const toast = useToast();
 
   const isEditing = mode === "edit" && Boolean(event);
   const userIsAdmin = isAdmin(currentUser);
   const assignableDepartments = useMemo(
     () => getAssignableDepartments(currentUser, departments),
-    [currentUser, departments]
+    [currentUser, departments],
   );
 
   const drawerTitleId = useId();
@@ -85,9 +103,10 @@ export function RecurringEventFormDrawer({
   const timesErrorId = useId();
 
   const initialSlots = createInitialTimeSlots(
+    isEditing ? event.slots : null,
     isEditing && Array.isArray(event.times) && event.times.length > 0
       ? event.times
-      : ["18:00"]
+      : ["18:00"],
   );
 
   const dialogRef = useRef(null);
@@ -99,13 +118,13 @@ export function RecurringEventFormDrawer({
   const isCleaningUpRef = useRef(false);
 
   const [eventName, setEventName] = useState(() =>
-    isEditing ? event.name || "" : ""
+    isEditing ? event.name || "" : "",
   );
   const [eventDescription, setEventDescription] = useState(() =>
-    isEditing ? event.description || "" : ""
+    isEditing ? event.description || "" : "",
   );
   const [weekdayCode, setWeekdayCode] = useState(() =>
-    isEditing ? event.weekdayCode || "SUNDAY" : "SUNDAY"
+    isEditing ? event.weekdayCode || "SUNDAY" : "SUNDAY",
   );
   const [timeSlots, setTimeSlots] = useState(initialSlots);
 
@@ -188,7 +207,10 @@ export function RecurringEventFormDrawer({
 
     slotIdCounterRef.current += 1;
     const nextSlotId = slotIdCounterRef.current;
-    setTimeSlots((prev) => [...prev, { id: nextSlotId, value: "" }]);
+    setTimeSlots((prev) => [
+      ...prev,
+      { id: nextSlotId, startTime: "", endTime: "" },
+    ]);
     if (timeError) setTimeError("");
     if (formError) setFormError("");
 
@@ -204,11 +226,25 @@ export function RecurringEventFormDrawer({
     if (formError) setFormError("");
   };
 
-  const handleTimeSlotChange = (slotId, nextValue) => {
+  const handleTimeSlotChange = (slotId, field, nextValue) => {
     setTimeSlots((prev) =>
-      prev.map((slot) =>
-        slot.id === slotId ? { ...slot, value: nextValue } : slot
-      )
+      prev.map((slot) => {
+        if (slot.id !== slotId) return slot;
+        if (field === "startTime") {
+          const prevDefault = slot.startTime
+            ? defaultEndTimeValue(slot.startTime)
+            : "";
+          const shouldAutoEnd = !slot.endTime || slot.endTime === prevDefault;
+          return {
+            ...slot,
+            startTime: nextValue,
+            endTime: shouldAutoEnd
+              ? defaultEndTimeValue(nextValue)
+              : slot.endTime,
+          };
+        }
+        return { ...slot, [field]: nextValue };
+      }),
     );
     if (timeError) setTimeError("");
     if (formError) setFormError("");
@@ -227,31 +263,40 @@ export function RecurringEventFormDrawer({
     let nextTimeError = "";
     let invalidTimeSlotId = null;
     const seenTimes = new Set();
-    const validTimes = [];
+    const validSlots = [];
 
     if (timeSlots.length === 0) {
       nextTimeError = "Informe ao menos um horário para o evento.";
     } else {
       for (const slot of timeSlots) {
-        const normalized = normalizeWallTimeValue(slot.value);
-        if (!normalized) {
+        const startTime = normalizeWallTimeValue(slot.startTime);
+        const endTime = normalizeWallTimeValue(slot.endTime);
+        if (!startTime || !endTime) {
           nextTimeError =
-            "Preencha todos os horários ou remova os campos em branco.";
+            "Preencha início e fim de todos os horários ou remova os campos em branco.";
           invalidTimeSlotId = slot.id;
           break;
         }
-        if (!WALL_TIME_REGEX.test(normalized)) {
-          nextTimeError = "Informe um horário válido no formato HH:mm.";
+        if (
+          !WALL_TIME_REGEX.test(startTime) ||
+          !WALL_TIME_REGEX.test(endTime)
+        ) {
+          nextTimeError = "Informe horários válidos no formato HH:mm.";
           invalidTimeSlotId = slot.id;
           break;
         }
-        if (seenTimes.has(normalized)) {
-          nextTimeError = `O horário ${normalized} está repetido. Informe horários diferentes.`;
+        if (endTime <= startTime) {
+          nextTimeError = `O horário fim (${endTime}) deve ser após o início (${startTime}).`;
           invalidTimeSlotId = slot.id;
           break;
         }
-        seenTimes.add(normalized);
-        validTimes.push(normalized);
+        if (seenTimes.has(startTime)) {
+          nextTimeError = `O horário inicial ${startTime} está repetido. Informe horários diferentes.`;
+          invalidTimeSlotId = slot.id;
+          break;
+        }
+        seenTimes.add(startTime);
+        validSlots.push({ startTime, endTime });
       }
     }
 
@@ -288,7 +333,9 @@ export function RecurringEventFormDrawer({
 
     const trimmedName = eventName.trim();
     const trimmedDescription = eventDescription.trim();
-    const sortedTimes = [...validTimes].sort();
+    const sortedSlots = [...validSlots].sort((a, b) =>
+      a.startTime.localeCompare(b.startTime),
+    );
 
     if (isEditing && event) {
       const patch = {};
@@ -302,12 +349,16 @@ export function RecurringEventFormDrawer({
         patch.weekday = weekdayCode;
       }
 
-      const prevTimes = event.times || [];
-      const timesChanged =
-        sortedTimes.length !== prevTimes.length ||
-        sortedTimes.some((value, idx) => value !== prevTimes[idx]);
-      if (timesChanged) {
-        patch.times = sortedTimes;
+      const prevSlots = event.slots || [];
+      const slotsChanged =
+        sortedSlots.length !== prevSlots.length ||
+        sortedSlots.some(
+          (slot, idx) =>
+            slot.startTime !== prevSlots[idx]?.startTime ||
+            slot.endTime !== prevSlots[idx]?.endTime,
+        );
+      if (slotsChanged) {
+        patch.slots = sortedSlots;
       }
 
       if (Object.keys(patch).length === 0) {
@@ -317,9 +368,9 @@ export function RecurringEventFormDrawer({
 
       setIsSaving(true);
       const result = await updateRecurringEvent(event.id, patch);
-      setIsSaving(false);
 
       if (!result.ok || !result.data) {
+        setIsSaving(false);
         const msg =
           result.error ||
           "Não foi possível atualizar o culto modelo. Tente novamente.";
@@ -330,8 +381,8 @@ export function RecurringEventFormDrawer({
 
       await refreshRecurringEvents({ silent: true });
       broadcastWorkspaceSync();
-      await closeAnimatedRightDrawer(dialogRef.current);
-      toast.success(`Culto modelo "${result.data.name}" atualizado.`);
+      await closeDrawerAfterSave(dialogRef.current);
+      setIsSaving(false);
       return;
     }
 
@@ -340,11 +391,11 @@ export function RecurringEventFormDrawer({
       name: trimmedName,
       description: trimmedDescription,
       weekday: weekdayCode,
-      times: sortedTimes,
+      slots: sortedSlots,
     });
-    setIsSaving(false);
 
     if (!result.ok || !result.data) {
+      setIsSaving(false);
       const msg =
         result.error ||
         "Não foi possível cadastrar o culto modelo. Tente novamente.";
@@ -355,8 +406,10 @@ export function RecurringEventFormDrawer({
 
     await refreshRecurringEvents({ silent: true });
     broadcastWorkspaceSync();
-    await closeAnimatedRightDrawer(dialogRef.current);
-    toast.success(`Culto modelo "${result.data.name}" cadastrado.`);
+    await closeDrawerAfterSave(dialogRef.current, {
+      label: "Culto cadastrado",
+    });
+    setIsSaving(false);
   };
 
   const automaticScopeLabel = userIsAdmin
@@ -389,25 +442,20 @@ export function RecurringEventFormDrawer({
         {liveAnnouncement}
       </div>
 
-      <div className={styles.drawerHeader}>
-        <div>
-          <p className={styles.drawerEyebrow}>
-            {isEditing ? "EDITAR MODELO" : "PROGRAMAÇÃO FIXA"}
-          </p>
-          <h2 id={drawerTitleId} className={styles.drawerTitle}>
-            {isEditing ? "Editar culto modelo" : "Novo culto modelo"}
-          </h2>
-        </div>
-
+      <div className={formStyles.header}>
         <button
           type="button"
           aria-label="Fechar formulário"
-          className={styles.drawerCloseButton}
+          className={actionStyles.closeButton}
           disabled={isSaving}
           onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
         >
           <CloseIcon />
         </button>
+
+        <h2 id={drawerTitleId} className={actionStyles.title}>
+          {isEditing ? "Editar culto modelo" : "Novo culto modelo"}
+        </h2>
       </div>
 
       <form
@@ -462,10 +510,7 @@ export function RecurringEventFormDrawer({
 
           <div className={styles.fieldGroup}>
             <div className={styles.fieldLabelRow}>
-              <label
-                htmlFor={descriptionInputId}
-                className={styles.fieldLabel}
-              >
+              <label htmlFor={descriptionInputId} className={styles.fieldLabel}>
                 Descrição
               </label>
               <span className={styles.optionalTag}>Opcional</span>
@@ -488,10 +533,7 @@ export function RecurringEventFormDrawer({
                 const nextValue = e.currentTarget.value;
                 setEventDescription(nextValue);
                 if (formError) setFormError("");
-                if (
-                  descriptionError &&
-                  !validateEventDescription(nextValue)
-                ) {
+                if (descriptionError && !validateEventDescription(nextValue)) {
                   setDescriptionError("");
                 }
               }}
@@ -542,8 +584,7 @@ export function RecurringEventFormDrawer({
             <div className={styles.timesCard}>
               <div className={styles.timesHeaderMeta}>
                 <p className={styles.timesHint}>
-                  Adicione um ou mais horários em que o evento acontece neste
-                  dia.
+                  Informe o início e o término de cada culto neste dia.
                 </p>
                 <span className={styles.timesCounter}>
                   {timeSlots.length} / {MAX_RECURRING_EVENT_TIMES}
@@ -552,33 +593,69 @@ export function RecurringEventFormDrawer({
 
               <div className={styles.timeSlotsList}>
                 {timeSlots.map((slot, index) => {
-                  const slotInputId = `${weekdaySelectId}-slot-${slot.id}`;
+                  const startInputId = `${weekdaySelectId}-slot-${slot.id}-start`;
+                  const endInputId = `${weekdaySelectId}-slot-${slot.id}-end`;
                   return (
                     <div key={slot.id} className={styles.timeSlotRow}>
-                      <label htmlFor={slotInputId} className="visually-hidden">
-                        Horário {index + 1}
-                      </label>
-                      <input
-                        ref={(node) => {
-                          if (node) {
-                            timeInputRefs.current.set(slot.id, node);
-                          } else {
-                            timeInputRefs.current.delete(slot.id);
+                      <div className={styles.timeSlotPair}>
+                        <label
+                          htmlFor={startInputId}
+                          className="visually-hidden"
+                        >
+                          Início do horário {index + 1}
+                        </label>
+                        <input
+                          ref={(node) => {
+                            if (node) {
+                              timeInputRefs.current.set(slot.id, node);
+                            } else {
+                              timeInputRefs.current.delete(slot.id);
+                            }
+                          }}
+                          id={startInputId}
+                          name="eventStartTimes"
+                          type="time"
+                          aria-label={`Início do horário ${index + 1}`}
+                          value={slot.startTime}
+                          required
+                          aria-invalid={timeError ? "true" : "false"}
+                          className={`${styles.input} ${styles.timeSlotInput} ${
+                            timeError ? styles.inputError : ""
+                          }`}
+                          onChange={(e) =>
+                            handleTimeSlotChange(
+                              slot.id,
+                              "startTime",
+                              e.currentTarget.value,
+                            )
                           }
-                        }}
-                        id={slotInputId}
-                        name="eventTimes"
-                        type="time"
-                        value={slot.value}
-                        required
-                        aria-invalid={timeError ? "true" : "false"}
-                        className={`${styles.input} ${styles.timeSlotInput} ${
-                          timeError ? styles.inputError : ""
-                        }`}
-                        onChange={(e) =>
-                          handleTimeSlotChange(slot.id, e.currentTarget.value)
-                        }
-                      />
+                        />
+                        <span className={styles.timeSlotSep} aria-hidden="true">
+                          –
+                        </span>
+                        <label htmlFor={endInputId} className="visually-hidden">
+                          Término do horário {index + 1}
+                        </label>
+                        <input
+                          id={endInputId}
+                          name="eventEndTimes"
+                          type="time"
+                          aria-label={`Término do horário ${index + 1}`}
+                          value={slot.endTime}
+                          required
+                          aria-invalid={timeError ? "true" : "false"}
+                          className={`${styles.input} ${styles.timeSlotInput} ${
+                            timeError ? styles.inputError : ""
+                          }`}
+                          onChange={(e) =>
+                            handleTimeSlotChange(
+                              slot.id,
+                              "endTime",
+                              e.currentTarget.value,
+                            )
+                          }
+                        />
+                      </div>
                       {timeSlots.length > 1 && (
                         <button
                           type="button"
@@ -648,29 +725,22 @@ export function RecurringEventFormDrawer({
           )}
         </div>
 
-        <div className={styles.drawerFooter}>
+        <div className={`${formStyles.footer} ${saveFooterClassName}`}>
           <button
             type="button"
-            className={styles.drawerCancelButton}
+            className={actionStyles.cancelButton}
             disabled={isSaving}
             onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
           >
             Cancelar
           </button>
-          <button
-            type="submit"
+          <SaveButton
+            isSaving={isSaving}
             disabled={isSaving}
-            aria-busy={isSaving}
-            className={styles.drawerSubmitButton}
+            className={actionStyles.confirmButton}
           >
-            {isSaving
-              ? isEditing
-                ? "Salvando..."
-                : "Criando..."
-              : isEditing
-                ? "Salvar alterações"
-                : "Criar evento"}
-          </button>
+            {isEditing ? "Salvar alterações" : "Criar evento"}
+          </SaveButton>
         </div>
       </form>
     </dialog>

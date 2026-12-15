@@ -1,12 +1,9 @@
-import {
-  lastDayOfMonthIso,
-  monthLabelOf,
-} from "@/features/agenda/utils/agendaDates";
 import { PILL, exportBrandedPng } from "@/features/exports/brandedDocument";
 import { formatExportPeriod } from "@/features/schedules/utils/exportSchedulePng";
 import {
   WEEKDAY_FULL_PT,
   compareScheduleEvents,
+  formatMultiDayRangeDisplay,
   getWeekdayIndex,
   parseIsoDateParts,
 } from "@/features/schedules/utils/scheduleDates";
@@ -14,44 +11,55 @@ import { SITE_URL } from "@/lib/siteUrl";
 
 const PUBLIC_AGENDA_URL = `${SITE_URL}agenda-anual`;
 
-export const EXPORT_MODE = Object.freeze({ MONTH: "month", WEEK: "week" });
-
 export function buildAgendaExportPayload({
   events,
-  mode,
-  monthKey,
-  weekStart,
-  weekEnd,
+  from,
+  until,
   includeMinistries = true,
 }) {
-  const from = mode === EXPORT_MODE.WEEK ? weekStart : `${monthKey}-01`;
-  const until =
-    mode === EXPORT_MODE.WEEK ? weekEnd : lastDayOfMonthIso(monthKey);
   const inRange = events
-    .filter(
-      (event) =>
-        event.published && event.dateIso >= from && event.dateIso <= until,
-    )
-    .sort(compareScheduleEvents);
-
-  const slots = inRange
-    .flatMap((event) => event.times.map((time) => ({ ...event, time })))
-    .sort(compareScheduleEvents);
+    .filter((event) => {
+      if (!event.published) return false;
+      const endIso = event.endDateIso || event.dateIso;
+      return event.dateIso <= until && endIso >= from;
+    })
+    .sort((a, b) =>
+      compareScheduleEvents(
+        { dateIso: a.dateIso, time: a.startTime || a.times?.[0] },
+        { dateIso: b.dateIso, time: b.startTime || b.times?.[0] },
+      ),
+    );
 
   const days = new Map();
-  for (const event of slots) {
-    if (!days.has(event.dateIso)) {
-      days.set(event.dateIso, {
-        dateIso: event.dateIso,
-        weekdayLabel: WEEKDAY_FULL_PT[getWeekdayIndex(event.dateIso)] || "",
+  for (const event of inRange) {
+    const displayDate = event.dateIso < from ? from : event.dateIso;
+    const isMultiDay = Boolean(event.isMultiDay);
+    const dayKey = isMultiDay
+      ? `${event.dateIso}..${event.endDateIso}`
+      : displayDate;
+
+    if (!days.has(dayKey)) {
+      const rangeDisplay = isMultiDay
+        ? formatMultiDayRangeDisplay(event.dateIso, event.endDateIso)
+        : null;
+      days.set(dayKey, {
+        dateIso: isMultiDay ? event.dateIso : displayDate,
+        ...(isMultiDay && {
+          dayLabel: event.dayLabel || rangeDisplay.dayLabel,
+          monthLabel: event.monthShort || rangeDisplay.monthShort,
+        }),
+        weekdayLabel: isMultiDay
+          ? event.weekdayRangeLabel || rangeDisplay.weekdayLabel
+          : WEEKDAY_FULL_PT[getWeekdayIndex(displayDate)] || "",
         items: [],
       });
     }
-    days.get(event.dateIso).items.push({
-      id: `${event.id}-${event.time}`,
-      time: event.time,
+
+    days.get(dayKey).items.push({
+      id: event.id,
+      time: event.timesLabel || event.startTime || event.times?.[0] || "",
       name: event.name,
-      location: event.location,
+      location: event.location || "",
       ministries: includeMinistries
         ? event.departments.map((department) => department.name)
         : [],
@@ -59,13 +67,12 @@ export function buildAgendaExportPayload({
   }
 
   return {
-    mode,
     from,
     until,
-    periodLabel:
-      mode === EXPORT_MODE.WEEK
-        ? `Semana de ${formatExportPeriod(parseIsoDateParts(weekStart), parseIsoDateParts(weekEnd))}`
-        : monthLabelOf(monthKey),
+    periodLabel: formatExportPeriod(
+      parseIsoDateParts(from),
+      parseIsoDateParts(until),
+    ),
     days: [...days.values()],
     total: inRange.length,
     includeMinistries,
@@ -88,6 +95,8 @@ function toDocument(payload) {
     legend: [],
     days: payload.days.map((day) => ({
       dateIso: day.dateIso,
+      dayLabel: day.dayLabel,
+      monthLabel: day.monthLabel,
       weekdayLabel: day.weekdayLabel,
       items: day.items.map((item) => ({
         lead: { value: item.time },

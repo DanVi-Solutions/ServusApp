@@ -9,13 +9,12 @@ import {
 } from "../../shared/auth/tokens.js";
 import { AppError } from "../../shared/errors/AppError.js";
 import { isUniqueViolationOn } from "../../shared/errors/prismaErrors.js";
-import { googleCalendarService } from "../google-calendar/google-calendar.service.js";
 import { messages } from "../notifications/notifications.messages.js";
 import { notifier as defaultNotifier } from "../notifications/notifications.notifier.js";
 import { notificationsRepository } from "../notifications/notifications.repository.js";
 import { generateCredentialNumber, retryOnCredentialNumberCollision } from "./credential-number.js";
 import * as policy from "./credentials.policy.js";
-import { toPublicCredential, withCredentialNumber } from "./credentials.presenter.js";
+import { toPublicCredential, withCredentialNumber, withOwnPhone } from "./credentials.presenter.js";
 import { credentialsRepository } from "./credentials.repository.js";
 
 const sameSet = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
@@ -27,12 +26,19 @@ const maskStatusForMemberView = (credential) =>
 
 const departmentNamesOf = (credential) => (credential.departments ?? []).map((department) => department.name);
 
+function assertPhoneFitsRole(auth, phone, { required }) {
+  if (isAdmin(auth)) {
+    if (phone) throw AppError.unprocessable("Administradores e desenvolvedores não informam telefone");
+    return;
+  }
+  if (required && !phone) throw AppError.unprocessable("Informe o número de telefone");
+}
+
 export function createCredentialsService({
   repository = credentialsRepository,
   generateNumber = generateCredentialNumber,
   notifier = defaultNotifier,
   recipients = notificationsRepository,
-  googleCalendar = googleCalendarService,
   audit = auditLog,
 } = {}) {
   async function findTarget(id) {
@@ -75,7 +81,7 @@ export function createCredentialsService({
       (number) => repository.activateWithHashedNumber(id, hashCredentialNumber(number), data),
       role,
     );
-    return withCredentialNumber(result, credentialNumber);
+    return withOwnPhone(result, withCredentialNumber(result, credentialNumber));
   }
 
   async function resolveActivationCode(auth, activationToken) {
@@ -108,7 +114,7 @@ export function createCredentialsService({
         hashCredentialNumber(credentialNumber),
         data,
       );
-      return withCredentialNumber(result, credentialNumber);
+      return withOwnPhone(result, withCredentialNumber(result, credentialNumber));
     } catch (error) {
       if (
         isUniqueViolationOn(error, "credential_number") ||
@@ -138,7 +144,8 @@ export function createCredentialsService({
 
   return {
     async getMe(auth) {
-      return withCredentialNumber(await repository.findById(auth.id));
+      const me = await repository.findById(auth.id);
+      return withOwnPhone(me, withCredentialNumber(me));
     },
 
     async getById(auth, id) {
@@ -217,9 +224,10 @@ export function createCredentialsService({
       return { credentialNumber: chosen, activationToken };
     },
 
-    async firstAccess(auth, { name, username, activationToken }) {
+    async firstAccess(auth, { name, username, phone, activationToken }) {
+      assertPhoneFitsRole(auth, phone, { required: true });
       await ensureUsernameAvailable(username, auth.id);
-      const data = { username, ...(name && { name }) };
+      const data = { username, phone, ...(name && { name }) };
 
       if (activationToken) {
         const fixedCode = await resolveActivationCode(auth, activationToken);
@@ -238,12 +246,13 @@ export function createCredentialsService({
       return activateWithNewHashedNumber(auth.id, {}, auth.role);
     },
 
-    async updateMe(auth, { name, username }) {
+    async updateMe(auth, { name, username, phone }) {
+      assertPhoneFitsRole(auth, phone, { required: false });
       if (username) await ensureUsernameAvailable(username, auth.id);
       const updated = await translateUsernameConflict(() =>
-        repository.update(auth.id, { ...(name && { name }), ...(username && { username }) }),
+        repository.update(auth.id, { ...(name && { name }), ...(username && { username }), ...(phone && { phone }) }),
       );
-      return toPublicCredential(updated);
+      return withOwnPhone(updated, toPublicCredential(updated));
     },
 
     async delete(auth, id) {
@@ -251,7 +260,6 @@ export function createCredentialsService({
       policy.assertCanDelete(auth, target);
 
       const openSchedules = await repository.listOpenUpcomingSchedulesOf(id, new Date());
-      await googleCalendar.forgetCredentialSafely(id);
       await repository.delete(id);
       audit.record("credential.deleted", {
         actorId: auth.id,
@@ -262,7 +270,7 @@ export function createCredentialsService({
 
       await notifier.safely(async () => {
         for (const schedule of openSchedules) {
-          const leaders = await recipients.departmentLeadersOf(schedule.department.id);
+          const leaders = await recipients.scheduleManagersOf(schedule.department.id);
           await notifier.to(leaders, messages.memberAccountDeleted(target.name, schedule), { except: auth.id });
         }
       });
@@ -273,7 +281,6 @@ export function createCredentialsService({
       policy.assertCanChangeStatus(auth, target, status);
 
       if (status === "INACTIVE") {
-        await googleCalendar.forgetCredentialSafely(id);
         const deactivated = toPublicCredential(await repository.deactivate(id));
         audit.record("credential.status.changed", {
           actorId: auth.id,

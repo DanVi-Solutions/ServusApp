@@ -42,10 +42,6 @@ const {
 const { hashToken } = require("../shared/auth/tokens.js");
 const { ROLES } = require("../shared/auth/roles.js");
 const { createAuthService } = require("../modules/auth/auth.service.js");
-const { createCredentialsService } = require("../modules/credentials/credentials.service.js");
-const { createGoogleCalendarClient } = require("../modules/google-calendar/google-calendar.client.js");
-const { encryptSecret } = require("../modules/google-calendar/google-calendar.crypto.js");
-const { createGoogleCalendarService } = require("../modules/google-calendar/google-calendar.service.js");
 
 describe("Security hardening (medium-priority controls)", () => {
   test("encrypts temporary credential numbers with AES-256-GCM and rejects tampered ciphertexts", () => {
@@ -171,92 +167,5 @@ describe("Security hardening (medium-priority controls)", () => {
     } finally {
       warnSpy.mockRestore();
     }
-  });
-
-  test("deactivating a credential calls googleCalendar.forgetCredentialSafely before repository.deactivate", async () => {
-    const callOrder = [];
-    const target = {
-      id: "vol-1",
-      name: "Ana",
-      username: "ana",
-      role: ROLES.VOLUNTEER,
-      status: "ACTIVE",
-      departmentIds: ["dept-1"],
-      departments: [{ id: "dept-1", name: "Mídia" }],
-    };
-    const admin = {
-      id: "adm-1",
-      role: ROLES.ADMINISTRATOR,
-      status: "ACTIVE",
-      departmentIds: [],
-    };
-
-    const credentialsSvc = createCredentialsService({
-      repository: {
-        findById: jest.fn(async () => target),
-        deactivate: jest.fn(async (id) => {
-          callOrder.push(`deactivate:${id}`);
-          return { ...target, status: "INACTIVE" };
-        }),
-      },
-      googleCalendar: {
-        forgetCredentialSafely: jest.fn(async (id) => {
-          callOrder.push(`forget:${id}`);
-        }),
-      },
-    });
-
-    const result = await credentialsSvc.changeStatus(admin, "vol-1", { status: "INACTIVE" });
-    expect(result.status).toBe("INACTIVE");
-    expect(callOrder).toEqual(["forget:vol-1", "deactivate:vol-1"]);
-  });
-
-  test("forgetCredentialSafely removes upcoming events, revokes token, clears event ids, and deletes connection", async () => {
-    const apiCalls = [];
-    const fetchFn = jest.fn(async (url, init = {}) => {
-      apiCalls.push({ url: String(url), method: init.method || "GET" });
-      return new Response(null, { status: 204 });
-    });
-
-    const assignment = {
-      id: "asg-1",
-      credentialId: "vol-1",
-      googleCalendarEventId: "gcal-evt-99",
-      schedule: { scheduleAt: new Date(Date.now() + 86_400_000) },
-    };
-
-    const repository = {
-      findConnection: jest.fn(async () => ({
-        credentialId: "vol-1",
-        calendarId: "primary",
-        accessTokenEncrypted: encryptSecret("valid-access-token"),
-        refreshTokenEncrypted: encryptSecret("valid-refresh-token"),
-        tokenExpiresAt: new Date(Date.now() + 3600_000),
-      })),
-      findUpcomingSyncedAssignmentsOfCredential: jest.fn(async () => [assignment]),
-      setAssignmentEventId: jest.fn(async (_id, eventId) => {
-        assignment.googleCalendarEventId = eventId;
-      }),
-      clearUpcomingEventIdsOfCredential: jest.fn(async () => {}),
-      deleteConnection: jest.fn(async () => {}),
-    };
-
-    const client = createGoogleCalendarClient({
-      fetchFn,
-      config: {
-        clientId: "cid",
-        clientSecret: "csec",
-        redirectUri: "http://localhost:3333/google-calendar/callback",
-        durationMinutes: 120,
-      },
-    });
-    const service = createGoogleCalendarService({ repository, client });
-
-    await service.forgetCredentialSafely("vol-1");
-
-    expect(apiCalls.some((c) => c.method === "DELETE" && c.url.includes("gcal-evt-99"))).toBe(true);
-    expect(apiCalls.some((c) => c.url.includes("oauth2.googleapis.com/revoke"))).toBe(true);
-    expect(repository.clearUpcomingEventIdsOfCredential).toHaveBeenCalledWith("vol-1", expect.any(Date));
-    expect(repository.deleteConnection).toHaveBeenCalledWith("vol-1");
   });
 });

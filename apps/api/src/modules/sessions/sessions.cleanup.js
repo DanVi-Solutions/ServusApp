@@ -1,9 +1,11 @@
+import { qrLoginRepository } from "../auth/qr-login.repository.js";
 import { sessionsRepository } from "./sessions.repository.js";
 
 const ONE_HOUR = 60 * 60 * 1000;
 
-export async function purgeExpiredSessions(repository = sessionsRepository) {
-  return repository.deleteExpired();
+export async function purgeExpiredSessions(repository = sessionsRepository, qrLogins = qrLoginRepository) {
+  const [deleted] = await Promise.all([repository.deleteExpired(), qrLogins.deleteExpired()]);
+  return deleted;
 }
 
 export function startSessionCleanupJob() {

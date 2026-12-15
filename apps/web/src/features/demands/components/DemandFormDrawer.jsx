@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
-import { useToast } from "@/components/ui/ToastProvider";
 import {
-  AlertCircleIcon,
-  CheckIcon,
-  CloseIcon,
-  PlusIcon,
-} from "@/components/ui/icons";
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
+import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
+import { AlertCircleIcon, CheckIcon, CloseIcon } from "@/components/ui/icons";
 import {
   createDemand,
   getDemandCandidates,
@@ -38,6 +40,9 @@ import {
   resolveRoleCode,
   ROLES,
 } from "@/lib/roles";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
+import actionStyles from "@/components/ui/ActionDialog.module.css";
+import formStyles from "@/components/ui/FormDrawer.module.css";
 import styles from "./DemandsView.module.css";
 
 function validateTitle(value) {
@@ -70,13 +75,8 @@ export function DemandFormDrawer({
   defaultDepartmentId = "",
   onClose,
 }) {
-  const {
-    currentUser,
-    departments,
-    activeMinistry,
-    notifyDemandsChanged,
-  } = usePrivateWorkspace();
-  const toast = useToast();
+  const { currentUser, departments, activeMinistry, notifyDemandsChanged } =
+    usePrivateWorkspace();
 
   const isEditing = mode === "edit" && Boolean(demand);
   const userIsAdmin = isAdmin(currentUser);
@@ -149,19 +149,19 @@ export function DemandFormDrawer({
   });
 
   const [title, setTitle] = useState(() =>
-    isEditing ? demand.title || "" : ""
+    isEditing ? demand.title || "" : "",
   );
   const [description, setDescription] = useState(() =>
-    isEditing ? demand.description || "" : ""
+    isEditing ? demand.description || "" : "",
   );
   const [dueDate, setDueDate] = useState(initialDueDate);
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState(() =>
     isEditing && Array.isArray(demand?.assignees)
       ? demand.assignees.map((person) => person.id).filter(Boolean)
-      : []
+      : [],
   );
   const [status, setStatus] = useState(() =>
-    isEditing ? demand.status || "IN_PROGRESS" : "IN_PROGRESS"
+    isEditing ? demand.status || "IN_PROGRESS" : "IN_PROGRESS",
   );
 
   const [candidates, setCandidates] = useState([]);
@@ -181,7 +181,7 @@ export function DemandFormDrawer({
     return new Set(
       demand.assignees
         .filter((person) => !canChangeExistingAssignee(currentUser, person))
-        .map((person) => person.id)
+        .map((person) => person.id),
     );
   }, [currentUser, demand, isEditing]);
 
@@ -269,7 +269,7 @@ export function DemandFormDrawer({
       }
     }
     return [...map.values()].sort((a, b) =>
-      a.name.localeCompare(b.name, "pt-BR")
+      a.name.localeCompare(b.name, "pt-BR"),
     );
   }, [candidates, demand, isEditing]);
 
@@ -331,7 +331,7 @@ export function DemandFormDrawer({
   const handleClearAssignees = () => {
     if (isSaving) return;
     const nextIds = selectedAssigneeIds.filter((id) =>
-      lockedAssigneeIds.has(id)
+      lockedAssigneeIds.has(id),
     );
     setSelectedAssigneeIds(nextIds);
     setFormError("");
@@ -387,7 +387,11 @@ export function DemandFormDrawer({
       return;
     }
 
-    if (isEditing && status === "COMPLETED" && selectedAssigneeIds.length === 0) {
+    if (
+      isEditing &&
+      status === "COMPLETED" &&
+      selectedAssigneeIds.length === 0
+    ) {
       const msg =
         "Associe ao menos um responsável antes de finalizar a demanda.";
       setStatusError(msg);
@@ -425,9 +429,9 @@ export function DemandFormDrawer({
       };
 
       const result = await updateDemand(demand.id, patch);
-      setIsSaving(false);
 
       if (!result.ok || !result.data) {
+        setIsSaving(false);
         const msg =
           result.error || "Não foi possível salvar as alterações da demanda.";
         setFormError(msg);
@@ -436,8 +440,8 @@ export function DemandFormDrawer({
       }
 
       notifyDemandsChanged();
-      await closeAnimatedRightDrawer(dialogRef.current);
-      toast.success("Demanda atualizada com sucesso.");
+      await closeDrawerAfterSave(dialogRef.current);
+      setIsSaving(false);
       return;
     }
 
@@ -448,9 +452,9 @@ export function DemandFormDrawer({
       assigneeIds: selectedAssigneeIds,
       dueAt: dueAtIso,
     });
-    setIsSaving(false);
 
     if (!result.ok || !result.data) {
+      setIsSaving(false);
       const msg = result.error || "Não foi possível criar a demanda.";
       setFormError(msg);
       announce(msg);
@@ -458,8 +462,8 @@ export function DemandFormDrawer({
     }
 
     notifyDemandsChanged();
-    await closeAnimatedRightDrawer(dialogRef.current);
-    toast.success(`Demanda "${result.data.title}" criada com sucesso.`);
+    await closeDrawerAfterSave(dialogRef.current, { label: "Demanda criada" });
+    setIsSaving(false);
   };
 
   const showMinistrySelect =
@@ -485,25 +489,20 @@ export function DemandFormDrawer({
         {announcement}
       </div>
 
-      <div className={styles.drawerHeader}>
-        <div>
-          <p className={styles.drawerEyebrow}>
-            {isEditing ? "EDITAR DEMANDA" : "NOVA DEMANDA"}
-          </p>
-          <h2 id={drawerTitleId} className={styles.drawerTitle}>
-            {isEditing ? "Editar demanda" : "Criar demanda"}
-          </h2>
-        </div>
-
+      <div className={formStyles.header}>
         <button
           type="button"
           aria-label="Fechar formulário"
-          className={styles.drawerCloseButton}
+          className={actionStyles.closeButton}
           disabled={isSaving}
           onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
         >
           <CloseIcon />
         </button>
+
+        <h2 id={drawerTitleId} className={actionStyles.title}>
+          {isEditing ? "Editar demanda" : "Criar demanda"}
+        </h2>
       </div>
 
       <form className={styles.drawerForm} noValidate onSubmit={handleSubmit}>
@@ -581,7 +580,7 @@ export function DemandFormDrawer({
                 name="departmentId"
                 value={departmentId}
                 disabled={isSaving}
-                className={styles.select}
+                className={styles.drawerSelect}
                 onChange={(event) =>
                   handleDepartmentChange(event.currentTarget.value)
                 }
@@ -620,7 +619,7 @@ export function DemandFormDrawer({
                   </span>
                 )}
                 {selectedAssigneeIds.some(
-                  (id) => !lockedAssigneeIds.has(id)
+                  (id) => !lockedAssigneeIds.has(id),
                 ) && (
                   <button
                     type="button"
@@ -701,8 +700,8 @@ export function DemandFormDrawer({
 
             {lockedAssigneeIds.size > 0 ? (
               <p className={styles.fieldHint}>
-                Responsáveis com papel de líder ou administrador já associados só
-                podem ser removidos por eles mesmos ou superiores.
+                Responsáveis com papel de líder ou administrador já associados
+                só podem ser removidos por eles mesmos ou superiores.
               </p>
             ) : (
               <p className={styles.fieldHint}>
@@ -812,32 +811,22 @@ export function DemandFormDrawer({
           )}
         </div>
 
-        <div className={styles.drawerFooter}>
+        <div className={`${formStyles.footer} ${saveFooterClassName}`}>
           <button
             type="button"
-            className={styles.drawerCancelButton}
+            className={actionStyles.cancelButton}
             disabled={isSaving}
             onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
           >
             Cancelar
           </button>
-          <button
-            type="submit"
-            className={styles.drawerSubmitButton}
+          <SaveButton
+            isSaving={isSaving}
             disabled={isSaving}
-            aria-busy={isSaving}
+            className={actionStyles.confirmButton}
           >
-            {isEditing ? <CheckIcon /> : <PlusIcon />}
-            <span>
-              {isSaving
-                ? isEditing
-                  ? "Salvando..."
-                  : "Criando..."
-                : isEditing
-                  ? "Salvar alterações"
-                  : "Criar demanda"}
-            </span>
-          </button>
+            <span>{isEditing ? "Salvar alterações" : "Criar demanda"}</span>
+          </SaveButton>
         </div>
       </form>
     </dialog>

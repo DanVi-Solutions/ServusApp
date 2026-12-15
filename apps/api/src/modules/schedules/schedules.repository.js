@@ -1,6 +1,9 @@
 import { prisma } from "../../config/database.js";
+import { intervalOf } from "./schedules.overlap.js";
 
-const personSelect = { select: { id: true, name: true, username: true, role: true } };
+const personSelect = {
+  select: { id: true, name: true, username: true, role: true },
+};
 
 const assignmentSelect = {
   id: true,
@@ -24,6 +27,10 @@ const ownAssignmentSelect = {
       name: true,
       description: true,
       scheduleAt: true,
+      endsAt: true,
+      isMultiDay: true,
+      parentScheduleId: true,
+      requireCheckInQr: true,
       department: { select: { id: true, name: true, hasSongs: true, hasLiturgy: true } },
     },
   },
@@ -55,9 +62,13 @@ const scheduleSummarySelect = {
   name: true,
   description: true,
   scheduleAt: true,
+  endsAt: true,
+  isMultiDay: true,
+  parentScheduleId: true,
   published: true,
   selfSignup: true,
   volunteersNeeded: true,
+  requireCheckInQr: true,
   recurringEventId: true,
   agendaEventId: true,
   agendaSlot: true,
@@ -67,15 +78,24 @@ const scheduleSummarySelect = {
 
 const scheduleDetailSelect = {
   ...scheduleSummarySelect,
-  credentials: { select: assignmentSelect, orderBy: { credential: { name: "asc" } } },
-  songs: { select: songSelect, orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
+  credentials: {
+    select: assignmentSelect,
+    orderBy: { credential: { name: "asc" } },
+  },
+  songs: {
+    select: songSelect,
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+  },
 };
 
 function formatScheduleSong(song) {
   const { addedBy, ...rest } = song;
   return {
     ...rest,
-    addedBy: addedBy && addedBy.role !== "DEVELOPER" ? { id: addedBy.id, name: addedBy.name } : null,
+    addedBy:
+      addedBy && addedBy.role !== "DEVELOPER"
+        ? { id: addedBy.id, name: addedBy.name }
+        : null,
   };
 }
 
@@ -101,7 +121,9 @@ function visibilityFilter({ manageableDepartmentIds, memberDepartmentIds }) {
   };
 }
 
-const activeMembershipIn = (departmentId) => ({ departments: { some: { departmentId, pending: false } } });
+const activeMembershipIn = (departmentId) => ({
+  departments: { some: { departmentId, pending: false } },
+});
 
 const availabilityAtSelect = (at, weekday) => ({
   id: true,
@@ -109,8 +131,14 @@ const availabilityAtSelect = (at, weekday) => ({
   username: true,
   role: true,
   worshipService: true,
-  availabilities: { where: { weekday }, select: { morning: true, afternoon: true, night: true } },
-  unavailabilities: { where: { startAt: { lte: at }, endAt: { gt: at } }, select: { id: true } },
+  availabilities: {
+    where: { weekday },
+    select: { morning: true, afternoon: true, night: true },
+  },
+  unavailabilities: {
+    where: { startAt: { lte: at }, endAt: { gt: at } },
+    select: { id: true },
+  },
 });
 
 const SCHEDULABLE_STATUSES = ["ACTIVE", "RECOVERING"];
@@ -121,7 +149,8 @@ export const schedulesRepository = {
       where: {
         ...visibilityFilter(visibility),
         ...(departmentId && { departmentId }),
-        scheduleAt: { gte: from, ...(to && { lt: to }) },
+        endsAt: { gte: from },
+        ...(to && { scheduleAt: { lt: to } }),
       },
       select: scheduleSummarySelect,
       orderBy: [{ scheduleAt: "asc" }, { department: { name: "asc" } }],
@@ -129,19 +158,74 @@ export const schedulesRepository = {
     return rows.map(toSchedule);
   },
 
+  async listSubSchedulesOf(parentScheduleId) {
+    const rows = await prisma.schedule.findMany({
+      where: { parentScheduleId },
+      select: scheduleDetailSelect,
+      orderBy: [{ scheduleAt: "asc" }],
+    });
+    return rows.map(toSchedule);
+  },
+
+  async updateSubScheduleEnds(updates) {
+    if (updates.length === 0) return;
+    await prisma.$transaction(
+      updates.map(({ id, endsAt }) =>
+        prisma.schedule.update({
+          where: { id },
+          data: { endsAt },
+        }),
+      ),
+    );
+  },
+
+  async setPublishedWithSubSchedules(parentId, published) {
+    await prisma.$transaction([
+      prisma.schedule.update({ where: { id: parentId }, data: { published } }),
+      prisma.schedule.updateMany({
+        where: { parentScheduleId: parentId },
+        data: { published },
+      }),
+    ]);
+  },
+
+  async updateSubSchedulesName(parentId, name) {
+    await prisma.schedule.updateMany({
+      where: { parentScheduleId: parentId },
+      data: { name },
+    });
+  },
+
   async findById(id) {
-    return toSchedule(await prisma.schedule.findUnique({ where: { id }, select: scheduleDetailSelect }));
+    return toSchedule(
+      await prisma.schedule.findUnique({
+        where: { id },
+        select: scheduleDetailSelect,
+      }),
+    );
   },
 
   async findManyByIds(ids) {
-    const rows = await prisma.schedule.findMany({ where: { id: { in: ids } }, select: scheduleDetailSelect });
+    const rows = await prisma.schedule.findMany({
+      where: { id: { in: ids } },
+      select: scheduleDetailSelect,
+    });
     return rows.map(toSchedule);
   },
 
   async listOpenForSignup({ departmentIds, credentialId, from }) {
     const rows = await prisma.schedule.findMany({
-      where: { departmentId: { in: departmentIds }, published: true, selfSignup: true, scheduleAt: { gt: from } },
-      select: { ...scheduleSummarySelect, credentials: { where: { credentialId }, select: { id: true } } },
+      where: {
+        departmentId: { in: departmentIds },
+        published: true,
+        selfSignup: true,
+        isMultiDay: false,
+        scheduleAt: { gt: from },
+      },
+      select: {
+        ...scheduleSummarySelect,
+        credentials: { where: { credentialId }, select: { id: true } },
+      },
       orderBy: { scheduleAt: "asc" },
     });
     return rows.map(({ _count, credentials, ...schedule }) => ({
@@ -157,20 +241,34 @@ export const schedulesRepository = {
       await tx.$queryRaw`SELECT id FROM "schedule" WHERE id = ${scheduleId}::uuid FOR UPDATE`;
       const schedule = await tx.schedule.findUnique({
         where: { id: scheduleId },
-        select: { volunteersNeeded: true, _count: { select: { credentials: true } } },
+        select: {
+          volunteersNeeded: true,
+          _count: { select: { credentials: true } },
+        },
       });
-      if (schedule._count.credentials >= schedule.volunteersNeeded) return false;
-      await tx.credentialSchedule.create({ data: { scheduleId, credentialId, confirmedAt: new Date() } });
+      if (schedule._count.credentials >= schedule.volunteersNeeded)
+        return false;
+      await tx.credentialSchedule.create({
+        data: { scheduleId, credentialId, confirmedAt: new Date() },
+      });
       return true;
     });
   },
 
   async create(data) {
-    return toSchedule(await prisma.schedule.create({ data, select: scheduleDetailSelect }));
+    return toSchedule(
+      await prisma.schedule.create({ data, select: scheduleDetailSelect }),
+    );
   },
 
   async update(id, data) {
-    return toSchedule(await prisma.schedule.update({ where: { id }, data, select: scheduleDetailSelect }));
+    return toSchedule(
+      await prisma.schedule.update({
+        where: { id },
+        data,
+        select: scheduleDetailSelect,
+      }),
+    );
   },
 
   async delete(id) {
@@ -181,16 +279,32 @@ export const schedulesRepository = {
     await prisma.$transaction([
       prisma.credentialSchedule.updateMany({
         where: { scheduleId },
-        data: { reminderSentAt: null, confirmedAt: null, checkedInAt: null, googleCalendarEventId: null },
+        data: {
+          reminderSentAt: null,
+          checkInReminderSentAt: null,
+          confirmedAt: null,
+          checkedInAt: null,
+        },
       }),
-      prisma.schedule.update({ where: { id: scheduleId }, data: { attendanceNoticeSentAt: null } }),
+      prisma.schedule.update({
+        where: { id: scheduleId },
+        data: { attendanceNoticeSentAt: null },
+      }),
     ]);
   },
 
   async markDeclined(id) {
     const { count } = await prisma.credentialSchedule.updateMany({
-      where: { id, changeStatus: { in: ["NONE", "REJECTED"] }, checkedInAt: null },
-      data: { changeStatus: "DECLINED", credentialChangeId: null, confirmedAt: null, googleCalendarEventId: null },
+      where: {
+        id,
+        changeStatus: { in: ["NONE", "REJECTED"] },
+        checkedInAt: null,
+      },
+      data: {
+        changeStatus: "DECLINED",
+        credentialChangeId: null,
+        confirmedAt: null,
+      },
     });
     return count === 1;
   },
@@ -205,23 +319,30 @@ export const schedulesRepository = {
         confirmedAt: null,
         checkedInAt: null,
         reminderSentAt: null,
-        googleCalendarEventId: null,
+        checkInReminderSentAt: null,
       },
     });
   },
 
   countDeclined(scheduleId) {
-    return prisma.credentialSchedule.count({ where: { scheduleId, changeStatus: "DECLINED" } });
+    return prisma.credentialSchedule.count({
+      where: { scheduleId, changeStatus: "DECLINED" },
+    });
   },
 
   async deleteBefore(date) {
-    const { count } = await prisma.schedule.deleteMany({ where: { scheduleAt: { lt: date } } });
+    const { count } = await prisma.schedule.deleteMany({
+      where: { endsAt: { lt: date } },
+    });
     return count;
   },
 
   listAssignmentsOf(credentialId, { from }) {
     return prisma.credentialSchedule.findMany({
-      where: { credentialId, schedule: { published: true, scheduleAt: { gte: from } } },
+      where: {
+        credentialId,
+        schedule: { published: true, endsAt: { gt: from } },
+      },
       select: ownAssignmentSelect,
       orderBy: { schedule: { scheduleAt: "asc" } },
     });
@@ -237,7 +358,11 @@ export const schedulesRepository = {
   async confirmPresence(id) {
     const { count } = await prisma.credentialSchedule.updateMany({
       where: { id, changeStatus: { not: "REQUESTED" } },
-      data: { confirmedAt: new Date(), changeStatus: "NONE", credentialChangeId: null },
+      data: {
+        confirmedAt: new Date(),
+        changeStatus: "NONE",
+        credentialChangeId: null,
+      },
     });
     return count === 1;
   },
@@ -258,11 +383,15 @@ export const schedulesRepository = {
   },
 
   async addAssignment(scheduleId, credentialId) {
-    await prisma.credentialSchedule.create({ data: { scheduleId, credentialId } });
+    await prisma.credentialSchedule.create({
+      data: { scheduleId, credentialId },
+    });
   },
 
   async removeAssignment(scheduleId, credentialId) {
-    const { count } = await prisma.credentialSchedule.deleteMany({ where: { scheduleId, credentialId } });
+    const { count } = await prisma.credentialSchedule.deleteMany({
+      where: { scheduleId, credentialId },
+    });
     return count === 1;
   },
 
@@ -279,29 +408,76 @@ export const schedulesRepository = {
 
   findAssignmentsOf(credentialIds, { from, to }) {
     return prisma.credentialSchedule.findMany({
-      where: { credentialId: { in: credentialIds }, schedule: { scheduleAt: { gte: from, lt: to } } },
-      select: { credentialId: true, schedule: { select: { scheduleAt: true } } },
+      where: {
+        credentialId: { in: credentialIds },
+        changeStatus: { not: "DECLINED" },
+        schedule: { isMultiDay: false, scheduleAt: { gte: from, lt: to } },
+      },
+      select: {
+        credentialId: true,
+        schedule: { select: { scheduleAt: true, endsAt: true } },
+      },
+    });
+  },
+
+  findOverlappingAssignments(credentialIds, target, { exceptScheduleId } = {}) {
+    const { start, end } = intervalOf(target);
+    return prisma.credentialSchedule.findMany({
+      where: {
+        credentialId: { in: credentialIds },
+        changeStatus: { not: "DECLINED" },
+        ...(exceptScheduleId && { scheduleId: { not: exceptScheduleId } }),
+        schedule: {
+          isMultiDay: false,
+          scheduleAt: { lt: new Date(end) },
+          endsAt: { gt: new Date(start) },
+        },
+      },
+      select: {
+        credentialId: true,
+        schedule: {
+          select: {
+            id: true,
+            name: true,
+            scheduleAt: true,
+            endsAt: true,
+            department: { select: { id: true, name: true } },
+          },
+        },
+      },
+      orderBy: { schedule: { scheduleAt: "asc" } },
     });
   },
 
   async countUpcomingAssignments(credentialIds, from) {
     const groups = await prisma.credentialSchedule.groupBy({
       by: ["credentialId"],
-      where: { credentialId: { in: credentialIds }, schedule: { scheduleAt: { gte: from } } },
+      where: {
+        credentialId: { in: credentialIds },
+        schedule: { scheduleAt: { gte: from } },
+      },
       _count: { _all: true },
     });
-    return new Map(groups.map((group) => [group.credentialId, group._count._all]));
+    return new Map(
+      groups.map((group) => [group.credentialId, group._count._all]),
+    );
   },
 
   async addAssignments(assignments) {
-    const { count } = await prisma.credentialSchedule.createMany({ data: assignments, skipDuplicates: true });
+    const { count } = await prisma.credentialSchedule.createMany({
+      data: assignments,
+      skipDuplicates: true,
+    });
     return count;
   },
 
-  membersWithAvailabilityAt(departmentId, { at, weekday, excludeRoles = [] }) {
+  membersWithAvailabilityAt(
+    departmentId,
+    { at, weekday, excludeRoles = [], statuses },
+  ) {
     return prisma.credential.findMany({
       where: {
-        status: { not: "INACTIVE" },
+        status: statuses ? { in: statuses } : { not: "INACTIVE" },
         ...(excludeRoles.length > 0 && { role: { notIn: excludeRoles } }),
         ...activeMembershipIn(departmentId),
       },

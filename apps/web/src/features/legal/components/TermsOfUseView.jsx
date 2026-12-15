@@ -17,7 +17,6 @@ export function TermsOfUseView() {
   return (
     <LegalPage
       href="/termos"
-      eyebrow="REGRAS DE USO DA PLATAFORMA"
       title="Termos de Uso"
       updatedAt="dezembro de 2026"
       intro={
@@ -51,6 +50,26 @@ export function TermsOfUseView() {
             usando, avise a liderança para que ela seja substituída.
           </li>
           <li>
+            Informe um número de telefone seu e mantenha-o atualizado em{" "}
+            <strong>Meu perfil</strong>.
+          </li>
+          <li>
+            Você pode ficar conectado em até 4 dispositivos ao mesmo tempo
+            (administradores não têm esse limite). O primeiro celular em que
+            você entrar é o seu celular principal: só nele você conecta e
+            desconecta aparelhos em <strong>Meus dispositivos</strong>. Para
+            entrar em um quinto, desconecte um deles por lá. Você pode passar o
+            posto para outro celular, pelo celular principal ou ao entrar em um
+            celular novo; computadores nunca são o dispositivo principal.
+            Administradores não têm celular principal: qualquer celular em que
+            estejam conectados gerencia os aparelhos.
+          </li>
+          <li>
+            Ao entrar por QR Code, só aprove no celular principal a conexão de
+            um aparelho que você mesmo abriu. Quem for aprovado passa a usar a
+            sua conta.
+          </li>
+          <li>
             Em aparelhos compartilhados, saia da sua conta ao terminar de usar.
           </li>
         </LegalList>
@@ -76,7 +95,8 @@ export function TermsOfUseView() {
             comparecer, pedir substituição pelo próprio Servus o quanto antes.
           </li>
           <li>
-            Fazer o check-in ao chegar para servir, dentro do horário permitido.
+            Fazer o check-in ao chegar para servir, dentro do horário permitido,
+            lendo com a câmera do celular o QR Code exibido na igreja.
           </li>
           <li>
             Tratar com respeito e discrição as informações de outros membros que
@@ -98,6 +118,10 @@ export function TermsOfUseView() {
             Manter os cadastros atualizados e desativar o acesso de quem deixar
             o ministério.
           </li>
+          <li>
+            Exibir o QR Code de check-in apenas dentro da igreja e redefini-lo
+            se ele for divulgado fora dela.
+          </li>
         </LegalList>
       </LegalSection>
 
@@ -105,6 +129,10 @@ export function TermsOfUseView() {
         <LegalList>
           <li>
             Compartilhar a sua credencial ou usar a credencial de outra pessoa.
+          </li>
+          <li>
+            Fazer check-in sem estar na igreja, por exemplo usando uma foto do
+            QR Code, ou repassar o QR Code para outras pessoas.
           </li>
           <li>
             Tentar acessar informações ou funções que a sua função não permite,
@@ -166,19 +194,7 @@ export function TermsOfUseView() {
         </LegalList>
       </LegalSection>
 
-      <LegalSection title="9. Integração com o Google Agenda">
-        <LegalParagraph>
-          A sincronização das escalas com o Google Agenda é opcional. Ao
-          conectá-la, você também segue os termos do Google. Os detalhes sobre
-          os dados usados estão na{" "}
-          <InternalLink href="/privacidade">
-            Política de Privacidade
-          </InternalLink>
-          .
-        </LegalParagraph>
-      </LegalSection>
-
-      <LegalSection title="10. Disponibilidade do serviço">
+      <LegalSection title="9. Disponibilidade do serviço">
         <LegalParagraph>
           O Servus funciona em serviços de hospedagem em planos gratuitos
           (Vercel, Render e Supabase). Por isso,{" "}
@@ -207,7 +223,7 @@ export function TermsOfUseView() {
         </LegalParagraph>
       </LegalSection>
 
-      <LegalSection title="11. Limitação de responsabilidade">
+      <LegalSection title="10. Limitação de responsabilidade">
         <LegalParagraph>
           O Servus é oferecido como está, gratuitamente. A equipe responsável
           faz o possível para mantê-lo funcionando e para proteger os dados, mas
@@ -217,7 +233,7 @@ export function TermsOfUseView() {
         </LegalParagraph>
       </LegalSection>
 
-      <LegalSection title="12. Desativação e exclusão da conta">
+      <LegalSection title="11. Desativação e exclusão da conta">
         <LegalParagraph>
           A liderança pode desativar o acesso de quem deixar o ministério ou
           descumprir estes Termos. Você pode excluir a sua conta a qualquer
@@ -230,7 +246,7 @@ export function TermsOfUseView() {
         </LegalParagraph>
       </LegalSection>
 
-      <LegalSection title="13. Mudanças nestes Termos">
+      <LegalSection title="12. Mudanças nestes Termos">
         <LegalParagraph>
           Estes Termos podem ser atualizados quando o Servus mudar. A data da
           última atualização fica sempre no topo desta página, e continuar
@@ -239,7 +255,7 @@ export function TermsOfUseView() {
         </LegalParagraph>
       </LegalSection>
 
-      <LegalSection title="14. Lei aplicável e contato">
+      <LegalSection title="13. Lei aplicável e contato">
         <LegalParagraph>
           Estes Termos seguem as leis brasileiras. O Servus é mantido por{" "}
           <strong>{DATA_CONTROLLERS}</strong>. Dúvidas, pedidos ou problemas

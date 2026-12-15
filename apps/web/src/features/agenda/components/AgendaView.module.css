@@ -10,10 +10,6 @@
   composes: headerLead from "../../recurring-events/components/RecurringEventsView.module.css";
 }
 
-.pageEyebrow {
-  composes: pageEyebrow from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
 .pageTitle {
   composes: pageTitle from "../../recurring-events/components/RecurringEventsView.module.css";
 }
@@ -53,8 +49,6 @@
 .emptyDesc {
   composes: emptyDesc from "../../recurring-events/components/RecurringEventsView.module.css";
 }
-
-
 
 .createDrawer {
   composes: createDrawer from "../../recurring-events/components/RecurringEventsView.module.css";
@@ -144,8 +138,120 @@
   composes: fieldsetLegendRow from "../../recurring-events/components/RecurringEventsView.module.css";
 }
 
-.departmentCheckboxList {
-  composes: departmentCheckboxList from "../../recurring-events/components/RecurringEventsView.module.css";
+.departmentLeadList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.departmentLeadItem {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-input);
+  border-radius: 14px;
+  background-color: var(--surface-card);
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .departmentLeadItem:hover {
+    border-color: var(--border-strong);
+  }
+}
+
+.departmentLeadItemSelected {
+  border-color: var(--ink-primary);
+  background-color: var(--accent-tint);
+}
+
+.departmentLeadOption {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 48px;
+  padding: 0.35rem 0.9rem;
+  cursor: pointer;
+}
+
+.leadControls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 52px;
+  margin-inline: 0.9rem;
+  padding-block: 0.45rem 0.6rem;
+  border-top: 1px dashed var(--border-control-muted);
+}
+
+.leadToggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 40px;
+  font-size: 0.82rem;
+  font-weight: 550;
+  line-height: 1.25;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.leadMinutesField {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 40px;
+  padding-inline-end: 0.7rem;
+  border: 1px solid var(--border-input);
+  border-radius: 999px;
+  background-color: var(--surface-card);
+}
+
+.leadMinutesField:focus-within {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 1px;
+}
+
+.leadMinutesFieldError {
+  border-color: var(--status-error);
+}
+
+.leadMinutesInput {
+  width: 3.4rem;
+  height: 100%;
+  padding: 0 0.2rem 0 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: max(1rem, 1em);
+  font-weight: 650;
+  text-align: center;
+  appearance: textfield;
+}
+
+.leadMinutesInput:focus {
+  outline: none;
+}
+
+.leadMinutesInput::-webkit-inner-spin-button,
+.leadMinutesInput::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.leadMinutesSuffix {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.leadErrorMsg {
+  margin: 0 0.9rem 0.65rem;
 }
 
 .departmentOption {
@@ -172,42 +278,6 @@
   composes: formBannerError from "../../recurring-events/components/RecurringEventsView.module.css";
 }
 
-.modalDialog {
-  composes: modalDialog from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalForm {
-  composes: modalForm from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalTitle {
-  composes: modalTitle from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalSubtitle {
-  composes: modalSubtitle from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.deleteModalLead {
-  composes: deleteModalLead from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.deleteModalBadge {
-  composes: deleteModalBadge from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalActions {
-  composes: modalActions from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalCancelButton {
-  composes: modalCancelButton from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
-.modalDangerButton {
-  composes: modalDangerButton from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
 .agendaCard {
   composes: eventCard from "../../schedules/components/MonthlyScheduleView.module.css";
 }
@@ -216,64 +286,60 @@
   composes: eventCardDraft from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
-.dateColumn {
-  composes: eventDateColumn from "../../schedules/components/MonthlyScheduleView.module.css";
+.cardHeader {
+  composes: eventHeader from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.dateTile {
+  composes: eventDateTile from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
 .dateDay {
   composes: eventDay from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
+.dateDayRange {
+  composes: eventDayRange from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
 .dateMonth {
   composes: eventMonth from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
-.dateWeekday {
-  composes: eventWeekday from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.cardBody {
-  composes: eventBody from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.dateCornerTag {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0.75rem;
-  display: flex;
-  align-items: center;
-}
-
-@media (min-width: 640px) {
-  .dateCornerTag {
-    display: none;
-  }
-}
-
-.desktopTimingTag {
-  display: contents;
-}
-
-@media (max-width: 639px) {
-  .desktopTimingTag {
-    display: none;
-  }
-}
-
-.cardTopRow {
-  composes: eventTopRow from "../../schedules/components/MonthlyScheduleView.module.css";
+.cardHeading {
+  composes: eventHeading from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
 .cardTitle {
   composes: eventTitle from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
-.draftPill {
-  composes: statusPill statusPillDraft from "../../schedules/components/MonthlyScheduleView.module.css";
+.cardMeta {
+  composes: eventMeta from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
-.statusDot {
-  composes: statusDot from "../../schedules/components/MonthlyScheduleView.module.css";
+.cardMetaTime {
+  composes: eventMetaTime from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.cardChips {
+  composes: eventChips from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.draftPill {
+  composes: eventChip from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.cardIconActions {
+  composes: eventIconActions from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.iconButton {
+  composes: eventIconButton from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.iconButtonDanger {
+  composes: eventIconButton eventIconButtonDanger from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
 .publishButton {
@@ -288,29 +354,33 @@
   composes: cardActionButton cardEditButton from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
-.deleteButton {
-  composes: cardActionButton cardDeleteButton from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.searchWrap {
-  composes: searchWrap from "../../demands/components/DemandsView.module.css";
+.searchFieldWrap {
+  composes: searchFieldWrap from "../../schedules/components/MonthlyScheduleView.module.css";
+  grid-area: search;
+  min-width: 0;
 }
 
 .searchIcon {
-  composes: searchIcon from "../../demands/components/DemandsView.module.css";
+  composes: searchIcon from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
 .searchInput {
-  composes: searchInput from "../../demands/components/DemandsView.module.css";
+  composes: searchInput from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
-.filterSelect {
-  composes: filterSelect from "../../demands/components/DemandsView.module.css";
+.scopeSelect {
+  composes: scopeSelect from "../../schedules/components/MonthlyScheduleView.module.css";
+  width: 100%;
+  min-width: 0;
+  white-space: nowrap;
 }
-
 
 .select {
   composes: select from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.drawerSelect {
+  composes: drawerSelect from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
 .scopeModeGrid {
@@ -346,10 +416,6 @@
 }
 
 .headerActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem;
   flex: 0 1 auto;
   max-width: 100%;
 }
@@ -378,14 +444,6 @@
 
 .exportSummary strong {
   color: var(--ink-primary);
-}
-
-@media (max-width: 639px) {
-  .headerActions {
-    display: grid;
-    grid-template-columns: 1fr;
-    width: 100%;
-  }
 }
 
 .timesFieldset {
@@ -428,38 +486,6 @@
   composes: addTimeButton from "../../recurring-events/components/RecurringEventsView.module.css";
 }
 
-.switchCard {
-  composes: switchCard from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.switchCardActive {
-  composes: switchCardActive from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.switchCardDisabled {
-  opacity: 0.55;
-}
-
-.switchCardDisabled .switchTitle {
-  cursor: not-allowed;
-}
-
-.switchHeaderRow {
-  composes: switchHeaderRow from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.switchLead {
-  composes: switchLead from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.switchTitle {
-  composes: switchTitle from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
-.switchHint {
-  composes: switchHint from "../../schedules/components/MonthlyScheduleView.module.css";
-}
-
 .switchInput {
   composes: switchInput from "../../schedules/components/MonthlyScheduleView.module.css";
 }
@@ -474,40 +500,64 @@
   opacity: 0.6;
 }
 
-.toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  margin-block-end: 0.85rem;
-  padding: 0.65rem 0.9rem;
-  border: 1px solid var(--border-filter);
-  border-radius: 14px;
-  background-color: var(--surface-card);
-}
-
-.toolbarFilters {
+.filterCard {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "search view"
+    "scope scope"
+    "ministry ministry";
   align-items: center;
   gap: 0.65rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-card);
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
 }
 
-.filterWrap {
+.filterCardNoScope {
+  grid-template-areas:
+    "search view"
+    "ministry ministry";
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .filterCard {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      "search search view"
+      "scope ministry ministry";
+  }
+
+  .filterCardNoScope {
+    grid-template-areas:
+      "search search view"
+      "ministry ministry ministry";
+  }
+}
+
+.skeletonFilterCard {
+  padding: 0.65rem 0.9rem;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
+}
+
+.scopeArea {
+  grid-area: scope;
   min-width: 0;
 }
 
-.toolbar .searchWrap {
+.ministryArea {
+  grid-area: ministry;
+  min-width: 0;
+}
+
+.ministryArea .multiSelectButton {
   width: 100%;
   min-width: 0;
   max-width: none;
-}
-
-.toolbarFilters .filterSelect,
-.toolbarFilters .multiSelectButton {
-  width: 100%;
-  min-width: 0;
-  max-width: none;
-  font-size: 0.86rem;
 }
 
 .multiSelect {
@@ -517,6 +567,9 @@
 
 .multiSelectButton {
   composes: filterSelect from "../../demands/components/DemandsView.module.css";
+  min-height: 44px;
+  border-color: var(--border-filter);
+  font-size: 0.87rem;
 }
 
 .multiSelectCaret {
@@ -594,8 +647,10 @@
 
 .viewToggle {
   display: inline-flex;
+  grid-area: view;
+  gap: 0.15rem;
   padding: 0.2rem;
-  border: 1px solid var(--border-input);
+  border: 1px solid var(--border-filter);
   border-radius: 10px;
   background-color: var(--surface-card);
 }
@@ -604,8 +659,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 34px;
+  width: 40px;
+  height: 36px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -673,17 +728,6 @@
   gap: 0.75rem;
 }
 
-.viewSection {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.viewRow {
-  display: flex;
-  justify-content: flex-end;
-}
-
 .calendarColumn {
   display: flex;
   flex-direction: column;
@@ -712,8 +756,6 @@
   border-radius: 999px;
   font-size: 0.71rem;
   font-weight: 750;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -728,70 +770,46 @@
   box-shadow: inset 0 0 0 1px var(--accent-border-soft);
 }
 
-.liveDot {
-  position: relative;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background-color: currentColor;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .liveDot::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background-color: currentColor;
-    animation: livePulse 1.6s ease-out infinite;
-  }
-}
-
-@keyframes livePulse {
-  from {
-    opacity: 0.6;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(2.6);
-  }
-}
-
-.cardBadges {
-  display: flex;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem;
-}
-
-.cardMeta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.1rem;
-  font-size: 0.84rem;
-  color: var(--ink-secondary);
-}
-
-.cardMetaItem {
+.cardLocation {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.3rem;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
 }
 
-.cardMetaItem svg {
+.cardLocation svg {
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
-  color: var(--ink-muted);
 }
 
 .cardDescription {
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  background-color: var(--surface-callout);
   font-size: 0.84rem;
   line-height: 1.5;
   color: var(--ink-secondary);
 }
 
+.cardFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cardFooter > .actionsBar {
+  margin-inline-start: auto;
+}
+
+@media (max-width: 639px) {
+  .cardFooter > .actionsBar {
+    flex: 1 1 100%;
+  }
+}
 
 .ministryList {
   list-style: none;
@@ -805,9 +823,9 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.26rem 0.65rem;
-  border: 1px solid var(--border-subtle);
+  border: 0;
   border-radius: 999px;
-  background-color: var(--surface-subtle);
+  background-color: var(--surface-chip);
   color: var(--ink-primary);
   font-size: 0.75rem;
   font-weight: 600;
@@ -975,10 +993,15 @@
   color: var(--ink-muted);
 }
 
-
 .dateTimeRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
+  gap: 0.75rem;
+}
+
+.dateRangeGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
 
@@ -1019,29 +1042,26 @@
 }
 
 @media (min-width: 900px) {
-  .toolbar {
-    flex-direction: row;
-    align-items: center;
+  .filterCard {
+    grid-template-columns: minmax(220px, 1fr) 210px 230px auto;
+    grid-template-areas: "search scope ministry view";
+    gap: 0.75rem;
   }
 
-  .toolbar .searchWrap {
-    flex: 1 1 auto;
-  }
-
-  .toolbarFilters {
-    flex: 0 0 auto;
-    grid-template-columns: 190px 220px;
+  .filterCardNoScope {
+    grid-template-columns: minmax(220px, 1fr) 230px auto;
+    grid-template-areas: "search ministry view";
   }
 
   .calendarSection {
     grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
     align-items: stretch;
   }
-
 }
 
 @media (max-width: 520px) {
-  .dateTimeRow {
+  .dateTimeRow,
+  .dateRangeGrid {
     grid-template-columns: 1fr;
   }
 
@@ -1192,16 +1212,12 @@
 }
 
 @media (min-width: 900px) and (max-width: 1180px) and (min-height: 501px) {
-  .toolbar {
-    flex-wrap: wrap;
+  .filterCard {
+    grid-template-columns: minmax(180px, 1fr) 180px 200px auto;
   }
 
-  .toolbar .searchWrap {
-    flex: 1 1 220px;
-  }
-
-  .toolbarFilters {
-    grid-template-columns: minmax(150px, 180px) minmax(175px, 210px);
+  .filterCardNoScope {
+    grid-template-columns: minmax(180px, 1fr) 200px auto;
   }
 
   .calendarSection {
@@ -1264,4 +1280,52 @@
   .publicHint {
     max-width: min(280px, calc(100vw - 14rem));
   }
+}
+
+.modeSegmentGroup {
+  composes: modeSegmentGroup from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.modeSegmentButton {
+  composes: modeSegmentButton from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.modeSegmentActive {
+  composes: modeSegmentActive from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotList {
+  composes: slotList from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotListStacked {
+  composes: slotListStacked from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotRow {
+  composes: slotRow from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotInput {
+  composes: slotInput from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotRemoveButton {
+  composes: slotRemoveButton from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotAddButton {
+  composes: slotAddButton from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotSummaryNote {
+  composes: slotSummaryNote from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.slotTimePair {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  min-width: 0;
 }

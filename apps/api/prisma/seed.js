@@ -1,5 +1,6 @@
 import { prisma } from "../src/config/database.js";
 import { generateCredentialNumber } from "../src/modules/credentials/credential-number.js";
+import { systemRepository } from "../src/modules/system/system.repository.js";
 import {
   encryptTemporaryCredentialNumber,
   hashCredentialNumber,
@@ -53,9 +54,19 @@ async function ensureFirstAdministrator() {
   console.log(`  ${credentialNumber}`);
 }
 
+async function ensureCheckInQrCode() {
+  const { created } = await systemRepository.ensureCheckInQrCode();
+  if (created) {
+    console.log("QR Code de check-in inicial criado.");
+    return;
+  }
+  console.log("QR Code de check-in já existe, nada a fazer.");
+}
+
 async function seed() {
   await ensureDeveloper();
   await ensureFirstAdministrator();
+  await ensureCheckInQrCode();
 }
 
 seed()

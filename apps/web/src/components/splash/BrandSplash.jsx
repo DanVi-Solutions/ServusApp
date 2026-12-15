@@ -13,6 +13,7 @@ import {
   subscribeLoadingSplash,
   whenAppReady,
 } from "@/lib/brandSplash";
+import { useTheme } from "@/lib/theme";
 import styles from "./BrandSplash.module.css";
 
 const LONGEST_TIMED_ANIMATION_MS = 2500;
@@ -53,6 +54,7 @@ function whenSkipped(signal) {
 }
 
 export function BrandSplash() {
+  useTheme();
   const pathname = usePathname();
   const rootRef = useRef(null);
   const runIdRef = useRef(0);
@@ -98,7 +100,7 @@ export function BrandSplash() {
         ready = true;
       });
       const introDone = whenAnimationsEnd(element, INTRO_LIMIT_MS).then(() =>
-        wait(HOLD_MS)
+        wait(HOLD_MS),
       );
 
       await Promise.race([
@@ -125,7 +127,7 @@ export function BrandSplash() {
       await waitWithCredentialStatus(
         Promise.all([readyPromise, nextFrames()]),
         () => ready,
-        runId
+        runId,
       );
       if (runId !== runIdRef.current) return;
       root.dataset.splashLoader = "visible";

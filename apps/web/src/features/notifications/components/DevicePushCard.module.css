@@ -6,10 +6,6 @@
   composes: cardHeader from "../../profile/components/ProfileView.module.css";
 }
 
-.eyebrow {
-  composes: cardEyebrow from "../../profile/components/ProfileView.module.css";
-}
-
 .title {
   composes: cardTitle from "../../profile/components/ProfileView.module.css";
 }
@@ -18,18 +14,15 @@
   composes: cardSubtitle from "../../profile/components/ProfileView.module.css";
 }
 
-.cornerIcon {
-  composes: cardCornerIcon from "../../profile/components/ProfileView.module.css";
-}
-
 .statusRow {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.45rem;
   padding: 0.85rem 0.95rem;
-  border-radius: 12px;
-  background-color: var(--surface-workspace);
+  border: 1px solid var(--border-chip);
+  border-radius: 14px;
+  background-color: var(--surface-subtle);
 }
 
 .statusPill {
@@ -73,8 +66,8 @@
   justify-content: center;
   gap: 0.45rem;
   min-height: 42px;
-  padding: 0.5rem 1rem;
-  border-radius: 10px;
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
   font: inherit;
   font-size: 0.84rem;
   font-weight: 600;
@@ -105,6 +98,13 @@
   cursor: progress;
 }
 
+@media (max-width: 639px) {
+  .primaryButton,
+  .secondaryButton {
+    flex: 1 1 100%;
+  }
+}
+
 .primaryButton:focus-visible,
 .secondaryButton:focus-visible {
   outline: 2px solid var(--ink-primary);
@@ -117,7 +117,7 @@
   }
 
   .secondaryButton:hover:not(:disabled) {
-    background-color: var(--surface-workspace);
-    border-color: var(--ink-primary);
+    background-color: var(--surface-subtle);
+    border-color: var(--border-hover-alt);
   }
 }

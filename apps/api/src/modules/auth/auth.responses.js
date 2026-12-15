@@ -21,3 +21,24 @@ export const session = z.object({
     description: "Se `status` for PENDING ou RECOVERING, leve a pessoa para concluir o primeiro acesso ou a recuperação.",
   }),
 });
+
+export const qrLoginStarted = z.object({
+  qrCode: z.string().meta({ description: "Conteúdo a ser exibido como QR Code na tela de login." }),
+  pollToken: z.string().meta({
+    description: "Segredo deste navegador para acompanhar o pedido em `POST /auth/qr-login/status`. Não exiba.",
+  }),
+  expiresAt: z.iso.datetime().meta({ description: "Quando o QR Code deixa de valer (2 minutos)." }),
+});
+
+export const qrLoginStatus = z.object({
+  status: z.enum(["PENDING", "APPROVED", "EXPIRED"]).meta({
+    description: "`PENDING` = aguardando o celular; `APPROVED` = login feito; `EXPIRED` = gere outro QR Code.",
+  }),
+  expiresAt: z.iso.datetime().optional().meta({ description: "Validade do QR Code, enquanto `PENDING`." }),
+  session: session.optional().meta({ description: "Tokens da nova sessão, só quando `APPROVED`." }),
+});
+
+export const qrLoginPreview = z.object({
+  userAgent: z.string().nullable().meta({ description: "Navegador que pediu o login, para a pessoa conferir." }),
+  expiresAt: z.iso.datetime(),
+});

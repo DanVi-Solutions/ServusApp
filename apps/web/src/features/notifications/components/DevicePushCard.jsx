@@ -82,7 +82,8 @@ export function DevicePushCard() {
   const handleDisable = () =>
     runAction("disable", async () => {
       const result = await disableDevicePush();
-      if (result.ok) toast.success("Notificações desativadas neste dispositivo.");
+      if (result.ok)
+        toast.success("Notificações desativadas neste dispositivo.");
       else toast.error(result.error || "Não foi possível desativar agora.");
     });
 
@@ -93,16 +94,13 @@ export function DevicePushCard() {
     <section className={styles.card} aria-labelledby={headingId}>
       <div className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>NOTIFICAÇÕES</p>
           <h2 id={headingId} className={styles.title}>
             Avisos no dispositivo
           </h2>
           <p className={styles.subtitle}>
-            Receba no celular ou no computador os avisos que aparecem no sino.
-            A permissão vale para este navegador.
+            Receba os avisos do sino mesmo com o app fechado.
           </p>
         </div>
-        <BellIcon className={styles.cornerIcon} />
       </div>
 
       <div className={styles.statusRow} aria-live="polite">
@@ -135,7 +133,9 @@ export function DevicePushCard() {
             >
               <BellIcon />
               <span>
-                {busyAction === "enable" ? "Ativando..." : "Ativar notificações"}
+                {busyAction === "enable"
+                  ? "Ativando..."
+                  : "Ativar notificações"}
               </span>
             </button>
           ) : (

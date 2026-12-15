@@ -97,10 +97,23 @@ export function isAdmin(entityOrRole) {
   return code === ROLES.ADMINISTRATOR || code === ROLES.DEVELOPER;
 }
 
+export function canAccessSettings(entityOrRole) {
+  return isAtLeast(entityOrRole, ROLES.GENERAL_MANAGER);
+}
+
+export function canAccessReports(actor) {
+  return hasScheduleManagementRole(actor);
+}
+
+export function canRotateCheckInQr(entityOrRole) {
+  return isAdmin(entityOrRole);
+}
+
 export function hasScheduleManagementRole(entityOrRole) {
   const code = resolveRoleCode(entityOrRole);
   return (
-    isAtLeast(code, ROLES.DEPARTMENT_MANAGER) || code === ROLES.SCHEDULER_MANAGER
+    isAtLeast(code, ROLES.DEPARTMENT_MANAGER) ||
+    code === ROLES.SCHEDULER_MANAGER
   );
 }
 
@@ -217,7 +230,7 @@ export function getAssignableRoles(actor) {
 
 export function getParticipantFormRoles(actor) {
   return getAssignableRoles(actor).filter(
-    (role) => role !== ROLES.GENERAL_MANAGER
+    (role) => role !== ROLES.GENERAL_MANAGER,
   );
 }
 
@@ -244,7 +257,7 @@ export function getAssignableDepartments(actor, allDepartments = []) {
 
   const allowedIds = new Set(getDepartmentIds(actor));
   const fromCatalog = (allDepartments || []).filter((dept) =>
-    allowedIds.has(dept?.id)
+    allowedIds.has(dept?.id),
   );
   if (fromCatalog.length > 0) {
     return fromCatalog;
@@ -303,9 +316,12 @@ export function canDeleteParticipant(actor, target) {
 export function canAssignMemberToSchedule(actor, target) {
   if (!actor || !target) return false;
   const targetRole = resolveRoleCode(target);
-  if (targetRole === ROLES.ADMINISTRATOR || targetRole === ROLES.DEVELOPER) return false;
+  if (targetRole === ROLES.ADMINISTRATOR || targetRole === ROLES.DEVELOPER)
+    return false;
   if (targetRole === ROLES.GENERAL_MANAGER) {
-    return Boolean(actor.id && target.id && actor.id === target.id);
+    return (
+      isAdmin(actor) || Boolean(actor.id && target.id && actor.id === target.id)
+    );
   }
   return true;
 }
@@ -360,10 +376,7 @@ export function canCreateRecurringEvent(actor, departments = []) {
 
 export function canPromoteRecurringEvent(actor, event) {
   return Boolean(
-    actor &&
-      event &&
-      isAdmin(actor) &&
-      !(event.isGlobal || event.isGeneral)
+    actor && event && isAdmin(actor) && !(event.isGlobal || event.isGeneral),
   );
 }
 
@@ -408,7 +421,7 @@ export function canEditDemand(actor, demand) {
   const assignees = Array.isArray(demand.assignees) ? demand.assignees : [];
   return Boolean(
     (demand.createdBy?.id && demand.createdBy.id === actor.id) ||
-      assignees.some((person) => person?.id === actor.id)
+    assignees.some((person) => person?.id === actor.id),
   );
 }
 
@@ -430,7 +443,7 @@ export function canToggleDemandStatus(actor, demand, targetAssigneeIds) {
     ? demand.assignees.map((person) => person?.id).filter(Boolean)
     : [];
   const isCreator = Boolean(
-    demand.createdBy?.id && demand.createdBy.id === actor.id
+    demand.createdBy?.id && demand.createdBy.id === actor.id,
   );
   const isCurrentAssignee = currentAssigneeIds.includes(actor.id);
   if (!isCreator && !isCurrentAssignee) return false;
@@ -456,15 +469,15 @@ export function canManageAnyDemands(actor, departments = []) {
   if (!actor) return false;
   if (isAdmin(actor)) return true;
   return getAssignableDepartments(actor, departments).some(
-    (dept) => dept?.hasDemands
+    (dept) => dept?.hasDemands,
   );
 }
 
 export function canManageSongs(actor, departments = []) {
   if (!actor) return false;
   if (isAdmin(actor)) return true;
-  return getAssignableDepartments(actor, departments).some(
-    (dept) => Boolean(dept?.hasSongs)
+  return getAssignableDepartments(actor, departments).some((dept) =>
+    Boolean(dept?.hasSongs),
   );
 }
 
@@ -484,7 +497,7 @@ export function canManageScheduleSongs(actor, scheduleEvent) {
       (person.memberId || person.credential?.id) === actor.id &&
       person.changeStatus !== "DECLINED" &&
       person.changeStatus !== "REQUESTED" &&
-      Boolean(person.confirmedAt)
+      Boolean(person.confirmedAt),
   );
 }
 
@@ -525,7 +538,11 @@ export function validateDisplayName(value, { unchangedFrom } = {}) {
   const trimmed = String(value ?? "").trim();
   if (!trimmed) return "Informe o nome e o sobrenome.";
   if (trimmed.length > 80) return "O nome pode ter no máximo 80 caracteres.";
-  if (unchangedFrom !== undefined && trimmed === String(unchangedFrom ?? "").trim()) return "";
+  if (
+    unchangedFrom !== undefined &&
+    trimmed === String(unchangedFrom ?? "").trim()
+  )
+    return "";
   if (trimmed.split(/\s+/).length < 2) return "Informe o nome e o sobrenome.";
   return "";
 }
@@ -564,6 +581,7 @@ export function formatCredentialForUi(apiCredential) {
     initials: computeInitials(apiCredential.name),
     username,
     handle: username ? `@${username}` : "",
+    phone: apiCredential.phone ?? null,
     role: roleLabel,
     roleCode,
     roleLabel,

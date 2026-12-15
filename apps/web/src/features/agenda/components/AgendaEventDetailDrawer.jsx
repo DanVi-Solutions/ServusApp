@@ -32,6 +32,8 @@ import {
   setupRightDrawerOutsideCollapse,
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
+import actionStyles from "@/components/ui/ActionDialog.module.css";
+import formStyles from "@/components/ui/FormDrawer.module.css";
 import { StaffingChip } from "./StaffingChip";
 import styles from "./AgendaEventDetailDrawer.module.css";
 
@@ -82,7 +84,6 @@ function StaffingOverview({ event }) {
   const departments = event.departments.filter(
     (department) => department.staffing,
   );
-  const showTime = event.times.length > 1;
   const headingId = useId();
 
   return (
@@ -91,19 +92,35 @@ function StaffingOverview({ event }) {
         Situação das escalas
       </h3>
       <ul className={styles.staffingList}>
-        {departments.map((department) => (
-          <li key={department.id} className={styles.staffingCard}>
-            <div className={styles.staffingHeader}>
-              <span className={styles.staffingName}>{department.name}</span>
-              <StaffingChip status={department.staffing.status}>
-                {STAFFING_LABEL[department.staffing.status]}
-              </StaffingChip>
-            </div>
-            {department.staffing.slots.map((slot) => (
-              <StaffingSlot key={slot.time} slot={slot} showTime={showTime} />
-            ))}
-          </li>
-        ))}
+        {departments.map((department) => {
+          const showTime =
+            Boolean(event.isMultiDay) || department.staffing.slots.length > 1;
+          return (
+            <li key={department.id} className={styles.staffingCard}>
+              <div className={styles.staffingHeader}>
+                <span className={styles.staffingName}>{department.name}</span>
+                <StaffingChip status={department.staffing.status}>
+                  {STAFFING_LABEL[department.staffing.status]}
+                </StaffingChip>
+              </div>
+              {department.staffing.slots.length === 0 ? (
+                <p className={styles.emptyNote}>
+                  {department.staffing.status === STAFFING.EMPTY
+                    ? "Nenhuma subescala criada ainda."
+                    : EMPTY_SLOT_NOTE[department.staffing.status]}
+                </p>
+              ) : (
+                department.staffing.slots.map((slot) => (
+                  <StaffingSlot
+                    key={slot.scheduleId || slot.time}
+                    slot={slot}
+                    showTime={showTime}
+                  />
+                ))
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -194,7 +211,8 @@ export function AgendaEventDetailDrawer({
 
   const { event, songSets } = detail;
   const canEdit = Boolean(onEdit) && !event.isPast;
-  const songsPageListsEvent = event.dateIso >= getTodayIsoInZone(APP_TIME_ZONE);
+  const songsPageListsEvent =
+    (event.endDateIso || event.dateIso) >= getTodayIsoInZone(APP_TIME_ZONE);
 
   const renderSongsLink = (set) => (
     <button
@@ -221,36 +239,31 @@ export function AgendaEventDetailDrawer({
       }}
       onClose={handleDialogClose}
     >
-      <div className={styles.drawerHeader}>
-        <div>
-          <p className={styles.drawerEyebrow}>AGENDA ANUAL</p>
-          <h2 id={drawerTitleId} className={styles.drawerTitle}>
-            {event.name}
-          </h2>
-        </div>
+      <div className={formStyles.header}>
         <button
           ref={closeBtnRef}
           type="button"
           aria-label="Fechar detalhes"
-          className={styles.drawerCloseButton}
+          className={actionStyles.closeButton}
           onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
         >
           <CloseIcon />
         </button>
+
+        <h2 id={drawerTitleId} className={actionStyles.title}>
+          {event.name}
+        </h2>
+        <div className={styles.headerTags}>
+          <span className={formStyles.windowNote}>Agenda Anual</span>
+          {event.isPast && <span className={styles.pastTag}>Realizado</span>}
+          {!event.published && (
+            <span className={styles.draftTag}>Rascunho</span>
+          )}
+        </div>
       </div>
 
       <div className={styles.drawerBody}>
         <section className={styles.summary}>
-          {(event.isPast || !event.published) && (
-            <div className={styles.badges}>
-              {event.isPast && (
-                <span className={styles.pastTag}>Realizado</span>
-              )}
-              {!event.published && (
-                <span className={styles.draftTag}>Rascunho</span>
-              )}
-            </div>
-          )}
           <dl className={styles.facts}>
             <div className={styles.fact}>
               <dt>
@@ -295,7 +308,10 @@ export function AgendaEventDetailDrawer({
               {event.departments.map((department) => (
                 <li key={department.id}>
                   {department.staffing ? (
-                    <StaffingChip status={department.staffing.status}>
+                    <StaffingChip
+                      status={department.staffing.status}
+                      showDot={false}
+                    >
                       {department.name}
                     </StaffingChip>
                   ) : (
@@ -338,24 +354,26 @@ export function AgendaEventDetailDrawer({
         {hasStaffing(event) && <StaffingOverview event={event} />}
       </div>
 
-      <div className={styles.drawerFooter}>
+      <div className={formStyles.footer}>
+        <button
+          type="button"
+          className={
+            canEdit ? actionStyles.cancelButton : actionStyles.confirmButton
+          }
+          onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
+        >
+          Fechar
+        </button>
         {canEdit && (
           <button
             type="button"
-            className={styles.drawerCancelButton}
+            className={actionStyles.confirmButton}
             onClick={handleEdit}
           >
             <PencilIcon />
             Editar
           </button>
         )}
-        <button
-          type="button"
-          className={styles.drawerSubmitButton}
-          onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
-        >
-          Fechar
-        </button>
       </div>
     </dialog>
   );

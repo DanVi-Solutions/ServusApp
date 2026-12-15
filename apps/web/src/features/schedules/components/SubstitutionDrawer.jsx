@@ -20,10 +20,12 @@ import {
   setupRightDrawerOutsideCollapse,
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
+import { computeInitials } from "@/lib/roles";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import styles from "./MonthlyScheduleView.module.css";
 
 export function SubstitutionDrawer({ request, onClose }) {
-  const { notifySchedulesChanged } = usePrivateWorkspace();
+  const { notifySchedulesChanged, currentUser } = usePrivateWorkspace();
   const toast = useToast();
 
   const titleId = useId();
@@ -82,9 +84,8 @@ export function SubstitutionDrawer({ request, onClose }) {
         ? await acceptChangeRequest(request.id)
         : await rejectChangeRequest(request.id);
 
-    setIsDeciding(false);
-
     if (!res.ok) {
+      setIsDeciding(false);
       toast.error(
         res.error || "Não foi possível processar a resposta da troca."
       );
@@ -92,13 +93,26 @@ export function SubstitutionDrawer({ request, onClose }) {
     }
 
     notifySchedulesChanged();
-    await closeAnimatedRightDrawer(dialogRef.current);
-
     const schedTitle = request.schedule?.name || "escala";
+
+    if (decision === "accepted") {
+      await closeDrawerAfterSave(dialogRef.current, {
+        variant: "swap",
+        label: "Troca confirmada",
+        caption: `Agora a escala "${schedTitle}" é sua`,
+        people: {
+          from: computeInitials(request.credential?.name ?? ""),
+          to: computeInitials(currentUser?.name ?? ""),
+        },
+      });
+      setIsDeciding(false);
+      return;
+    }
+
+    setIsDeciding(false);
+    await closeAnimatedRightDrawer(dialogRef.current);
     toast.success(
-      decision === "accepted"
-        ? `Substituição aceita para "${schedTitle}".`
-        : `Solicitação recusada. A liderança seguirá com "${schedTitle}".`
+      `Solicitação recusada. A liderança seguirá com "${schedTitle}".`
     );
   };
 

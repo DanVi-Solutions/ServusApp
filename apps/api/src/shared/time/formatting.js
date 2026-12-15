@@ -9,6 +9,14 @@ const dayAndTime = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
 });
 
+const clock = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: env.APP_TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export const formatClock = (date) => clock.format(date);
+
 export function formatMoment(date) {
   const parts = Object.fromEntries(dayAndTime.formatToParts(date).map((part) => [part.type, part.value]));
   return `${parts.weekday}, ${parts.day}/${parts.month} às ${parts.hour}:${parts.minute}`;

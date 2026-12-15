@@ -53,13 +53,14 @@ export const metadata = {
     icon: { url: tabIcon.src, type: "image/svg+xml", sizes: "any" },
     apple: appleTouchIcon.src,
   },
-  verification: {
-    google: "MEl_-o2NAROU3Drb7yBy8gTLLvYrwIhF95H--eGZ7H4",
-  },
 };
 
 export const viewport = {
-  themeColor: "#05070c",
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#eef2f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#05070c" },
+  ],
 };
 
 const THEME_INIT_SCRIPT = `(function(){var t="light";try{var p=window.localStorage.getItem("servus_theme_v1");if(p==="dark"||p==="light"){t=p;}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches){t="dark";}}catch(e){}document.documentElement.dataset.theme=t;})();`;

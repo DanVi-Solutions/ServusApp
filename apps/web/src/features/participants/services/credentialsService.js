@@ -101,8 +101,11 @@ export function deleteCredential(id) {
   });
 }
 
-export async function updateMyCredential({ name, username }) {
+export async function updateMyCredential({ name, username, phone }) {
   const body = {};
+  if (typeof phone === "string" && phone.trim()) {
+    body.phone = phone.trim();
+  }
   if (typeof name === "string" && name.trim()) {
     body.name = name.trim();
   }

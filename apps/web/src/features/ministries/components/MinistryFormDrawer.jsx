@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
-import { useToast } from "@/components/ui/ToastProvider";
+import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
 import { AlertCircleIcon, CloseIcon } from "@/components/ui/icons";
 import {
   createDepartment,
@@ -15,6 +15,9 @@ import {
   setupRightDrawerOutsideCollapse,
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
+import actionStyles from "@/components/ui/ActionDialog.module.css";
+import formStyles from "@/components/ui/FormDrawer.module.css";
 import styles from "./MinistriesView.module.css";
 
 function validateMinistryName(value) {
@@ -29,19 +32,23 @@ function validateMinistryName(value) {
   return "";
 }
 
-export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }) {
+export function MinistryFormDrawer({
+  mode = "create",
+  ministry = null,
+  onClose,
+}) {
   const {
     departments,
     refreshDepartments,
     refreshParticipants,
     notifySchedulesChanged,
   } = usePrivateWorkspace();
-  const toast = useToast();
 
   const isEditingMinistry = mode === "edit" && Boolean(ministry);
   const existingSongsDepartment = departments.find(
     (dept) =>
-      Boolean(dept?.hasSongs) && (!isEditingMinistry || dept.id !== ministry?.id)
+      Boolean(dept?.hasSongs) &&
+      (!isEditingMinistry || dept.id !== ministry?.id),
   );
   const existingLiturgyDepartment = departments.find(
     (dept) =>
@@ -67,16 +74,16 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
   const isCleaningUpRef = useRef(false);
 
   const [ministryName, setMinistryName] = useState(() =>
-    isEditingMinistry ? ministry.name || "" : ""
+    isEditingMinistry ? ministry.name || "" : "",
   );
   const [ministryDescription, setMinistryDescription] = useState(() =>
-    isEditingMinistry ? ministry.description || "" : ""
+    isEditingMinistry ? ministry.description || "" : "",
   );
   const [ministryHasDemands, setMinistryHasDemands] = useState(() =>
-    isEditingMinistry ? Boolean(ministry.hasDemands) : false
+    isEditingMinistry ? Boolean(ministry.hasDemands) : false,
   );
   const [ministryHasSongs, setMinistryHasSongs] = useState(() =>
-    isEditingMinistry ? Boolean(ministry.hasSongs) : false
+    isEditingMinistry ? Boolean(ministry.hasSongs) : false,
   );
   const [ministryHasLiturgy, setMinistryHasLiturgy] = useState(() =>
     isEditingMinistry ? Boolean(ministry.hasLiturgy) : false
@@ -189,9 +196,9 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
 
       setIsCreating(true);
       const result = await updateDepartment(ministry.id, patch);
-      setIsCreating(false);
 
       if (!result.ok || !result.data) {
+        setIsCreating(false);
         if (
           result.status === 409 &&
           !String(result.error ?? "")
@@ -206,7 +213,7 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
         } else {
           setCreateFormError(
             result.error ||
-              "Não foi possível atualizar o ministério. Tente novamente."
+              "Não foi possível atualizar o ministério. Tente novamente.",
           );
         }
         return;
@@ -217,8 +224,8 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
         refreshParticipants({ silent: true }),
       ]);
       notifySchedulesChanged();
-      await closeAnimatedRightDrawer(dialogRef.current);
-      toast.success(`Ministério "${result.data.name}" atualizado com sucesso.`);
+      await closeDrawerAfterSave(dialogRef.current);
+      setIsCreating(false);
       return;
     }
 
@@ -230,9 +237,9 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
       hasSongs: ministryHasSongs,
       hasLiturgy: ministryHasLiturgy,
     });
-    setIsCreating(false);
 
     if (!result.ok || !result.data) {
+      setIsCreating(false);
       if (
         result.status === 409 &&
         !String(result.error ?? "")
@@ -246,7 +253,8 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
         nameInputRef.current?.focus();
       } else {
         setCreateFormError(
-          result.error || "Não foi possível criar o ministério. Tente novamente."
+          result.error ||
+            "Não foi possível criar o ministério. Tente novamente.",
         );
       }
       return;
@@ -257,8 +265,10 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
       refreshParticipants({ silent: true }),
     ]);
     notifySchedulesChanged();
-    await closeAnimatedRightDrawer(dialogRef.current);
-    toast.success(`Ministério "${result.data.name}" criado com sucesso.`);
+    await closeDrawerAfterSave(dialogRef.current, {
+      label: "Ministério criado",
+    });
+    setIsCreating(false);
   };
 
   return (
@@ -281,32 +291,23 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
         {announcement}
       </div>
 
-      <div className={styles.drawerHeader}>
-        <div>
-          <p className={styles.drawerEyebrow}>
-            {isEditingMinistry ? "EDITAR MINISTÉRIO" : "ESTRUTURA"}
-          </p>
-          <h2 id={drawerTitleId} className={styles.drawerTitle}>
-            {isEditingMinistry ? "Editar ministério" : "Novo ministério"}
-          </h2>
-        </div>
-
+      <div className={formStyles.header}>
         <button
           type="button"
           aria-label="Fechar formulário"
-          className={styles.drawerCloseButton}
+          className={actionStyles.closeButton}
           disabled={isCreating}
           onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
         >
           <CloseIcon />
         </button>
+
+        <h2 id={drawerTitleId} className={actionStyles.title}>
+          {isEditingMinistry ? "Editar ministério" : "Novo ministério"}
+        </h2>
       </div>
 
-      <form
-        className={styles.drawerForm}
-        noValidate
-        onSubmit={handleSubmit}
-      >
+      <form className={styles.drawerForm} noValidate onSubmit={handleSubmit}>
         <div className={styles.drawerBody}>
           <div className={styles.fieldGroup}>
             <div className={styles.fieldLabelRow}>
@@ -355,10 +356,7 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
 
           <div className={styles.fieldGroup}>
             <div className={styles.fieldLabelRow}>
-              <label
-                htmlFor={descriptionInputId}
-                className={styles.fieldLabel}
-              >
+              <label htmlFor={descriptionInputId} className={styles.fieldLabel}>
                 Descrição
               </label>
               <span className={styles.optionalTag}>Opcional</span>
@@ -506,29 +504,22 @@ export function MinistryFormDrawer({ mode = "create", ministry = null, onClose }
           )}
         </div>
 
-        <div className={styles.drawerFooter}>
+        <div className={`${formStyles.footer} ${saveFooterClassName}`}>
           <button
             type="button"
-            className={styles.drawerCancelButton}
+            className={actionStyles.cancelButton}
             disabled={isCreating}
             onClick={() => closeAnimatedRightDrawer(dialogRef.current)}
           >
             Cancelar
           </button>
-          <button
-            type="submit"
-            className={styles.drawerSubmitButton}
+          <SaveButton
+            isSaving={isCreating}
             disabled={isCreating}
-            aria-busy={isCreating}
+            className={actionStyles.confirmButton}
           >
-            {isCreating
-              ? isEditingMinistry
-                ? "Salvando..."
-                : "Criando..."
-              : isEditingMinistry
-                ? "Salvar alterações"
-                : "Criar ministério"}
-          </button>
+            {isEditingMinistry ? "Salvar alterações" : "Criar ministério"}
+          </SaveButton>
         </div>
       </form>
     </dialog>

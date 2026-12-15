@@ -220,6 +220,31 @@ export const notificationsRepository = {
     });
   },
 
+  findDueCheckInReminders({ from, until }) {
+    return prisma.credentialSchedule.findMany({
+      where: {
+        checkInReminderSentAt: null,
+        checkedInAt: null,
+        changeStatus: { in: ["NONE", "REJECTED"] },
+        credential: { status: { in: RECIPIENT_STATUSES } },
+        schedule: { published: true, scheduleAt: { gt: from, lte: until } },
+      },
+      select: {
+        id: true,
+        credentialId: true,
+        confirmedAt: true,
+        schedule: { select: { id: true, name: true, scheduleAt: true, department: { select: { id: true, name: true } } } },
+      },
+    });
+  },
+
+  async markCheckInRemindersSent(assignmentIds, sentAt) {
+    await prisma.credentialSchedule.updateMany({
+      where: { id: { in: assignmentIds } },
+      data: { checkInReminderSentAt: sentAt },
+    });
+  },
+
   async markRemindersSent(assignmentIds, sentAt) {
     await prisma.credentialSchedule.updateMany({ where: { id: { in: assignmentIds } }, data: { reminderSentAt: sentAt } });
   },

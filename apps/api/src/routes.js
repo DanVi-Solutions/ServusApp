@@ -7,10 +7,10 @@ import { changeRequestsRouter } from "./modules/change-requests/change-requests.
 import { credentialsRouter } from "./modules/credentials/credentials.routes.js";
 import { demandsRouter } from "./modules/demands/demands.routes.js";
 import { departmentsRouter } from "./modules/departments/departments.routes.js";
-import { googleCalendarRouter } from "./modules/google-calendar/google-calendar.routes.js";
 import { liturgyRouter } from "./modules/liturgy/liturgy.routes.js";
 import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
 import { recurringEventsRouter } from "./modules/recurring-events/recurring-events.routes.js";
+import { reportsRouter } from "./modules/reports/reports.routes.js";
 import { schedulesRouter } from "./modules/schedules/schedules.routes.js";
 import { sessionsRouter } from "./modules/sessions/sessions.routes.js";
 import { songsRouter } from "./modules/songs/songs.routes.js";
@@ -22,11 +22,6 @@ import { registerMountedTag } from "./shared/docs/openapi.js";
 export const routes = Router();
 
 routes.get("/health", (req, res) => res.json({ status: "ok" }));
-
-const GOOGLE_SITE_VERIFICATION_FILE = "google20ae820572ff5d78.html";
-routes.get(`/${GOOGLE_SITE_VERIFICATION_FILE}`, (req, res) => {
-  res.type("text/html").send(`google-site-verification: ${GOOGLE_SITE_VERIFICATION_FILE}`);
-});
 
 const modules = [
   authRouter,
@@ -43,7 +38,7 @@ const modules = [
   liturgyRouter,
   changeRequestsRouter,
   notificationsRouter,
-  googleCalendarRouter,
+  reportsRouter,
   systemRouter,
 ];
 

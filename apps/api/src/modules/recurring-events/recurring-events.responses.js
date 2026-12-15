@@ -9,24 +9,57 @@ export const recurringEvent = z.object({
   description: z.string().nullable(),
   weekday: z.enum(WEEKDAYS),
   times: z.array(z.string()).meta({ example: ["08:00", "10:00", "18:00"] }),
-  isGlobal: z.boolean().meta({ description: "`true` = evento geral disponível para todos os ministérios." }),
+  endTimes: z
+    .array(z.string())
+    .optional()
+    .meta({ example: ["09:40", "11:40", "20:00"] }),
+  slots: z
+    .array(z.object({ startTime: z.string(), endTime: z.string() }))
+    .optional()
+    .meta({ example: [{ startTime: "08:00", endTime: "09:40" }] }),
+  isGlobal: z
+    .boolean()
+    .meta({
+      description:
+        "`true` = evento geral disponível para todos os ministérios.",
+    }),
   createdById: z.uuid().nullable(),
   departments: z.array(department),
-  departmentId: z.uuid().nullable().meta({ description: "Compatibilidade para eventos vinculados a um único ministério." }),
+  departmentId: z
+    .uuid()
+    .nullable()
+    .meta({
+      description:
+        "Compatibilidade para eventos vinculados a um único ministério.",
+    }),
   department: department.nullable(),
 });
 
 export const recurringEventList = z.array(recurringEvent);
 
 export const applied = z.object({
-  months: z.array(z.string()).meta({ description: "Meses considerados.", example: ["2026-11", "2026-12"] }),
-  departments: z.array(department).meta({ description: "Ministérios que receberam as escalas." }),
+  months: z
+    .array(z.string())
+    .meta({
+      description: "Meses considerados.",
+      example: ["2026-11", "2026-12"],
+    }),
+  departments: z
+    .array(department)
+    .meta({ description: "Ministérios que receberam as escalas." }),
   created: z.number().int().meta({ description: "Escalas criadas agora." }),
   skipped: z.number().int().meta({
-    description: "Escalas que este evento já tinha gerado no mesmo ministério e horário (ex.: evento aplicado duas vezes).",
+    description:
+      "Escalas que este evento já tinha gerado no mesmo ministério e horário (ex.: evento aplicado duas vezes).",
   }),
   outsideWindow: z.number().int().meta({
-    description: "Ocorrências ignoradas por estarem fora do período liberado (no passado ou depois do limite).",
+    description:
+      "Ocorrências ignoradas por estarem fora do período liberado (no passado ou depois do limite).",
   }),
-  lastEditableDay: z.string().meta({ description: "Último dia liberado para escalas.", example: "2027-01-03" }),
+  lastEditableDay: z
+    .string()
+    .meta({
+      description: "Último dia liberado para escalas.",
+      example: "2027-01-03",
+    }),
 });

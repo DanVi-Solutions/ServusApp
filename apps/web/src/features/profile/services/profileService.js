@@ -6,8 +6,8 @@ import {
 } from "@/features/participants/services/credentialsService";
 import { clearStoredSession, getStoredSession } from "@/lib/sessionStorage";
 
-export function updateProfileRequest({ name, username }) {
-  return updateMyCredential({ name, username });
+export function updateProfileRequest({ name, username, phone }) {
+  return updateMyCredential({ name, username, phone });
 }
 
 export function checkUsernameAvailabilityRequest(username) {

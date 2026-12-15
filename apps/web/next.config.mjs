@@ -30,7 +30,7 @@ function buildContentSecurityPolicy() {
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
-    "frame-ancestors 'none'",
+    ...(isProd ? ["frame-ancestors 'none'"] : []),
     "form-action 'self'",
     `script-src ${scriptSrc}`,
     "style-src 'self' 'unsafe-inline'",
@@ -61,11 +61,11 @@ const nextConfig = {
     const securityHeaders = [
       { key: "Content-Security-Policy", value: buildContentSecurityPolicy() },
       { key: "X-Content-Type-Options", value: "nosniff" },
-      { key: "X-Frame-Options", value: "DENY" },
+      ...(isProd ? [{ key: "X-Frame-Options", value: "DENY" }] : []),
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       {
         key: "Permissions-Policy",
-        value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+        value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()",
       },
       ...(isProd
         ? [

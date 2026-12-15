@@ -1,44 +1,88 @@
 import { participatesIn } from "../../shared/auth/departmentAccess.js";
 import { isAdmin } from "../../shared/auth/roles.js";
 import { AppError } from "../../shared/errors/AppError.js";
-import { scheduleAtForSlot, slotInstant } from "../../shared/time/agendaSlots.js";
-import { agendaCycleRange, agendaWindow, assertInsideAgendaWindow } from "../../shared/time/agendaWindow.js";
+import {
+  scheduleAtForSlot,
+  slotInstant,
+} from "../../shared/time/agendaSlots.js";
+import {
+  agendaCycleRange,
+  agendaWindow,
+  assertInsideAgendaWindow,
+} from "../../shared/time/agendaWindow.js";
 import { isInsideWindow } from "../../shared/time/scheduleWindow.js";
-import { localDateOf } from "../../shared/time/zonedTime.js";
-import { googleCalendarService } from "../google-calendar/google-calendar.service.js";
+import { localDateOf, localTimeOf } from "../../shared/time/zonedTime.js";
 import { messages } from "../notifications/notifications.messages.js";
 import { notifier as defaultNotifier } from "../notifications/notifications.notifier.js";
 import { scheduleAgendaEvents } from "./agenda.jobs.js";
-import { assertCanEditAgenda, assertCanIndicateDepartments, assertUpcoming, canEditAgenda } from "./agenda.policy.js";
+import {
+  assertCanEditAgenda,
+  assertCanIndicateDepartments,
+  assertUpcoming,
+  canEditAgenda,
+} from "./agenda.policy.js";
 import { agendaRepository } from "./agenda.repository.js";
 import { staffingOf } from "./agenda.staffing.js";
 import { songSetsOf } from "../songs/songs.summary.js";
+import { schedulesRepository } from "../schedules/schedules.repository.js";
+import { dropAssigneesBookedNearby } from "../schedules/schedules.reschedule.js";
+import {
+  computeAllSubScheduleEndUpdates,
+  fitsParentPeriod,
+  shiftLocalDays,
+} from "../schedules/schedules.subschedules.js";
 
-const difference = (list, other) => list.filter((item) => !other.includes(item));
-const sameList = (a, b) => a.length === b.length && a.every((item, index) => item === b[index]);
-const eventDateOf = (event) => localDateOf(event.startsAt);
-const lastSlotOf = (event) => slotInstant(eventDateOf(event), event.times.at(-1));
+const difference = (list, other) =>
+  list.filter((item) => !other.includes(item));
+const sameList = (a, b) =>
+  a.length === b.length && a.every((item, index) => item === b[index]);
+
+const daysBetween = (fromIso, toIso) =>
+  Temporal.PlainDate.from(fromIso).until(Temporal.PlainDate.from(toIso)).days;
+
+const leadsFor = (departmentIds, leadMinutesByDepartment) =>
+  Object.fromEntries(
+    departmentIds.map((departmentId) => [
+      departmentId,
+      leadMinutesByDepartment[departmentId] ?? 0,
+    ]),
+  );
 
 const canSeeStaffingOf = (auth, departmentId) =>
-  Boolean(auth) && canEditAgenda(auth) && (isAdmin(auth) || participatesIn(auth, departmentId));
+  Boolean(auth) &&
+  canEditAgenda(auth) &&
+  (isAdmin(auth) || participatesIn(auth, departmentId));
 
 function present(event, auth) {
-  const scheduledDepartmentIds = new Set(event.schedules.map((schedule) => schedule.department.id));
+  const scheduledDepartmentIds = new Set(
+    event.schedules.map((schedule) => schedule.department.id),
+  );
+  const date = localDateOf(event.startsAt);
+  const endsAt = event.endsAt ?? event.startsAt;
+  const endDate = localDateOf(endsAt);
+  const startTime = localTimeOf(event.startsAt);
+  const endTime = localTimeOf(endsAt);
+
   return {
     id: event.id,
     name: event.name,
     description: event.description,
     location: event.location,
-    date: eventDateOf(event),
-    times: event.times,
+    date,
+    endDate,
+    startTime,
+    endTime,
+    isMultiDay: endDate > date,
+    times: event.times?.length ? event.times : [startTime],
     startsAt: event.startsAt,
+    endsAt,
     published: event.published,
-    advanceSchedulesByOneHour: Boolean(event.advanceSchedulesByOneHour),
     createdBy: event.createdBy,
-    departments: event.departments.map(({ id, name }) => ({
+    departments: event.departments.map(({ id, name, leadMinutes }) => ({
       id,
       name,
       scheduled: scheduledDepartmentIds.has(id),
+      leadMinutes: leadMinutes ?? 0,
       ...(canSeeStaffingOf(auth, id) && { staffing: staffingOf(event, id) }),
     })),
     createdAt: event.createdAt,
@@ -49,7 +93,7 @@ function present(event, auth) {
 export function createAgendaService({
   repository = agendaRepository,
   notifier = defaultNotifier,
-  googleCalendar = googleCalendarService,
+  schedules = schedulesRepository,
 } = {}) {
   async function findEvent(id) {
     const event = await repository.findById(id);
@@ -59,28 +103,30 @@ export function createAgendaService({
 
   async function assertDepartmentsExist(departmentIds) {
     if (departmentIds.length === 0) return;
-    if ((await repository.countExistingDepartments(departmentIds)) !== departmentIds.length) {
+    if (
+      (await repository.countExistingDepartments(departmentIds)) !==
+      departmentIds.length
+    ) {
       throw AppError.notFound("Um ou mais ministérios não existem");
     }
   }
 
-  function assertSlotsInsideWindow(date, times) {
-    for (const time of times) assertInsideAgendaWindow(slotInstant(date, time));
-  }
-
-  function assertAdvanceFits(date, times, now = new Date()) {
-    const earliest = Math.min(...times.map((time) => scheduleAtForSlot(date, time, { advanceOneHour: true }).getTime()));
-    if (earliest <= now.getTime()) {
+  function assertLeadFits(date, time, leadMinutes, now = new Date()) {
+    if (!leadMinutes) return;
+    const start = scheduleAtForSlot(date, time, { leadMinutes });
+    if (start.getTime() <= now.getTime()) {
       throw AppError.unprocessable(
-        "Com 1 hora de antecedência, a primeira escala começaria antes do horário atual. Desative a antecedência ou escolha um horário mais tarde.",
+        `Com ${leadMinutes} minutos de antecedência, a escala começaria antes do horário atual. Diminua a antecedência ou escolha um horário mais tarde.`,
       );
     }
   }
 
-  async function warnAssignees(schedules, buildMessage, except) {
-    for (const schedule of schedules) {
+  async function warnAssignees(schedulesList, buildMessage, except) {
+    for (const schedule of schedulesList) {
       if (!schedule.published || schedule.assigneeIds.length === 0) continue;
-      await notifier.to(schedule.assigneeIds, buildMessage(schedule), { except });
+      await notifier.to(schedule.assigneeIds, buildMessage(schedule), {
+        except,
+      });
     }
   }
 
@@ -91,17 +137,6 @@ export function createAgendaService({
     const removed = difference(currentIds, departmentIds);
     assertCanIndicateDepartments(auth, [...added, ...removed]);
     return { added, removed };
-  }
-
-  function planReschedule(keptSchedules, nextDate, advanceOneHour) {
-    const moves = [];
-    const dropped = [];
-    for (const schedule of keptSchedules) {
-      const scheduleAt = scheduleAtForSlot(nextDate, schedule.agendaSlot, { advanceOneHour });
-      if (isInsideWindow(scheduleAt)) moves.push({ id: schedule.id, scheduleAt });
-      else dropped.push(schedule);
-    }
-    return { moves, dropped };
   }
 
   return {
@@ -118,7 +153,10 @@ export function createAgendaService({
 
     async publicAgenda() {
       const window = agendaWindow();
-      const events = await repository.listPublished({ from: window.visibleFrom, until: window.editableUntil });
+      const events = await repository.listPublished({
+        from: window.visibleFrom,
+        until: window.editableUntil,
+      });
       return {
         cycleYear: window.cycleYear,
         cycles: window.cycles,
@@ -129,10 +167,12 @@ export function createAgendaService({
 
     async list(auth, { year } = {}) {
       const window = agendaWindow();
-      const range = year ? agendaCycleRange(year) : { from: window.visibleFrom, until: window.editableUntil };
-      return (await repository.list({ ...range, publishedOnly: !canEditAgenda(auth) })).map((event) =>
-        present(event, auth),
-      );
+      const range = year
+        ? agendaCycleRange(year)
+        : { from: window.visibleFrom, until: window.editableUntil };
+      return (
+        await repository.list({ ...range, publishedOnly: !canEditAgenda(auth) })
+      ).map((event) => present(event, auth));
     },
 
     async getById(auth, id) {
@@ -143,113 +183,331 @@ export function createAgendaService({
       return { ...present(event, auth), songSets: songSetsOf(event.schedules) };
     },
 
-    async create(auth, { departmentIds, date, times, ...data }) {
+    async create(
+      auth,
+      {
+        departmentIds,
+        leadMinutesByDepartment,
+        date,
+        endDate: rawEndDate,
+        startTime,
+        endTime,
+        ...data
+      },
+    ) {
       assertCanEditAgenda(auth);
-      assertSlotsInsideWindow(date, times);
-      if (data.advanceSchedulesByOneHour) assertAdvanceFits(date, times);
+      const endDate = rawEndDate ?? date;
+      if (endDate < date) {
+        throw AppError.unprocessable(
+          "A data de término não pode ser anterior à data de início",
+        );
+      }
+      const startsAt = slotInstant(date, startTime);
+      const endsAt = slotInstant(endDate, endTime);
+      if (endsAt <= startsAt) {
+        throw AppError.unprocessable(
+          "O horário de término deve ser posterior ao início do evento",
+        );
+      }
+      assertInsideAgendaWindow(startsAt);
+      assertInsideAgendaWindow(endsAt);
+      const leads = leadsFor(departmentIds, leadMinutesByDepartment ?? {});
+      for (const leadMinutes of Object.values(leads)) {
+        assertLeadFits(date, startTime, leadMinutes);
+      }
       assertCanIndicateDepartments(auth, departmentIds);
       await assertDepartmentsExist(departmentIds);
 
       const id = await repository.create({
         ...data,
-        startsAt: slotInstant(date, times[0]),
-        times,
+        startsAt,
+        endsAt,
+        times: [startTime],
         departmentIds,
+        leadMinutesByDepartment: leads,
         createdById: auth.id,
       });
       await scheduleAgendaEvents({ repository });
       return present(await findEvent(id), auth);
     },
 
-    async update(auth, id, { departmentIds, date, times, ...data }) {
+    async update(
+      auth,
+      id,
+      {
+        departmentIds,
+        leadMinutesByDepartment = {},
+        date,
+        endDate,
+        startTime,
+        endTime,
+        ...data
+      },
+    ) {
       assertCanEditAgenda(auth);
       const current = await findEvent(id);
-      assertUpcoming(lastSlotOf(current));
+      const currentEndsAt = current.endsAt ?? current.startsAt;
+      assertUpcoming(currentEndsAt);
       if (current.published && data.published === false) {
-        throw AppError.conflict("Um evento publicado não volta para rascunho: cancele-o se ele não for mais acontecer");
+        throw AppError.conflict(
+          "Um evento publicado não volta para rascunho: cancele-o se ele não for mais acontecer",
+        );
       }
 
-      const currentDate = eventDateOf(current);
+      const currentDate = localDateOf(current.startsAt);
+      const currentEndDate = localDateOf(currentEndsAt);
+      const currentStartTime = localTimeOf(current.startsAt);
+      const currentEndTime = localTimeOf(currentEndsAt);
+
       const nextDate = date ?? currentDate;
-      const nextTimes = times ?? current.times;
-      const dateChanged = nextDate !== currentDate;
-      const timesChanged = !sameList(nextTimes, current.times);
-      const currentAdvance = Boolean(current.advanceSchedulesByOneHour);
-      const nextAdvance = data.advanceSchedulesByOneHour ?? currentAdvance;
-      const advanceChanged = nextAdvance !== currentAdvance;
-      assertSlotsInsideWindow(nextDate, dateChanged ? nextTimes : difference(nextTimes, current.times));
-      const advancedTimes = advanceChanged || dateChanged ? nextTimes : difference(nextTimes, current.times);
-      if (nextAdvance && advancedTimes.length > 0) assertAdvanceFits(nextDate, advancedTimes);
+      const nextEndDate =
+        endDate ??
+        (date && currentEndDate === currentDate ? date : currentEndDate);
+      const nextStartTime = startTime ?? currentStartTime;
+      const nextEndTime = endTime ?? currentEndTime;
+
+      if (nextEndDate < nextDate) {
+        throw AppError.unprocessable(
+          "A data de término não pode ser anterior à data de início",
+        );
+      }
+
+      const nextStartsAt = slotInstant(nextDate, nextStartTime);
+      const nextEndsAt = slotInstant(nextEndDate, nextEndTime);
+      if (nextEndsAt <= nextStartsAt) {
+        throw AppError.unprocessable(
+          "O horário de término deve ser posterior ao início do evento",
+        );
+      }
+
+      const startDateChanged = nextDate !== currentDate;
+      const dateChanged = startDateChanged || nextEndDate !== currentEndDate;
+      const startTimeChanged = nextStartTime !== currentStartTime;
+      const timesChanged =
+        startTimeChanged || nextEndTime !== currentEndTime;
+
+      if (dateChanged || timesChanged) {
+        assertInsideAgendaWindow(nextStartsAt);
+        assertInsideAgendaWindow(nextEndsAt);
+      }
 
       const { added, removed } = planDepartments(auth, current, departmentIds);
       await assertDepartmentsExist(added);
 
-      const removedSlots = difference(current.times, nextTimes);
-      const cancelledSchedules = current.schedules.filter(
-        (schedule) => removed.includes(schedule.department.id) || removedSlots.includes(schedule.agendaSlot),
+      const finalDepartmentIds =
+        departmentIds ?? current.departments.map((department) => department.id);
+      const currentLeadOf = (departmentId) =>
+        current.departments.find((department) => department.id === departmentId)
+          ?.leadMinutes ?? 0;
+      const leadChanges = {};
+      for (const [departmentId, leadMinutes] of Object.entries(
+        leadMinutesByDepartment,
+      )) {
+        if (!finalDepartmentIds.includes(departmentId)) continue;
+        if (
+          added.includes(departmentId) ||
+          leadMinutes !== currentLeadOf(departmentId)
+        ) {
+          leadChanges[departmentId] = leadMinutes;
+        }
+      }
+      assertCanIndicateDepartments(
+        auth,
+        Object.keys(leadChanges).filter(
+          (departmentId) => !added.includes(departmentId),
+        ),
       );
-      const keptSchedules = difference(current.schedules, cancelledSchedules);
-      const { moves, dropped } = dateChanged
-        ? planReschedule(keptSchedules, nextDate, nextAdvance)
-        : { moves: [], dropped: [] };
+      const nextLeadOf = (departmentId) =>
+        leadChanges[departmentId] ?? currentLeadOf(departmentId);
+      for (const departmentId of finalDepartmentIds) {
+        if (
+          departmentId in leadChanges ||
+          startDateChanged ||
+          startTimeChanged
+        ) {
+          assertLeadFits(nextDate, nextStartTime, nextLeadOf(departmentId));
+        }
+      }
 
-      const scheduleTimeUpdates =
-        !dateChanged && advanceChanged
-          ? keptSchedules.flatMap((schedule) => {
-              if (!schedule.agendaSlot) return [];
-              const prevAuto = scheduleAtForSlot(currentDate, schedule.agendaSlot, {
-                advanceOneHour: currentAdvance,
-              });
-              if (schedule.scheduleAt.getTime() !== prevAuto.getTime()) return [];
-              const nextScheduleAt = scheduleAtForSlot(nextDate, schedule.agendaSlot, {
-                advanceOneHour: nextAdvance,
-              });
-              return isInsideWindow(nextScheduleAt) ? [{ id: schedule.id, scheduleAt: nextScheduleAt }] : [];
-            })
-          : [];
+      const nextIsMultiDay = nextEndDate > nextDate;
+      const dayShift = daysBetween(currentDate, nextDate);
+      const cancelledSchedules = current.schedules.filter((schedule) =>
+        removed.includes(schedule.department.id),
+      );
+      const keptParents = current.schedules.filter(
+        (schedule) =>
+          !removed.includes(schedule.department.id) &&
+          !schedule.parentScheduleId,
+      );
+      const subSchedulesOf = (parentId) =>
+        current.schedules.filter(
+          (schedule) => schedule.parentScheduleId === parentId,
+        );
+
+      const moves = [];
+      const dropped = [];
+      const scheduleTimeUpdates = [];
+      const cancelledSubSchedules = [];
+      const parentsWithSubSchedules = [];
+
+      for (const schedule of keptParents) {
+        const departmentId = schedule.department.id;
+        if (!dateChanged && !timesChanged && !(departmentId in leadChanges))
+          continue;
+
+        const autoScheduleAt = scheduleAtForSlot(nextDate, nextStartTime, {
+          leadMinutes: nextLeadOf(departmentId),
+        });
+        const keepsSubSchedules = schedule.isMultiDay && nextIsMultiDay;
+        let targetStart = autoScheduleAt;
+
+        if (startDateChanged) {
+          if (!isInsideWindow(autoScheduleAt) && !isInsideWindow(nextEndsAt)) {
+            dropped.push(schedule);
+            continue;
+          }
+          moves.push({
+            id: schedule.id,
+            scheduleAt: autoScheduleAt,
+            endsAt: nextEndsAt,
+            isMultiDay: keepsSubSchedules,
+            agendaSlot: nextStartTime,
+          });
+        } else {
+          const previousAuto = scheduleAtForSlot(
+            currentDate,
+            currentStartTime,
+            { leadMinutes: currentLeadOf(departmentId) },
+          );
+          targetStart =
+            schedule.scheduleAt.getTime() === previousAuto.getTime()
+              ? autoScheduleAt
+              : schedule.scheduleAt;
+          if (isInsideWindow(targetStart) || isInsideWindow(nextEndsAt)) {
+            scheduleTimeUpdates.push({
+              id: schedule.id,
+              scheduleAt: targetStart,
+              endsAt: nextEndsAt,
+              isMultiDay: keepsSubSchedules,
+              agendaSlot: nextStartTime,
+            });
+          } else {
+            targetStart = schedule.scheduleAt;
+          }
+        }
+
+        const nextParent = { scheduleAt: targetStart, endsAt: nextEndsAt };
+        const subSchedules = subSchedulesOf(schedule.id);
+        if (subSchedules.length > 0 && keepsSubSchedules) {
+          parentsWithSubSchedules.push(schedule.id);
+        }
+        for (const sub of subSchedules) {
+          const shiftedStart = shiftLocalDays(sub.scheduleAt, dayShift);
+          if (
+            !keepsSubSchedules ||
+            !fitsParentPeriod(nextParent, shiftedStart)
+          ) {
+            cancelledSubSchedules.push(sub);
+          } else if (startDateChanged) {
+            moves.push({
+              id: sub.id,
+              scheduleAt: shiftedStart,
+              endsAt: shiftLocalDays(sub.endsAt, dayShift),
+            });
+          }
+        }
+      }
 
       const syncedSlotsByDepartment = {};
       for (const department of current.departments) {
         if (removed.includes(department.id)) continue;
-        const droppedSlots = dropped
-          .filter((schedule) => schedule.department.id === department.id)
-          .map((schedule) => schedule.agendaSlot);
-        const nextSynced = department.syncedSlots.filter(
-          (slot) => nextTimes.includes(slot) && !droppedSlots.includes(slot),
+        const wasDropped = dropped.some(
+          (schedule) => schedule.department.id === department.id,
         );
-        if (!sameList(nextSynced, department.syncedSlots)) syncedSlotsByDepartment[department.id] = nextSynced;
-      }
-
-      const affectedScheduleIds = [
-        ...new Set([
-          ...cancelledSchedules.map((s) => s.id),
-          ...dropped.map((s) => s.id),
-          ...moves.map((s) => s.id),
-          ...scheduleTimeUpdates.map((s) => s.id),
-        ]),
-      ];
-      for (const scheduleId of affectedScheduleIds) {
-        await googleCalendar.removeScheduleEventsSafely(scheduleId);
+        const nextSynced = wasDropped
+          ? []
+          : department.syncedSlots.length > 0
+            ? [nextStartTime]
+            : [];
+        if (!sameList(nextSynced, department.syncedSlots))
+          syncedSlotsByDepartment[department.id] = nextSynced;
       }
 
       await repository.update(id, {
         data: {
           ...data,
-          ...((dateChanged || timesChanged) && { startsAt: slotInstant(nextDate, nextTimes[0]), times: nextTimes }),
+          ...((dateChanged || timesChanged) && {
+            startsAt: nextStartsAt,
+            endsAt: nextEndsAt,
+            times: [nextStartTime],
+          }),
         },
         addDepartmentIds: added,
         removeDepartmentIds: removed,
-        dropScheduleIds: [...cancelledSchedules, ...dropped].map((schedule) => schedule.id),
+        dropScheduleIds: [
+          ...cancelledSchedules,
+          ...dropped,
+          ...cancelledSubSchedules,
+        ].map((schedule) => schedule.id),
         moves,
         scheduleTimeUpdates,
         syncedSlotsByDepartment,
+        leadMinutesByDepartment: leadChanges,
       });
 
-      await warnAssignees(cancelledSchedules, messages.scheduleCancelled, auth.id);
-      if (dateChanged) {
+      for (const parentId of parentsWithSubSchedules) {
+        const parent = await schedules.findById(parentId);
+        if (!parent) continue;
+        await schedules.updateSubScheduleEnds(
+          computeAllSubScheduleEndUpdates(
+            parent,
+            await schedules.listSubSchedulesOf(parentId),
+          ),
+        );
+      }
+
+      for (const { id: scheduleId } of scheduleTimeUpdates) {
+        await schedules.resetAfterReschedule(scheduleId);
+        const schedule = await schedules.findById(scheduleId);
+        if (!schedule || schedule.isMultiDay) continue;
+        const droppedAssignees = await dropAssigneesBookedNearby(schedule, {
+          repository: schedules,
+          notifier,
+          except: auth.id,
+        });
+        if (!schedule.published) continue;
+        const removedIds = new Set(
+          droppedAssignees.map(({ credential }) => credential.id),
+        );
+        const remainingIds = schedule.assignments
+          .map((assignment) => assignment.credential.id)
+          .filter((credentialId) => !removedIds.has(credentialId));
+        await notifier.to(remainingIds, messages.scheduleMoved(schedule), {
+          except: auth.id,
+        });
+      }
+      await warnAssignees(
+        cancelledSchedules,
+        messages.scheduleCancelled,
+        auth.id,
+      );
+      const now = new Date();
+      await warnAssignees(
+        cancelledSubSchedules.filter((sub) => sub.scheduleAt > now),
+        messages.scheduleCancelled,
+        auth.id,
+      );
+      if (startDateChanged) {
+        const cancelledIds = new Set(
+          cancelledSubSchedules.map((schedule) => schedule.id),
+        );
         await warnAssignees(
-          keptSchedules,
-          (schedule) => messages.agendaEventMoved(schedule, slotInstant(nextDate, schedule.agendaSlot)),
+          current.schedules.filter(
+            (schedule) =>
+              !removed.includes(schedule.department.id) &&
+              !cancelledIds.has(schedule.id),
+          ),
+          (schedule) => messages.agendaEventMoved(schedule, nextStartsAt),
           auth.id,
         );
       }
@@ -260,15 +518,19 @@ export function createAgendaService({
     async delete(auth, id) {
       assertCanEditAgenda(auth);
       const current = await findEvent(id);
-      assertUpcoming(lastSlotOf(current));
-      for (const schedule of current.schedules) {
-        await googleCalendar.removeScheduleEventsSafely(schedule.id);
-      }
       await repository.delete(
         id,
         current.schedules.map((schedule) => schedule.id),
       );
-      await warnAssignees(current.schedules, messages.agendaEventCancelled, auth.id);
+      const now = new Date();
+      const upcomingSchedules = current.schedules.filter(
+        (schedule) => schedule.scheduleAt > now,
+      );
+      await warnAssignees(
+        upcomingSchedules,
+        messages.agendaEventCancelled,
+        auth.id,
+      );
     },
   };
 }

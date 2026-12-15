@@ -17,3 +17,19 @@ export function updateSystemConfig({ maintenanceMode }) {
     body: { maintenanceMode },
   });
 }
+
+export function fetchCheckInQr() {
+  return apiRequest("/system/check-in-qr");
+}
+
+export function rotateCheckInQr() {
+  return apiRequest("/system/check-in-qr/rotate", {
+    method: "POST",
+  });
+}
+
+export function endAllSessions() {
+  return apiRequest("/system/sessions/end-all", {
+    method: "POST",
+  });
+}
