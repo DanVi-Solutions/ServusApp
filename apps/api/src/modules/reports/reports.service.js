@@ -385,14 +385,32 @@ export function createReportsService({
       auth,
       { departmentId, period = "cycle", historyMonths = 6 } = {},
     ) {
-      if (!isAdmin(auth) && !hasScheduleManagementRole(auth.role)) {
+      const actorIsAdmin = isAdmin(auth);
+
+      if (!actorIsAdmin && !hasScheduleManagementRole(auth.role)) {
         throw AppError.forbidden(
           "Apenas a liderança e responsáveis pelas escalas podem acessar os relatórios",
         );
       }
 
-      if (departmentId) {
-        assertCanManageSchedulesOf(auth, departmentId);
+      const allowedDeptIds = actorIsAdmin
+        ? null
+        : managedScheduleDepartmentIds(auth);
+
+      if (!actorIsAdmin && !departmentId && allowedDeptIds.length > 1) {
+        throw AppError.forbidden(
+          "Apenas administradores podem visualizar o relatório consolidado de múltiplos ministérios",
+        );
+      }
+
+      const effectiveDepartmentId =
+        departmentId ??
+        (!actorIsAdmin && allowedDeptIds.length === 1
+          ? allowedDeptIds[0]
+          : null);
+
+      if (effectiveDepartmentId) {
+        assertCanManageSchedulesOf(auth, effectiveDepartmentId);
       }
 
       const currentNow = now();
@@ -416,20 +434,21 @@ export function createReportsService({
         ),
       );
 
-      const allowedDeptIds = isAdmin(auth)
-        ? null
-        : managedScheduleDepartmentIds(auth);
-
       const [availableDepartments, scopedDepartments] = await Promise.all([
-        repository.listDepartments(allowedDeptIds),
-        departmentId
-          ? repository.listDepartments([departmentId])
-          : Promise.resolve(null),
+        actorIsAdmin ? repository.listDepartments(null) : Promise.resolve(null),
+        effectiveDepartmentId
+          ? repository.listDepartments([effectiveDepartmentId])
+          : actorIsAdmin
+            ? Promise.resolve(null)
+            : Promise.resolve([]),
       ]);
 
       const departments = scopedDepartments ?? availableDepartments;
+      const visibleAvailableDepartments = actorIsAdmin
+        ? availableDepartments
+        : departments;
 
-      if (departmentId && departments.length === 0) {
+      if (effectiveDepartmentId && departments.length === 0) {
         throw AppError.notFound("Ministério não encontrado");
       }
 
@@ -809,6 +828,8 @@ export function createReportsService({
       const unconfirmedSoonAll = [];
 
       for (const s of periodSchedules) {
+        if (!s.published) continue;
+
         const scheduleAt = toDate(s.scheduleAt);
         if (scheduleAt < currentNow) continue;
 
@@ -845,7 +866,7 @@ export function createReportsService({
           });
         }
 
-        if (s.published && scheduleAt <= sevenDaysAhead && active.length > 0) {
+        if (scheduleAt <= sevenDaysAhead && active.length > 0) {
           const unconfirmedCount = active.filter((a) => !a.confirmedAt).length;
           if (unconfirmedCount > 0) {
             unconfirmedSoonAll.push({
@@ -893,13 +914,11 @@ export function createReportsService({
           overdueDemandsMapped.length,
       };
 
-      const scopeDepartmentName = departmentId
+      const scopeDepartmentName = effectiveDepartmentId
         ? departments[0]?.name || "Ministério"
-        : isAdmin(auth)
+        : actorIsAdmin
           ? "Todos os ministérios"
-          : departments.length === 1
-            ? departments[0].name
-            : "Todos os meus ministérios";
+          : departments[0]?.name || "Ministério";
 
       return {
         generatedAt: currentNow.toISOString(),
@@ -911,10 +930,10 @@ export function createReportsService({
           includesHistoricalSnapshots,
         },
         scope: {
-          departmentId: departmentId ?? null,
+          departmentId: effectiveDepartmentId ?? null,
           departmentName: scopeDepartmentName,
           departmentsCount: departments.length,
-          availableDepartments: availableDepartments.map((d) => ({
+          availableDepartments: visibleAvailableDepartments.map((d) => ({
             id: d.id,
             name: d.name,
             hasDemands: Boolean(d.hasDemands),

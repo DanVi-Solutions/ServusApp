@@ -451,7 +451,11 @@
   justify-content: space-between;
   gap: 1rem;
   padding-inline: clamp(1rem, 2.8vw, 2.25rem);
-  background-color: color-mix(in srgb, var(--surface-workspace) 84%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--surface-workspace) 84%,
+    transparent
+  );
   backdrop-filter: saturate(1.5) blur(16px);
   -webkit-backdrop-filter: saturate(1.5) blur(16px);
 }
@@ -698,7 +702,10 @@
     margin: 0;
     margin-block-start: 0.45rem;
     position-area: block-end span-inline-start;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
   }
 }
 
@@ -873,7 +880,7 @@
 }
 
 .authGateLoading {
-  background-color: var(--brand-night);
+  background-color: var(--splash-bg);
 }
 
 .authGateText {
@@ -883,7 +890,7 @@
 }
 
 .authGateLoading .authGateText {
-  color: rgba(255, 255, 255, 0.74);
+  color: var(--splash-status-ink);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1028,12 +1035,18 @@
   }
 
   .topbar {
-    padding-inline: max(clamp(1.25rem, 3vw, 2rem), env(safe-area-inset-left, 0px))
+    padding-inline: max(
+        clamp(1.25rem, 3vw, 2rem),
+        env(safe-area-inset-left, 0px)
+      )
       max(clamp(1.25rem, 3vw, 2rem), env(safe-area-inset-right, 0px));
   }
 
   .content {
-    padding-inline: max(clamp(1.25rem, 3vw, 2rem), env(safe-area-inset-left, 0px))
+    padding-inline: max(
+        clamp(1.25rem, 3vw, 2rem),
+        env(safe-area-inset-left, 0px)
+      )
       max(clamp(1.25rem, 3vw, 2rem), env(safe-area-inset-right, 0px));
   }
 }
@@ -1044,17 +1057,22 @@
   }
 
   .topbar {
-    padding-inline: max(clamp(1rem, 2.8vw, 2.25rem), env(safe-area-inset-left, 0px))
+    padding-inline: max(
+        clamp(1rem, 2.8vw, 2.25rem),
+        env(safe-area-inset-left, 0px)
+      )
       max(clamp(1rem, 2.8vw, 2.25rem), env(safe-area-inset-right, 0px));
   }
 
   .content {
-    padding: 1rem max(clamp(1rem, 2.8vw, 2.25rem), env(safe-area-inset-right, 0px)) 2rem
+    padding: 1rem
+      max(clamp(1rem, 2.8vw, 2.25rem), env(safe-area-inset-right, 0px)) 2rem
       max(clamp(1rem, 2.8vw, 2.25rem), env(safe-area-inset-left, 0px));
   }
 
   .maintenanceNoticeInner {
-    padding: 0.45rem max(clamp(1rem, 2.8vw, 2.25rem), env(safe-area-inset-right, 0px)) 0.45rem
+    padding: 0.45rem
+      max(clamp(1rem, 2.8vw, 2.25rem), env(safe-area-inset-right, 0px)) 0.45rem
       max(clamp(1rem, 2.8vw, 2.25rem), env(safe-area-inset-left, 0px));
   }
 

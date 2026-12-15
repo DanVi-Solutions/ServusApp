@@ -190,22 +190,61 @@
 }
 
 .prefixedInput {
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 0.88rem;
+  border: 1px solid var(--border-input);
+  border-radius: 11px;
+  background-color: var(--surface-card);
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.prefixedInput:focus-within {
+  border-color: var(--border-strong);
+}
+
+.prefixedInput:has(.prefixedInputField:focus-visible) {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+
+.prefixedInputError {
+  border-color: var(--status-error);
+  background-color: var(--status-error-bg);
 }
 
 .inputPrefix {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0.9rem;
-  display: flex;
-  align-items: center;
+  flex-shrink: 0;
   color: var(--ink-muted);
+  font-size: max(1rem, 1em);
   font-weight: 600;
-  pointer-events: none;
+  line-height: 1;
+  user-select: none;
 }
 
-.inputWithPrefix {
-  padding-inline-start: 1.95rem;
+.prefixedInputField {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0.6rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: max(1rem, 1em);
+  outline: none;
+}
+
+.prefixedInputField::placeholder {
+  color: var(--ink-placeholder);
+  font-size: 0.88rem;
 }
 
 .errorMsg {
@@ -510,6 +549,14 @@
 }
 
 @media (pointer: coarse) {
+  .prefixedInput {
+    min-height: 48px;
+  }
+
+  .prefixedInputField {
+    min-height: 46px;
+  }
+
   .pillButton {
     min-height: 44px;
   }
@@ -520,6 +567,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .prefixedInput,
   .pillButton,
   .themeOption,
   .themeOptionIcon {
