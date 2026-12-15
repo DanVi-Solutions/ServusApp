@@ -366,7 +366,8 @@
 }
 
 .confirmButton:disabled:not([data-save-state="saving"]) {
-  opacity: 0.5;
+  background-color: var(--surface-chip-muted);
+  color: var(--ink-muted);
   cursor: not-allowed;
   box-shadow: none;
 }

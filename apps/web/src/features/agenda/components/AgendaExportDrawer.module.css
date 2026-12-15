@@ -1,0 +1,86 @@
+.drawer {
+  composes: createDrawer from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.drawerForm {
+  composes: drawerForm from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.drawerBody {
+  composes: drawerBody from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.fieldGroup {
+  composes: fieldGroup from "../../recurring-events/components/RecurringEventsView.module.css";
+  min-width: 0;
+}
+
+.fieldLabel {
+  composes: fieldLabel from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.input {
+  composes: input from "../../recurring-events/components/RecurringEventsView.module.css";
+  min-width: 0;
+}
+
+.inputError {
+  composes: inputError from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.errorIcon {
+  composes: errorIcon from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.formBannerError {
+  composes: formBannerError from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.switchInput {
+  composes: switchInput from "../../schedules/components/MonthlyScheduleView.module.css";
+  flex-shrink: 0;
+}
+
+.pairRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.hint {
+  font-size: 0.78rem;
+  line-height: 1.42;
+  color: var(--ink-secondary);
+}
+
+.hintWarning {
+  color: var(--status-amber-ink-deep);
+}
+
+.optionRow {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--border-chip);
+  border-radius: 14px;
+  background-color: var(--surface-subtle);
+}
+
+.optionText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.switchInput:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+
+.switchInput:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}

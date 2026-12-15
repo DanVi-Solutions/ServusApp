@@ -54,7 +54,6 @@ import {
   monthLabelOf,
   monthsBetween,
   normalizeSearch,
-  shortMonthLabelOf,
 } from "@/features/agenda/utils/agendaDates";
 import {
   EVENT_STATUS,
@@ -68,7 +67,7 @@ import { AgendaSkeleton } from "./AgendaSkeleton";
 import { StaffingChip, StaffingLegend } from "./StaffingChip";
 import styles from "./AgendaView.module.css";
 
-const ALL_MONTHS = "all";
+const TIME_SCOPE = Object.freeze({ UPCOMING: "upcoming", PAST: "past" });
 const STATUS_CLOCK_INTERVAL_MS = 30 * 1000;
 const PUBLIC_AGENDA_PATH = "/agenda-anual";
 const PUBLIC_HINT_STORAGE_KEY = "servus_public_agenda_hint_v1";
@@ -102,6 +101,17 @@ function usePublicAgendaHint() {
 }
 const VIEW_LIST = "list";
 const VIEW_CALENDAR = "calendar";
+
+const startMsOf = (event) => Date.parse(event.firstSlotAt);
+
+function upcomingOrderOf(nowMs) {
+  const isOngoing = (event) => startMsOf(event) <= nowMs;
+  return (a, b) =>
+    Number(isOngoing(b)) - Number(isOngoing(a)) || startMsOf(a) - startMsOf(b);
+}
+
+const pastOrder = (a, b) => startMsOf(b) - startMsOf(a);
+
 function MinistryMultiSelect({ options, selectedIds, onChange }) {
   const wrapRef = useRef(null);
   const panelId = useId();
@@ -341,7 +351,7 @@ export function AgendaView() {
   const toast = useToast();
 
   const searchInputId = useId();
-  const monthFilterId = useId();
+  const timeScopeId = useId();
   const cancelDialogRef = useRef(null);
   const todayIso = useMemo(() => getTodayIsoInZone(APP_TIME_ZONE), []);
   const currentMonthKey = todayIso.slice(0, 7);
@@ -353,7 +363,8 @@ export function AgendaView() {
   const [loadError, setLoadError] = useState("");
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [monthFilter, setMonthFilter] = useState(currentMonthKey);
+  const [timeScope, setTimeScope] = useState(TIME_SCOPE.UPCOMING);
+  const [calendarMonthKey, setCalendarMonthKey] = useState(currentMonthKey);
   const [ministryFilter, setMinistryFilter] = useState([]);
   const [view, setView] = useState(VIEW_LIST);
   const [selectedDay, setSelectedDay] = useState(null);
@@ -441,12 +452,9 @@ export function AgendaView() {
     );
   }, [events]);
 
-  const effectiveMonth =
-    monthFilter === ALL_MONTHS || monthOptions.includes(monthFilter)
-      ? monthFilter
-      : ALL_MONTHS;
-  const calendarMonth =
-    effectiveMonth === ALL_MONTHS ? currentMonthKey : effectiveMonth;
+  const calendarMonth = monthOptions.includes(calendarMonthKey)
+    ? calendarMonthKey
+    : currentMonthKey;
 
   const matchingEvents = useMemo(() => {
     const query = normalizeSearch(searchQuery);
@@ -458,19 +466,15 @@ export function AgendaView() {
     );
   }, [events, searchQuery, ministryFilter]);
 
-  const listMonths = useMemo(
-    () =>
-      groupByMonth(
-        effectiveMonth === ALL_MONTHS
-          ? matchingEvents
-          : matchingEvents.filter(
-              (event) =>
-                event.monthKey === effectiveMonth ||
-                event.endMonthKey === effectiveMonth,
-            ),
-      ),
-    [matchingEvents, effectiveMonth],
-  );
+  const listMonths = useMemo(() => {
+    const isPastScope = timeScope === TIME_SCOPE.PAST;
+    const inScope = matchingEvents.filter(
+      (event) => event.isPast === isPastScope,
+    );
+    return groupByMonth(
+      inScope.sort(isPastScope ? pastOrder : upcomingOrderOf(nowMs)),
+    );
+  }, [matchingEvents, timeScope, nowMs]);
 
   const eventsByDay = useMemo(() => {
     const byDay = new Map();
@@ -499,7 +503,7 @@ export function AgendaView() {
   const goToMonth = (offset) => {
     const target = monthOptions[calendarIndex + offset];
     if (target) {
-      setMonthFilter(target);
+      setCalendarMonthKey(target);
       setSelectedDay(null);
     }
   };
@@ -523,9 +527,8 @@ export function AgendaView() {
     if (!canEdit) return;
     openWorkspaceDrawer("agenda-export", {
       events,
-      monthOptions,
-      defaultMonth:
-        effectiveMonth === ALL_MONTHS ? currentMonthKey : effectiveMonth,
+      minDate: `${agendaWindow.cycleYear}-01-01`,
+      maxDate: agendaWindow.lastEditableDay,
     });
   };
 
@@ -724,8 +727,13 @@ export function AgendaView() {
             <LiveEventsCarousel events={liveEvents} onOpenDetail={openDetail} />
           )}
 
-          <div className={styles.toolbar}>
-            <search aria-label="Buscar eventos" className={styles.searchWrap}>
+          <search
+            aria-label="Filtrar eventos"
+            className={`${styles.filterCard} ${
+              view === VIEW_LIST ? "" : styles.filterCardNoScope
+            }`}
+          >
+            <div className={styles.searchFieldWrap}>
               <label htmlFor={searchInputId} className="visually-hidden">
                 Buscar evento
               </label>
@@ -735,193 +743,188 @@ export function AgendaView() {
                 type="search"
                 value={searchQuery}
                 placeholder="Buscar evento pelo nome..."
+                autoCorrect="off"
+                spellCheck={false}
                 className={styles.searchInput}
                 onChange={(changeEvent) =>
                   setSearchQuery(changeEvent.currentTarget.value)
                 }
               />
-            </search>
+            </div>
 
-            <div className={styles.toolbarFilters}>
-              <div className={styles.filterWrap}>
-                <label htmlFor={monthFilterId} className="visually-hidden">
-                  Filtrar por mês
+            {view === VIEW_LIST && (
+              <div className={styles.scopeArea}>
+                <label htmlFor={timeScopeId} className="visually-hidden">
+                  Mostrar eventos
                 </label>
                 <select
-                  id={monthFilterId}
-                  value={effectiveMonth}
-                  className={styles.filterSelect}
-                  onChange={(changeEvent) => {
-                    setMonthFilter(changeEvent.currentTarget.value);
-                    setSelectedDay(null);
-                  }}
+                  id={timeScopeId}
+                  value={timeScope}
+                  className={styles.scopeSelect}
+                  onChange={(changeEvent) =>
+                    setTimeScope(changeEvent.currentTarget.value)
+                  }
                 >
-                  <option value={ALL_MONTHS}>Todos os meses</option>
-                  {monthOptions.map((monthKey) => (
-                    <option key={monthKey} value={monthKey}>
-                      {shortMonthLabelOf(monthKey)}
-                    </option>
-                  ))}
+                  <option value={TIME_SCOPE.UPCOMING}>Próximos eventos</option>
+                  <option value={TIME_SCOPE.PAST}>Eventos anteriores</option>
                 </select>
               </div>
+            )}
 
-              <div className={styles.filterWrap}>
-                <MinistryMultiSelect
-                  options={ministryOptions}
-                  selectedIds={ministryFilter}
-                  onChange={setMinistryFilter}
-                />
-              </div>
+            <div className={styles.ministryArea}>
+              <MinistryMultiSelect
+                options={ministryOptions}
+                selectedIds={ministryFilter}
+                onChange={setMinistryFilter}
+              />
             </div>
-          </div>
+
+            {viewToggle}
+          </search>
 
           {showStaffingLegend && <StaffingLegend />}
 
           {view === VIEW_CALENDAR ? (
-            <div className={styles.viewSection}>
-              <div className={styles.viewRow}>{viewToggle}</div>
-              <section
-                className={styles.calendarSection}
-                aria-label="Calendário da agenda"
-              >
-                <div className={styles.calendarColumn}>
-                  <div className={styles.calendar}>
-                    <div className={styles.calendarHeader}>
-                      <button
-                        type="button"
-                        aria-label="Mês anterior"
-                        className={styles.calendarNavButton}
-                        disabled={calendarIndex <= 0}
-                        onClick={() => goToMonth(-1)}
-                      >
-                        <ChevronLeftIcon />
-                      </button>
-                      <h2 className={styles.calendarTitle}>
-                        {monthLabelOf(calendarMonth)}
-                      </h2>
-                      <button
-                        type="button"
-                        aria-label="Próximo mês"
-                        className={styles.calendarNavButton}
-                        disabled={
-                          calendarIndex < 0 ||
-                          calendarIndex >= monthOptions.length - 1
-                        }
-                        onClick={() => goToMonth(1)}
-                      >
-                        <ChevronRightIcon />
-                      </button>
-                    </div>
+            <section
+              className={styles.calendarSection}
+              aria-label="Calendário da agenda"
+            >
+              <div className={styles.calendarColumn}>
+                <div className={styles.calendar}>
+                  <div className={styles.calendarHeader}>
+                    <button
+                      type="button"
+                      aria-label="Mês anterior"
+                      className={styles.calendarNavButton}
+                      disabled={calendarIndex <= 0}
+                      onClick={() => goToMonth(-1)}
+                    >
+                      <ChevronLeftIcon />
+                    </button>
+                    <h2 className={styles.calendarTitle}>
+                      {monthLabelOf(calendarMonth)}
+                    </h2>
+                    <button
+                      type="button"
+                      aria-label="Próximo mês"
+                      className={styles.calendarNavButton}
+                      disabled={
+                        calendarIndex < 0 ||
+                        calendarIndex >= monthOptions.length - 1
+                      }
+                      onClick={() => goToMonth(1)}
+                    >
+                      <ChevronRightIcon />
+                    </button>
+                  </div>
 
-                    <div className={styles.calendarGrid}>
-                      {WEEKDAY_INITIALS.map((initial, index) => (
-                        <span
-                          key={index}
-                          className={styles.calendarWeekday}
-                          aria-hidden="true"
-                        >
-                          {initial}
-                        </span>
-                      ))}
-                      {calendarCellsOf(calendarMonth).map((dayIso, index) => {
-                        if (!dayIso)
-                          return (
-                            <span key={`blank-${index}`} aria-hidden="true" />
-                          );
-                        const dayEvents = eventsByDay.get(dayIso) || [];
-                        const dayNumber = Number(dayIso.slice(8));
+                  <div className={styles.calendarGrid}>
+                    {WEEKDAY_INITIALS.map((initial, index) => (
+                      <span
+                        key={index}
+                        className={styles.calendarWeekday}
+                        aria-hidden="true"
+                      >
+                        {initial}
+                      </span>
+                    ))}
+                    {calendarCellsOf(calendarMonth).map((dayIso, index) => {
+                      if (!dayIso)
                         return (
-                          <button
-                            key={dayIso}
-                            type="button"
-                            aria-pressed={dayIso === activeDay}
-                            aria-label={`${dayNumber} de ${MONTH_FULL_PT[Number(dayIso.slice(5, 7)) - 1]}${
-                              dayEvents.length > 0
-                                ? `, ${dayEvents.length} ${dayEvents.length === 1 ? "evento" : "eventos"}`
-                                : ""
-                            }`}
-                            className={`${styles.calendarDay} ${dayIso === todayIso ? styles.calendarDayToday : ""} ${
-                              dayIso < todayIso ? styles.calendarDayPast : ""
-                            }`}
-                            onClick={() => setSelectedDay(dayIso)}
-                          >
-                            <span className={styles.calendarDayNumber}>
-                              {dayNumber}
-                            </span>
-                            <span
-                              className={styles.calendarDots}
-                              aria-hidden="true"
-                            >
-                              {dayEvents
-                                .slice(0, MAX_CALENDAR_DOTS)
-                                .map((event) => (
-                                  <span
-                                    key={event.id}
-                                    className={
-                                      event.published
-                                        ? styles.calendarDot
-                                        : styles.calendarDotDraft
-                                    }
-                                  />
-                                ))}
-                            </span>
-                          </button>
+                          <span key={`blank-${index}`} aria-hidden="true" />
                         );
-                      })}
-                    </div>
+                      const dayEvents = eventsByDay.get(dayIso) || [];
+                      const dayNumber = Number(dayIso.slice(8));
+                      return (
+                        <button
+                          key={dayIso}
+                          type="button"
+                          aria-pressed={dayIso === activeDay}
+                          aria-label={`${dayNumber} de ${MONTH_FULL_PT[Number(dayIso.slice(5, 7)) - 1]}${
+                            dayEvents.length > 0
+                              ? `, ${dayEvents.length} ${dayEvents.length === 1 ? "evento" : "eventos"}`
+                              : ""
+                          }`}
+                          className={`${styles.calendarDay} ${dayIso === todayIso ? styles.calendarDayToday : ""} ${
+                            dayIso < todayIso ? styles.calendarDayPast : ""
+                          }`}
+                          onClick={() => setSelectedDay(dayIso)}
+                        >
+                          <span className={styles.calendarDayNumber}>
+                            {dayNumber}
+                          </span>
+                          <span
+                            className={styles.calendarDots}
+                            aria-hidden="true"
+                          >
+                            {dayEvents
+                              .slice(0, MAX_CALENDAR_DOTS)
+                              .map((event) => (
+                                <span
+                                  key={event.id}
+                                  className={
+                                    event.published
+                                      ? styles.calendarDot
+                                      : styles.calendarDotDraft
+                                  }
+                                />
+                              ))}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
+              </div>
 
-                <div className={styles.dayEvents}>
-                  <div className={styles.monthHeadingRow}>
-                    <h3 className={styles.monthHeading}>
-                      {activeDay
-                        ? formatIsoDatePtBr(activeDay)
-                        : "Selecione um dia"}
-                      {activeDay && (
-                        <span className={styles.monthCount}>
-                          {activeDayEvents.length}{" "}
-                          {activeDayEvents.length === 1 ? "evento" : "eventos"}
-                        </span>
-                      )}
-                    </h3>
-                  </div>
-                  {activeDay && activeDayEvents.length === 0 ? (
-                    <p className={styles.dayEmpty}>Nenhum evento neste dia.</p>
-                  ) : (
-                    <div className={styles.monthList}>
-                      {activeDayEvents.map(renderCard)}
-                    </div>
-                  )}
+              <div className={styles.dayEvents}>
+                <div className={styles.monthHeadingRow}>
+                  <h3 className={styles.monthHeading}>
+                    {activeDay
+                      ? formatIsoDatePtBr(activeDay)
+                      : "Selecione um dia"}
+                    {activeDay && (
+                      <span className={styles.monthCount}>
+                        {activeDayEvents.length}{" "}
+                        {activeDayEvents.length === 1 ? "evento" : "eventos"}
+                      </span>
+                    )}
+                  </h3>
                 </div>
-              </section>
-            </div>
+                {activeDay && activeDayEvents.length === 0 ? (
+                  <p className={styles.dayEmpty}>Nenhum evento neste dia.</p>
+                ) : (
+                  <div className={styles.monthList}>
+                    {activeDayEvents.map(renderCard)}
+                  </div>
+                )}
+              </div>
+            </section>
           ) : listMonths.length === 0 ? (
-            <div className={styles.viewSection}>
-              <div className={styles.viewRow}>{viewToggle}</div>
-              <section className={styles.emptyState} aria-label="Nenhum evento">
-                <span className={styles.emptyIconBadge} aria-hidden="true">
-                  <CalendarDaysIcon />
-                </span>
-                <h2 className={styles.emptyTitle}>
-                  {hasActiveFilters
-                    ? "Nenhum evento encontrado"
-                    : effectiveMonth === ALL_MONTHS
-                      ? "Nenhum evento na agenda"
-                      : `Nenhum evento em ${monthLabelOf(effectiveMonth)}`}
-                </h2>
-                <p className={styles.emptyDesc}>
-                  {hasActiveFilters
-                    ? "Revise a busca ou os filtros selecionados."
+            <section className={styles.emptyState} aria-label="Nenhum evento">
+              <span className={styles.emptyIconBadge} aria-hidden="true">
+                <CalendarDaysIcon />
+              </span>
+              <h2 className={styles.emptyTitle}>
+                {hasActiveFilters
+                  ? "Nenhum evento encontrado"
+                  : timeScope === TIME_SCOPE.PAST
+                    ? "Nenhum evento anterior"
+                    : "Nenhum evento pela frente"}
+              </h2>
+              <p className={styles.emptyDesc}>
+                {hasActiveFilters
+                  ? "Revise a busca ou os filtros selecionados."
+                  : timeScope === TIME_SCOPE.PAST
+                    ? "Os eventos que já aconteceram aparecem aqui."
                     : canEdit
                       ? "Use o botão Novo evento para marcar os eventos do ano."
                       : "Os eventos marcados pela liderança aparecem aqui."}
-                </p>
-              </section>
-            </div>
+              </p>
+            </section>
           ) : (
             <div className={styles.months}>
-              {listMonths.map((month, index) => (
+              {listMonths.map((month) => (
                 <section
                   key={month.monthKey}
                   className={styles.monthSection}
@@ -935,7 +938,6 @@ export function AgendaView() {
                         {month.items.length === 1 ? "evento" : "eventos"}
                       </span>
                     </h2>
-                    {index === 0 && viewToggle}
                   </div>
                   <div className={styles.monthList}>
                     {month.items.map(renderCard)}

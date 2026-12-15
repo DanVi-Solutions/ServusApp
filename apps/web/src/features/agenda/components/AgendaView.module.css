@@ -354,24 +354,33 @@
   composes: cardActionButton cardEditButton from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
-.searchWrap {
-  composes: searchWrap from "../../demands/components/DemandsView.module.css";
+.searchFieldWrap {
+  composes: searchFieldWrap from "../../schedules/components/MonthlyScheduleView.module.css";
+  grid-area: search;
+  min-width: 0;
 }
 
 .searchIcon {
-  composes: searchIcon from "../../demands/components/DemandsView.module.css";
+  composes: searchIcon from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
 .searchInput {
-  composes: searchInput from "../../demands/components/DemandsView.module.css";
+  composes: searchInput from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
-.filterSelect {
-  composes: filterSelect from "../../demands/components/DemandsView.module.css";
+.scopeSelect {
+  composes: scopeSelect from "../../schedules/components/MonthlyScheduleView.module.css";
+  width: 100%;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .select {
   composes: select from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.drawerSelect {
+  composes: drawerSelect from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
 .scopeModeGrid {
@@ -491,40 +500,64 @@
   opacity: 0.6;
 }
 
-.toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  margin-block-end: 0.85rem;
-  padding: 0.65rem 0.9rem;
-  border: 1px solid var(--border-filter);
-  border-radius: 14px;
-  background-color: var(--surface-card);
-}
-
-.toolbarFilters {
+.filterCard {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "search view"
+    "scope scope"
+    "ministry ministry";
   align-items: center;
   gap: 0.65rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-card);
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
 }
 
-.filterWrap {
+.filterCardNoScope {
+  grid-template-areas:
+    "search view"
+    "ministry ministry";
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .filterCard {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      "search search view"
+      "scope ministry ministry";
+  }
+
+  .filterCardNoScope {
+    grid-template-areas:
+      "search search view"
+      "ministry ministry ministry";
+  }
+}
+
+.skeletonFilterCard {
+  padding: 0.65rem 0.9rem;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
+}
+
+.scopeArea {
+  grid-area: scope;
   min-width: 0;
 }
 
-.toolbar .searchWrap {
+.ministryArea {
+  grid-area: ministry;
+  min-width: 0;
+}
+
+.ministryArea .multiSelectButton {
   width: 100%;
   min-width: 0;
   max-width: none;
-}
-
-.toolbarFilters .filterSelect,
-.toolbarFilters .multiSelectButton {
-  width: 100%;
-  min-width: 0;
-  max-width: none;
-  font-size: 0.86rem;
 }
 
 .multiSelect {
@@ -534,6 +567,9 @@
 
 .multiSelectButton {
   composes: filterSelect from "../../demands/components/DemandsView.module.css";
+  min-height: 44px;
+  border-color: var(--border-filter);
+  font-size: 0.87rem;
 }
 
 .multiSelectCaret {
@@ -611,8 +647,10 @@
 
 .viewToggle {
   display: inline-flex;
+  grid-area: view;
+  gap: 0.15rem;
   padding: 0.2rem;
-  border: 1px solid var(--border-input);
+  border: 1px solid var(--border-filter);
   border-radius: 10px;
   background-color: var(--surface-card);
 }
@@ -621,8 +659,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 34px;
+  width: 40px;
+  height: 36px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -688,17 +726,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-}
-
-.viewSection {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.viewRow {
-  display: flex;
-  justify-content: flex-end;
 }
 
 .calendarColumn {
@@ -1015,18 +1042,15 @@
 }
 
 @media (min-width: 900px) {
-  .toolbar {
-    flex-direction: row;
-    align-items: center;
+  .filterCard {
+    grid-template-columns: minmax(220px, 1fr) 210px 230px auto;
+    grid-template-areas: "search scope ministry view";
+    gap: 0.75rem;
   }
 
-  .toolbar .searchWrap {
-    flex: 1 1 auto;
-  }
-
-  .toolbarFilters {
-    flex: 0 0 auto;
-    grid-template-columns: 190px 220px;
+  .filterCardNoScope {
+    grid-template-columns: minmax(220px, 1fr) 230px auto;
+    grid-template-areas: "search ministry view";
   }
 
   .calendarSection {
@@ -1188,16 +1212,12 @@
 }
 
 @media (min-width: 900px) and (max-width: 1180px) and (min-height: 501px) {
-  .toolbar {
-    flex-wrap: wrap;
+  .filterCard {
+    grid-template-columns: minmax(180px, 1fr) 180px 200px auto;
   }
 
-  .toolbar .searchWrap {
-    flex: 1 1 220px;
-  }
-
-  .toolbarFilters {
-    grid-template-columns: minmax(150px, 180px) minmax(175px, 210px);
+  .filterCardNoScope {
+    grid-template-columns: minmax(180px, 1fr) 200px auto;
   }
 
   .calendarSection {
