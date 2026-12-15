@@ -39,6 +39,12 @@
   }
 }
 
+@media (max-width: 639px) and (min-height: 501px) {
+  :global(body:has([data-floating-save])) .toastViewport {
+    inset-block-end: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (min-width: 768px) {
   .toastViewportBottomLeft {
     inset-inline-start: 1.35rem;

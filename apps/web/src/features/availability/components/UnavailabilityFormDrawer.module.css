@@ -1,0 +1,106 @@
+.drawer {
+  composes: createDrawer from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.drawerForm {
+  composes: drawerForm from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.drawerBody {
+  composes: drawerBody from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.fieldGroup {
+  composes: fieldGroup from "../../recurring-events/components/RecurringEventsView.module.css";
+  min-width: 0;
+}
+
+.fieldLabelRow {
+  composes: fieldLabelRow from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.fieldLabel {
+  composes: fieldLabel from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.requiredTag {
+  composes: requiredTag from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.optionalTag {
+  composes: optionalTag from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.input {
+  composes: input from "../../recurring-events/components/RecurringEventsView.module.css";
+  min-width: 0;
+}
+
+.inputError {
+  composes: inputError from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.textarea {
+  composes: textarea from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.errorMsg {
+  composes: errorMsg from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.errorIcon {
+  composes: errorIcon from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.formBannerError {
+  composes: formBannerError from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.pairRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.timeRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.timePair {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.clearTimeButton {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--surface-chip);
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.clearTimeButton svg {
+  width: 15px;
+  height: 15px;
+}
+
+.hint {
+  font-size: 0.78rem;
+  line-height: 1.42;
+  color: var(--ink-secondary);
+}
+
+.clearTimeButton:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}

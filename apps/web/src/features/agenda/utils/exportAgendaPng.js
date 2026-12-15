@@ -1,7 +1,3 @@
-import {
-  lastDayOfMonthIso,
-  monthLabelOf,
-} from "@/features/agenda/utils/agendaDates";
 import { PILL, exportBrandedPng } from "@/features/exports/brandedDocument";
 import { formatExportPeriod } from "@/features/schedules/utils/exportSchedulePng";
 import {
@@ -15,19 +11,12 @@ import { SITE_URL } from "@/lib/siteUrl";
 
 const PUBLIC_AGENDA_URL = `${SITE_URL}agenda-anual`;
 
-export const EXPORT_MODE = Object.freeze({ MONTH: "month", WEEK: "week" });
-
 export function buildAgendaExportPayload({
   events,
-  mode,
-  monthKey,
-  weekStart,
-  weekEnd,
+  from,
+  until,
   includeMinistries = true,
 }) {
-  const from = mode === EXPORT_MODE.WEEK ? weekStart : `${monthKey}-01`;
-  const until =
-    mode === EXPORT_MODE.WEEK ? weekEnd : lastDayOfMonthIso(monthKey);
   const inRange = events
     .filter((event) => {
       if (!event.published) return false;
@@ -78,13 +67,12 @@ export function buildAgendaExportPayload({
   }
 
   return {
-    mode,
     from,
     until,
-    periodLabel:
-      mode === EXPORT_MODE.WEEK
-        ? `Semana de ${formatExportPeriod(parseIsoDateParts(weekStart), parseIsoDateParts(weekEnd))}`
-        : monthLabelOf(monthKey),
+    periodLabel: formatExportPeriod(
+      parseIsoDateParts(from),
+      parseIsoDateParts(until),
+    ),
     days: [...days.values()],
     total: inRange.length,
     includeMinistries,

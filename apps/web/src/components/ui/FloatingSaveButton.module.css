@@ -1,0 +1,108 @@
+.floatingSave {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 42px;
+  padding: 0.55rem 1.15rem;
+  border: 1px solid var(--btn-primary-border);
+  border-radius: 999px;
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-ink);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.18s var(--ease-spring);
+}
+
+.floatingSave svg {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+}
+
+.floatingSave[data-tone="secondary"] {
+  border-color: var(--border-subtle);
+  background-color: var(--surface-card);
+  color: var(--ink-primary);
+}
+
+.floatingSave:disabled {
+  border-color: var(--border-subtle);
+  background-color: var(--surface-subtle);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.floatingSave[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.floatingSave:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.floatingSave:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .floatingSave:hover:not(:disabled) {
+    background-color: var(--btn-primary-hover);
+  }
+
+  .floatingSave[data-tone="secondary"]:hover:not(:disabled) {
+    border-color: var(--border-hover-alt);
+    background-color: var(--surface-subtle);
+  }
+}
+
+@media (max-width: 639px) {
+  .floatingSave,
+  .floatingSave[data-tone="secondary"] {
+    position: fixed;
+    inset-inline: 1rem;
+    inset-block-end: calc(1rem + env(safe-area-inset-bottom));
+    z-index: 30;
+    min-height: 52px;
+    border-color: var(--btn-primary-border);
+    background-color: var(--btn-primary-bg);
+    color: var(--btn-primary-ink);
+    font-size: 0.95rem;
+    box-shadow: 0 10px 24px rgba(21, 112, 242, 0.28);
+  }
+
+  .floatingSave:disabled,
+  .floatingSave[data-tone="secondary"]:disabled {
+    border-color: var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--ink-muted);
+    box-shadow: var(--shadow-card);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+  .floatingSave,
+  .floatingSave[data-tone="secondary"] {
+    position: static;
+    min-height: 42px;
+    font-size: 0.86rem;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floatingSave {
+    transition: none;
+  }
+}

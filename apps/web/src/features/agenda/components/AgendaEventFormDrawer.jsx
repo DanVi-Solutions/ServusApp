@@ -1106,7 +1106,7 @@ export function AgendaEventFormDrawer({
                   disabled={isSaving}
                   aria-invalid={templateError ? "true" : "false"}
                   aria-describedby={templateError ? templateErrorId : undefined}
-                  className={`${styles.select} ${
+                  className={`${styles.drawerSelect} ${
                     templateError ? styles.inputError : ""
                   }`}
                   onChange={(changeEvent) =>
