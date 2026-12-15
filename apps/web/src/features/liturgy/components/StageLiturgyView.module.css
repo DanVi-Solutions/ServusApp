@@ -1,0 +1,58 @@
+.stage {
+  position: fixed;
+  inset: 0;
+  background: #000000;
+  color: #ffffff;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  align-items: center;
+  justify-items: center;
+  padding: clamp(28px, 6vh, 64px) clamp(28px, 5vw, 72px);
+  text-align: center;
+  user-select: none;
+  overflow: hidden;
+}
+
+.blockName {
+  margin: 0;
+  align-self: start;
+  font-size: clamp(2rem, 5.5vw, 5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #f4f4f5;
+  max-width: 92vw;
+  overflow-wrap: break-word;
+}
+
+.timer {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(5.5rem, 24vw, 22rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  color: #ffffff;
+  transition: color 0.25s ease, opacity 0.25s ease;
+}
+
+.timerWarning {
+  color: #facc15;
+}
+
+.timerOvertime {
+  color: #ef4444;
+}
+
+.timerPaused {
+  opacity: 0.6;
+}
+
+.clock {
+  align-self: end;
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.6rem, 4vw, 3.6rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #a1a1aa;
+}

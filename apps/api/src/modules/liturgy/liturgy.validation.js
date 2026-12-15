@@ -81,7 +81,15 @@ export const reorderBlocksBody = z.object({
 });
 
 export const updateLiturgyBody = z.object({
-  published: z.boolean().meta({ description: "Define se a liturgia está visível para espectadores" }),
+  published: z.boolean().meta({ description: "Define se a liturgia está visível para espectadores autorizados" }),
+});
+
+export const viewerIdParams = z.object({
+  credentialId: uuid.meta({ description: "ID da credencial do usuário" }),
+});
+
+export const updateViewerAccessBody = z.object({
+  canViewLiturgy: z.boolean().meta({ description: "Autoriza ou revoga o acesso ao modo espectador da liturgia" }),
 });
 
 export const timerActionBody = z

@@ -24,6 +24,7 @@ export const credential = z.object({
     description: "Situação da conta. Veja a introdução da documentação.",
   }),
   role,
+  canViewLiturgy: z.boolean().optional(),
   departments: z.array(department).meta({ description: "Ministérios dos quais a pessoa participa." }),
   pendingTransfer: z
     .object({

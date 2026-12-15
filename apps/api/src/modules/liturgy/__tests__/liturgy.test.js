@@ -1,14 +1,15 @@
 import { describe, expect, jest, test } from "@jest/globals";
 import { ROLES } from "../../../shared/auth/roles.js";
-import { canManageLiturgy } from "../liturgy.policy.js";
+import { canAuthorizeLiturgyViewers, canManageLiturgy, canViewLiturgy } from "../liturgy.policy.js";
 import { createLiturgyService } from "../liturgy.service.js";
 
-const makeActor = (role, id, departmentIds = []) => ({
+const makeActor = (role, id, departmentIds = [], { canViewLiturgy: allowed = false } = {}) => ({
   id,
   name: id,
   username: id,
   role,
   status: "ACTIVE",
+  canViewLiturgy: allowed,
   departmentIds,
 });
 
@@ -66,15 +67,14 @@ function setupLiturgyFixture() {
     async findLiturgyDepartment() {
       return producao;
     },
-    async listSchedulesForLiturgy(departmentId, { onlyPublished = false } = {}) {
+    async listSchedulesForLiturgy({ onlyPublished = false } = {}) {
       return [...schedules.values()]
-        .filter((s) => s.departmentId === departmentId)
         .filter((s) => (!onlyPublished ? true : Boolean(s.liturgy?.published)))
         .map((s) => ({ ...s, liturgy: cloneLiturgy(s.liturgy) }));
     },
     async listPublicLiturgies() {
       return [...schedules.values()]
-        .filter((s) => s.department.hasLiturgy && s.liturgy?.published)
+        .filter((s) => Boolean(s.liturgy?.published))
         .map((s) => ({
           id: s.id,
           name: s.name,
@@ -189,6 +189,20 @@ describe("liturgy.policy", () => {
     expect(canManageLiturgy(makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-outro", ["dept-louvor"]), producao)).toBe(false);
     expect(canManageLiturgy(makeActor(ROLES.SCHEDULER_MANAGER, "sch-outro", ["dept-louvor"]), producao)).toBe(false);
   });
+
+  test("modo espectador exige autorização (ou ser programador) e só devs/admins/líder geral autorizam", () => {
+    expect(canViewLiturgy(makeActor(ROLES.VOLUNTEER, "vol-sem", ["dept-louvor"]), producao)).toBe(false);
+    expect(
+      canViewLiturgy(makeActor(ROLES.VOLUNTEER, "vol-com", ["dept-louvor"], { canViewLiturgy: true }), producao),
+    ).toBe(true);
+    expect(canViewLiturgy(makeActor(ROLES.VOLUNTEER, "vol-prod", ["dept-prod"]), producao)).toBe(true);
+
+    expect(canAuthorizeLiturgyViewers(makeActor(ROLES.DEVELOPER, "dev"))).toBe(true);
+    expect(canAuthorizeLiturgyViewers(makeActor(ROLES.ADMINISTRATOR, "adm"))).toBe(true);
+    expect(canAuthorizeLiturgyViewers(makeActor(ROLES.GENERAL_MANAGER, "gm"))).toBe(true);
+    expect(canAuthorizeLiturgyViewers(makeActor(ROLES.DEPARTMENT_MANAGER, "mgr"))).toBe(false);
+    expect(canAuthorizeLiturgyViewers(makeActor(ROLES.VOLUNTEER, "vol-prod", ["dept-prod"]))).toBe(false);
+  });
 });
 
 describe("liturgy.service", () => {
@@ -216,6 +230,13 @@ describe("liturgy.service", () => {
     const pubList = await service.listPublic();
     expect(pubList.items).toHaveLength(1);
     expect(pubList.items[0].liturgy.blocks[0].title).toBe("Abertura e Oração");
+
+    // Produção também pode programar cultos em que não está escalada (ex.: sched-louvor)
+    const otherServiceBlock = await service.createBlock(prodVolunteer, "sched-louvor", {
+      title: "Boas-vindas",
+      durationSeconds: 180,
+    });
+    expect(otherServiceBlock.liturgy.blocks).toHaveLength(1);
   });
 
   test("controla timer em tempo real (START, PAUSE, RESUME, ADJUST, NEXT, FINISH)", async () => {
@@ -236,7 +257,8 @@ describe("liturgy.service", () => {
     expect(paused.liturgy.blockStartedAt).toBeNull();
 
     const adjusted = await service.controlTimer(admin, "sched-1", { action: "ADJUST", deltaSeconds: 60 });
-    expect(adjusted.liturgy.blocks[0].durationSeconds).toBe(660);
+    expect(adjusted.liturgy.blocks[0].durationSeconds).toBe(600);
+    expect(adjusted.liturgy.blockElapsedSeconds).toBe(-15);
 
     const resumed = await service.controlTimer(admin, "sched-1", { action: "RESUME" });
     expect(resumed.liturgy.timerStatus).toBe("RUNNING");

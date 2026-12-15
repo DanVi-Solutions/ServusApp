@@ -88,6 +88,7 @@ import { dismissHiddenModalDialogs } from "@/lib/rightDrawer";
 import {
   canListCredentials,
   canSeeRecurringEvents,
+  canViewLiturgy,
   computeInitials,
   computeMinistryCode,
   CREDENTIAL_STATUS,
@@ -221,6 +222,7 @@ function mapDepartmentToMinistryUi(dept, index, allParticipants = []) {
     description: dept.description || "",
     hasDemands: Boolean(dept.hasDemands),
     hasSongs: Boolean(dept.hasSongs),
+    hasLiturgy: Boolean(dept.hasLiturgy),
     participantCount:
       typeof dept.membersCount === "number"
         ? dept.membersCount
@@ -966,6 +968,9 @@ export function PrivateShell({ children }) {
         if (item.href === "/songs") {
           return isAdmin(currentUser) || hasMusicDepartment;
         }
+        if (item.href === "/liturgy") {
+          return canViewLiturgy(currentUser, departments);
+        }
         if (item.href === "/participants") {
           return canListCredentials(currentUser);
         }
@@ -977,7 +982,7 @@ export function PrivateShell({ children }) {
         }
         return true;
       }),
-    [currentUser, hasMusicDepartment, resolvedActiveMinistry?.hasDemands]
+    [currentUser, departments, hasMusicDepartment, resolvedActiveMinistry?.hasDemands]
   );
 
   const canSwitchActiveMinistry = useMemo(() => {

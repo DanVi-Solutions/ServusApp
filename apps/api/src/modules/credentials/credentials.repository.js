@@ -14,6 +14,7 @@ const credentialSelect = {
   username: true,
   status: true,
   role: true,
+  canViewLiturgy: true,
   credentialNumber: true,
   credentialNumberEncrypted: true,
   credentialNumberExpiresAt: true,
@@ -105,6 +106,7 @@ export const credentialsRepository = {
         id: true,
         role: true,
         status: true,
+        canViewLiturgy: true,
         departments: { where: { pending: false }, select: { departmentId: true } },
       },
     });
@@ -113,6 +115,7 @@ export const credentialsRepository = {
       id: row.id,
       role: row.role,
       status: row.status,
+      canViewLiturgy: Boolean(row.canViewLiturgy),
       departmentIds: row.departments.map((d) => d.departmentId),
     };
   },

@@ -44,6 +44,7 @@ export const liturgyScheduleSummary = z.object({
 
 export const liturgyListResponse = z.object({
   canManage: z.boolean(),
+  canAuthorizeViewers: z.boolean(),
   department: z
     .object({
       id: uuid,
@@ -53,6 +54,26 @@ export const liturgyListResponse = z.object({
     .nullable(),
   schedules: z.array(liturgyScheduleSummary),
   serverNow: z.iso.datetime(),
+});
+
+export const liturgyViewerItem = z.object({
+  id: uuid,
+  name: z.string(),
+  username: z.string().nullable(),
+  role: z.string(),
+  canViewLiturgy: z.boolean(),
+  isProgrammerByDepartment: z.boolean(),
+  departments: z.array(z.object({ id: uuid, name: z.string(), hasLiturgy: z.boolean() })),
+});
+
+export const liturgyViewerListResponse = z.array(liturgyViewerItem);
+
+export const liturgyViewerUpdatedResponse = z.object({
+  id: uuid,
+  name: z.string(),
+  username: z.string().nullable(),
+  role: z.string(),
+  canViewLiturgy: z.boolean(),
 });
 
 export const liturgyDetailResponse = z.object({

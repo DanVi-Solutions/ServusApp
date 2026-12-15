@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useToast } from "@/components/ui/ToastProvider";
-import { copyTextToClipboard } from "@/lib/roles";
+import { getRoleLabel } from "@/lib/roles";
 import {
   computeServerOffsetMs,
   formatCountdown,
@@ -15,7 +15,9 @@ import {
   deleteLiturgyBlock,
   getPublicLiturgyStreamUrl,
   listLiturgies,
+  listLiturgyViewers,
   reorderLiturgyBlocks,
+  setLiturgyViewerAccess,
   updateLiturgyBlock,
   updateLiturgySettings,
 } from "../services/liturgyService";
@@ -41,7 +43,10 @@ export function LiturgyView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [canManage, setCanManage] = useState(false);
-  const [department, setDepartment] = useState(null);
+  const [canAuthorizeViewers, setCanAuthorizeViewers] = useState(false);
+  const [viewers, setViewers] = useState([]);
+  const [viewerSearch, setViewerSearch] = useState("");
+  const [updatingViewerId, setUpdatingViewerId] = useState("");
   const [schedules, setSchedules] = useState([]);
   const [selectedScheduleId, setSelectedScheduleId] = useState("");
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
@@ -71,9 +76,17 @@ export function LiturgyView() {
     }
 
     setCanManage(Boolean(res.data.canManage));
-    setDepartment(res.data.department ?? null);
+    const canAuthorize = Boolean(res.data.canAuthorizeViewers);
+    setCanAuthorizeViewers(canAuthorize);
     setSchedules(res.data.schedules ?? []);
     setServerOffsetMs(computeServerOffsetMs(res.data.serverNow));
+
+    if (canAuthorize) {
+      const viewersRes = await listLiturgyViewers();
+      if (viewersRes.ok && Array.isArray(viewersRes.data)) {
+        setViewers(viewersRes.data);
+      }
+    }
 
     setSelectedScheduleId((prev) => {
       const list = res.data.schedules ?? [];
@@ -158,13 +171,13 @@ export function LiturgyView() {
     if (!res.ok || !res.data) {
       const msg = res.error || "Não foi possível concluir a ação.";
       setError(msg);
-      showToast?.({ message: msg, tone: "error" });
+      showToast?.(msg, { tone: "error" });
       return false;
     }
 
     applyDetailUpdate(res.data);
     if (successMessage) {
-      showToast?.({ message: successMessage, tone: "success" });
+      showToast?.(successMessage, { tone: "success" });
     }
     return true;
   }
@@ -240,17 +253,44 @@ export function LiturgyView() {
     );
   }
 
-  async function handleCopyPublicLink() {
-    if (!selectedSchedule || typeof window === "undefined") return;
-    const url = `${window.location.origin}/liturgia?culto=${encodeURIComponent(selectedSchedule.id)}`;
-    const copied = await copyTextToClipboard(url);
-    showToast?.({
-      message: copied
-        ? "Link público da liturgia copiado!"
-        : `Link público: ${url}`,
-      tone: copied ? "success" : "info",
-    });
+  async function handleToggleViewerAccess(viewer) {
+    setUpdatingViewerId(viewer.id);
+    const nextAllowed = !viewer.canViewLiturgy;
+    const res = await setLiturgyViewerAccess(viewer.id, nextAllowed);
+    setUpdatingViewerId("");
+
+    if (!res.ok || !res.data) {
+      const msg = res.error || "Não foi possível atualizar a autorização.";
+      setError(msg);
+      showToast?.(msg, { tone: "error" });
+      return;
+    }
+
+    setViewers((prev) =>
+      prev.map((item) =>
+        item.id === viewer.id
+          ? { ...item, canViewLiturgy: Boolean(res.data.canViewLiturgy) }
+          : item
+      )
+    );
+    showToast?.(
+      nextAllowed
+        ? `${viewer.name} autorizado(a) no modo espectador.`
+        : `Acesso de ${viewer.name} ao modo espectador revogado.`,
+      { tone: "success" }
+    );
   }
+
+  const filteredViewers = useMemo(() => {
+    const q = viewerSearch.trim().toLowerCase();
+    if (!q) return viewers;
+    return viewers.filter(
+      (v) =>
+        v.name.toLowerCase().includes(q) ||
+        (v.username && v.username.toLowerCase().includes(q)) ||
+        v.departments.some((d) => d.name.toLowerCase().includes(q))
+    );
+  }, [viewers, viewerSearch]);
 
   const timerStatus = liturgy?.timerStatus ?? "IDLE";
   const isRunning = timerStatus === "RUNNING";
@@ -275,14 +315,16 @@ export function LiturgyView() {
           >
             {canManage ? "Modo Programador" : "Modo Espectador"}
           </span>
-          {selectedSchedule?.liturgy?.published && (
-            <button
-              type="button"
+          {selectedSchedule?.liturgy?.published && canManage && (
+            <a
+              href={`/liturgia/palco?culto=${encodeURIComponent(selectedSchedule.id)}`}
+              target="_blank"
+              rel="noopener noreferrer"
               className={styles.btn}
-              onClick={handleCopyPublicLink}
+              style={{ textDecoration: "none" }}
             >
-              Copiar link público
-            </button>
+              Tela do palco
+            </a>
           )}
         </div>
       </header>
@@ -291,17 +333,10 @@ export function LiturgyView() {
 
       {loading ? (
         <div className={styles.emptyState}>Carregando liturgias...</div>
-      ) : !department ? (
-        <div className={styles.emptyState}>
-          Nenhum ministério está configurado como responsável pela liturgia
-          ainda. Peça a um administrador para criar ou editar o ministério{" "}
-          <strong>Produção</strong> e ativar a opção{" "}
-          <strong>Gerenciar liturgia dos cultos</strong>.
-        </div>
       ) : schedules.length === 0 ? (
         <div className={styles.emptyState}>
           {canManage
-            ? `Nenhum culto futuro encontrado para o ministério "${department.name}". Crie uma escala para ele na aba Escala do mês ou Cultos modelos.`
+            ? "Nenhum culto futuro encontrado. Crie uma escala na aba Escala do mês ou Cultos modelos."
             : "Nenhuma liturgia publicada no momento."}
         </div>
       ) : (
@@ -783,6 +818,78 @@ export function LiturgyView() {
             )}
           </section>
         </div>
+      )}
+
+      {!loading && canAuthorizeViewers && (
+        <section className={styles.viewersCard}>
+          <div className={styles.blocksHeader}>
+            <h2 className={styles.sectionHeading}>
+              Espectadores autorizados ({viewers.filter((v) => v.canViewLiturgy).length})
+            </h2>
+            <span className={styles.serviceDate}>
+              Apenas desenvolvedores, administradores e líderes gerais podem autorizar
+            </span>
+          </div>
+
+          <input
+            className={styles.input}
+            value={viewerSearch}
+            onChange={(e) => setViewerSearch(e.target.value)}
+            placeholder="Buscar pessoa por nome, @usuário ou ministério..."
+          />
+
+          {filteredViewers.length === 0 ? (
+            <div className={styles.emptyState}>
+              Nenhuma pessoa encontrada para autorizar.
+            </div>
+          ) : (
+            <div className={styles.viewersList}>
+              {filteredViewers.map((viewer) => {
+                const ministriesText = viewer.departments
+                  .map((d) => d.name)
+                  .join(", ");
+                const isUpdating = updatingViewerId === viewer.id;
+                return (
+                  <div key={viewer.id} className={styles.viewerRow}>
+                    <div className={styles.viewerInfo}>
+                      <span className={styles.viewerName}>
+                        {viewer.name}
+                        {viewer.username ? ` (@${viewer.username})` : ""}
+                      </span>
+                      <span className={styles.viewerMeta}>
+                        {getRoleLabel(viewer.role)}
+                        {ministriesText ? ` · ${ministriesText}` : ""}
+                      </span>
+                    </div>
+
+                    {viewer.isProgrammerByDepartment ? (
+                      <span
+                        className={`${styles.statusPill} ${styles.statusPillPublished}`}
+                      >
+                        Programador (Produção)
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isUpdating}
+                        className={`${styles.btn} ${styles.btnSmall} ${
+                          viewer.canViewLiturgy ? styles.btnDanger : styles.btnPrimary
+                        }`}
+                        onClick={() => handleToggleViewerAccess(viewer)}
+                      >
+                        {isUpdating
+                          ? "Salvando..."
+                          : viewer.canViewLiturgy
+                            ? "Revogar acesso"
+                            : "Autorizar espectador"}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       )}
     </div>
   );

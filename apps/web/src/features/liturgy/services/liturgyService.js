@@ -5,6 +5,20 @@ export function listLiturgies() {
   return apiRequest("/liturgy");
 }
 
+export function listLiturgyViewers() {
+  return apiRequest("/liturgy/viewers");
+}
+
+export function setLiturgyViewerAccess(credentialId, canViewLiturgy) {
+  return apiRequest(
+    `/liturgy/viewers/${encodeURIComponent(credentialId)}`,
+    {
+      method: "PATCH",
+      body: { canViewLiturgy: Boolean(canViewLiturgy) },
+    }
+  );
+}
+
 export function getLiturgy(scheduleId) {
   return apiRequest(`/liturgy/${encodeURIComponent(scheduleId)}`);
 }

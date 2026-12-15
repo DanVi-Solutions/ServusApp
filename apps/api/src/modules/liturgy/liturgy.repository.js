@@ -36,10 +36,9 @@ export const liturgyRepository = {
     });
   },
 
-  async listSchedulesForLiturgy(departmentId, { from, onlyPublished = false } = {}) {
+  async listSchedulesForLiturgy({ from, onlyPublished = false } = {}) {
     return prisma.schedule.findMany({
       where: {
-        departmentId,
         ...(from ? { scheduleAt: { gte: from } } : {}),
         ...(onlyPublished ? { liturgy: { is: { published: true } } } : {}),
       },
@@ -51,7 +50,6 @@ export const liturgyRepository = {
   async listPublicLiturgies({ from } = {}) {
     return prisma.schedule.findMany({
       where: {
-        department: { hasLiturgy: true },
         ...(from ? { scheduleAt: { gte: from } } : {}),
         liturgy: { is: { published: true } },
       },
@@ -151,6 +149,53 @@ export const liturgyRepository = {
     return prisma.liturgy.findUnique({
       where: { id: liturgyId },
       include: liturgyInclude,
+    });
+  },
+
+  async listViewerCandidates() {
+    const rows = await prisma.credential.findMany({
+      where: {
+        status: { not: "INACTIVE" },
+        role: { notIn: ["DEVELOPER", "ADMINISTRATOR", "GENERAL_MANAGER"] },
+      },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        role: true,
+        canViewLiturgy: true,
+        departments: {
+          where: { pending: false },
+          select: {
+            department: { select: { id: true, name: true, hasLiturgy: true } },
+          },
+        },
+      },
+      orderBy: { name: "asc" },
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      username: row.username,
+      role: row.role,
+      canViewLiturgy: Boolean(row.canViewLiturgy),
+      departments: row.departments.map((d) => d.department),
+    }));
+  },
+
+  async findCredentialForViewerAccess(credentialId) {
+    return prisma.credential.findUnique({
+      where: { id: credentialId },
+      select: { id: true, name: true, username: true, role: true, status: true, canViewLiturgy: true },
+    });
+  },
+
+  async setCredentialLiturgyAccess(credentialId, canViewLiturgy) {
+    return prisma.credential.update({
+      where: { id: credentialId },
+      data: { canViewLiturgy: Boolean(canViewLiturgy) },
+      select: { id: true, name: true, username: true, role: true, canViewLiturgy: true },
     });
   },
 };

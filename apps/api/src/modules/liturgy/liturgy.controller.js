@@ -54,6 +54,14 @@ export function createLiturgyController(service = liturgyService) {
       res.json(await service.list(req.auth));
     },
 
+    async listViewers(req, res) {
+      res.json(await service.listViewers(req.auth));
+    },
+
+    async setViewerAccess(req, res) {
+      res.json(await service.setViewerAccess(req.auth, req.params.credentialId, req.body));
+    },
+
     async getByScheduleId(req, res) {
       res.json(await service.getByScheduleId(req.auth, req.params.scheduleId));
     },

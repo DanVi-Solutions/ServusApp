@@ -126,6 +126,17 @@ export function canManageLiturgy(entity, departments = null) {
   return false;
 }
 
+export function canViewLiturgy(entity, departments = null) {
+  if (!entity) return false;
+  if (canManageLiturgy(entity, departments)) return true;
+  return Boolean(entity.canViewLiturgy);
+}
+
+export function canAuthorizeLiturgyViewers(entity) {
+  if (!entity) return false;
+  return isAtLeast(entity, ROLES.GENERAL_MANAGER);
+}
+
 export function getRoleLabel(entityOrRole) {
   const code = resolveRoleCode(entityOrRole);
   return ROLE_LABELS[code] || "Participante";
@@ -562,6 +573,7 @@ export function formatCredentialForUi(apiCredential) {
     accessBadgeLabel: statusMeta.accessBadgeLabel,
     departments,
     departmentIds,
+    canViewLiturgy: Boolean(apiCredential.canViewLiturgy),
     ministries: departments.map((dept) => dept.name),
     pendingTransfer: apiCredential.pendingTransfer ?? null,
     availability: "Não informada",

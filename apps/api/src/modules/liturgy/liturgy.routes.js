@@ -11,6 +11,8 @@ import {
   timerActionBody,
   updateBlockBody,
   updateLiturgyBody,
+  updateViewerAccessBody,
+  viewerIdParams,
 } from "./liturgy.validation.js";
 
 const controller = createLiturgyController();
@@ -82,13 +84,35 @@ r.get(
   {
     summary: "Listar cultos com liturgia",
     description: markdown(
-      "Programadores veem todos os cultos do ministério de Produção; espectadores veem apenas liturgias publicadas.",
+      "Programadores veem todos os cultos do ministério de Produção; espectadores autorizados veem apenas liturgias publicadas.",
       "",
-      "**Quem pode:** qualquer pessoa com a conta ativa.",
+      "**Quem pode:** programadores e espectadores autorizados pela liderança geral ou desenvolvedores.",
     ),
     responses: { 200: res.liturgyListResponse },
   },
   controller.list,
+);
+
+r.get(
+  "/viewers",
+  {
+    summary: "Listar candidatos e espectadores autorizados da liturgia",
+    description: "**Quem pode:** desenvolvedores, administradores e líderes gerais.",
+    responses: { 200: res.liturgyViewerListResponse },
+  },
+  controller.listViewers,
+);
+
+r.patch(
+  "/viewers/:credentialId",
+  {
+    summary: "Autorizar ou revogar modo espectador de uma credencial",
+    description: "**Quem pode:** desenvolvedores, administradores e líderes gerais.",
+    params: viewerIdParams,
+    body: updateViewerAccessBody,
+    responses: { 200: res.liturgyViewerUpdatedResponse },
+  },
+  controller.setViewerAccess,
 );
 
 r.get(

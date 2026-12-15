@@ -1,11 +1,15 @@
 import { AppError } from "../../shared/errors/AppError.js";
 import { publishLiturgyUpdate } from "./liturgy.events.js";
-import { assertCanManageLiturgy, canManageLiturgy } from "./liturgy.policy.js";
+import {
+  assertCanAuthorizeLiturgyViewers,
+  assertCanManageLiturgy,
+  assertCanViewLiturgy,
+  canAuthorizeLiturgyViewers,
+  canManageLiturgy,
+} from "./liturgy.policy.js";
 import { liturgyRepository } from "./liturgy.repository.js";
 
 const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
-const MIN_BLOCK_DURATION_SECONDS = 30;
-const MAX_BLOCK_DURATION_SECONDS = 14400;
 
 const cleanOptionalText = (value) => {
   if (value === undefined) return undefined;
@@ -39,6 +43,31 @@ function computeRunningElapsed(liturgy, nowDate) {
   return base + diffSeconds;
 }
 
+function deduplicateSchedulesByService(schedules) {
+  const byKey = new Map();
+  for (const schedule of schedules) {
+    const timeKey = new Date(schedule.scheduleAt).toISOString();
+    const key = `${timeKey}::${String(schedule.name ?? "").trim().toLowerCase()}`;
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, schedule);
+      continue;
+    }
+    const existingHasLiturgy = Boolean(existing.liturgy);
+    const currentHasLiturgy = Boolean(schedule.liturgy);
+    if (currentHasLiturgy && !existingHasLiturgy) {
+      byKey.set(key, schedule);
+    } else if (
+      currentHasLiturgy === existingHasLiturgy &&
+      schedule.department?.hasLiturgy &&
+      !existing.department?.hasLiturgy
+    ) {
+      byKey.set(key, schedule);
+    }
+  }
+  return [...byKey.values()];
+}
+
 export function createLiturgyService({
   repository = liturgyRepository,
   now = () => new Date(),
@@ -63,17 +92,15 @@ export function createLiturgyService({
     if (!schedule) {
       throw AppError.notFound("Culto (escala) não encontrado");
     }
-    if (!schedule.department?.hasLiturgy) {
-      throw AppError.forbidden(
-        "Apenas escalas do ministério de Produção (com liturgia habilitada) podem possuir liturgia",
-      );
-    }
     return schedule;
   }
 
   async function findAuthorizedForManageOrThrow(auth, scheduleId) {
-    const schedule = await findLiturgyScheduleOrThrow(scheduleId);
-    assertCanManageLiturgy(auth, schedule.department);
+    const [schedule, liturgyDepartment] = await Promise.all([
+      findLiturgyScheduleOrThrow(scheduleId),
+      repository.findLiturgyDepartment(),
+    ]);
+    assertCanManageLiturgy(auth, liturgyDepartment);
     return schedule;
   }
 
@@ -93,7 +120,7 @@ export function createLiturgyService({
 
     async getPublicByScheduleId(scheduleId) {
       const schedule = await repository.findScheduleWithLiturgy(scheduleId);
-      if (!schedule || !schedule.department?.hasLiturgy || !schedule.liturgy?.published) {
+      if (!schedule || !schedule.liturgy?.published) {
         throw AppError.notFound("Liturgia não encontrada ou ainda não publicada");
       }
       return {
@@ -105,33 +132,50 @@ export function createLiturgyService({
 
     async list(auth) {
       const department = await repository.findLiturgyDepartment();
+      assertCanViewLiturgy(auth, department);
       const canManage = canManageLiturgy(auth, department);
+      const canAuthorizeViewers = canAuthorizeLiturgyViewers(auth);
 
-      if (!department) {
-        return {
-          canManage,
-          department: null,
-          schedules: [],
-          serverNow: now().toISOString(),
-        };
-      }
-
-      const schedules = await repository.listSchedulesForLiturgy(department.id, {
+      const rawSchedules = await repository.listSchedulesForLiturgy({
         from: recentCutoff(),
         onlyPublished: !canManage,
       });
+      const schedules = deduplicateSchedulesByService(rawSchedules);
 
       return {
         canManage,
+        canAuthorizeViewers,
         department,
         schedules,
         serverNow: now().toISOString(),
       };
     },
 
+    async listViewers(auth) {
+      assertCanAuthorizeLiturgyViewers(auth);
+      const rows = await repository.listViewerCandidates();
+      return rows.map((row) => ({
+        ...row,
+        isProgrammerByDepartment: row.departments.some((d) => Boolean(d.hasLiturgy)),
+      }));
+    },
+
+    async setViewerAccess(auth, credentialId, { canViewLiturgy: allowed }) {
+      assertCanAuthorizeLiturgyViewers(auth);
+      const target = await repository.findCredentialForViewerAccess(credentialId);
+      if (!target || target.status === "INACTIVE") {
+        throw AppError.notFound("Credencial não encontrada");
+      }
+      return repository.setCredentialLiturgyAccess(credentialId, allowed);
+    },
+
     async getByScheduleId(auth, scheduleId) {
-      const schedule = await findLiturgyScheduleOrThrow(scheduleId);
-      const canManage = canManageLiturgy(auth, schedule.department);
+      const [schedule, liturgyDepartment] = await Promise.all([
+        findLiturgyScheduleOrThrow(scheduleId),
+        repository.findLiturgyDepartment(),
+      ]);
+      assertCanViewLiturgy(auth, liturgyDepartment);
+      const canManage = canManageLiturgy(auth, liturgyDepartment);
 
       if (!canManage && !schedule.liturgy?.published) {
         throw AppError.notFound("Liturgia ainda não publicada para este culto");
@@ -339,11 +383,10 @@ export function createLiturgyService({
       } else if (action === "ADJUST") {
         const target = blocks[currentIndex] ?? blocks[0];
         if (!target) throw AppError.badRequest("Nenhum bloco ativo para ajustar o tempo");
-        const nextDuration = Math.min(
-          MAX_BLOCK_DURATION_SECONDS,
-          Math.max(MIN_BLOCK_DURATION_SECONDS, target.durationSeconds + deltaSeconds),
-        );
-        updated = await repository.updateBlock(liturgy.id, target.id, { durationSeconds: nextDuration });
+        const nextElapsed = (liturgy.blockElapsedSeconds ?? 0) - deltaSeconds;
+        updated = await repository.updateLiturgy(liturgy.id, {
+          blockElapsedSeconds: nextElapsed,
+        });
       } else if (action === "RESET") {
         updated = await repository.updateLiturgy(liturgy.id, {
           timerStatus: "IDLE",
