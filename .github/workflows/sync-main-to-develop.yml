@@ -1,0 +1,114 @@
+name: Sync Main to Develop
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [closed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-main-to-develop
+  cancel-in-progress: false
+
+jobs:
+  sync-main-to-develop:
+    name: Open PR from main to develop
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       github.event.pull_request.head.ref != 'develop')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Generate GitHub App token
+        uses: actions/create-github-app-token@v2
+        id: app-token
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
+      - name: Open sync pull request if develop is behind main
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+
+          COMPARE_JSON=$(gh api "repos/${REPO}/compare/develop...main")
+          AHEAD_BY=$(jq -r '.ahead_by' <<< "$COMPARE_JSON")
+          FILES_COUNT=$(jq -r '.files | length' <<< "$COMPARE_JSON")
+
+          echo "main está ${AHEAD_BY} commit(s) à frente de develop (${FILES_COUNT} arquivo(s) alterado(s))."
+
+          if [ "$AHEAD_BY" -eq 0 ] || [ "$FILES_COUNT" -eq 0 ]; then
+            echo "A branch 'develop' já está atualizada em relação à 'main'. Nenhum PR será aberto."
+            exit 0
+          fi
+
+          EXISTING_PR=$(gh api -X GET "repos/${REPO}/pulls" \
+            -f state=open \
+            -f base=develop \
+            -f head="${OWNER}:main" \
+            --jq '.[0] // empty')
+
+          if [ -n "$EXISTING_PR" ]; then
+            EXISTING_NUMBER=$(jq -r '.number' <<< "$EXISTING_PR")
+            EXISTING_URL=$(jq -r '.html_url' <<< "$EXISTING_PR")
+            echo "Já existe um PR aberto sincronizando 'main' -> 'develop': #${EXISTING_NUMBER} (${EXISTING_URL})."
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            ORIGIN_LINE="- **Origem:** #${PR_NUMBER} — ${PR_TITLE} (\`${HEAD_REF}\`)"
+          else
+            ORIGIN_LINE="- **Origem:** execução manual (\`workflow_dispatch\`)"
+          fi
+
+          PR_BODY=$(cat <<EOF
+          ## Descrição
+
+          Este PR foi criado automaticamente para sincronizar a branch \`develop\` com alterações integradas diretamente na \`main\`.
+
+          ${ORIGIN_LINE}
+          - **Commits à frente na \`main\`:** ${AHEAD_BY}
+
+          ## Tipo de mudança
+
+          - [ ] Correção de bug
+          - [ ] Nova funcionalidade
+          - [ ] Refatoração, sem mudança de comportamento
+          - [ ] Documentação
+          - [x] Outro: Sincronização automática da \`main\` para a \`develop\`
+
+          ## Como testar
+
+          1. Revise os commits e arquivos alterados trazidos da \`main\` para garantir que não sobrescrevem trabalho em andamento na \`develop\`.
+          2. Caso existam conflitos de merge, resolva-os mantendo as alterações da \`main\` e da \`develop\`.
+          3. Aguarde todas as verificações de CI (\`Lint\` e \`Build\`) passarem antes de integrar.
+
+          ## Checklist
+
+          - [ ] Verifiquei e resolvi possíveis conflitos de merge entre \`main\` e \`develop\`.
+          - [ ] As verificações de CI (\`Lint\` e \`Build\`) passaram sem erros.
+          - [ ] Conferi se há migrações do \`schema.prisma\` ou atualizações de versão (\`package.json\` / \`CHANGELOG.md\`) consistentes com a \`develop\`.
+          EOF
+          )
+
+          CREATED_PR=$(gh api -X POST "repos/${REPO}/pulls" \
+            -f title="chore: sincroniza main com develop" \
+            -f head="main" \
+            -f base="develop" \
+            -f body="$PR_BODY")
+
+          CREATED_NUMBER=$(jq -r '.number' <<< "$CREATED_PR")
+          CREATED_URL=$(jq -r '.html_url' <<< "$CREATED_PR")
+          echo "PR criado com sucesso: #${CREATED_NUMBER} (${CREATED_URL})."
