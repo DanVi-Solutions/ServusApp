@@ -8,6 +8,12 @@
   --brand-ribbon-to: #08093a;
   --workspace-ribbon-from: #d6e6ff;
   --workspace-ribbon-to: #d3e1ff;
+  --splash-bg: var(--surface-light);
+  --splash-ribbon-from: var(--workspace-ribbon-from);
+  --splash-ribbon-to: var(--workspace-ribbon-to);
+  --splash-word: #08080b;
+  --splash-loader-track: rgba(15, 27, 61, 0.14);
+  --splash-status-ink: var(--ink-secondary);
   --surface-card: #ffffff;
   --surface-subtle: #f8fafc;
   --surface-subtle-alt: #f7f9fc;
@@ -225,6 +231,12 @@
   --surface-workspace: #121216;
   --workspace-ribbon-from: #0a2440;
   --workspace-ribbon-to: #0b1d4d;
+  --splash-bg: var(--brand-night);
+  --splash-ribbon-from: var(--brand-ribbon-from);
+  --splash-ribbon-to: var(--brand-ribbon-to);
+  --splash-word: #ffffff;
+  --splash-loader-track: rgba(255, 255, 255, 0.14);
+  --splash-status-ink: rgba(255, 255, 255, 0.74);
   --surface-card: #1a1a21;
   --surface-subtle: #1f1f27;
   --surface-subtle-alt: #202029;

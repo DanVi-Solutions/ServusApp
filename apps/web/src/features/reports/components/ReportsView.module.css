@@ -231,6 +231,13 @@
   color: var(--ink-secondary);
 }
 
+.kpiLabelWithHelp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
 .kpiLabelDark {
   font-size: 0.82rem;
   font-weight: 550;
@@ -426,6 +433,13 @@
   color: var(--ink-primary);
 }
 
+.panelTitleWithHelp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
 .panelSubtitle {
   font-size: 0.79rem;
   color: var(--ink-muted);
@@ -590,7 +604,9 @@
   font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .segmentButtonActive {
@@ -844,7 +860,9 @@
   background-color: var(--surface-subtle);
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -956,7 +974,10 @@
   font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .filterChipActive {

@@ -627,7 +627,17 @@ export function ProfileView() {
               <label htmlFor={usernameId} className={styles.fieldLabel}>
                 Apelido
               </label>
-              <div className={styles.prefixedInput}>
+              <div
+                className={`${styles.prefixedInput} ${
+                  usernameError ? styles.prefixedInputError : ""
+                }`}
+                onMouseDown={(event) => {
+                  if (event.target !== usernameRef.current) {
+                    event.preventDefault();
+                    usernameRef.current?.focus();
+                  }
+                }}
+              >
                 <span className={styles.inputPrefix} aria-hidden="true">
                   @
                 </span>
@@ -648,9 +658,7 @@ export function ProfileView() {
                   aria-describedby={`${usernameHintId}${
                     usernameError ? ` ${usernameErrorId}` : ""
                   }`}
-                  className={`${styles.input} ${styles.inputWithPrefix} ${
-                    usernameError ? styles.inputError : ""
-                  }`}
+                  className={styles.prefixedInputField}
                   onChange={handleUsernameChange}
                   onBlur={() => {
                     if (usernameTouchedRef.current) {

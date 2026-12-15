@@ -47,6 +47,30 @@
   outline-offset: 2px;
 }
 
+.triggerInverse {
+  border-color: rgba(255, 255, 255, 0.24);
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #d8deeb;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .triggerInverse:hover {
+    border-color: rgba(255, 255, 255, 0.4);
+    background-color: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+  }
+}
+
+.triggerInverse[aria-expanded="true"] {
+  border-color: rgba(255, 255, 255, 0.4);
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.triggerInverse:focus-visible {
+  outline-color: #ffffff;
+}
+
 .popover {
   width: min(320px, calc(100vw - 2rem));
   padding: 0.9rem 1rem;

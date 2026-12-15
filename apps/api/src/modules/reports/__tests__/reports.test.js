@@ -139,6 +139,50 @@ describe("reportsService.overview — permissões", () => {
     expect(filtered.scope.departmentsCount).toBe(1);
     expect(filtered.scope.departmentName).toBe(DEPT_2.name);
   });
+
+  test("GENERAL_MANAGER com múltiplos ministérios precisa filtrar pelo ministério ativo e não vê visão geral", async () => {
+    const DEPT_3 = {
+      id: "33333333-3333-4333-8333-333333333333",
+      name: "Mídia",
+      hasDemands: false,
+      hasSongs: false,
+    };
+    const repo = createRepoMock({ departments: [DEPT_1, DEPT_2, DEPT_3] });
+    const service = createReportsService({
+      repository: repo,
+      now: () => FIXED_NOW,
+      getWindow: FIXED_WINDOW,
+    });
+
+    const gmActor = makeActor(ROLES.GENERAL_MANAGER, [DEPT_1.id, DEPT_2.id]);
+
+    await expect(service.overview(gmActor, {})).rejects.toMatchObject({
+      statusCode: 403,
+    });
+
+    const dept1Report = await service.overview(gmActor, {
+      departmentId: DEPT_1.id,
+    });
+    expect(dept1Report.scope).toMatchObject({
+      departmentId: DEPT_1.id,
+      departmentName: DEPT_1.name,
+      departmentsCount: 1,
+    });
+    expect(dept1Report.scope.availableDepartments).toHaveLength(1);
+
+    const dept2Report = await service.overview(gmActor, {
+      departmentId: DEPT_2.id,
+    });
+    expect(dept2Report.scope).toMatchObject({
+      departmentId: DEPT_2.id,
+      departmentName: DEPT_2.name,
+      departmentsCount: 1,
+    });
+
+    await expect(
+      service.overview(gmActor, { departmentId: DEPT_3.id }),
+    ).rejects.toMatchObject({ statusCode: 403 });
+  });
 });
 
 describe("reportsService.overview — métricas reais de confirmação, check-in e cobertura", () => {
@@ -715,5 +759,146 @@ describe("snapshots mensais e integração com cleanup", () => {
       report.monthlyHistory.find((m) => m.yearMonth === "2026-12")
         ?.coverageRate,
     ).toBe(100);
+  });
+
+  test("alerts ignora escalas em rascunho em substituições, vagas e pendências próximas", async () => {
+    const schedules = [
+      // Rascunho vazio futuro -> NÃO deve entrar em unfilledSchedules
+      {
+        id: "draft-empty-future",
+        name: "Rascunho Vazio",
+        scheduleAt: new Date("2026-12-14T22:00:00.000Z"),
+        departmentId: DEPT_1.id,
+        department: DEPT_1,
+        published: false,
+        selfSignup: false,
+        volunteersNeeded: null,
+        credentials: [],
+      },
+      // Rascunho futuro com recusa -> NÃO deve entrar em declinedAssignments nem unfilledSchedules
+      {
+        id: "draft-declined-future",
+        name: "Rascunho Recusado",
+        scheduleAt: new Date("2026-12-15T22:00:00.000Z"),
+        departmentId: DEPT_1.id,
+        department: DEPT_1,
+        published: false,
+        selfSignup: false,
+        volunteersNeeded: null,
+        credentials: [
+          {
+            id: "a-draft-dec",
+            credentialId: "m1",
+            changeStatus: "DECLINED",
+            confirmedAt: null,
+            checkedInAt: null,
+            credential: {
+              id: "m1",
+              name: "Ana Costa",
+              username: "ana",
+              role: ROLES.VOLUNTEER,
+            },
+          },
+        ],
+      },
+      // Rascunho nos próximos 7 dias sem confirmação -> NÃO deve entrar em unconfirmedSoon
+      {
+        id: "draft-unconfirmed-soon",
+        name: "Rascunho Sem Confirmação",
+        scheduleAt: new Date("2026-12-16T22:00:00.000Z"),
+        departmentId: DEPT_1.id,
+        department: DEPT_1,
+        published: false,
+        selfSignup: false,
+        volunteersNeeded: null,
+        credentials: [
+          {
+            id: "a-draft-unc",
+            credentialId: "m1",
+            changeStatus: "NONE",
+            confirmedAt: null,
+            checkedInAt: null,
+            credential: {
+              id: "m1",
+              name: "Ana Costa",
+              username: "ana",
+              role: ROLES.VOLUNTEER,
+            },
+          },
+        ],
+      },
+      // Publicada nos próximos 7 dias com recusa e sem confirmação -> DEVE entrar nos alertas
+      {
+        id: "pub-alert-soon",
+        name: "Culto Publicado Alerta",
+        scheduleAt: new Date("2026-12-17T22:00:00.000Z"),
+        departmentId: DEPT_1.id,
+        department: DEPT_1,
+        published: true,
+        selfSignup: true,
+        volunteersNeeded: 2,
+        credentials: [
+          {
+            id: "a-pub-unc",
+            credentialId: "m1",
+            changeStatus: "NONE",
+            confirmedAt: null,
+            checkedInAt: null,
+            credential: {
+              id: "m1",
+              name: "Ana Costa",
+              username: "ana",
+              role: ROLES.VOLUNTEER,
+            },
+          },
+          {
+            id: "a-pub-dec",
+            credentialId: "m2",
+            changeStatus: "DECLINED",
+            confirmedAt: null,
+            checkedInAt: null,
+            credential: {
+              id: "m2",
+              name: "Bruno Lima",
+              username: "bruno",
+              role: ROLES.VOLUNTEER,
+            },
+          },
+        ],
+      },
+    ];
+
+    const service = createReportsService({
+      repository: createRepoMock({
+        departments: [DEPT_1],
+        schedules,
+        members: [],
+      }),
+      now: () => FIXED_NOW,
+      getWindow: FIXED_WINDOW,
+    });
+
+    const report = await service.overview(makeActor(ROLES.ADMINISTRATOR, []), {
+      departmentId: DEPT_1.id,
+    });
+
+    expect(report.alerts.declinedAssignments).toHaveLength(1);
+    expect(report.alerts.declinedAssignments[0].scheduleId).toBe(
+      "pub-alert-soon",
+    );
+    expect(report.alerts.unfilledSchedules).toHaveLength(1);
+    expect(report.alerts.unfilledSchedules[0].scheduleId).toBe(
+      "pub-alert-soon",
+    );
+    expect(report.alerts.unconfirmedSoon).toHaveLength(1);
+    expect(report.alerts.unconfirmedSoon[0].scheduleId).toBe("pub-alert-soon");
+    expect(report.alerts.totals).toEqual({
+      declined: 1,
+      unfilled: 1,
+      unconfirmedSoon: 1,
+      withoutAvailability: 0,
+      overdueDemands: 0,
+      total: 3,
+    });
   });
 });

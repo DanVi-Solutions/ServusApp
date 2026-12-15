@@ -4,7 +4,7 @@ import { useId } from "react";
 import { CloseIcon } from "@/components/ui/icons";
 import styles from "./HelpHint.module.css";
 
-export function HelpHint({ label, title, children }) {
+export function HelpHint({ label, title, tone, children }) {
   const popoverId = useId();
 
   return (
@@ -13,7 +13,9 @@ export function HelpHint({ label, title, children }) {
         type="button"
         popoverTarget={popoverId}
         aria-label={label}
-        className={styles.trigger}
+        className={`${styles.trigger} ${
+          tone === "inverse" ? styles.triggerInverse : ""
+        }`}
       >
         <span aria-hidden="true">?</span>
       </button>
