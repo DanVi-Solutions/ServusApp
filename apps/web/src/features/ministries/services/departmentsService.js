@@ -10,6 +10,7 @@ export function createDepartment({
   hasDemands = false,
   hasSongs = false,
   hasLiturgy = false,
+  hasReturnScreens = false,
 }) {
   const trimmedName = String(name ?? "").trim();
   const trimmedDescription = String(description ?? "").trim();
@@ -22,13 +23,14 @@ export function createDepartment({
       hasDemands: Boolean(hasDemands),
       hasSongs: Boolean(hasSongs),
       hasLiturgy: Boolean(hasLiturgy),
+      hasReturnScreens: Boolean(hasReturnScreens),
     },
   });
 }
 
 export function updateDepartment(
   id,
-  { name, description, hasDemands, hasSongs, hasLiturgy }
+  { name, description, hasDemands, hasSongs, hasLiturgy, hasReturnScreens }
 ) {
   const body = {};
   if (name !== undefined) {
@@ -46,6 +48,9 @@ export function updateDepartment(
   }
   if (hasLiturgy !== undefined) {
     body.hasLiturgy = Boolean(hasLiturgy);
+  }
+  if (hasReturnScreens !== undefined) {
+    body.hasReturnScreens = Boolean(hasReturnScreens);
   }
 
   return apiRequest(`/departments/${encodeURIComponent(id)}`, {

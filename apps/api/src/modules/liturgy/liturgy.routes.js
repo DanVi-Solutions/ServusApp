@@ -1,198 +1,277 @@
 import { createDocumentedRouter } from "../../shared/docs/documentedRouter.js";
 import { markdown } from "../../shared/docs/markdown.js";
-import { publicReadRateLimit, tooManyAttemptsResponse } from "../../shared/middlewares/rateLimit.js";
 import { createLiturgyController } from "./liturgy.controller.js";
 import * as res from "./liturgy.responses.js";
 import {
   blockParams,
   createBlockBody,
+  createProgramBody,
+  noticeBody,
+  programIdParams,
   reorderBlocksBody,
-  scheduleIdParams,
+  runParams,
   timerActionBody,
   updateBlockBody,
-  updateLiturgyBody,
+  updateProgramBody,
   updateViewerAccessBody,
-  viewerIdParams,
+  viewerParams,
 } from "./liturgy.validation.js";
 
 const controller = createLiturgyController();
 
 const manageRule = markdown(
-  "**Quem pode:** desenvolvedores, administradores, líderes gerais e voluntários do ministério com liturgia habilitada (Produção).",
+  "**Quem pode:** desenvolvedores, administradores, líderes gerais e membros do ministério responsável pela programação.",
+);
+const viewRule = markdown(
+  "**Quem pode:** quem organiza as programações e os espectadores definidos em cada programação (somente leitura).",
 );
 
 export const liturgyRouter = createDocumentedRouter({
   prefix: "/liturgy",
-  tag: "Liturgia",
+  tag: "Programação",
   tagDescription: markdown(
-    "**Liturgia dos cultos**: blocos do culto com duração planejada e timer sincronizado em tempo real.",
+    "**Programação dos cultos**: blocos com duração planejada, timer ao vivo e avisos exibidos nas telas de retorno.",
     "",
-    "Programadores (liderança geral, administradores, desenvolvedores e ministério de Produção) editam os blocos, " +
-      "ajustam tempos e controlam o timer ao vivo. Espectadores acompanham a liturgia publicada em tempo real, mesmo sem login.",
+    "Cada programação nasce de um culto da agenda ou de um culto avulso e pode reservar uma tela de retorno " +
+      "no período do culto, com antecedência opcional. Duas programações não podem reservar a mesma tela em " +
+      "períodos sobrepostos. A tela só passa a exibir a programação quando o período reservado começa. " +
+      "Encerrada dentro do horário previsto, a tela é liberada no fim previsto do culto; se o culto passar do " +
+      "horário, a tela continua com ele e é liberada manualmente ou 30 minutos depois do encerramento.",
+    "",
+    "Ao encerrar, os blocos vão para o histórico e a programação volta vazia para o planejamento. A programação e o " +
+      "histórico são apagados 30 minutos depois do fim do culto, ou do encerramento, se ele passar do horário.",
   ),
 });
 const r = liturgyRouter;
 
 r.get(
-  "/public",
-  {
-    summary: "Liturgias públicas",
-    description: markdown(
-      "Lista as liturgias **publicadas** dos cultos recentes e próximos.",
-      "",
-      "**Quem pode:** qualquer pessoa, sem login.",
-    ),
-    auth: false,
-    before: [publicReadRateLimit],
-    responses: { 200: res.publicLiturgyListResponse, 429: tooManyAttemptsResponse },
-  },
-  controller.listPublic,
-);
-
-r.get(
-  "/public/:scheduleId",
-  {
-    summary: "Detalhar liturgia pública",
-    description: "**Quem pode:** qualquer pessoa, sem login (apenas se publicada).",
-    auth: false,
-    before: [publicReadRateLimit],
-    params: scheduleIdParams,
-    responses: { 200: res.publicLiturgyDetailResponse, 429: tooManyAttemptsResponse },
-  },
-  controller.getPublicByScheduleId,
-);
-
-r.get(
-  "/public/:scheduleId/stream",
-  {
-    summary: "Acompanhar liturgia em tempo real (SSE)",
-    description: markdown(
-      "Abre um fluxo Server-Sent Events (`text/event-stream`) com atualizações em tempo real dos blocos e do timer.",
-      "",
-      "**Quem pode:** qualquer pessoa, sem login (apenas se publicada).",
-    ),
-    auth: false,
-    before: [publicReadRateLimit],
-    params: scheduleIdParams,
-    responses: { 200: { description: "Fluxo SSE (`text/event-stream`)" }, 429: tooManyAttemptsResponse },
-  },
-  controller.streamPublic,
-);
-
-r.get(
   "/",
   {
-    summary: "Listar cultos com liturgia",
+    summary: "Listar programações",
     description: markdown(
-      "Programadores veem todos os cultos do ministério de Produção; espectadores autorizados veem apenas liturgias publicadas.",
+      "Programações em andamento e próximas. Espectadores recebem só as programações em que foram incluídos.",
       "",
-      "**Quem pode:** programadores e espectadores autorizados pela liderança geral ou desenvolvedores.",
+      viewRule,
     ),
-    responses: { 200: res.liturgyListResponse },
+    responses: { 200: res.programListResponse },
   },
   controller.list,
 );
 
 r.get(
-  "/viewers",
+  "/agenda-options",
   {
-    summary: "Listar candidatos e espectadores autorizados da liturgia",
-    description: "**Quem pode:** desenvolvedores, administradores e líderes gerais.",
+    summary: "Cultos da agenda disponíveis para uma nova programação",
+    description: markdown("Próximos cultos da agenda que ainda não têm programação.", "", manageRule),
+    responses: { 200: res.agendaOptionsResponse },
+  },
+  controller.listAgendaOptions,
+);
+
+r.post(
+  "/",
+  {
+    summary: "Programar um culto",
+    description: markdown(
+      "Cria a programação a partir de um culto da agenda (`agendaEventId`) ou avulso (`name`, `startsAt` e `endsAt`), " +
+        "opcionalmente reservando uma tela de retorno no período, com `screenLeadMinutes` de antecedência. " +
+        "Responde 409 se a tela já estiver reservada em um período sobreposto.",
+      "",
+      manageRule,
+    ),
+    body: createProgramBody,
+    responses: { 201: res.programDetailResponse },
+  },
+  controller.create,
+);
+
+r.get(
+  "/:id",
+  {
+    summary: "Detalhar programação",
+    description: viewRule,
+    params: programIdParams,
+    responses: { 200: res.programDetailResponse },
+  },
+  controller.getById,
+);
+
+r.get(
+  "/:id/stream",
+  {
+    summary: "Acompanhar a programação em tempo real (SSE)",
+    description: markdown(
+      "Fluxo Server-Sent Events (`text/event-stream`) autenticado pelo cabeçalho `Authorization`.",
+      "Eventos: `snapshot` ao conectar, `update` a cada alteração e `removed` se a programação for excluída.",
+      "",
+      viewRule,
+    ),
+    params: programIdParams,
+    responses: { 200: { description: "Fluxo SSE (`text/event-stream`)" } },
+  },
+  controller.stream,
+);
+
+r.patch(
+  "/:id",
+  {
+    summary: "Editar programação, trocar ou liberar a tela de retorno",
+    description: markdown(
+      "Nome, início e fim só podem ser alterados em cultos avulsos. Envie `returnScreenId: null` para liberar a tela. " +
+        "Responde 409 se a nova reserva se sobrepuser a outra na mesma tela.",
+      "",
+      manageRule,
+    ),
+    params: programIdParams,
+    body: updateProgramBody,
+    responses: { 200: res.programDetailResponse },
+  },
+  controller.update,
+);
+
+r.delete(
+  "/:id",
+  {
+    summary: "Excluir programação",
+    description: markdown("Não é possível excluir uma programação ao vivo.", "", manageRule),
+    params: programIdParams,
+    responses: { 204: { description: "Programação excluída" } },
+  },
+  controller.remove,
+);
+
+r.get(
+  "/:id/viewers",
+  {
+    summary: "Listar candidatos e espectadores da programação",
+    description: manageRule,
+    params: programIdParams,
     responses: { 200: res.liturgyViewerListResponse },
   },
   controller.listViewers,
 );
 
 r.patch(
-  "/viewers/:credentialId",
+  "/:id/viewers/:credentialId",
   {
-    summary: "Autorizar ou revogar modo espectador de uma credencial",
-    description: "**Quem pode:** desenvolvedores, administradores e líderes gerais.",
-    params: viewerIdParams,
+    summary: "Incluir ou remover um espectador da programação",
+    description: manageRule,
+    params: viewerParams,
     body: updateViewerAccessBody,
     responses: { 200: res.liturgyViewerUpdatedResponse },
   },
   controller.setViewerAccess,
 );
 
-r.get(
-  "/:scheduleId",
-  {
-    summary: "Detalhar liturgia de um culto",
-    description: "**Quem pode:** qualquer pessoa com a conta ativa (rascunhos apenas para programadores).",
-    params: scheduleIdParams,
-    responses: { 200: res.liturgyDetailResponse },
-  },
-  controller.getByScheduleId,
-);
-
-r.patch(
-  "/:scheduleId",
-  {
-    summary: "Publicar ou ocultar liturgia",
-    description: manageRule,
-    params: scheduleIdParams,
-    body: updateLiturgyBody,
-    responses: { 200: res.liturgyDetailResponse },
-  },
-  controller.updateSettings,
-);
-
 r.post(
-  "/:scheduleId/blocks",
+  "/:id/blocks",
   {
-    summary: "Adicionar bloco à liturgia",
+    summary: "Adicionar bloco à programação",
     description: manageRule,
-    params: scheduleIdParams,
+    params: programIdParams,
     body: createBlockBody,
-    responses: { 201: res.liturgyDetailResponse },
+    responses: { 201: res.programDetailResponse },
   },
   controller.createBlock,
 );
 
-r.patch(
-  "/:scheduleId/blocks/:blockId",
+r.put(
+  "/:id/blocks/reorder",
   {
-    summary: "Editar bloco da liturgia",
+    summary: "Reordenar blocos da programação",
+    description: manageRule,
+    params: programIdParams,
+    body: reorderBlocksBody,
+    responses: { 200: res.programDetailResponse },
+  },
+  controller.reorderBlocks,
+);
+
+r.patch(
+  "/:id/blocks/:blockId",
+  {
+    summary: "Editar bloco da programação",
     description: manageRule,
     params: blockParams,
     body: updateBlockBody,
-    responses: { 200: res.liturgyDetailResponse },
+    responses: { 200: res.programDetailResponse },
   },
   controller.updateBlock,
 );
 
 r.delete(
-  "/:scheduleId/blocks/:blockId",
+  "/:id/blocks/:blockId",
   {
-    summary: "Remover bloco da liturgia",
+    summary: "Remover bloco da programação",
     description: manageRule,
     params: blockParams,
-    responses: { 200: res.liturgyDetailResponse },
+    responses: { 200: res.programDetailResponse },
   },
   controller.deleteBlock,
 );
 
-r.put(
-  "/:scheduleId/blocks/reorder",
+r.post(
+  "/:id/timer",
   {
-    summary: "Reordenar blocos da liturgia",
-    description: manageRule,
-    params: scheduleIdParams,
-    body: reorderBlocksBody,
-    responses: { 200: res.liturgyDetailResponse },
+    summary: "Controlar o timer ao vivo",
+    description: markdown(
+      "`FINISH`, ou `NEXT` no último bloco, encerra o controle: os blocos vão para o histórico e a programação volta " +
+        "vazia para o planejamento.",
+      "",
+      manageRule,
+    ),
+    params: programIdParams,
+    body: timerActionBody,
+    responses: { 200: res.programDetailResponse },
   },
-  controller.reorderBlocks,
+  controller.controlTimer,
+);
+
+r.get(
+  "/:id/history",
+  {
+    summary: "Histórico das programações feitas neste culto",
+    description: markdown("Da mais recente para a mais antiga, com o atraso ou adiantamento de cada bloco.", "", viewRule),
+    params: programIdParams,
+    responses: { 200: res.programHistoryResponse },
+  },
+  controller.listHistory,
 );
 
 r.post(
-  "/:scheduleId/timer",
+  "/:id/history/:runId/copy",
   {
-    summary: "Controlar timer da liturgia em tempo real",
-    description: manageRule,
-    params: scheduleIdParams,
-    body: timerActionBody,
-    responses: { 200: res.liturgyDetailResponse },
+    summary: "Copiar um planejamento do histórico",
+    description: markdown(
+      "Substitui os blocos atuais pelos blocos daquela programação. Responde 409 se a programação estiver ao vivo.",
+      "",
+      manageRule,
+    ),
+    params: runParams,
+    responses: { 200: res.programDetailResponse },
   },
-  controller.controlTimer,
+  controller.copyRun,
+);
+
+r.put(
+  "/:id/notice",
+  {
+    summary: "Emitir aviso nas telas de retorno",
+    description: manageRule,
+    params: programIdParams,
+    body: noticeBody,
+    responses: { 200: res.programDetailResponse },
+  },
+  controller.sendNotice,
+);
+
+r.delete(
+  "/:id/notice",
+  {
+    summary: "Remover aviso das telas de retorno",
+    description: manageRule,
+    params: programIdParams,
+    responses: { 200: res.programDetailResponse },
+  },
+  controller.clearNotice,
 );

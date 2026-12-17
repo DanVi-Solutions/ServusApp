@@ -150,6 +150,36 @@ export function canAuthorizeLiturgyViewers(entity) {
   return isAtLeast(entity, ROLES.GENERAL_MANAGER);
 }
 
+function userDepartmentsWithFlags(entity, departments) {
+  const userIds = new Set(getDepartmentIds(entity));
+  const catalog = Array.isArray(departments) ? departments : [];
+  const own = Array.isArray(entity?.departments) ? entity.departments : [];
+  return [
+    ...own,
+    ...catalog.filter((dept) => userIds.has(dept?.id)),
+  ];
+}
+
+export function canViewReturnScreens(entity, departments = null) {
+  if (!entity) return false;
+  if (isAdmin(entity)) return true;
+  return userDepartmentsWithFlags(entity, departments).some(
+    (dept) => Boolean(dept?.hasLiturgy) || Boolean(dept?.hasReturnScreens),
+  );
+}
+
+export function canManageReturnScreens(entity, departments = null) {
+  if (!entity) return false;
+  if (isAdmin(entity)) return true;
+  const code = resolveRoleCode(entity);
+  if (code !== ROLES.GENERAL_MANAGER && code !== ROLES.DEPARTMENT_MANAGER) {
+    return false;
+  }
+  return userDepartmentsWithFlags(entity, departments).some((dept) =>
+    Boolean(dept?.hasLiturgy),
+  );
+}
+
 export function getRoleLabel(entityOrRole) {
   const code = resolveRoleCode(entityOrRole);
   return ROLE_LABELS[code] || "Participante";

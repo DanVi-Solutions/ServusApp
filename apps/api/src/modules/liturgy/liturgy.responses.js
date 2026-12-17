@@ -1,8 +1,16 @@
 import { z } from "zod";
 
 const uuid = z.uuid();
+const dateTime = z.iso.datetime();
 
 export const liturgyTimerStatus = z.enum(["IDLE", "RUNNING", "PAUSED", "FINISHED"]);
+export const programStatus = z
+  .enum(["RESERVED", "LIVE", "FINISHED"])
+  .meta({ description: "RESERVED: em montagem; LIVE: ao vivo; FINISHED: encerrado" });
+
+export const reservation = z
+  .object({ from: dateTime, until: dateTime })
+  .meta({ description: "Período em que a tela de retorno fica reservada para a programação" });
 
 export const liturgyBlock = z.object({
   id: uuid,
@@ -10,60 +18,124 @@ export const liturgyBlock = z.object({
   position: z.number().int(),
   title: z.string(),
   durationSeconds: z.number().int(),
+  varianceSeconds: z
+    .number()
+    .int()
+    .nullable()
+    .meta({ description: "Atraso (positivo) ou adiantamento (negativo) registrado ao concluir o bloco" }),
   responsible: z.string().nullable(),
   notes: z.string().nullable(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
+  createdAt: dateTime,
+  updatedAt: dateTime,
 });
 
-export const liturgyData = z.object({
-  id: uuid,
-  scheduleId: uuid,
-  published: z.boolean(),
+const timerState = {
   timerStatus: liturgyTimerStatus,
   activeBlockId: uuid.nullable(),
-  blockStartedAt: z.iso.datetime().nullable(),
+  blockStartedAt: dateTime.nullable(),
   blockElapsedSeconds: z.number().int(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
-  blocks: z.array(liturgyBlock),
-});
+  finishedAt: dateTime.nullable(),
+  screenReleaseAt: dateTime.nullable().meta({ description: "Quando a tela de retorno será liberada automaticamente" }),
+  displayFocus: z.enum(["TIMER", "CLOCK"]),
+};
 
-export const liturgyScheduleSummary = z.object({
+const notice = z.object({ text: z.string(), sentAt: dateTime }).nullable();
+
+export const program = z.object({
   id: uuid,
   name: z.string(),
-  description: z.string().nullable(),
-  scheduleAt: z.iso.datetime(),
-  department: z.object({
-    id: uuid,
-    name: z.string(),
-    hasLiturgy: z.boolean(),
-  }),
-  liturgy: liturgyData.nullable(),
-});
-
-export const liturgyListResponse = z.object({
-  canManage: z.boolean(),
-  canAuthorizeViewers: z.boolean(),
-  department: z
+  startsAt: dateTime,
+  endsAt: dateTime,
+  agendaEventId: uuid.nullable(),
+  isStandalone: z.boolean().meta({ description: "Culto avulso (fora da agenda)" }),
+  status: programStatus,
+  ...timerState,
+  controlRevision: z
+    .number()
+    .int()
+    .meta({ description: "Revisão do controle ao vivo; envie em expectedRevision para evitar ações sobrepostas" }),
+  notice,
+  screenLeadMinutes: z.number().int(),
+  returnScreen: z
     .object({
       id: uuid,
       name: z.string(),
-      hasLiturgy: z.boolean(),
+      inUse: z.boolean().meta({ description: "A tela está exibindo esta programação agora" }),
+      connectedDisplays: z.number().int().meta({ description: "Quantas telas estão conectadas ao link agora" }),
+      reservation,
     })
     .nullable(),
-  schedules: z.array(liturgyScheduleSummary),
-  serverNow: z.iso.datetime(),
+  viewerCount: z.number().int(),
+  runCount: z.number().int().meta({ description: "Quantas vezes a programação já foi feita (histórico)" }),
+  expiresAt: dateTime.meta({ description: "Quando a programação e o histórico são apagados, se não estiver ao vivo" }),
+  blocks: z.array(liturgyBlock),
+  createdAt: dateTime,
+  updatedAt: dateTime,
 });
+
+export const programListResponse = z.object({
+  canManage: z.boolean(),
+  canViewReturnScreens: z.boolean(),
+  items: z.array(program),
+  serverNow: dateTime,
+});
+
+export const programDetailResponse = z.object({
+  canManage: z.boolean(),
+  program,
+  serverNow: dateTime,
+});
+
+const programRun = z.object({
+  id: uuid,
+  startedAt: dateTime,
+  finishedAt: dateTime,
+  plannedSeconds: z.number().int(),
+  varianceSeconds: z
+    .number()
+    .int()
+    .meta({ description: "Soma dos atrasos (positivo) e adiantamentos (negativo) dos blocos realizados" }),
+  blocks: z.array(
+    liturgyBlock
+      .pick({ id: true, position: true, title: true, durationSeconds: true, responsible: true, notes: true })
+      .extend({
+        varianceSeconds: z
+          .number()
+          .int()
+          .nullable()
+          .meta({ description: "`null` quando o bloco não foi realizado" }),
+      }),
+  ),
+});
+
+export const programHistoryResponse = z.object({
+  canManage: z.boolean(),
+  program,
+  items: z.array(programRun),
+  serverNow: dateTime,
+});
+
+export const agendaOptionsResponse = z.array(
+  z.object({
+    id: uuid,
+    name: z.string(),
+    startsAt: dateTime,
+    endsAt: dateTime,
+    location: z.string().nullable(),
+    published: z.boolean(),
+  }),
+);
+
+const viewerDepartment = z.object({ id: uuid, name: z.string(), hasLiturgy: z.boolean() });
 
 export const liturgyViewerItem = z.object({
   id: uuid,
   name: z.string(),
   username: z.string().nullable(),
   role: z.string(),
-  canViewLiturgy: z.boolean(),
-  isProgrammerByDepartment: z.boolean(),
-  departments: z.array(z.object({ id: uuid, name: z.string(), hasLiturgy: z.boolean() })),
+  isViewer: z.boolean(),
+  managesByDepartment: z.boolean().meta({ description: "Já organiza as programações pelo ministério" }),
+  departments: z.array(viewerDepartment),
 });
 
 export const liturgyViewerListResponse = z.array(liturgyViewerItem);
@@ -73,48 +145,26 @@ export const liturgyViewerUpdatedResponse = z.object({
   name: z.string(),
   username: z.string().nullable(),
   role: z.string(),
-  canViewLiturgy: z.boolean(),
+  isViewer: z.boolean(),
 });
 
-export const liturgyDetailResponse = z.object({
-  canManage: z.boolean(),
-  schedule: z.object({
-    id: uuid,
-    name: z.string(),
-    description: z.string().nullable(),
-    scheduleAt: z.iso.datetime(),
-    department: z.object({
-      id: uuid,
+
+export const screenFeed = z.object({
+  screen: z.object({ name: z.string() }),
+  program: z
+    .object({
       name: z.string(),
-      hasLiturgy: z.boolean(),
-    }),
-  }),
-  liturgy: liturgyData.nullable(),
-  serverNow: z.iso.datetime(),
-});
-
-export const publicLiturgyItem = z.object({
-  schedule: z.object({
-    id: uuid,
-    name: z.string(),
-    description: z.string().nullable(),
-    scheduleAt: z.iso.datetime(),
-  }),
-  liturgy: liturgyData,
-});
-
-export const publicLiturgyListResponse = z.object({
-  items: z.array(publicLiturgyItem),
-  serverNow: z.iso.datetime(),
-});
-
-export const publicLiturgyDetailResponse = z.object({
-  schedule: z.object({
-    id: uuid,
-    name: z.string(),
-    description: z.string().nullable(),
-    scheduleAt: z.iso.datetime(),
-  }),
-  liturgy: liturgyData,
-  serverNow: z.iso.datetime(),
+      startsAt: dateTime,
+      status: programStatus,
+      ...timerState,
+      notice,
+      blocks: z.array(z.object({ id: uuid, title: z.string(), durationSeconds: z.number().int() })),
+    })
+    .nullable()
+    .meta({ description: "`null` quando a tela está livre" }),
+  nextReservation: z
+    .object({ name: z.string(), startsAt: dateTime, from: dateTime })
+    .nullable()
+    .meta({ description: "Próxima reserva da tela (início do culto e início da reserva)" }),
+  serverNow: dateTime,
 });

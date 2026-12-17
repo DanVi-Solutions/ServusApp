@@ -1,0 +1,503 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.pageHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+@media (min-width: 720px) {
+  .pageHeader {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.headerLead {
+  min-width: 0;
+}
+
+.pageTitle {
+  composes: pageTitle from "../../../components/ui/PageHeader.module.css";
+}
+
+.pageSubtitle {
+  composes: pageSubtitle from "../../../components/ui/PageHeader.module.css";
+}
+
+.createButton,
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.48rem;
+  min-height: 42px;
+  padding: 0.55rem 1.15rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.createButton {
+  border: 1px solid var(--btn-primary-border);
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-ink);
+}
+
+.secondaryButton {
+  border: 1px solid var(--border-control);
+  background-color: var(--surface-card);
+  color: var(--ink-primary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .createButton:hover {
+    background-color: var(--btn-primary-hover);
+  }
+
+  .secondaryButton:hover {
+    background-color: var(--surface-hover);
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(285px, 100%), 1fr));
+  gap: 1.2rem;
+}
+
+.card {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 1.3rem 1.35rem 1.15rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.cardLive {
+  border-color: var(--status-danger-border);
+}
+
+.cardLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cardLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:has(.cardLink):hover {
+    border-color: var(--accent-border);
+  }
+}
+
+.card:has(.cardLink):active {
+  transform: scale(0.99);
+}
+
+.cardHeader {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-block-end: 1.05rem;
+}
+
+.cardTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-end: 1.1rem;
+}
+
+.cardTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.cardHeading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.cardHeading .cardTitle {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.cardHeading .statusPill {
+  margin-block-end: 0.7rem;
+}
+
+.cardTopLead {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.iconBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--badge-dark-border);
+  border-radius: 10px;
+  background-color: var(--badge-dark-bg);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.statusPill[data-status="FREE"] {
+  background-color: var(--status-success-bg);
+  color: var(--status-success-ink);
+}
+
+.statusPill[data-status="LIVE"] {
+  background-color: var(--status-danger-bg-pill);
+  color: var(--status-danger-ink);
+}
+
+.statusPill[data-status="FINISHED"] {
+  background-color: var(--surface-chip);
+  color: var(--ink-secondary);
+}
+
+.liveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .statusPill[data-status="LIVE"] .liveDot {
+    animation: livePulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes livePulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.cardActions {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.cardIconAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--surface-chip);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.cardIconActionDanger {
+  color: var(--status-danger-ink);
+}
+
+.cardIconAction:active {
+  transform: scale(0.92);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardIconAction:hover {
+    background-color: var(--accent-tint);
+    color: var(--accent);
+  }
+
+  .cardIconActionDanger:hover {
+    background-color: var(--status-error-bg);
+    color: var(--status-danger-ink);
+  }
+}
+
+.cardTitle {
+  font-size: 1.18rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ink-primary);
+}
+
+.cardDescription {
+  margin-block-start: 0.42rem;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.cardFooter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding-block-start: 0.95rem;
+  border-block-start: 1px solid var(--border-row);
+}
+
+.screenRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.screenRowIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 46px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.screenRowIcon svg {
+  width: 34px;
+  height: 34px;
+}
+
+.blocksSummary {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem 1.25rem;
+}
+
+.metaBlock {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.52rem;
+  min-width: 0;
+}
+
+.metaIcon {
+  margin-block-start: 0.15rem;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.metaText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.metaLabel {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.metaValue {
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.metaValueMuted {
+  font-weight: 550;
+  color: var(--ink-secondary);
+}
+
+.linkRow {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.35rem 0.35rem 0.35rem 0.75rem;
+  border: 1px dashed var(--border-dashed);
+  border-radius: 10px;
+  background-color: var(--surface-subtle);
+}
+
+.linkText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copyButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 34px;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--accent-border);
+  border-radius: 8px;
+  background-color: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: 0.76rem;
+  font-weight: 650;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .copyButton:hover {
+    background-color: var(--accent-soft);
+  }
+}
+
+.restrictedCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2.25rem 1.5rem;
+  border-radius: var(--radius-card);
+  background-color: var(--surface-card);
+  text-align: center;
+  box-shadow: var(--shadow-card);
+}
+
+.restrictedTitle {
+  max-width: 54ch;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 220px;
+  padding: 2.5rem 1rem;
+  text-align: center;
+}
+
+.emptyIconBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-block-end: 0.15rem;
+  border-radius: 12px;
+  background-color: var(--surface-icon-badge);
+  color: var(--ink-primary);
+}
+
+.emptyTitle {
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+}
+
+.emptyDesc {
+  max-width: 42ch;
+  font-size: 0.86rem;
+  line-height: 1.48;
+  color: var(--ink-secondary);
+}
+
+.skeletonCard {
+  min-height: 190px;
+  border-radius: var(--radius-card);
+  background-color: var(--skeleton-base);
+}
+
+.createButton:focus-visible,
+.secondaryButton:focus-visible,
+.cardLink:focus-visible,
+.cardIconAction:focus-visible,
+.copyButton:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .createButton,
+  .secondaryButton {
+    min-height: 48px;
+  }
+
+  .cardIconAction {
+    width: 44px;
+    height: 44px;
+  }
+
+  .copyButton {
+    min-height: 40px;
+  }
+}

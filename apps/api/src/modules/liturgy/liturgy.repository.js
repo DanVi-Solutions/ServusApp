@@ -6,85 +6,175 @@ const blockSelect = {
   position: true,
   title: true,
   durationSeconds: true,
+  varianceSeconds: true,
   responsible: true,
   notes: true,
   createdAt: true,
   updatedAt: true,
 };
 
-const liturgyInclude = {
+export const programInclude = {
+  agendaEvent: { select: { id: true, name: true, startsAt: true, endsAt: true } },
+  returnScreen: { select: { id: true, name: true } },
+  viewers: { select: { credentialId: true } },
+  _count: { select: { runs: true } },
   blocks: {
     select: blockSelect,
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
   },
 };
 
-const scheduleWithLiturgySelect = {
+const runBlockSelect = {
   id: true,
-  name: true,
-  description: true,
-  scheduleAt: true,
-  department: { select: { id: true, name: true, hasLiturgy: true } },
-  liturgy: { include: liturgyInclude },
+  position: true,
+  title: true,
+  durationSeconds: true,
+  varianceSeconds: true,
+  responsible: true,
+  notes: true,
 };
 
+const runInclude = { blocks: { select: runBlockSelect, orderBy: { position: "asc" } } };
+
+export const relevantProgramsWhere = (since) => ({
+  OR: [
+    { timerStatus: { in: ["RUNNING", "PAUSED"] } },
+    { endsAt: { gte: since } },
+    { finishedAt: { gte: since } },
+    { agendaEvent: { is: { endsAt: { gte: since } } } },
+  ],
+});
+
+export const screenWithProgramsInclude = (since) => ({
+  liturgies: { where: relevantProgramsWhere(since), include: programInclude },
+});
+
+const findProgram = (id, client = prisma) => client.liturgy.findUnique({ where: { id }, include: programInclude });
+
+const findScreenWithPrograms = (id, since, client = prisma) =>
+  client.returnScreen.findUnique({ where: { id }, include: screenWithProgramsInclude(since) });
+
+const scopedRepository = (client) => ({
+  findScreenWithPrograms: (id, since) => findScreenWithPrograms(id, since, client),
+  createProgram: (data) => client.liturgy.create({ data, include: programInclude }),
+  updateProgram: (id, data) => client.liturgy.update({ where: { id }, data, include: programInclude }),
+});
+
 export const liturgyRepository = {
-  async findLiturgyDepartment() {
-    return prisma.department.findFirst({
-      where: { hasLiturgy: true },
-      select: { id: true, name: true, hasLiturgy: true },
+  ...scopedRepository(prisma),
+
+  async findAccessDepartments() {
+    return prisma.department.findMany({
+      where: { OR: [{ hasLiturgy: true }, { hasReturnScreens: true }] },
+      select: { id: true, name: true, hasLiturgy: true, hasReturnScreens: true },
     });
   },
 
-  async listSchedulesForLiturgy({ from, onlyPublished = false } = {}) {
-    return prisma.schedule.findMany({
+  async listPrograms({ since, viewerId = null }) {
+    return prisma.liturgy.findMany({
       where: {
-        ...(from ? { scheduleAt: { gte: from } } : {}),
-        ...(onlyPublished ? { liturgy: { is: { published: true } } } : {}),
+        ...relevantProgramsWhere(since),
+        ...(viewerId ? { viewers: { some: { credentialId: viewerId } } } : {}),
       },
-      select: scheduleWithLiturgySelect,
-      orderBy: { scheduleAt: "asc" },
+      include: programInclude,
+      orderBy: { startsAt: "asc" },
     });
   },
 
-  async listPublicLiturgies({ from } = {}) {
-    return prisma.schedule.findMany({
+  findProgram: (id) => findProgram(id),
+
+  async listAgendaOptions({ from, endsAfter, limit }) {
+    return prisma.agendaEvent.findMany({
+      where: { startsAt: { gte: from }, endsAt: { gt: endsAfter }, liturgy: { is: null } },
+      select: { id: true, name: true, startsAt: true, endsAt: true, location: true, published: true },
+      orderBy: { startsAt: "asc" },
+      take: limit,
+    });
+  },
+
+  async findAgendaEvent(id) {
+    return prisma.agendaEvent.findUnique({
+      where: { id },
+      select: { id: true, name: true, startsAt: true, endsAt: true, liturgy: { select: { id: true } } },
+    });
+  },
+
+  async listScreensWithPrograms(since) {
+    return prisma.returnScreen.findMany({ include: screenWithProgramsInclude(since) });
+  },
+
+  withScreenLock(screenId, work) {
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "return_screen" WHERE "id" = ${screenId}::uuid FOR UPDATE`;
+      return work(scopedRepository(tx));
+    });
+  },
+
+  async deleteProgram(id) {
+    await prisma.liturgy.delete({ where: { id } });
+  },
+
+  async listEndedPrograms(endedBefore) {
+    return prisma.liturgy.findMany({
       where: {
-        ...(from ? { scheduleAt: { gte: from } } : {}),
-        liturgy: { is: { published: true } },
+        timerStatus: { notIn: ["RUNNING", "PAUSED"] },
+        OR: [{ endsAt: { lte: endedBefore } }, { agendaEvent: { is: { endsAt: { lte: endedBefore } } } }],
       },
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        scheduleAt: true,
-        liturgy: { include: liturgyInclude },
-      },
-      orderBy: { scheduleAt: "asc" },
+      include: programInclude,
     });
   },
 
-  async findScheduleWithLiturgy(scheduleId) {
-    return prisma.schedule.findUnique({
-      where: { id: scheduleId },
-      select: scheduleWithLiturgySelect,
+  async deleteEndedProgram(id, { expectedRevision }) {
+    const { count } = await prisma.liturgy.deleteMany({ where: { id, controlRevision: expectedRevision } });
+    return count > 0;
+  },
+
+  async updateProgramTimer(id, data, { varianceChanges = [], expectedRevision }) {
+    return prisma.$transaction(async (tx) => {
+      const { count } = await tx.liturgy.updateMany({
+        where: { id, controlRevision: expectedRevision },
+        data: { ...data, controlRevision: { increment: 1 } },
+      });
+      if (count === 0) return null;
+      for (const { blockId, varianceSeconds } of varianceChanges) {
+        await tx.liturgyBlock.update({ where: { id: blockId }, data: { varianceSeconds } });
+      }
+      return findProgram(id, tx);
     });
   },
 
-  async ensureLiturgy(scheduleId) {
-    return prisma.liturgy.upsert({
-      where: { scheduleId },
-      update: {},
-      create: { scheduleId },
-      include: liturgyInclude,
+  async finishProgram(id, { data, run, expectedRevision }) {
+    return prisma.$transaction(async (tx) => {
+      const { count } = await tx.liturgy.updateMany({
+        where: { id, controlRevision: expectedRevision },
+        data: { ...data, controlRevision: { increment: 1 } },
+      });
+      if (count === 0) return null;
+      const { blocks, ...period } = run;
+      await tx.liturgyRun.create({ data: { liturgyId: id, ...period, blocks: { create: blocks } } });
+      await tx.liturgyBlock.deleteMany({ where: { liturgyId: id } });
+      return findProgram(id, tx);
     });
   },
 
-  async updateLiturgy(liturgyId, data) {
-    return prisma.liturgy.update({
-      where: { id: liturgyId },
-      data,
-      include: liturgyInclude,
+  async listRuns(liturgyId) {
+    return prisma.liturgyRun.findMany({ where: { liturgyId }, include: runInclude, orderBy: { startedAt: "desc" } });
+  },
+
+  async findRun(liturgyId, runId) {
+    return prisma.liturgyRun.findFirst({ where: { id: runId, liturgyId }, include: runInclude });
+  },
+
+  async replaceBlocks(liturgyId, blocks, { expectedRevision }) {
+    return prisma.$transaction(async (tx) => {
+      const { count } = await tx.liturgy.updateMany({
+        where: { id: liturgyId, controlRevision: expectedRevision },
+        data: { controlRevision: { increment: 1 } },
+      });
+      if (count === 0) return null;
+      await tx.liturgyBlock.deleteMany({ where: { liturgyId } });
+      await tx.liturgyBlock.createMany({ data: blocks.map((block) => ({ liturgyId, ...block })) });
+      return findProgram(liturgyId, tx);
     });
   },
 
@@ -96,66 +186,44 @@ export const liturgyRepository = {
     const nextPosition = (agg._max.position ?? -1) + 1;
 
     await prisma.liturgyBlock.create({
-      data: {
-        liturgyId,
-        position: nextPosition,
-        ...data,
-      },
+      data: { liturgyId, position: nextPosition, ...data },
     });
 
-    return prisma.liturgy.findUnique({
-      where: { id: liturgyId },
-      include: liturgyInclude,
-    });
+    return findProgram(liturgyId);
   },
 
   async findBlockById(blockId) {
-    return prisma.liturgyBlock.findUnique({
-      where: { id: blockId },
-      select: blockSelect,
-    });
+    return prisma.liturgyBlock.findUnique({ where: { id: blockId }, select: blockSelect });
   },
 
   async updateBlock(liturgyId, blockId, data) {
-    await prisma.liturgyBlock.update({
-      where: { id: blockId },
-      data,
-    });
-
-    return prisma.liturgy.findUnique({
-      where: { id: liturgyId },
-      include: liturgyInclude,
-    });
+    await prisma.liturgyBlock.update({ where: { id: blockId }, data });
+    return findProgram(liturgyId);
   },
 
   async deleteBlock(liturgyId, blockId) {
     await prisma.liturgyBlock.delete({ where: { id: blockId } });
-    return prisma.liturgy.findUnique({
-      where: { id: liturgyId },
-      include: liturgyInclude,
-    });
+    return findProgram(liturgyId);
   },
 
-  async reorderBlocks(liturgyId, blockIds) {
-    await prisma.$transaction(
-      blockIds.map((id, index) =>
-        prisma.liturgyBlock.update({
-          where: { id },
-          data: { position: index },
-        }),
-      ),
-    );
-
-    return prisma.liturgy.findUnique({
-      where: { id: liturgyId },
-      include: liturgyInclude,
+  async reorderBlocks(liturgyId, blockIds, { expectedRevision }) {
+    return prisma.$transaction(async (tx) => {
+      const { count } = await tx.liturgy.updateMany({
+        where: { id: liturgyId, controlRevision: expectedRevision },
+        data: { controlRevision: { increment: 1 } },
+      });
+      if (count === 0) return null;
+      for (const [position, id] of blockIds.entries()) {
+        await tx.liturgyBlock.update({ where: { id }, data: { position } });
+      }
+      return findProgram(liturgyId, tx);
     });
   },
 
   async listViewerCandidates() {
     const rows = await prisma.credential.findMany({
       where: {
-        status: { not: "INACTIVE" },
+        status: "ACTIVE",
         role: { notIn: ["DEVELOPER", "ADMINISTRATOR", "GENERAL_MANAGER"] },
       },
       select: {
@@ -163,39 +231,33 @@ export const liturgyRepository = {
         name: true,
         username: true,
         role: true,
-        canViewLiturgy: true,
         departments: {
           where: { pending: false },
-          select: {
-            department: { select: { id: true, name: true, hasLiturgy: true } },
-          },
+          select: { department: { select: { id: true, name: true, hasLiturgy: true } } },
         },
       },
       orderBy: { name: "asc" },
     });
 
-    return rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      username: row.username,
-      role: row.role,
-      canViewLiturgy: Boolean(row.canViewLiturgy),
-      departments: row.departments.map((d) => d.department),
-    }));
+    return rows.map((row) => ({ ...row, departments: row.departments.map((d) => d.department) }));
   },
 
-  async findCredentialForViewerAccess(credentialId) {
-    return prisma.credential.findUnique({
-      where: { id: credentialId },
-      select: { id: true, name: true, username: true, role: true, status: true, canViewLiturgy: true },
+  async findActiveCredential(credentialId) {
+    return prisma.credential.findFirst({
+      where: { id: credentialId, status: "ACTIVE" },
+      select: { id: true, name: true, username: true, role: true },
     });
   },
 
-  async setCredentialLiturgyAccess(credentialId, canViewLiturgy) {
-    return prisma.credential.update({
-      where: { id: credentialId },
-      data: { canViewLiturgy: Boolean(canViewLiturgy) },
-      select: { id: true, name: true, username: true, role: true, canViewLiturgy: true },
+  async addViewer(liturgyId, credentialId) {
+    await prisma.liturgyViewer.upsert({
+      where: { liturgyId_credentialId: { liturgyId, credentialId } },
+      create: { liturgyId, credentialId },
+      update: {},
     });
+  },
+
+  async removeViewer(liturgyId, credentialId) {
+    await prisma.liturgyViewer.deleteMany({ where: { liturgyId, credentialId } });
   },
 };

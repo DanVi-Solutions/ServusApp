@@ -1,0 +1,951 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
+import { ActionDialog } from "@/components/ui/ActionDialog";
+import { useToast } from "@/components/ui/ToastProvider";
+import {
+  ArrowRightIcon,
+  ChevronLeftIcon,
+  ClockIcon,
+  CloseIcon,
+  ListIcon,
+  MegaphoneIcon,
+  MonitorIcon,
+  PlayIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SettingsIcon,
+  SquareIcon,
+  TrashIcon,
+  EyePlusIcon,
+  HistoryIcon,
+} from "@/components/ui/icons";
+import {
+  formatClock,
+  formatCountdown,
+  formatDuration,
+  useLiturgyTimer,
+} from "../hooks/useLiturgyTimer";
+import { useProgramLive } from "../hooks/useProgramLive";
+import {
+  CONTROL_REVISION_CHANGED,
+  clearProgramNotice,
+  controlProgramTimer,
+  deleteProgramBlock,
+  getProgram,
+  reorderProgramBlocks,
+  updateProgram,
+} from "../services/liturgyService";
+import {
+  PROGRAM_STATUS_LABELS,
+  describeMoment,
+  describePeriod,
+  formatTimeOfDay,
+  programHistoryHref,
+  programTagOf,
+} from "../utils/programFormat";
+import { ControllerPad } from "./ControllerPad";
+import { MarqueeText } from "./MarqueeText";
+import { ProgramBlockList } from "./ProgramBlockList";
+import styles from "./ProgramView.module.css";
+
+const CONNECTION_LABELS = {
+  connecting: "Conectando...",
+  reconnecting: "Reconectando...",
+  unauthorized: "Sessão expirada",
+};
+
+const UNAVAILABLE_MESSAGES = {
+  missing: "Esta programação não existe mais.",
+  removed: "Esta programação foi excluída.",
+  forbidden: "Você não tem acesso a esta programação.",
+};
+
+const SHEET_DRAG_THRESHOLD_PX = 36;
+const SHEET_GAP_BELOW_DISPLAY_PX = 12;
+const SHEET_MIN_EXPANDED_PX = 260;
+const SHEET_MAX_VIEWPORT_SHARE = 0.88;
+
+function measureExpandedSheet(displayElement) {
+  if (!displayElement) return null;
+  const displayBottom = displayElement.getBoundingClientRect().bottom;
+  const available =
+    window.innerHeight - displayBottom - SHEET_GAP_BELOW_DISPLAY_PX;
+  const ceiling = window.innerHeight * SHEET_MAX_VIEWPORT_SHARE;
+  return Math.round(
+    Math.min(ceiling, Math.max(SHEET_MIN_EXPANDED_PX, available)),
+  );
+}
+
+function describeScreen(program) {
+  const screen = program.returnScreen;
+  if (!screen) return "Sem tela de retorno";
+  if (screen.inUse || !screen.reservation) return screen.name;
+  return `${screen.name} · a partir das ${formatTimeOfDay(screen.reservation.from)}`;
+}
+
+function describeHistory(runCount) {
+  if (!runCount) return "Histórico de programações";
+  return `Histórico de programações: ${runCount === 1 ? "1 feita" : `${runCount} feitas`}`;
+}
+
+export function ProgramView({ programId }) {
+  const toast = useToast();
+  const { openWorkspaceDrawer } = usePrivateWorkspace();
+  const {
+    phase,
+    program,
+    canManage,
+    serverOffsetMs,
+    connection,
+    apply,
+    applyLocal,
+  } = useProgramLive(programId);
+  const timer = useLiturgyTimer(program, serverOffsetMs);
+  const [busyAction, setBusyAction] = useState("");
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [sheetHeight, setSheetHeight] = useState(null);
+  const displayRef = useRef(null);
+  const sheetDragRef = useRef(null);
+  const [pendingBlockDelete, setPendingBlockDelete] = useState(null);
+  const [blockDeleteError, setBlockDeleteError] = useState("");
+  const [finishError, setFinishError] = useState("");
+  const blockDeleteDialogRef = useRef(null);
+  const finishDialogRef = useRef(null);
+  const restartDialogRef = useRef(null);
+
+  useEffect(() => {
+    if (!sheetExpanded) return undefined;
+    const handleResize = () =>
+      setSheetHeight(measureExpandedSheet(displayRef.current));
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [sheetExpanded]);
+
+  if (phase !== "ready" || !program) {
+    const message = UNAVAILABLE_MESSAGES[phase];
+    return (
+      <div className={styles.page}>
+        <Link href="/liturgy" className={styles.backLink}>
+          <ChevronLeftIcon />
+          Programação
+        </Link>
+        {message ? (
+          <div className={styles.messageCard} role="alert">
+            <p>{message}</p>
+            <Link href="/liturgy" className={styles.primaryButton}>
+              Ver programações
+            </Link>
+          </div>
+        ) : (
+          <div className={styles.loadingCard} aria-busy="true">
+            Carregando programação...
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const isBusy = Boolean(busyAction);
+  const status = program.status;
+  const isLive = status === "LIVE";
+  const isFinished = status === "FINISHED";
+  const isPaused = program.timerStatus === "PAUSED";
+  const connectionLabel = CONNECTION_LABELS[connection];
+  const reservationFromMs = program.returnScreen?.reservation
+    ? Date.parse(program.returnScreen.reservation.from)
+    : null;
+  const isBeforeReservation =
+    reservationFromMs !== null && timer.serverNowMs < reservationFromMs;
+  const { blocks, activeBlock, activeIndex, nextBlock } = timer;
+  const tag = programTagOf(program, timer.serverNowMs);
+  const isBeforePlannedEnd = timer.serverNowMs < Date.parse(program.endsAt);
+  const startHint =
+    blocks.length === 0
+      ? "Crie ao menos um bloco"
+      : isBeforeReservation
+        ? `Liberado ${describeMoment(reservationFromMs, timer.serverNowMs)}`
+        : "";
+  const releaseAtMs =
+    program.returnScreen && program.screenReleaseAt
+      ? Date.parse(program.screenReleaseAt)
+      : null;
+  const isAwaitingRelease =
+    isFinished && releaseAtMs !== null && timer.serverNowMs < releaseAtMs;
+
+  const reload = async () => {
+    const latest = await getProgram(programId);
+    if (latest.ok) apply(latest.data);
+  };
+
+  const run = async (key, request) => {
+    setBusyAction(key);
+    const res = await request();
+    setBusyAction("");
+    if (!res.ok) {
+      toast.error(res.error || "Não foi possível concluir a ação.");
+      if (res.details?.reason === CONTROL_REVISION_CHANGED) await reload();
+      return false;
+    }
+    if (res.data) apply(res.data);
+    return true;
+  };
+
+  const control = (action, extra = {}) =>
+    run(action, () =>
+      controlProgramTimer(programId, {
+        action,
+        ...extra,
+        expectedRevision: program.controlRevision,
+      }),
+    );
+
+  const handleReorder = async (blockIds) => {
+    applyLocal((current) => ({
+      ...current,
+      blocks: blockIds.map((id) =>
+        current.blocks.find((block) => block.id === id),
+      ),
+    }));
+    const saved = await run("reorder", () =>
+      reorderProgramBlocks(programId, blockIds),
+    );
+    if (!saved) await reload();
+  };
+
+  const openBlockForm = (block = null) =>
+    openWorkspaceDrawer("program-block-form", {
+      programId,
+      block,
+      onSaved: apply,
+    });
+
+  const openNotice = () =>
+    openWorkspaceDrawer("program-notice", { program, onSaved: apply });
+
+  const openViewers = () =>
+    openWorkspaceDrawer("liturgy-viewers", {
+      program,
+      onChanged: (viewerCount) =>
+        applyLocal((current) => ({ ...current, viewerCount })),
+    });
+
+  const openSettings = () =>
+    openWorkspaceDrawer("program-settings", { program, onSaved: apply });
+
+  const setSheetOpen = (open) => {
+    if (open) setSheetHeight(measureExpandedSheet(displayRef.current));
+    setSheetExpanded(open);
+  };
+
+  const handleSheetPointerDown = (event) => {
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    sheetDragRef.current = { startY: event.clientY };
+  };
+
+  const handleSheetPointerUp = (event) => {
+    const drag = sheetDragRef.current;
+    sheetDragRef.current = null;
+    if (!drag) return;
+    const deltaY = event.clientY - drag.startY;
+    if (Math.abs(deltaY) < SHEET_DRAG_THRESHOLD_PX) {
+      setSheetOpen(!sheetExpanded);
+    } else {
+      setSheetOpen(deltaY < 0);
+    }
+  };
+
+  const startProgram = () => {
+    setSheetOpen(false);
+    control("START");
+  };
+
+  const releaseScreen = () =>
+    run("release", () => updateProgram(programId, { returnScreenId: null }));
+
+  const confirmRestart = async (event) => {
+    event.preventDefault();
+    const done = await control("RESTART_BLOCK");
+    if (done) restartDialogRef.current?.close("confirm");
+  };
+
+  const openFinishDialog = () => {
+    setFinishError("");
+    finishDialogRef.current?.showModal();
+  };
+
+  const openBlockDelete = (block) => {
+    setPendingBlockDelete(block);
+    setBlockDeleteError("");
+    blockDeleteDialogRef.current?.showModal();
+  };
+
+  const confirmBlockDelete = async (event) => {
+    event.preventDefault();
+    if (!pendingBlockDelete || isBusy) return;
+    setBusyAction("delete-block");
+    const res = await deleteProgramBlock(programId, pendingBlockDelete.id);
+    setBusyAction("");
+    if (!res.ok) {
+      setBlockDeleteError(res.error || "Não foi possível excluir o bloco.");
+      return;
+    }
+    apply(res.data);
+    blockDeleteDialogRef.current?.close("confirm");
+  };
+
+  const confirmFinish = async (event) => {
+    event.preventDefault();
+    if (isBusy) return;
+    setFinishError("");
+    setBusyAction("FINISH");
+    const res = await controlProgramTimer(programId, { action: "FINISH" });
+    setBusyAction("");
+    if (!res.ok) {
+      setFinishError(res.error || "Não foi possível encerrar a programação.");
+      return;
+    }
+    finishDialogRef.current?.close("confirm");
+    setSheetOpen(false);
+    apply(res.data);
+  };
+
+  const blockList = (
+    <ProgramBlockList
+      blocks={blocks}
+      activeIndex={activeIndex}
+      canManage={canManage}
+      canJump={isLive}
+      dragByHandle={isLive}
+      disabled={isBusy}
+      onReorder={handleReorder}
+      onEdit={openBlockForm}
+      onDelete={openBlockDelete}
+      onJump={(block) => control("SELECT", { blockId: block.id })}
+    />
+  );
+
+  const totalLabel = `${blocks.length === 1 ? "1 bloco" : `${blocks.length} blocos`} · ${formatDuration(
+    timer.totalPlannedSeconds,
+  )}`;
+
+  return (
+    <div
+      className={styles.page}
+      data-status={status}
+      data-live={isLive || undefined}
+      data-has-toolbar={(canManage && !isLive) || undefined}
+    >
+      <header className={styles.topBar}>
+        <div className={styles.headingRow}>
+          <Link
+            href="/liturgy"
+            className={styles.backButton}
+            aria-label="Voltar para Programação"
+            title="Voltar para Programação"
+          >
+            <ChevronLeftIcon />
+          </Link>
+          <div className={styles.heading}>
+            <h1 className={styles.title}>{program.name}</h1>
+            <p className={styles.subtitle}>
+              {describePeriod(program.startsAt, program.endsAt)}
+            </p>
+          </div>
+          {!isLive && (
+            <Link
+              href={programHistoryHref(programId)}
+              className={styles.iconButton}
+              aria-label={describeHistory(program.runCount)}
+              title="Histórico de programações"
+            >
+              <HistoryIcon />
+              {program.runCount > 0 && (
+                <span className={styles.iconButtonCount} aria-hidden="true">
+                  {program.runCount}
+                </span>
+              )}
+            </Link>
+          )}
+          {canManage && (
+            <button
+              type="button"
+              className={styles.iconButton}
+              aria-label="Configurar programação"
+              title="Configurar programação"
+              onClick={openSettings}
+            >
+              <SettingsIcon />
+            </button>
+          )}
+        </div>
+
+        <div className={styles.chipRow}>
+          {tag && (
+            <span className={styles.statusPill} data-status={tag}>
+              {isLive && <span className={styles.liveDot} aria-hidden="true" />}
+              {PROGRAM_STATUS_LABELS[tag]}
+            </span>
+          )}
+          <span
+            className={styles.screenChip}
+            data-empty={program.returnScreen ? undefined : true}
+          >
+            <MonitorIcon />
+            {describeScreen(program)}
+          </span>
+          {connectionLabel && (
+            <span
+              className={styles.connection}
+              data-state={connection}
+              role="status"
+            >
+              <span className={styles.connectionDot} aria-hidden="true" />
+              {connectionLabel}
+            </span>
+          )}
+
+          {canManage && !isLive && (
+            <div className={styles.planToolbar}>
+              <button
+                type="button"
+                className={styles.planViewers}
+                onClick={openViewers}
+              >
+                <EyePlusIcon />
+                Adicionar espectadores
+                {program.viewerCount > 0 && (
+                  <span className={styles.planViewersCount}>
+                    {program.viewerCount}
+                  </span>
+                )}
+              </button>
+              {isAwaitingRelease ? (
+                <button
+                  type="button"
+                  className={styles.planStart}
+                  data-tone="danger"
+                  disabled={isBusy}
+                  onClick={releaseScreen}
+                >
+                  <MonitorIcon />
+                  <span className={styles.planStartText}>
+                    Liberar tela de retorno
+                    <small>
+                      Liberação automática{" "}
+                      {describeMoment(releaseAtMs, timer.serverNowMs)}
+                    </small>
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.planStart}
+                  data-unavailable={Boolean(startHint) || undefined}
+                  disabled={isBusy || Boolean(startHint)}
+                  onClick={startProgram}
+                >
+                  <PlayIcon />
+                  <span className={styles.planStartText}>
+                    Iniciar a programação
+                    {startHint && <small>{startHint}</small>}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {isLive ? (
+        <div className={styles.liveLayout}>
+          <section
+            className={styles.controlPanel}
+            aria-label="Controle ao vivo"
+          >
+            <TimerDisplay
+              ref={displayRef}
+              program={program}
+              timer={timer}
+              isPaused={isPaused}
+            />
+
+            {program.notice && (
+              <div className={styles.noticeBanner} role="status">
+                <MegaphoneIcon />
+                <span className={styles.noticeText}>{program.notice.text}</span>
+                {canManage && (
+                  <button
+                    type="button"
+                    className={styles.noticeClose}
+                    aria-label="Remover aviso da tela"
+                    disabled={isBusy}
+                    onClick={() =>
+                      run("notice", () => clearProgramNotice(programId))
+                    }
+                  >
+                    <CloseIcon />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {canManage && (
+              <ControllerPad
+                isRunning={program.timerStatus === "RUNNING"}
+                focus={program.displayFocus}
+                disabled={isBusy}
+                hasPrevious={activeIndex > 0}
+                hasActive={Boolean(activeBlock)}
+                isLastBlock={activeIndex === blocks.length - 1}
+                onToggleFocus={() =>
+                  run("focus", () =>
+                    updateProgram(programId, {
+                      displayFocus:
+                        program.displayFocus === "CLOCK" ? "TIMER" : "CLOCK",
+                    }),
+                  )
+                }
+                onRestartBlock={() => restartDialogRef.current?.showModal()}
+                onPlayPause={() =>
+                  control(
+                    program.timerStatus === "RUNNING" ? "PAUSE" : "RESUME",
+                  )
+                }
+                onPrevious={() => control("PREVIOUS")}
+                onNext={
+                  activeIndex === blocks.length - 1
+                    ? openFinishDialog
+                    : () => control("NEXT")
+                }
+                onAddMinute={() => control("ADJUST", { deltaSeconds: 60 })}
+                onRemoveMinute={() => control("ADJUST", { deltaSeconds: -60 })}
+              />
+            )}
+          </section>
+
+          {sheetExpanded && (
+            <button
+              type="button"
+              className={styles.sheetScrim}
+              aria-label="Recolher a programação"
+              onClick={() => setSheetOpen(false)}
+            />
+          )}
+
+          <section
+            className={styles.sheet}
+            data-expanded={sheetExpanded || undefined}
+            style={
+              sheetHeight
+                ? { "--sheet-expanded-height": `${sheetHeight}px` }
+                : undefined
+            }
+            aria-label="Blocos da programação"
+          >
+            {canManage && (
+              <button
+                type="button"
+                className={styles.viewersFab}
+                aria-label="Adicionar ou remover espectadores"
+                title="Espectadores"
+                onClick={openViewers}
+              >
+                <EyePlusIcon />
+              </button>
+            )}
+
+            <div className={styles.sheetHeader}>
+              <button
+                type="button"
+                className={styles.sheetHandle}
+                aria-expanded={sheetExpanded}
+                aria-label={
+                  sheetExpanded
+                    ? "Recolher a programação"
+                    : "Expandir a programação"
+                }
+                onPointerDown={handleSheetPointerDown}
+                onPointerUp={handleSheetPointerUp}
+                onPointerCancel={() => {
+                  sheetDragRef.current = null;
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    setSheetOpen(!sheetExpanded);
+                  }
+                }}
+              >
+                <span className={styles.sheetGrip} aria-hidden="true" />
+              </button>
+              <div className={styles.sheetTitleRow}>
+                <h2 className={styles.sheetTitle}>Programação</h2>
+                <span className={styles.sheetCount}>{totalLabel}</span>
+                {canManage && (
+                  <button
+                    type="button"
+                    className={styles.viewersInline}
+                    aria-label="Adicionar ou remover espectadores"
+                    title="Espectadores"
+                    onClick={openViewers}
+                  >
+                    <EyePlusIcon />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <SheetSummary
+              activeBlock={activeBlock}
+              activeIndex={activeIndex}
+              nextBlock={nextBlock}
+              onFinish={canManage ? openFinishDialog : null}
+            />
+
+            <div className={styles.sheetBody}>{blockList}</div>
+
+            {canManage && (
+              <div className={styles.sheetFooter}>
+                <div className={styles.sheetFooterRow}>
+                  <button
+                    type="button"
+                    className={styles.secondaryButton}
+                    onClick={() => openBlockForm()}
+                  >
+                    <PlusIcon />
+                    Criar bloco
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.secondaryButton}
+                    onClick={openNotice}
+                  >
+                    <MegaphoneIcon />
+                    Aviso
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className={styles.finishButton}
+                  disabled={isBusy}
+                  onClick={openFinishDialog}
+                >
+                  <SquareIcon />
+                  Encerrar a programação
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
+      ) : (
+        <section
+          className={styles.planCard}
+          aria-labelledby="program-plan-title"
+        >
+          <div className={styles.sectionHeader}>
+            <h2 id="program-plan-title" className={styles.sectionTitle}>
+              <ListIcon />
+              Blocos
+            </h2>
+            <span className={styles.sectionMeta}>{totalLabel}</span>
+          </div>
+
+          {program.notice && (
+            <div className={styles.noticeBanner} role="status">
+              <MegaphoneIcon />
+              <span className={styles.noticeText}>{program.notice.text}</span>
+              {canManage && (
+                <button
+                  type="button"
+                  className={styles.noticeClose}
+                  aria-label="Remover aviso da tela"
+                  disabled={isBusy}
+                  onClick={() =>
+                    run("notice", () => clearProgramNotice(programId))
+                  }
+                >
+                  <CloseIcon />
+                </button>
+              )}
+            </div>
+          )}
+
+          {blockList}
+
+          {canManage && (
+            <div className={styles.planActions}>
+              <button
+                type="button"
+                className={styles.addBlockButton}
+                onClick={() => openBlockForm()}
+              >
+                <PlusIcon />
+                Criar bloco
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      <ActionDialog
+        dialogRef={blockDeleteDialogRef}
+        tone="danger"
+        icon={<TrashIcon />}
+        title="Excluir bloco?"
+        subject={pendingBlockDelete?.title}
+        facts={
+          pendingBlockDelete?.id === program.activeBlockId
+            ? [
+                {
+                  icon: <ClockIcon />,
+                  text: "É o bloco atual: a programação passa para o próximo e fica pausada",
+                },
+              ]
+            : []
+        }
+        error={blockDeleteError}
+        confirmLabel="Excluir bloco"
+        isBusy={busyAction === "delete-block"}
+        onConfirm={confirmBlockDelete}
+        onClose={() => setPendingBlockDelete(null)}
+      />
+
+      <ActionDialog
+        dialogRef={restartDialogRef}
+        tone="warning"
+        icon={<RefreshCwIcon />}
+        title="Zerar o tempo do bloco?"
+        subject={activeBlock?.title}
+        facts={
+          activeBlock
+            ? [
+                {
+                  icon: <ClockIcon />,
+                  text: `O bloco volta para ${formatDuration(activeBlock.durationSeconds)}`,
+                },
+              ]
+            : []
+        }
+        confirmLabel="Zerar"
+        isBusy={busyAction === "RESTART_BLOCK"}
+        onConfirm={confirmRestart}
+      />
+
+      <ActionDialog
+        dialogRef={finishDialogRef}
+        tone="warning"
+        icon={<SquareIcon />}
+        title="Encerrar a programação?"
+        subject={program.name}
+        facts={[
+          ...(program.returnScreen
+            ? [
+                {
+                  icon: <MonitorIcon />,
+                  text: isBeforePlannedEnd
+                    ? `A tela de retorno fica reservada até o fim previsto do culto, ${describeMoment(program.endsAt, timer.serverNowMs)}`
+                    : "A tela de retorno é liberada 30 minutos depois, ou quando você liberar",
+                },
+              ]
+            : []),
+          {
+            icon: <HistoryIcon />,
+            tone: "muted",
+            text: "Os blocos vão para o histórico e o planejamento volta vazio",
+          },
+        ]}
+        error={finishError}
+        confirmLabel="Encerrar"
+        isBusy={busyAction === "FINISH"}
+        onConfirm={confirmFinish}
+        onClose={() => setFinishError("")}
+      />
+    </div>
+  );
+}
+
+function SheetSummary({ activeBlock, activeIndex, nextBlock, onFinish }) {
+  const activeBlockId = activeBlock?.id ?? null;
+  const [advance, setAdvance] = useState({
+    blockId: activeBlockId,
+    index: activeIndex,
+    count: 0,
+    direction: "forward",
+  });
+  const [playedCount, setPlayedCount] = useState(0);
+
+  if (advance.blockId !== activeBlockId) {
+    const shouldPlay =
+      advance.blockId !== null &&
+      activeBlockId !== null &&
+      activeIndex !== advance.index;
+    setAdvance({
+      blockId: activeBlockId,
+      index: activeIndex,
+      count: shouldPlay ? advance.count + 1 : advance.count,
+      direction:
+        shouldPlay && activeIndex < advance.index ? "backward" : "forward",
+    });
+  }
+
+  const isLastBlock = Boolean(activeBlock) && !nextBlock;
+
+  return (
+    <div className={styles.sheetSummary}>
+      <SummaryCard label="Agora" block={activeBlock} />
+      <span className={styles.summaryArrow} aria-hidden="true">
+        <ArrowRightIcon />
+      </span>
+      {isLastBlock ? (
+        <FinishCard onFinish={onFinish} />
+      ) : (
+        <SummaryCard label="A seguir" block={nextBlock} />
+      )}
+      {advance.count > playedCount && (
+        <span
+          key={advance.count}
+          className={styles.advanceSweep}
+          data-direction={advance.direction}
+          aria-hidden="true"
+          onAnimationEnd={() => setPlayedCount(advance.count)}
+          onAnimationCancel={() => setPlayedCount(advance.count)}
+        />
+      )}
+    </div>
+  );
+}
+
+function FinishCard({ onFinish }) {
+  if (!onFinish) {
+    return (
+      <div className={styles.finishCard}>
+        <span className={styles.finishCardLabel}>Finalizar</span>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={styles.finishCard}
+      aria-label="Encerrar a programação"
+      onClick={onFinish}
+    >
+      <span className={styles.finishCardLabel}>Finalizar</span>
+    </button>
+  );
+}
+
+function SummaryCard({ label, block, emptyLabel = "—" }) {
+  return (
+    <div className={styles.summaryCard}>
+      <span className={styles.summaryLabel}>{label}</span>
+      <MarqueeText className={styles.summaryTitle}>
+        {block?.title ?? emptyLabel}
+      </MarqueeText>
+      {block && (
+        <span className={styles.summaryDuration}>
+          {formatDuration(block.durationSeconds)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function totalVarianceOf(blocks, activeBlock, remainingSeconds, isOvertime) {
+  const recorded = blocks.reduce(
+    (sum, block) =>
+      block.id !== activeBlock?.id && Number.isFinite(block.varianceSeconds)
+        ? sum + block.varianceSeconds
+        : sum,
+    0,
+  );
+  return recorded + (isOvertime ? -remainingSeconds : 0);
+}
+
+function VarianceTotal({ seconds }) {
+  if (seconds === 0) {
+    return <span className={styles.varianceTotal}>No horário</span>;
+  }
+  const isLate = seconds > 0;
+  return (
+    <span
+      className={styles.varianceTotal}
+      data-variance={isLate ? "late" : "early"}
+    >
+      <strong>{formatDuration(Math.abs(seconds))}</strong>
+      {isLate ? "Atrasado" : "Adiantado"}
+    </span>
+  );
+}
+
+function TimerDisplay({ ref, program, timer, isPaused }) {
+  const {
+    activeBlock,
+    activeIndex,
+    blocks,
+    remainingSeconds,
+    isOvertime,
+    isWarning,
+    progressPercent,
+    serverNowMs,
+  } = timer;
+  const focusClock = program.displayFocus === "CLOCK";
+  const overtime = activeBlock ? formatDuration(-remainingSeconds) : "";
+  const countdown = activeBlock ? formatCountdown(remainingSeconds) : "--:--";
+  const clock = formatClock(serverNowMs);
+  const tone = isOvertime ? "overtime" : isWarning ? "warning" : "normal";
+  const totalVariance = totalVarianceOf(
+    blocks,
+    activeBlock,
+    remainingSeconds,
+    isOvertime,
+  );
+
+  return (
+    <div ref={ref} className={styles.display} data-tone={tone}>
+      <p className={styles.displayLabel}>
+        {activeBlock ? (
+          <>
+            <span className={styles.displayIndex}>
+              {activeIndex + 1}/{blocks.length}
+            </span>
+            <MarqueeText>{activeBlock.title}</MarqueeText>
+          </>
+        ) : (
+          "Nenhum bloco ativo"
+        )}
+        {isPaused && <span className={styles.pausedChip}>Pausado</span>}
+      </p>
+      <p className={styles.displayMain} aria-live="off">
+        {isOvertime && !focusClock && (
+          <span className={styles.overtimeTag}>Atraso</span>
+        )}
+        {focusClock ? clock : isOvertime ? overtime : countdown}
+      </p>
+      <div className={styles.progressTrack} aria-hidden="true">
+        <span
+          className={styles.progressFill}
+          style={{ width: `${progressPercent}%` }}
+        />
+      </div>
+      <div className={styles.displaySecondary}>
+        <span>
+          {focusClock ? (
+            <>
+              {isOvertime ? "Atraso" : "Bloco"}{" "}
+              <strong>{isOvertime ? overtime : countdown}</strong>
+            </>
+          ) : (
+            <>
+              Relógio <strong>{clock}</strong>
+            </>
+          )}
+        </span>
+        <VarianceTotal seconds={totalVariance} />
+      </div>
+    </div>
+  );
+}

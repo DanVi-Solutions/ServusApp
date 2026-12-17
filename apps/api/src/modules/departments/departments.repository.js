@@ -7,6 +7,7 @@ const departmentSelect = {
   hasDemands: true,
   hasSongs: true,
   hasLiturgy: true,
+  hasReturnScreens: true,
   _count: { select: { credentials: { where: { pending: false, credential: { role: { not: "DEVELOPER" } } } } } },
 };
 

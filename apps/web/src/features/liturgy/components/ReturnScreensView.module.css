@@ -1,0 +1,243 @@
+.page {
+  composes: page from "../../ministries/components/MinistriesView.module.css";
+}
+
+.pageHeader {
+  composes: pageHeader from "../../ministries/components/MinistriesView.module.css";
+}
+
+.headerLead {
+  composes: headerLead from "../../ministries/components/MinistriesView.module.css";
+}
+
+.pageTitle {
+  composes: pageTitle from "../../ministries/components/MinistriesView.module.css";
+}
+
+.pageSubtitle {
+  composes: pageSubtitle from "../../ministries/components/MinistriesView.module.css";
+}
+
+.createButton {
+  composes: createButton from "../../ministries/components/MinistriesView.module.css";
+}
+
+.grid {
+  composes: grid from "../../ministries/components/MinistriesView.module.css";
+}
+
+.card {
+  composes: card from "../../ministries/components/MinistriesView.module.css";
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.card > * {
+  min-width: 0;
+}
+
+.cardHeader {
+  composes: cardHeader from "../../ministries/components/MinistriesView.module.css";
+}
+
+.cardTopRow {
+  composes: cardTopRow from "../../ministries/components/MinistriesView.module.css";
+}
+
+.titleGroup {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+}
+
+.cardTitle {
+  composes: cardTitle from "../../ministries/components/MinistriesView.module.css";
+  min-width: 0;
+  margin-block-end: 0;
+  overflow-wrap: anywhere;
+}
+
+.cardTopActions {
+  composes: cardTopActions from "../../ministries/components/MinistriesView.module.css";
+}
+
+.cardIconAction {
+  composes: cardIconAction from "../../ministries/components/MinistriesView.module.css";
+}
+
+.cardIconActionDanger {
+  composes: cardIconActionDanger from "../../ministries/components/MinistriesView.module.css";
+}
+
+.statsRegion {
+  composes: statsRegion from "../../ministries/components/MinistriesView.module.css";
+  gap: 0.55rem;
+}
+
+.cardFooter {
+  composes: cardFooter from "../../ministries/components/MinistriesView.module.css";
+  min-width: 0;
+}
+
+.footerButton {
+  composes: managingLink from "../../ministries/components/MinistriesView.module.css";
+}
+
+.emptyState {
+  composes: emptyState from "../../ministries/components/MinistriesView.module.css";
+}
+
+.emptyIconBadge {
+  composes: emptyIconBadge from "../../ministries/components/MinistriesView.module.css";
+}
+
+.emptyTitle {
+  composes: emptyTitle from "../../ministries/components/MinistriesView.module.css";
+}
+
+.emptyHint {
+  composes: emptyHint from "../../ministries/components/MinistriesView.module.css";
+}
+
+.inUseBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  background-color: var(--status-success-bg);
+  color: var(--status-success-ink);
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.inUseDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: currentColor;
+}
+
+.cardStatus {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  margin-block-start: 0.45rem;
+}
+
+.cardStatusIdle {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.linkLabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.linkRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.35rem 0.35rem 0.35rem 0.75rem;
+  border: 1px dashed var(--border-dashed);
+  border-radius: 10px;
+  background-color: var(--surface-subtle);
+}
+
+.linkText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copyButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 34px;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--accent-border);
+  border-radius: 8px;
+  background-color: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: 0.76rem;
+  font-weight: 650;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .copyButton:hover {
+    background-color: var(--accent-soft);
+  }
+}
+
+.nextReservation {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.nextReservationLabel {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.nextReservationValue {
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.nextReservationEmpty {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.countChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 0.35rem;
+  border-radius: 999px;
+  background-color: var(--surface-chip);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.restrictedCard {
+  composes: restrictedCard from "./LiturgyPages.module.css";
+}
+
+.restrictedTitle {
+  composes: restrictedTitle from "./LiturgyPages.module.css";
+}
+
+.skeletonCard {
+  composes: skeletonCard from "./LiturgyPages.module.css";
+}
+
+.copyButton:focus-visible,
+.footerButton:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}

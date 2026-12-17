@@ -12,6 +12,7 @@ const department = z
     hasDemands: z.boolean().optional(),
     hasSongs: z.boolean().optional(),
     hasLiturgy: z.boolean().optional(),
+    hasReturnScreens: z.boolean().optional(),
   })
   .meta({ description: "Ministério" });
 const person = z.object({ id, name: z.string() });

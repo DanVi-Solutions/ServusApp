@@ -66,6 +66,8 @@ export function MinistryFormDrawer({
   const songsHintId = useId();
   const liturgySwitchId = useId();
   const liturgyHintId = useId();
+  const returnScreensSwitchId = useId();
+  const returnScreensHintId = useId();
 
   const dialogRef = useRef(null);
   const nameInputRef = useRef(null);
@@ -87,6 +89,9 @@ export function MinistryFormDrawer({
   );
   const [ministryHasLiturgy, setMinistryHasLiturgy] = useState(() =>
     isEditingMinistry ? Boolean(ministry.hasLiturgy) : false
+  );
+  const [ministryHasReturnScreens, setMinistryHasReturnScreens] = useState(
+    () => (isEditingMinistry ? Boolean(ministry.hasReturnScreens) : false),
   );
   const [nameError, setNameError] = useState("");
   const [createFormError, setCreateFormError] = useState("");
@@ -188,6 +193,9 @@ export function MinistryFormDrawer({
       if (ministryHasLiturgy !== Boolean(ministry.hasLiturgy)) {
         patch.hasLiturgy = ministryHasLiturgy;
       }
+      if (ministryHasReturnScreens !== Boolean(ministry.hasReturnScreens)) {
+        patch.hasReturnScreens = ministryHasReturnScreens;
+      }
 
       if (Object.keys(patch).length === 0) {
         await closeAnimatedRightDrawer(dialogRef.current);
@@ -236,6 +244,7 @@ export function MinistryFormDrawer({
       hasDemands: ministryHasDemands,
       hasSongs: ministryHasSongs,
       hasLiturgy: ministryHasLiturgy,
+      hasReturnScreens: ministryHasReturnScreens,
     });
 
     if (!result.ok || !result.data) {
@@ -460,12 +469,12 @@ export function MinistryFormDrawer({
             <div className={styles.switchHeaderRow}>
               <div className={styles.switchLead}>
                 <label htmlFor={liturgySwitchId} className={styles.switchTitle}>
-                  Gerenciar liturgia dos cultos
+                  Gerenciar a programação dos cultos
                 </label>
                 <p id={liturgyHintId} className={styles.switchHint}>
                   {existingLiturgyDepartment && !ministryHasLiturgy
-                    ? `O ministério "${existingLiturgyDepartment.name}" já é o responsável pela liturgia dos cultos. Desative a opção lá antes de habilitar aqui.`
-                    : "Define este ministério (ex.: Produção) como responsável por programar os blocos e controlar o timer da liturgia dos cultos."}
+                    ? `O ministério "${existingLiturgyDepartment.name}" já é o responsável pela programação dos cultos. Desative a opção lá antes de habilitar aqui.`
+                    : "Define este ministério (ex.: Produção) como responsável por montar a programação, controlar o timer e gerenciar as telas de retorno."}
                 </p>
               </div>
 
@@ -485,6 +494,41 @@ export function MinistryFormDrawer({
                   setMinistryHasLiturgy(event.currentTarget.checked);
                   if (createFormError) setCreateFormError("");
                 }}
+              />
+            </div>
+          </div>
+
+          <div
+            className={`${styles.switchCard} ${
+              ministryHasReturnScreens ? styles.switchCardActive : ""
+            }`}
+          >
+            <div className={styles.switchHeaderRow}>
+              <div className={styles.switchLead}>
+                <label
+                  htmlFor={returnScreensSwitchId}
+                  className={styles.switchTitle}
+                >
+                  Visualizar telas de retorno
+                </label>
+                <p id={returnScreensHintId} className={styles.switchHint}>
+                  Permite que os membros deste ministério (ex.: Telão) vejam
+                  as telas de retorno e copiem os links para o ProPresenter.
+                </p>
+              </div>
+
+              <input
+                id={returnScreensSwitchId}
+                type="checkbox"
+                role="switch"
+                name="hasReturnScreens"
+                checked={ministryHasReturnScreens}
+                disabled={isCreating}
+                aria-describedby={returnScreensHintId}
+                className={styles.switchInput}
+                onChange={(event) =>
+                  setMinistryHasReturnScreens(event.currentTarget.checked)
+                }
               />
             </div>
           </div>

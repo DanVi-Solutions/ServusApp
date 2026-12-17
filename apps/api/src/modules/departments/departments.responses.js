@@ -7,6 +7,7 @@ export const department = z.object({
   hasDemands: z.boolean(),
   hasSongs: z.boolean(),
   hasLiturgy: z.boolean(),
+  hasReturnScreens: z.boolean(),
   membersCount: z.number().int().meta({
     description: "Quantidade de pessoas no ministério (sem contar transferências ainda não aprovadas).",
   }),

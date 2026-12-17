@@ -27,6 +27,7 @@ import {
   LayersIcon,
   LogOutIcon,
   MenuIcon,
+  MonitorIcon,
   MusicIcon,
   SettingsIcon,
   SmartphoneIcon,
@@ -92,6 +93,7 @@ import {
   canListCredentials,
   canSeeRecurringEvents,
   canViewLiturgy,
+  canViewReturnScreens,
   computeInitials,
   computeMinistryCode,
   CREDENTIAL_STATUS,
@@ -132,8 +134,13 @@ const NAV_ITEMS = [
   },
   {
     href: "/liturgy",
-    label: "Liturgia",
+    label: "Programação",
     icon: ClockIcon,
+  },
+  {
+    href: "/return-screens",
+    label: "Telas de retorno",
+    icon: MonitorIcon,
   },
   {
     href: "/participants",
@@ -229,6 +236,7 @@ function mapDepartmentToMinistryUi(dept, index, allParticipants = []) {
     hasDemands: Boolean(dept.hasDemands),
     hasSongs: Boolean(dept.hasSongs),
     hasLiturgy: Boolean(dept.hasLiturgy),
+    hasReturnScreens: Boolean(dept.hasReturnScreens),
     participantCount:
       typeof dept.membersCount === "number"
         ? dept.membersCount
@@ -984,6 +992,9 @@ export function PrivateShell({ children }) {
         }
         if (item.href === "/liturgy") {
           return canViewLiturgy(currentUser, departments);
+        }
+        if (item.href === "/return-screens") {
+          return canViewReturnScreens(currentUser, departments);
         }
         if (item.href === "/participants") {
           return canListCredentials(currentUser);

@@ -32,46 +32,55 @@ export function computeServerOffsetMs(serverNow) {
   return parsed - Date.now();
 }
 
+const WARNING_SECONDS = 60;
+
+export function formatClock(ms) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(new Date(ms));
+}
+
 export function useLiturgyTimer(liturgy, serverOffsetMs = 0) {
-  const [tick, setTick] = useState(null);
+  const [tick, setTick] = useState(() => Date.now());
   const isRunning = liturgy?.timerStatus === "RUNNING";
 
   useEffect(() => {
-    if (!isRunning) return undefined;
-    const immediate = window.setTimeout(() => {
-      setTick(Date.now());
-    }, 0);
-    const interval = window.setInterval(() => {
-      setTick(Date.now());
-    }, 250);
-    return () => {
-      window.clearTimeout(immediate);
-      window.clearInterval(interval);
-    };
+    const interval = window.setInterval(
+      () => setTick(Date.now()),
+      isRunning ? 250 : 1000,
+    );
+    return () => window.clearInterval(interval);
   }, [isRunning]);
 
   return useMemo(() => {
     const blocks = Array.isArray(liturgy?.blocks) ? liturgy.blocks : [];
     const totalPlannedSeconds = blocks.reduce(
       (sum, block) => sum + (Number(block.durationSeconds) || 0),
-      0
+      0,
     );
+    const serverNowMs = tick + serverOffsetMs;
 
     const activeIndex = liturgy?.activeBlockId
       ? blocks.findIndex((b) => b.id === liturgy.activeBlockId)
       : -1;
     const activeBlock = activeIndex >= 0 ? blocks[activeIndex] : null;
+    const nextBlock =
+      activeIndex >= 0
+        ? (blocks[activeIndex + 1] ?? null)
+        : liturgy?.timerStatus === "FINISHED"
+          ? null
+          : (blocks[0] ?? null);
 
     let elapsedSeconds = Number(liturgy?.blockElapsedSeconds) || 0;
-    if (isRunning && liturgy?.blockStartedAt && tick !== null) {
+    if (isRunning && liturgy?.blockStartedAt) {
       const startedMs = Date.parse(liturgy.blockStartedAt);
       if (!Number.isNaN(startedMs)) {
-        const estimatedServerNowMs = tick + serverOffsetMs;
-        const deltaSeconds = Math.max(
+        elapsedSeconds += Math.max(
           0,
-          Math.floor((estimatedServerNowMs - startedMs) / 1000)
+          Math.floor((serverNowMs - startedMs) / 1000),
         );
-        elapsedSeconds += deltaSeconds;
       }
     }
 
@@ -80,6 +89,10 @@ export function useLiturgyTimer(liturgy, serverOffsetMs = 0) {
       : 0;
     const remainingSeconds = activeBlock ? activeDuration - elapsedSeconds : 0;
     const isOvertime = Boolean(activeBlock) && remainingSeconds < 0;
+    const isWarning =
+      Boolean(activeBlock) &&
+      !isOvertime &&
+      remainingSeconds <= WARNING_SECONDS;
     const progressPercent =
       activeBlock && activeDuration > 0
         ? Math.min(100, Math.max(0, (elapsedSeconds / activeDuration) * 100))
@@ -89,11 +102,14 @@ export function useLiturgyTimer(liturgy, serverOffsetMs = 0) {
       blocks,
       activeBlock,
       activeIndex,
+      nextBlock,
       elapsedSeconds,
       remainingSeconds,
       isOvertime,
+      isWarning,
       progressPercent,
       totalPlannedSeconds,
+      serverNowMs,
     };
   }, [liturgy, isRunning, tick, serverOffsetMs]);
 }

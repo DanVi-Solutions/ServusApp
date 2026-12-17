@@ -11,6 +11,7 @@ import { liturgyRouter } from "./modules/liturgy/liturgy.routes.js";
 import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
 import { recurringEventsRouter } from "./modules/recurring-events/recurring-events.routes.js";
 import { reportsRouter } from "./modules/reports/reports.routes.js";
+import { returnScreensRouter } from "./modules/return-screens/return-screens.routes.js";
 import { schedulesRouter } from "./modules/schedules/schedules.routes.js";
 import { sessionsRouter } from "./modules/sessions/sessions.routes.js";
 import { songsRouter } from "./modules/songs/songs.routes.js";
@@ -36,6 +37,7 @@ const modules = [
   demandsRouter,
   songsRouter,
   liturgyRouter,
+  returnScreensRouter,
   changeRequestsRouter,
   notificationsRouter,
   reportsRouter,

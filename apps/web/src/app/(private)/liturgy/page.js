@@ -4,12 +4,12 @@ import { LiturgyView } from "@/features/liturgy/components/LiturgyView";
 export const instant = false;
 
 export const metadata = {
-  title: "Liturgia",
+  title: "Programação",
 };
 
 export default function LiturgyPage() {
   return (
-    <Suspense fallback={<div style={{ padding: 24 }}>Carregando liturgia...</div>}>
+    <Suspense fallback={null}>
       <LiturgyView />
     </Suspense>
   );

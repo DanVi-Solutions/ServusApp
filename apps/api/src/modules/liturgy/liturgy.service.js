@@ -1,15 +1,38 @@
 import { AppError } from "../../shared/errors/AppError.js";
-import { publishLiturgyUpdate } from "./liturgy.events.js";
+import { isPrismaError } from "../../shared/errors/prismaErrors.js";
+import { programChannel, publish as publishEvent, screenChannel, subscriberCount } from "./liturgy.events.js";
 import {
-  assertCanAuthorizeLiturgyViewers,
   assertCanManageLiturgy,
-  assertCanViewLiturgy,
-  canAuthorizeLiturgyViewers,
+  assertCanViewProgram,
   canManageLiturgy,
+  canViewReturnScreens,
+  liturgyDepartmentOf,
 } from "./liturgy.policy.js";
 import { liturgyRepository } from "./liturgy.repository.js";
+import {
+  PROGRAM_EXPIRY_AFTER_END_MS,
+  PROGRAM_STATUS,
+  claimedWindowOf,
+  computeRunningElapsed,
+  currentProgramOf,
+  isBeforePlannedEnd,
+  isHoldingScreen,
+  programEndOf,
+  programExpiresAtOf,
+  programNameOf,
+  programStatusOf,
+  reservationOf,
+  reservationsOverlap,
+  screenReleaseAtOf,
+  toProgram,
+  toRun,
+  toScreenFeed,
+} from "./liturgy.state.js";
 
-const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const PROGRAM_LIST_LOOKBACK_MS = 12 * 60 * 60 * 1000;
+const AGENDA_OPTIONS_LOOKBACK_MS = 3 * 60 * 60 * 1000;
+const AGENDA_OPTIONS_LIMIT = 20;
 
 const cleanOptionalText = (value) => {
   if (value === undefined) return undefined;
@@ -18,218 +41,382 @@ const cleanOptionalText = (value) => {
   return trimmed ? trimmed : null;
 };
 
-function toPublicSchedule(schedule) {
-  return {
-    id: schedule.id,
-    name: schedule.name,
-    description: schedule.description ?? null,
-    scheduleAt: schedule.scheduleAt,
-  };
-}
+const violatesUniqueOn = (error, ...columns) =>
+  isPrismaError(error, "P2002") && columns.some((column) => JSON.stringify(error.meta ?? {}).includes(column));
 
-function toPrivateSchedule(schedule) {
-  return {
-    ...toPublicSchedule(schedule),
-    department: schedule.department,
-  };
-}
+const byStartTime = (a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime();
 
-function computeRunningElapsed(liturgy, nowDate) {
-  const base = liturgy.blockElapsedSeconds ?? 0;
-  if (liturgy.timerStatus !== "RUNNING" || !liturgy.blockStartedAt) {
-    return base;
-  }
-  const diffSeconds = Math.max(0, Math.floor((nowDate.getTime() - new Date(liturgy.blockStartedAt).getTime()) / 1000));
-  return base + diffSeconds;
-}
+const timeFormatter = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
-function deduplicateSchedulesByService(schedules) {
-  const byKey = new Map();
-  for (const schedule of schedules) {
-    const timeKey = new Date(schedule.scheduleAt).toISOString();
-    const key = `${timeKey}::${String(schedule.name ?? "").trim().toLowerCase()}`;
-    const existing = byKey.get(key);
-    if (!existing) {
-      byKey.set(key, schedule);
-      continue;
-    }
-    const existingHasLiturgy = Boolean(existing.liturgy);
-    const currentHasLiturgy = Boolean(schedule.liturgy);
-    if (currentHasLiturgy && !existingHasLiturgy) {
-      byKey.set(key, schedule);
-    } else if (
-      currentHasLiturgy === existingHasLiturgy &&
-      schedule.department?.hasLiturgy &&
-      !existing.department?.hasLiturgy
-    ) {
-      byKey.set(key, schedule);
-    }
-  }
-  return [...byKey.values()];
-}
+const plannedBlockOf = ({ title, durationSeconds, responsible, notes }, position) => ({
+  position,
+  title,
+  durationSeconds,
+  responsible,
+  notes,
+});
+
+const describeReservation = ({ from, until }) => `${timeFormatter.format(from)} até ${timeFormatter.format(until)}`;
 
 export function createLiturgyService({
   repository = liturgyRepository,
   now = () => new Date(),
-  publish = publishLiturgyUpdate,
+  publish = publishEvent,
+  countDisplays = subscriberCount,
 } = {}) {
-  function recentCutoff() {
-    return new Date(now().getTime() - TWELVE_HOURS_MS);
+  const lastProgramByScreen = new Map();
+
+  const relevantSince = (nowDate) => new Date(nowDate.getTime() - ONE_DAY_MS);
+
+  async function loadAccess() {
+    const accessDepartments = await repository.findAccessDepartments();
+    return { accessDepartments, liturgyDepartment: liturgyDepartmentOf(accessDepartments) };
   }
 
-  function broadcast(schedule, liturgy) {
-    const serverNow = now().toISOString();
-    publish(schedule.id, {
-      schedule: toPublicSchedule(schedule),
-      liturgy,
-      serverNow,
-    });
-    return serverNow;
-  }
-
-  async function findLiturgyScheduleOrThrow(scheduleId) {
-    const schedule = await repository.findScheduleWithLiturgy(scheduleId);
-    if (!schedule) {
-      throw AppError.notFound("Culto (escala) não encontrado");
-    }
-    return schedule;
-  }
-
-  async function findAuthorizedForManageOrThrow(auth, scheduleId) {
-    const [schedule, liturgyDepartment] = await Promise.all([
-      findLiturgyScheduleOrThrow(scheduleId),
-      repository.findLiturgyDepartment(),
-    ]);
+  async function assertManage(auth) {
+    const { liturgyDepartment } = await loadAccess();
     assertCanManageLiturgy(auth, liturgyDepartment);
-    return schedule;
+  }
+
+  async function findProgramOrThrow(id) {
+    const program = await repository.findProgram(id);
+    if (!program) {
+      throw AppError.notFound("Programação não encontrada");
+    }
+    return program;
+  }
+
+  function present(liturgy, nowDate) {
+    const connectedDisplays = liturgy.returnScreenId ? countDisplays(screenChannel(liturgy.returnScreenId)) : 0;
+    return toProgram(liturgy, nowDate, { connectedDisplays });
+  }
+
+  function assertScreenAvailable(screen, candidate, nowDate) {
+    const wanted = claimedWindowOf(candidate, nowDate);
+    const conflict = screen.liturgies
+      .filter((other) => other.id !== candidate.id)
+      .map((other) => ({ other, reservation: claimedWindowOf(other, nowDate) }))
+      .find(({ reservation }) => reservation.from < reservation.until && reservationsOverlap(wanted, reservation));
+
+    if (conflict) {
+      throw AppError.conflict(
+        `A tela "${screen.name}" já está reservada para "${programNameOf(conflict.other)}" ` +
+          `(${describeReservation(conflict.reservation)}). Escolha outra tela ou outro período.`,
+      );
+    }
+  }
+
+  async function translateAgendaConflict(operation) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (violatesUniqueOn(error, "agenda_event_id", "agendaEventId")) {
+        throw AppError.conflict("Este culto da agenda já possui uma programação");
+      }
+      throw error;
+    }
+  }
+
+  function saveReservingScreen(screenId, candidate, write) {
+    if (!screenId) {
+      return translateAgendaConflict(() => write(repository));
+    }
+    return translateAgendaConflict(() =>
+      repository.withScreenLock(screenId, async (scoped) => {
+        const nowDate = now();
+        const screen = await scoped.findScreenWithPrograms(screenId, relevantSince(nowDate));
+        if (!screen) {
+          throw AppError.notFound("Tela de retorno não encontrada");
+        }
+        assertScreenAvailable(screen, candidate, nowDate);
+        return write(scoped);
+      }),
+    );
+  }
+
+  async function publishScreenFeed(screenId, nowDate) {
+    if (countDisplays(screenChannel(screenId)) === 0) return;
+    const screen = await repository.findScreenWithPrograms(screenId, relevantSince(nowDate));
+    if (!screen) return;
+    lastProgramByScreen.set(screenId, currentProgramOf(screen.liturgies, nowDate)?.id ?? null);
+    publish(screenChannel(screenId), "update", toScreenFeed(screen, nowDate));
+  }
+
+  async function broadcast(previous, updated) {
+    const nowDate = now();
+    const serverNow = nowDate.toISOString();
+
+    if (updated) {
+      publish(programChannel(updated.id), "update", { program: present(updated, nowDate), serverNow });
+    } else if (previous) {
+      publish(programChannel(previous.id), "removed", { id: previous.id, serverNow });
+    }
+
+    const screenIds = new Set([previous?.returnScreenId, updated?.returnScreenId].filter(Boolean));
+    for (const screenId of screenIds) {
+      await publishScreenFeed(screenId, nowDate);
+    }
+
+    return nowDate;
+  }
+
+  async function commit(previous, updated) {
+    const nowDate = await broadcast(previous, updated);
+    return {
+      canManage: true,
+      program: present(updated, nowDate),
+      serverNow: nowDate.toISOString(),
+    };
+  }
+
+  function controlledByOtherConflict() {
+    return AppError.conflict(
+      "Outra pessoa acabou de controlar esta programação. A tela foi atualizada; confira e tente de novo.",
+      { reason: "CONTROL_REVISION_CHANGED" },
+    );
+  }
+
+  function assertReservationStarted(program) {
+    if (!program.returnScreenId) return;
+    const { from } = reservationOf(program, now());
+    if (now() < from) {
+      throw AppError.conflict(
+        `A tela "${program.returnScreen.name}" só fica reservada para este culto a partir de ${timeFormatter.format(from)}. ` +
+          "Inicie a programação a partir desse horário.",
+      );
+    }
+  }
+
+  async function assertScreenReleasedByOthers(program) {
+    if (!program.returnScreenId) return;
+    const nowDate = now();
+    const screen = await repository.findScreenWithPrograms(program.returnScreenId, relevantSince(nowDate));
+    const holders = (screen?.liturgies ?? []).filter(
+      (other) =>
+        other.id !== program.id &&
+        programStatusOf(other) !== PROGRAM_STATUS.RESERVED &&
+        isHoldingScreen(other, nowDate),
+    );
+    const holder = currentProgramOf(holders, nowDate);
+    if (!holder) return;
+
+    if (programStatusOf(holder) === PROGRAM_STATUS.LIVE) {
+      throw AppError.conflict(
+        `A tela "${screen.name}" está ao vivo com "${programNameOf(holder)}". Encerre aquela programação antes de iniciar esta.`,
+      );
+    }
+    throw AppError.conflict(
+      `A tela "${screen.name}" ainda está com "${programNameOf(holder)}" e será liberada em ` +
+        `${timeFormatter.format(screenReleaseAtOf(holder))}. Aguarde ou peça para liberarem a tela.`,
+    );
+  }
+
+  function assertCanReleaseScreen(program) {
+    if (!program.returnScreenId || !program.finishedAt) return;
+    if (programStatusOf(program) === PROGRAM_STATUS.LIVE || !isBeforePlannedEnd(program, now())) return;
+    throw AppError.conflict(
+      "A tela continua reservada até o fim previsto do culto " +
+        `(${timeFormatter.format(programEndOf(program))}) e será liberada automaticamente.`,
+    );
+  }
+
+  function assertKeepsPastBlocks(program, blockIds) {
+    if (programStatusOf(program) !== PROGRAM_STATUS.LIVE) return;
+    const activeIndex = program.blocks.findIndex((block) => block.id === program.activeBlockId);
+    const isLockedBlockMoved = program.blocks
+      .slice(0, activeIndex + 1)
+      .some((block, index) => block.id !== blockIds[index]);
+    if (isLockedBlockMoved) {
+      throw AppError.conflict("Só é possível reordenar os blocos que ainda não aconteceram.");
+    }
+  }
+
+  function assertPeriodNotExpired(candidate) {
+    if (programExpiresAtOf(candidate) <= now()) {
+      throw AppError.badRequest("O período deste culto já terminou");
+    }
   }
 
   return {
-    async listPublic() {
-      const rows = await repository.listPublicLiturgies({ from: recentCutoff() });
-      return {
-        items: rows
-          .filter((row) => Boolean(row.liturgy))
-          .map((row) => ({
-            schedule: toPublicSchedule(row),
-            liturgy: row.liturgy,
-          })),
-        serverNow: now().toISOString(),
-      };
-    },
-
-    async getPublicByScheduleId(scheduleId) {
-      const schedule = await repository.findScheduleWithLiturgy(scheduleId);
-      if (!schedule || !schedule.liturgy?.published) {
-        throw AppError.notFound("Liturgia não encontrada ou ainda não publicada");
-      }
-      return {
-        schedule: toPublicSchedule(schedule),
-        liturgy: schedule.liturgy,
-        serverNow: now().toISOString(),
-      };
-    },
-
     async list(auth) {
-      const department = await repository.findLiturgyDepartment();
-      assertCanViewLiturgy(auth, department);
-      const canManage = canManageLiturgy(auth, department);
-      const canAuthorizeViewers = canAuthorizeLiturgyViewers(auth);
-
-      const rawSchedules = await repository.listSchedulesForLiturgy({
-        from: recentCutoff(),
-        onlyPublished: !canManage,
+      const { accessDepartments, liturgyDepartment } = await loadAccess();
+      const canManage = canManageLiturgy(auth, liturgyDepartment);
+      const nowDate = now();
+      const rows = await repository.listPrograms({
+        since: new Date(nowDate.getTime() - PROGRAM_LIST_LOOKBACK_MS),
+        viewerId: canManage ? null : auth.id,
       });
-      const schedules = deduplicateSchedulesByService(rawSchedules);
 
       return {
         canManage,
-        canAuthorizeViewers,
-        department,
-        schedules,
-        serverNow: now().toISOString(),
+        canViewReturnScreens: canViewReturnScreens(auth, accessDepartments),
+        items: rows.map((row) => present(row, nowDate)).sort(byStartTime),
+        serverNow: nowDate.toISOString(),
       };
     },
 
-    async listViewers(auth) {
-      assertCanAuthorizeLiturgyViewers(auth);
+    async listAgendaOptions(auth) {
+      await assertManage(auth);
+      const nowDate = now();
+      return repository.listAgendaOptions({
+        from: new Date(nowDate.getTime() - AGENDA_OPTIONS_LOOKBACK_MS),
+        endsAfter: nowDate,
+        limit: AGENDA_OPTIONS_LIMIT,
+      });
+    },
+
+    async getById(auth, id) {
+      const { liturgyDepartment } = await loadAccess();
+      const program = await findProgramOrThrow(id);
+      assertCanViewProgram(auth, liturgyDepartment, program);
+      const nowDate = now();
+      return {
+        canManage: canManageLiturgy(auth, liturgyDepartment),
+        program: present(program, nowDate),
+        serverNow: nowDate.toISOString(),
+      };
+    },
+
+    async create(auth, { agendaEventId, name, startsAt, endsAt, returnScreenId, screenLeadMinutes = 0 }) {
+      await assertManage(auth);
+
+      let data;
+      if (agendaEventId) {
+        const agendaEvent = await repository.findAgendaEvent(agendaEventId);
+        if (!agendaEvent) {
+          throw AppError.notFound("Culto da agenda não encontrado");
+        }
+        if (agendaEvent.liturgy) {
+          throw AppError.conflict("Este culto da agenda já possui uma programação");
+        }
+        data = {
+          agendaEventId,
+          name: agendaEvent.name,
+          startsAt: agendaEvent.startsAt,
+          endsAt: agendaEvent.endsAt,
+        };
+      } else {
+        data = { name, startsAt: new Date(startsAt), endsAt: new Date(endsAt) };
+      }
+      assertPeriodNotExpired(data);
+
+      data.screenLeadMinutes = returnScreenId ? screenLeadMinutes : 0;
+      if (returnScreenId) data.returnScreenId = returnScreenId;
+
+      const created = await saveReservingScreen(returnScreenId, { ...data, timerStatus: "IDLE" }, (scoped) =>
+        scoped.createProgram(data),
+      );
+      return commit(null, created);
+    },
+
+    async update(auth, id, { name, startsAt, endsAt, returnScreenId, screenLeadMinutes, displayFocus }) {
+      await assertManage(auth);
+      const program = await findProgramOrThrow(id);
+      const patch = {};
+
+      const changesPeriod = startsAt !== undefined || endsAt !== undefined;
+      if (name !== undefined || changesPeriod) {
+        if (program.agendaEventId) {
+          throw AppError.badRequest("O nome e o horário de cultos da agenda são definidos na própria Agenda");
+        }
+        if (name !== undefined) patch.name = name;
+        if (startsAt !== undefined) patch.startsAt = new Date(startsAt);
+        if (endsAt !== undefined) patch.endsAt = new Date(endsAt);
+        const nextStart = patch.startsAt ?? program.startsAt;
+        const nextEnd = patch.endsAt ?? program.endsAt;
+        if (nextEnd <= nextStart) {
+          throw AppError.badRequest("O fim do culto precisa ser depois do início");
+        }
+        if (changesPeriod) assertPeriodNotExpired({ ...program, ...patch });
+      }
+
+      if (displayFocus !== undefined) patch.displayFocus = displayFocus;
+      if (screenLeadMinutes !== undefined) patch.screenLeadMinutes = screenLeadMinutes;
+      if (returnScreenId !== undefined) patch.returnScreenId = returnScreenId;
+      if (returnScreenId === null) {
+        assertCanReleaseScreen(program);
+        patch.screenLeadMinutes = 0;
+      }
+
+      const targetScreenId = returnScreenId !== undefined ? returnScreenId : program.returnScreenId;
+      const changesReservation =
+        Boolean(targetScreenId) && (returnScreenId !== undefined || changesPeriod || screenLeadMinutes !== undefined);
+
+      if (returnScreenId && programStatusOf(program) === PROGRAM_STATUS.FINISHED) {
+        throw AppError.badRequest("O horário deste culto já terminou. Não é possível reservar uma tela de retorno.");
+      }
+
+      const updated = await saveReservingScreen(
+        changesReservation ? targetScreenId : null,
+        { ...program, ...patch },
+        (scoped) => scoped.updateProgram(id, patch),
+      );
+      return commit(program, updated);
+    },
+
+    async remove(auth, id) {
+      await assertManage(auth);
+      const program = await findProgramOrThrow(id);
+      if (programStatusOf(program) === PROGRAM_STATUS.LIVE) {
+        throw AppError.conflict("Encerre a programação ao vivo antes de excluí-la");
+      }
+      await repository.deleteProgram(id);
+      await broadcast(program, null);
+    },
+
+    async listViewers(auth, id) {
+      const { liturgyDepartment } = await loadAccess();
+      assertCanManageLiturgy(auth, liturgyDepartment);
+      const program = await findProgramOrThrow(id);
+      const viewerIds = new Set(program.viewers.map((viewer) => viewer.credentialId));
       const rows = await repository.listViewerCandidates();
       return rows.map((row) => ({
         ...row,
-        isProgrammerByDepartment: row.departments.some((d) => Boolean(d.hasLiturgy)),
+        isViewer: viewerIds.has(row.id),
+        managesByDepartment: canManageLiturgy({ ...row, departmentIds: row.departments.map((d) => d.id) }, liturgyDepartment),
       }));
     },
 
-    async setViewerAccess(auth, credentialId, { canViewLiturgy: allowed }) {
-      assertCanAuthorizeLiturgyViewers(auth);
-      const target = await repository.findCredentialForViewerAccess(credentialId);
-      if (!target || target.status === "INACTIVE") {
+    async setViewerAccess(auth, id, credentialId, { canView }) {
+      await assertManage(auth);
+      const program = await findProgramOrThrow(id);
+      const target = await repository.findActiveCredential(credentialId);
+      if (!target) {
         throw AppError.notFound("Credencial não encontrada");
       }
-      return repository.setCredentialLiturgyAccess(credentialId, allowed);
-    },
-
-    async getByScheduleId(auth, scheduleId) {
-      const [schedule, liturgyDepartment] = await Promise.all([
-        findLiturgyScheduleOrThrow(scheduleId),
-        repository.findLiturgyDepartment(),
-      ]);
-      assertCanViewLiturgy(auth, liturgyDepartment);
-      const canManage = canManageLiturgy(auth, liturgyDepartment);
-
-      if (!canManage && !schedule.liturgy?.published) {
-        throw AppError.notFound("Liturgia ainda não publicada para este culto");
+      if (canView) {
+        await repository.addViewer(program.id, credentialId);
+      } else {
+        await repository.removeViewer(program.id, credentialId);
       }
-
-      return {
-        canManage,
-        schedule: toPrivateSchedule(schedule),
-        liturgy: schedule.liturgy ?? null,
-        serverNow: now().toISOString(),
-      };
+      return { ...target, isViewer: Boolean(canView) };
     },
 
-    async updateSettings(auth, scheduleId, { published }) {
-      const schedule = await findAuthorizedForManageOrThrow(auth, scheduleId);
-      const existing = schedule.liturgy ?? (await repository.ensureLiturgy(scheduleId));
-      const updated = await repository.updateLiturgy(existing.id, { published });
-      const serverNow = broadcast(schedule, updated);
-
-      return {
-        canManage: true,
-        schedule: toPrivateSchedule(schedule),
-        liturgy: updated,
-        serverNow,
-      };
-    },
-
-    async createBlock(auth, scheduleId, data) {
-      const schedule = await findAuthorizedForManageOrThrow(auth, scheduleId);
-      const existing = schedule.liturgy ?? (await repository.ensureLiturgy(scheduleId));
-      const updated = await repository.createBlock(existing.id, {
+    async createBlock(auth, id, data) {
+      await assertManage(auth);
+      const program = await findProgramOrThrow(id);
+      const updated = await repository.createBlock(program.id, {
         title: data.title,
         durationSeconds: data.durationSeconds,
         responsible: cleanOptionalText(data.responsible) ?? null,
         notes: cleanOptionalText(data.notes) ?? null,
       });
-      const serverNow = broadcast(schedule, updated);
-
-      return {
-        canManage: true,
-        schedule: toPrivateSchedule(schedule),
-        liturgy: updated,
-        serverNow,
-      };
+      return commit(program, updated);
     },
 
-    async updateBlock(auth, scheduleId, blockId, data) {
-      const schedule = await findAuthorizedForManageOrThrow(auth, scheduleId);
-      const liturgy = schedule.liturgy;
-      if (!liturgy) throw AppError.notFound("Liturgia não encontrada");
+    async updateBlock(auth, id, blockId, data) {
+      await assertManage(auth);
+      const program = await findProgramOrThrow(id);
 
       const block = await repository.findBlockById(blockId);
-      if (!block || block.liturgyId !== liturgy.id) {
-        throw AppError.notFound("Bloco não encontrado nesta liturgia");
+      if (!block || block.liturgyId !== program.id) {
+        throw AppError.notFound("Bloco não encontrado nesta programação");
       }
 
       const patch = {};
@@ -238,179 +425,268 @@ export function createLiturgyService({
       if (data.responsible !== undefined) patch.responsible = cleanOptionalText(data.responsible);
       if (data.notes !== undefined) patch.notes = cleanOptionalText(data.notes);
 
-      const updated = await repository.updateBlock(liturgy.id, blockId, patch);
-      const serverNow = broadcast(schedule, updated);
-
-      return {
-        canManage: true,
-        schedule: toPrivateSchedule(schedule),
-        liturgy: updated,
-        serverNow,
-      };
+      const updated = await repository.updateBlock(program.id, blockId, patch);
+      return commit(program, updated);
     },
 
-    async deleteBlock(auth, scheduleId, blockId) {
-      const schedule = await findAuthorizedForManageOrThrow(auth, scheduleId);
-      const liturgy = schedule.liturgy;
-      if (!liturgy) throw AppError.notFound("Liturgia não encontrada");
+    async deleteBlock(auth, id, blockId) {
+      await assertManage(auth);
+      const program = await findProgramOrThrow(id);
 
       const block = await repository.findBlockById(blockId);
-      if (!block || block.liturgyId !== liturgy.id) {
-        throw AppError.notFound("Bloco não encontrado nesta liturgia");
+      if (!block || block.liturgyId !== program.id) {
+        throw AppError.notFound("Bloco não encontrado nesta programação");
       }
 
-      let updated = await repository.deleteBlock(liturgy.id, blockId);
+      const removedIndex = program.blocks.findIndex((b) => b.id === blockId);
+      let updated = await repository.deleteBlock(program.id, blockId);
 
-      if (liturgy.activeBlockId === blockId) {
-        const nextBlock = updated.blocks[0] ?? null;
-        updated = await repository.updateLiturgy(liturgy.id, {
-          timerStatus: nextBlock ? "PAUSED" : "IDLE",
-          activeBlockId: nextBlock ? nextBlock.id : null,
+      if (program.activeBlockId === blockId) {
+        const fallback = updated.blocks[removedIndex] ?? updated.blocks[removedIndex - 1] ?? null;
+        updated = await repository.updateProgram(program.id, {
+          timerStatus: fallback ? "PAUSED" : "IDLE",
+          activeBlockId: fallback ? fallback.id : null,
           blockStartedAt: null,
           blockElapsedSeconds: 0,
+          controlRevision: { increment: 1 },
         });
       }
 
-      const serverNow = broadcast(schedule, updated);
-
-      return {
-        canManage: true,
-        schedule: toPrivateSchedule(schedule),
-        liturgy: updated,
-        serverNow,
-      };
+      return commit(program, updated);
     },
 
-    async reorderBlocks(auth, scheduleId, { blockIds }) {
-      const schedule = await findAuthorizedForManageOrThrow(auth, scheduleId);
-      const liturgy = schedule.liturgy;
-      if (!liturgy) throw AppError.notFound("Liturgia não encontrada");
+    async reorderBlocks(auth, id, { blockIds }) {
+      await assertManage(auth);
+      const program = await findProgramOrThrow(id);
 
-      const existingIds = new Set(liturgy.blocks.map((b) => b.id));
+      const existingIds = new Set(program.blocks.map((b) => b.id));
       const uniqueInput = new Set(blockIds);
-      if (uniqueInput.size !== existingIds.size || blockIds.some((id) => !existingIds.has(id))) {
-        throw AppError.badRequest("A lista de blocos deve conter todos os blocos atuais da liturgia");
+      if (uniqueInput.size !== existingIds.size || blockIds.some((blockId) => !existingIds.has(blockId))) {
+        throw AppError.badRequest("A lista de blocos deve conter todos os blocos atuais da programação");
       }
 
-      const updated = await repository.reorderBlocks(liturgy.id, blockIds);
-      const serverNow = broadcast(schedule, updated);
+      assertKeepsPastBlocks(program, blockIds);
 
-      return {
-        canManage: true,
-        schedule: toPrivateSchedule(schedule),
-        liturgy: updated,
-        serverNow,
-      };
+      const updated = await repository.reorderBlocks(program.id, blockIds, {
+        expectedRevision: program.controlRevision ?? 0,
+      });
+      if (!updated) throw controlledByOtherConflict();
+      return commit(program, updated);
     },
 
-    async controlTimer(auth, scheduleId, { action, blockId, deltaSeconds }) {
-      const schedule = await findAuthorizedForManageOrThrow(auth, scheduleId);
-      const liturgy = schedule.liturgy;
-      if (!liturgy || liturgy.blocks.length === 0) {
-        throw AppError.badRequest("Adicione ao menos um bloco antes de controlar o timer");
+    async controlTimer(auth, id, { action, blockId, deltaSeconds, expectedRevision }) {
+      await assertManage(auth);
+      const program = await findProgramOrThrow(id);
+      const currentRevision = program.controlRevision ?? 0;
+      if (expectedRevision !== undefined && expectedRevision !== currentRevision) {
+        throw controlledByOtherConflict();
+      }
+      const isLive = programStatusOf(program) === PROGRAM_STATUS.LIVE;
+      if (action !== "START" && !isLive) {
+        throw AppError.conflict("A programação não está ao vivo");
+      }
+      const blocks = program.blocks;
+      if (blocks.length === 0) {
+        throw AppError.badRequest("Adicione ao menos um bloco antes de iniciar a programação");
+      }
+      if (action === "START" && !isLive) {
+        await assertScreenReleasedByOthers(program);
+        assertReservationStarted(program);
       }
 
       const nowDate = now();
-      const blocks = liturgy.blocks;
-      const currentIndex = blocks.findIndex((b) => b.id === liturgy.activeBlockId);
-      let updated = liturgy;
+      const currentIndex = blocks.findIndex((b) => b.id === program.activeBlockId);
+      const currentBlock = blocks[currentIndex] ?? null;
+      const keepRunning = program.timerStatus === "RUNNING";
+      const recordCurrent = () =>
+        currentBlock
+          ? [
+              {
+                blockId: currentBlock.id,
+                varianceSeconds: computeRunningElapsed(program, nowDate) - currentBlock.durationSeconds,
+              },
+            ]
+          : [];
+      const clearVariances = (fromIndex = 0, toIndex = blocks.length - 1) =>
+        blocks
+          .slice(Math.max(0, fromIndex), toIndex + 1)
+          .filter((block) => block.varianceSeconds !== null && block.varianceSeconds !== undefined)
+          .map((block) => ({ blockId: block.id, varianceSeconds: null }));
+      const leaveTo = (targetIndex) => {
+        if (currentIndex < 0 || targetIndex === currentIndex) return [];
+        return targetIndex > currentIndex ? recordCurrent() : clearVariances(targetIndex, currentIndex);
+      };
+      const moveTo = (target) => ({
+        timerStatus: keepRunning ? "RUNNING" : "PAUSED",
+        activeBlockId: target.id,
+        blockStartedAt: keepRunning ? nowDate : null,
+        blockElapsedSeconds: 0,
+      });
+      const isFinishing = action === "FINISH" || (action === "NEXT" && currentIndex === blocks.length - 1);
 
-      if (action === "START") {
-        const target = blockId ? blocks.find((b) => b.id === blockId) : blocks[0];
-        if (!target) throw AppError.notFound("Bloco não encontrado nesta liturgia");
-        updated = await repository.updateLiturgy(liturgy.id, {
-          timerStatus: "RUNNING",
-          activeBlockId: target.id,
-          blockStartedAt: nowDate,
-          blockElapsedSeconds: 0,
-        });
-      } else if (action === "PAUSE") {
-        if (liturgy.timerStatus === "RUNNING") {
-          const elapsed = computeRunningElapsed(liturgy, nowDate);
-          updated = await repository.updateLiturgy(liturgy.id, {
-            timerStatus: "PAUSED",
-            blockStartedAt: null,
-            blockElapsedSeconds: elapsed,
-          });
-        }
-      } else if (action === "RESUME") {
-        const targetId = liturgy.activeBlockId ?? blocks[0]?.id ?? null;
-        if (!targetId) throw AppError.badRequest("Nenhum bloco disponível para retomar");
-        if (liturgy.timerStatus !== "RUNNING") {
-          updated = await repository.updateLiturgy(liturgy.id, {
-            timerStatus: "RUNNING",
-            activeBlockId: targetId,
-            blockStartedAt: nowDate,
-          });
-        }
-      } else if (action === "SELECT") {
-        const target = blocks.find((b) => b.id === blockId);
-        if (!target) throw AppError.notFound("Bloco não encontrado nesta liturgia");
-        const keepRunning = liturgy.timerStatus === "RUNNING";
-        updated = await repository.updateLiturgy(liturgy.id, {
-          timerStatus: keepRunning ? "RUNNING" : "PAUSED",
-          activeBlockId: target.id,
-          blockStartedAt: keepRunning ? nowDate : null,
-          blockElapsedSeconds: 0,
-        });
-      } else if (action === "NEXT") {
-        const nextBlock = currentIndex >= 0 ? blocks[currentIndex + 1] : blocks[0];
-        if (!nextBlock) {
-          updated = await repository.updateLiturgy(liturgy.id, {
+      if (isFinishing) {
+        const recorded = new Map(recordCurrent().map((change) => [change.blockId, change.varianceSeconds]));
+        const finished = await repository.finishProgram(program.id, {
+          data: {
             timerStatus: "FINISHED",
             activeBlockId: null,
             blockStartedAt: null,
             blockElapsedSeconds: 0,
-          });
-        } else {
-          const keepRunning = liturgy.timerStatus === "RUNNING";
-          updated = await repository.updateLiturgy(liturgy.id, {
-            timerStatus: keepRunning ? "RUNNING" : "PAUSED",
-            activeBlockId: nextBlock.id,
-            blockStartedAt: keepRunning ? nowDate : null,
-            blockElapsedSeconds: 0,
-          });
-        }
-      } else if (action === "PREVIOUS") {
-        const prevBlock = currentIndex > 0 ? blocks[currentIndex - 1] : blocks[0];
-        const keepRunning = liturgy.timerStatus === "RUNNING";
-        updated = await repository.updateLiturgy(liturgy.id, {
-          timerStatus: keepRunning ? "RUNNING" : "PAUSED",
-          activeBlockId: prevBlock.id,
-          blockStartedAt: keepRunning ? nowDate : null,
-          blockElapsedSeconds: 0,
+            controlStartedAt: null,
+            finishedAt: nowDate,
+          },
+          run: {
+            startedAt: program.controlStartedAt ?? nowDate,
+            finishedAt: nowDate,
+            blocks: blocks.map((block, position) => ({
+              ...plannedBlockOf(block, position),
+              varianceSeconds: recorded.get(block.id) ?? block.varianceSeconds ?? null,
+            })),
+          },
+          expectedRevision: currentRevision,
         });
-      } else if (action === "ADJUST") {
-        const target = blocks[currentIndex] ?? blocks[0];
-        if (!target) throw AppError.badRequest("Nenhum bloco ativo para ajustar o tempo");
-        const nextElapsed = (liturgy.blockElapsedSeconds ?? 0) - deltaSeconds;
-        updated = await repository.updateLiturgy(liturgy.id, {
-          blockElapsedSeconds: nextElapsed,
-        });
-      } else if (action === "RESET") {
-        updated = await repository.updateLiturgy(liturgy.id, {
-          timerStatus: "IDLE",
-          activeBlockId: null,
-          blockStartedAt: null,
-          blockElapsedSeconds: 0,
-        });
-      } else if (action === "FINISH") {
-        updated = await repository.updateLiturgy(liturgy.id, {
-          timerStatus: "FINISHED",
-          activeBlockId: null,
-          blockStartedAt: null,
-          blockElapsedSeconds: 0,
-        });
+        if (!finished) throw controlledByOtherConflict();
+        return commit(program, finished);
       }
 
-      const serverNow = broadcast(schedule, updated);
+      let patch = null;
+      let varianceChanges = [];
 
+      if (action === "START") {
+        const target = blockId ? blocks.find((b) => b.id === blockId) : blocks[0];
+        if (!target) throw AppError.notFound("Bloco não encontrado nesta programação");
+        patch = {
+          timerStatus: "RUNNING",
+          activeBlockId: target.id,
+          blockStartedAt: nowDate,
+          blockElapsedSeconds: 0,
+          controlStartedAt: isLive ? program.controlStartedAt : nowDate,
+          finishedAt: null,
+        };
+        varianceChanges = clearVariances();
+      } else if (action === "PAUSE") {
+        if (keepRunning) {
+          patch = {
+            timerStatus: "PAUSED",
+            blockStartedAt: null,
+            blockElapsedSeconds: computeRunningElapsed(program, nowDate),
+          };
+        }
+      } else if (action === "RESUME") {
+        if (!keepRunning) {
+          patch = {
+            timerStatus: "RUNNING",
+            activeBlockId: program.activeBlockId ?? blocks[0].id,
+            blockStartedAt: nowDate,
+          };
+        }
+      } else if (action === "SELECT") {
+        const target = blocks.find((b) => b.id === blockId);
+        if (!target) throw AppError.notFound("Bloco não encontrado nesta programação");
+        patch = moveTo(target);
+        varianceChanges = leaveTo(blocks.indexOf(target));
+      } else if (action === "NEXT") {
+        patch = moveTo(blocks[currentIndex + 1]);
+        varianceChanges = recordCurrent();
+      } else if (action === "PREVIOUS") {
+        const targetIndex = Math.max(0, currentIndex - 1);
+        patch = moveTo(blocks[targetIndex]);
+        varianceChanges = leaveTo(targetIndex);
+      } else if (action === "ADJUST") {
+        if (currentIndex < 0) throw AppError.badRequest("Nenhum bloco ativo para ajustar o tempo");
+        patch = { blockElapsedSeconds: (program.blockElapsedSeconds ?? 0) - deltaSeconds };
+      } else if (action === "RESTART_BLOCK") {
+        if (currentIndex < 0) throw AppError.badRequest("Nenhum bloco ativo para reiniciar o tempo");
+        patch = { blockStartedAt: keepRunning ? nowDate : null, blockElapsedSeconds: 0 };
+      }
+
+      if (!patch) return commit(program, program);
+      const updated = await repository.updateProgramTimer(program.id, patch, {
+        varianceChanges,
+        expectedRevision: currentRevision,
+      });
+      if (!updated) throw controlledByOtherConflict();
+      return commit(program, updated);
+    },
+
+    async listHistory(auth, id) {
+      const { liturgyDepartment } = await loadAccess();
+      const program = await findProgramOrThrow(id);
+      assertCanViewProgram(auth, liturgyDepartment, program);
+      const runs = await repository.listRuns(program.id);
+      const nowDate = now();
       return {
-        canManage: true,
-        schedule: toPrivateSchedule(schedule),
-        liturgy: updated,
-        serverNow,
+        canManage: canManageLiturgy(auth, liturgyDepartment),
+        program: present(program, nowDate),
+        items: runs.map(toRun),
+        serverNow: nowDate.toISOString(),
       };
+    },
+
+    async copyRun(auth, id, runId) {
+      await assertManage(auth);
+      const program = await findProgramOrThrow(id);
+      if (programStatusOf(program) === PROGRAM_STATUS.LIVE) {
+        throw AppError.conflict("Encerre a programação ao vivo antes de copiar um planejamento");
+      }
+      const run = await repository.findRun(program.id, runId);
+      if (!run) {
+        throw AppError.notFound("Programação não encontrada no histórico");
+      }
+      const updated = await repository.replaceBlocks(program.id, run.blocks.map(plannedBlockOf), {
+        expectedRevision: program.controlRevision ?? 0,
+      });
+      if (!updated) throw controlledByOtherConflict();
+      return commit(program, updated);
+    },
+
+    async purgeEndedPrograms() {
+      const nowDate = now();
+      const candidates = await repository.listEndedPrograms(new Date(nowDate.getTime() - PROGRAM_EXPIRY_AFTER_END_MS));
+      let deleted = 0;
+
+      for (const program of candidates) {
+        if (programExpiresAtOf(program) > nowDate) continue;
+        const wasDeleted = await repository.deleteEndedProgram(program.id, {
+          expectedRevision: program.controlRevision ?? 0,
+        });
+        if (!wasDeleted) continue;
+        await broadcast(program, null);
+        deleted += 1;
+      }
+
+      return deleted;
+    },
+
+    async sendNotice(auth, id, { text }) {
+      await assertManage(auth);
+      const program = await findProgramOrThrow(id);
+      const updated = await repository.updateProgram(program.id, { noticeText: text, noticeSentAt: now() });
+      return commit(program, updated);
+    },
+
+    async clearNotice(auth, id) {
+      await assertManage(auth);
+      const program = await findProgramOrThrow(id);
+      const updated = await repository.updateProgram(program.id, { noticeText: null, noticeSentAt: null });
+      return commit(program, updated);
+    },
+
+    async refreshScreenFeeds() {
+      const nowDate = now();
+      const screens = await repository.listScreensWithPrograms(relevantSince(nowDate));
+      let changed = 0;
+
+      for (const screen of screens) {
+        const currentId = currentProgramOf(screen.liturgies, nowDate)?.id ?? null;
+        const knownId = lastProgramByScreen.has(screen.id) ? lastProgramByScreen.get(screen.id) : undefined;
+        lastProgramByScreen.set(screen.id, currentId);
+        if (knownId === currentId || countDisplays(screenChannel(screen.id)) === 0) continue;
+        publish(screenChannel(screen.id), "update", toScreenFeed(screen, nowDate));
+        changed += 1;
+      }
+
+      return changed;
     },
   };
 }
