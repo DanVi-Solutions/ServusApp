@@ -7,6 +7,7 @@ import { ActionDialog } from "@/components/ui/ActionDialog";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   ArrowRightIcon,
+  BellIcon,
   ChevronLeftIcon,
   ClockIcon,
   CloseIcon,
@@ -36,6 +37,7 @@ import {
   deleteProgramBlock,
   getProgram,
   reorderProgramBlocks,
+  sendProgramNotice,
   updateProgram,
 } from "../services/liturgyService";
 import {
@@ -103,8 +105,17 @@ export function ProgramView({ programId }) {
     apply,
     applyLocal,
   } = useProgramLive(programId);
-  const timer = useLiturgyTimer(program, serverOffsetMs);
   const [busyAction, setBusyAction] = useState("");
+  const [pendingAdjustSeconds, setPendingAdjustSeconds] = useState(0);
+  const previewProgram =
+    program && pendingAdjustSeconds !== 0
+      ? {
+          ...program,
+          blockElapsedSeconds:
+            (program.blockElapsedSeconds ?? 0) - pendingAdjustSeconds,
+        }
+      : program;
+  const timer = useLiturgyTimer(previewProgram, serverOffsetMs);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [sheetHeight, setSheetHeight] = useState(null);
   const displayRef = useRef(null);
@@ -112,9 +123,19 @@ export function ProgramView({ programId }) {
   const [pendingBlockDelete, setPendingBlockDelete] = useState(null);
   const [blockDeleteError, setBlockDeleteError] = useState("");
   const [finishError, setFinishError] = useState("");
+  const [flashCooldownSec, setFlashCooldownSec] = useState(0);
   const blockDeleteDialogRef = useRef(null);
   const finishDialogRef = useRef(null);
   const restartDialogRef = useRef(null);
+
+  useEffect(() => {
+    if (flashCooldownSec <= 0) return undefined;
+    const timeout = window.setTimeout(
+      () => setFlashCooldownSec((current) => Math.max(0, current - 1)),
+      1000,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [flashCooldownSec]);
 
   useEffect(() => {
     if (!sheetExpanded) return undefined;
@@ -223,7 +244,39 @@ export function ProgramView({ programId }) {
     });
 
   const openNotice = () =>
-    openWorkspaceDrawer("program-notice", { program, onSaved: apply });
+    openWorkspaceDrawer("program-notice", {
+      program,
+      onSaved: (data) => {
+        apply(data);
+        setSheetOpen(false);
+      },
+    });
+
+  const handleFlashNotice = async () => {
+    if (!program?.notice?.text || isBusy || flashCooldownSec > 0) return;
+    setFlashCooldownSec(3);
+    await run("flash-notice", () =>
+      sendProgramNotice(programId, program.notice.text),
+    );
+  };
+
+  const handleClearNotice = async () => {
+    setFlashCooldownSec(0);
+    await run("notice", () => clearProgramNotice(programId));
+  };
+
+  const handleAdjustCommit = async (deltaSeconds) => {
+    if (!deltaSeconds) {
+      setPendingAdjustSeconds(0);
+      return;
+    }
+    setPendingAdjustSeconds(deltaSeconds);
+    try {
+      await control("ADJUST", { deltaSeconds });
+    } finally {
+      setPendingAdjustSeconds(0);
+    }
+  };
 
   const openViewers = () =>
     openWorkspaceDrawer("liturgy-viewers", {
@@ -369,6 +422,22 @@ export function ProgramView({ programId }) {
               )}
             </Link>
           )}
+          {canManage && isLive && (
+            <button
+              type="button"
+              className={`${styles.iconButton} ${styles.viewersHeaderButton}`}
+              aria-label="Adicionar ou remover espectadores"
+              title="Espectadores"
+              onClick={openViewers}
+            >
+              <EyePlusIcon />
+              {program.viewerCount > 0 && (
+                <span className={styles.iconButtonCount} aria-hidden="true">
+                  {program.viewerCount}
+                </span>
+              )}
+            </button>
+          )}
           {canManage && (
             <button
               type="button"
@@ -470,27 +539,12 @@ export function ProgramView({ programId }) {
               program={program}
               timer={timer}
               isPaused={isPaused}
+              canManage={canManage}
+              isBusy={isBusy}
+              flashCooldownSec={flashCooldownSec}
+              onFlashNotice={handleFlashNotice}
+              onClearNotice={handleClearNotice}
             />
-
-            {program.notice && (
-              <div className={styles.noticeBanner} role="status">
-                <MegaphoneIcon />
-                <span className={styles.noticeText}>{program.notice.text}</span>
-                {canManage && (
-                  <button
-                    type="button"
-                    className={styles.noticeClose}
-                    aria-label="Remover aviso da tela"
-                    disabled={isBusy}
-                    onClick={() =>
-                      run("notice", () => clearProgramNotice(programId))
-                    }
-                  >
-                    <CloseIcon />
-                  </button>
-                )}
-              </div>
-            )}
 
             {canManage && (
               <ControllerPad
@@ -520,8 +574,8 @@ export function ProgramView({ programId }) {
                     ? openFinishDialog
                     : () => control("NEXT")
                 }
-                onAddMinute={() => control("ADJUST", { deltaSeconds: 60 })}
-                onRemoveMinute={() => control("ADJUST", { deltaSeconds: -60 })}
+                onAdjustPreview={setPendingAdjustSeconds}
+                onAdjustCommit={handleAdjustCommit}
               />
             )}
           </section>
@@ -584,17 +638,6 @@ export function ProgramView({ programId }) {
               <div className={styles.sheetTitleRow}>
                 <h2 className={styles.sheetTitle}>Programação</h2>
                 <span className={styles.sheetCount}>{totalLabel}</span>
-                {canManage && (
-                  <button
-                    type="button"
-                    className={styles.viewersInline}
-                    aria-label="Adicionar ou remover espectadores"
-                    title="Espectadores"
-                    onClick={openViewers}
-                  >
-                    <EyePlusIcon />
-                  </button>
-                )}
               </div>
             </div>
 
@@ -881,7 +924,17 @@ function VarianceTotal({ seconds }) {
   );
 }
 
-function TimerDisplay({ ref, program, timer, isPaused }) {
+function TimerDisplay({
+  ref,
+  program,
+  timer,
+  isPaused,
+  canManage,
+  isBusy,
+  flashCooldownSec,
+  onFlashNotice,
+  onClearNotice,
+}) {
   const {
     activeBlock,
     activeIndex,
@@ -896,6 +949,8 @@ function TimerDisplay({ ref, program, timer, isPaused }) {
   const overtime = activeBlock ? formatDuration(-remainingSeconds) : "";
   const countdown = activeBlock ? formatCountdown(remainingSeconds) : "--:--";
   const clock = formatClock(serverNowMs);
+  const notice = program.notice ?? null;
+  const hasNotice = Boolean(notice);
   const tone = isOvertime ? "overtime" : isWarning ? "warning" : "normal";
   const totalVariance = totalVarianceOf(
     blocks,
@@ -905,7 +960,19 @@ function TimerDisplay({ ref, program, timer, isPaused }) {
   );
 
   return (
-    <div ref={ref} className={styles.display} data-tone={tone}>
+    <div
+      ref={ref}
+      className={styles.display}
+      data-tone={tone}
+      data-notice={hasNotice || undefined}
+    >
+      {hasNotice && (
+        <span
+          key={notice.sentAt}
+          className={styles.displayNoticeFlash}
+          aria-hidden="true"
+        />
+      )}
       <p className={styles.displayLabel}>
         {activeBlock ? (
           <>
@@ -919,32 +986,86 @@ function TimerDisplay({ ref, program, timer, isPaused }) {
         )}
         {isPaused && <span className={styles.pausedChip}>Pausado</span>}
       </p>
-      <p className={styles.displayMain} aria-live="off">
-        {isOvertime && !focusClock && (
-          <span className={styles.overtimeTag}>Atraso</span>
-        )}
-        {focusClock ? clock : isOvertime ? overtime : countdown}
-      </p>
+      {hasNotice ? (
+        <div className={styles.displayNoticeBody}>
+          <p className={styles.displayNoticeText} role="alert">
+            {notice.text}
+          </p>
+          {canManage && (
+            <div className={styles.displayNoticeActions}>
+              <button
+                type="button"
+                className={`${styles.displayNoticeBtn} ${styles.displayNoticeBtnPrimary}`}
+                disabled={isBusy || flashCooldownSec > 0}
+                onClick={onFlashNotice}
+              >
+                <BellIcon />
+                <span>
+                  {flashCooldownSec > 0
+                    ? `Piscar (${flashCooldownSec}s)`
+                    : "Piscar aviso"}
+                </span>
+              </button>
+              <button
+                type="button"
+                className={styles.displayNoticeBtn}
+                disabled={isBusy}
+                onClick={onClearNotice}
+              >
+                <CloseIcon />
+                <span>Tirar aviso</span>
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className={styles.displayMain} aria-live="off">
+          {isOvertime && !focusClock && (
+            <span className={styles.overtimeTag}>Atraso</span>
+          )}
+          {focusClock ? clock : isOvertime ? overtime : countdown}
+        </p>
+      )}
       <div className={styles.progressTrack} aria-hidden="true">
         <span
           className={styles.progressFill}
           style={{ width: `${progressPercent}%` }}
         />
       </div>
-      <div className={styles.displaySecondary}>
-        <span>
-          {focusClock ? (
-            <>
-              {isOvertime ? "Atraso" : "Bloco"}{" "}
-              <strong>{isOvertime ? overtime : countdown}</strong>
-            </>
-          ) : (
-            <>
+      <div
+        className={styles.displaySecondary}
+        data-notice={hasNotice || undefined}
+      >
+        {hasNotice ? (
+          <>
+            <span className={styles.displaySecondaryStart}>
               Relógio <strong>{clock}</strong>
-            </>
-          )}
-        </span>
-        <VarianceTotal seconds={totalVariance} />
+            </span>
+            <span className={styles.displayNoticeTimer}>
+              {isOvertime && (
+                <span className={styles.displayNoticeTimerTag}>Atraso</span>
+              )}
+              <strong>{isOvertime ? overtime : countdown}</strong>
+            </span>
+            <VarianceTotal seconds={totalVariance} />
+          </>
+        ) : (
+          <>
+            <span>
+              {focusClock ? (
+                <>
+                  {isOvertime ? "Atraso" : "Bloco"}{" "}
+                  <strong>{isOvertime ? overtime : countdown}</strong>
+                </>
+              ) : (
+                <>
+                  Relógio <strong>{clock}</strong>
+                </>
+              )}
+            </span>
+            <VarianceTotal seconds={totalVariance} />
+          </>
+        )}
       </div>
     </div>
   );

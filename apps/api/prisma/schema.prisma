@@ -492,6 +492,7 @@ model Liturgy {
   blockElapsedSeconds Int                 @default(0) @map("block_elapsed_seconds")
   controlRevision     Int                 @default(0) @map("control_revision")
   controlStartedAt    DateTime?           @map("control_started_at") @db.Timestamptz(6)
+  lastTransition      Json?               @map("last_transition")
   finishedAt          DateTime?           @map("finished_at") @db.Timestamptz(6)
   displayFocus        LiturgyDisplayFocus @default(TIMER) @map("display_focus")
   noticeText          String?             @map("notice_text") @db.VarChar(160)
@@ -529,6 +530,7 @@ model LiturgyBlock {
   position        Int      @default(0) @db.SmallInt
   title           String   @db.VarChar(120)
   durationSeconds Int      @map("duration_seconds")
+  elapsedSeconds  Int?     @map("elapsed_seconds")
   varianceSeconds Int?     @map("variance_seconds")
   responsible     String?  @db.VarChar(80)
   notes           String?  @db.VarChar(255)

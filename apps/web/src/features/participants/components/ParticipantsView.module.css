@@ -240,7 +240,7 @@
 .tableWrapper {
   overflow: auto;
   max-inline-size: 100%;
-  max-block-size: min(560px, 75dvh);
+  max-block-size: max(460px, calc(100dvh - 300px));
   container-type: inline-size;
   border: 0;
   border-radius: var(--radius-card);

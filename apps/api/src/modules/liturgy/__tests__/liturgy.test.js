@@ -109,6 +109,7 @@ function setupFixture() {
         blockElapsedSeconds: 0,
         controlRevision: 0,
         controlStartedAt: null,
+        lastTransition: null,
         finishedAt: null,
         displayFocus: "TIMER",
         noticeText: null,
@@ -130,11 +131,14 @@ function setupFixture() {
       if (controlRevision?.increment) row.controlRevision += controlRevision.increment;
       return hydrate(row);
     },
-    async updateProgramTimer(id, data, { varianceChanges = [], expectedRevision }) {
+    async updateProgramTimer(id, data, { blockChanges = [], expectedRevision }) {
       const row = programs.get(id);
       if (row.controlRevision !== expectedRevision) return null;
-      for (const { blockId, varianceSeconds } of varianceChanges) {
-        row.blocks.find((b) => b.id === blockId).varianceSeconds = varianceSeconds;
+      for (const { blockId, varianceSeconds, elapsedSeconds } of blockChanges) {
+        Object.assign(
+          row.blocks.find((b) => b.id === blockId),
+          { varianceSeconds, elapsedSeconds },
+        );
       }
       Object.assign(row, data, { updatedAt: currentTime, controlRevision: row.controlRevision + 1 });
       return hydrate(row);
@@ -169,13 +173,26 @@ function setupFixture() {
       const row = programs.get(id);
       if (row.controlRevision !== expectedRevision) return null;
       row.controlRevision += 1;
-      row.blocks = blocks.map((b) => ({ id: `block-${nextId++}`, liturgyId: id, varianceSeconds: null, ...b }));
+      row.blocks = blocks.map((b) => ({
+        id: `block-${nextId++}`,
+        liturgyId: id,
+        elapsedSeconds: null,
+        varianceSeconds: null,
+        ...b,
+      }));
       return hydrate(row);
     },
     async createBlock(liturgyId, data) {
       const row = programs.get(liturgyId);
       const maxPos = row.blocks.reduce((acc, b) => Math.max(acc, b.position), -1);
-      row.blocks.push({ id: `block-${nextId++}`, liturgyId, position: maxPos + 1, varianceSeconds: null, ...data });
+      row.blocks.push({
+        id: `block-${nextId++}`,
+        liturgyId,
+        position: maxPos + 1,
+        elapsedSeconds: null,
+        varianceSeconds: null,
+        ...data,
+      });
       return hydrate(row);
     },
     async findBlockById(blockId) {
@@ -202,6 +219,7 @@ function setupFixture() {
       const row = programs.get(liturgyId);
       if (row.controlRevision !== expectedRevision) return null;
       row.controlRevision += 1;
+      row.lastTransition = null;
       blockIds.forEach((id, index) => {
         row.blocks.find((b) => b.id === id).position = index;
       });
@@ -269,6 +287,9 @@ function setupFixture() {
     },
     advanceSeconds(seconds) {
       currentTime = new Date(currentTime.getTime() + seconds * 1000);
+    },
+    advanceMs(ms) {
+      currentTime = new Date(currentTime.getTime() + ms);
     },
     lastScreenFeed(screenId) {
       return events.filter((e) => e.channel === `screen:${screenId}`).at(-1)?.payload;
@@ -504,7 +525,9 @@ describe("programação", () => {
     advanceSeconds(300);
     res = await service.controlTimer(programmer, program.id, { action: "PREVIOUS" });
     expect(variances(res)).toEqual([null, null]);
+    expect(res.program.blockElapsedSeconds).toBe(960);
 
+    await service.controlTimer(programmer, program.id, { action: "RESTART_BLOCK" });
     advanceSeconds(500);
     res = await service.controlTimer(programmer, program.id, { action: "NEXT" });
     expect(variances(res)).toEqual([-100, null]);
@@ -514,6 +537,121 @@ describe("programação", () => {
     const { items } = await service.listHistory(programmer, program.id);
     expect(items[0].blocks.map((block) => block.varianceSeconds)).toEqual([-100, 100]);
     expect(items[0]).toMatchObject({ plannedSeconds: 1800, varianceSeconds: 0 });
+  });
+
+  test("voltar ao bloco anterior soma o tempo passado no bloco da frente e só zera com RESTART_BLOCK", async () => {
+    const { service, advanceSeconds } = setupFixture();
+    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 900 });
+    await service.createBlock(programmer, program.id, { title: "Oferta", durationSeconds: 600 });
+    const [louvor, oferta] = (await service.getById(programmer, program.id)).program.blocks;
+
+    await service.controlTimer(programmer, program.id, { action: "START" });
+    advanceSeconds(120);
+    await service.controlTimer(programmer, program.id, { action: "NEXT" });
+
+    advanceSeconds(60);
+    let res = await service.controlTimer(programmer, program.id, { action: "PREVIOUS" });
+    expect(res.program).toMatchObject({ activeBlockId: louvor.id, blockElapsedSeconds: 180 });
+
+    res = await service.controlTimer(programmer, program.id, { action: "PREVIOUS" });
+    expect(res.program).toMatchObject({ activeBlockId: louvor.id, blockElapsedSeconds: 180 });
+
+    res = await service.controlTimer(programmer, program.id, { action: "SELECT", blockId: louvor.id });
+    expect(res.program).toMatchObject({ activeBlockId: louvor.id, blockElapsedSeconds: 180 });
+
+    advanceSeconds(20);
+    res = await service.controlTimer(programmer, program.id, { action: "NEXT" });
+    expect(res.program).toMatchObject({ activeBlockId: oferta.id, blockElapsedSeconds: 0 });
+
+    advanceSeconds(60);
+    res = await service.controlTimer(programmer, program.id, { action: "PREVIOUS" });
+    expect(res.program).toMatchObject({ activeBlockId: louvor.id, blockElapsedSeconds: 260 });
+
+    res = await service.controlTimer(programmer, program.id, { action: "RESTART_BLOCK" });
+    expect(res.program).toMatchObject({ activeBlockId: louvor.id, blockElapsedSeconds: 0 });
+  });
+
+  test("missclick de volta (< 15s) restaura bloco anterior e retoma o atual sem perder tempo", async () => {
+    const { service, advanceSeconds } = setupFixture();
+    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 900 });
+    await service.createBlock(programmer, program.id, { title: "Oferta", durationSeconds: 600 });
+    const [louvor, oferta] = (await service.getById(programmer, program.id)).program.blocks;
+
+    await service.controlTimer(programmer, program.id, { action: "START" });
+    advanceSeconds(900);
+    let res = await service.controlTimer(programmer, program.id, { action: "NEXT" });
+    expect(res.program.blocks[0]).toMatchObject({ elapsedSeconds: 900, varianceSeconds: 0 });
+
+    advanceSeconds(240);
+    res = await service.controlTimer(programmer, program.id, { action: "PREVIOUS" });
+    expect(res.program).toMatchObject({ activeBlockId: louvor.id, blockElapsedSeconds: 1140 });
+
+    advanceSeconds(2);
+    res = await service.controlTimer(programmer, program.id, { action: "NEXT" });
+    expect(res.program).toMatchObject({ activeBlockId: oferta.id, blockElapsedSeconds: 242 });
+    expect(res.program.blocks[0]).toMatchObject({ elapsedSeconds: 900, varianceSeconds: 0 });
+  });
+
+  test("interagir com o bloco (PAUSE/ADJUST) limpa o snapshot de missclick", async () => {
+    const { service, advanceSeconds } = setupFixture();
+    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 900 });
+    await service.createBlock(programmer, program.id, { title: "Oferta", durationSeconds: 600 });
+    const [louvor, oferta] = (await service.getById(programmer, program.id)).program.blocks;
+
+    await service.controlTimer(programmer, program.id, { action: "START" });
+    advanceSeconds(900);
+    await service.controlTimer(programmer, program.id, { action: "NEXT" });
+    advanceSeconds(120);
+    await service.controlTimer(programmer, program.id, { action: "PREVIOUS" });
+
+    await service.controlTimer(programmer, program.id, { action: "PAUSE" });
+    await service.controlTimer(programmer, program.id, { action: "RESUME" });
+    const res = await service.controlTimer(programmer, program.id, { action: "NEXT" });
+    expect(res.program).toMatchObject({ activeBlockId: oferta.id, blockElapsedSeconds: 0 });
+    expect(res.program.blocks.find((b) => b.id === louvor.id)).toMatchObject({ elapsedSeconds: 1020, varianceSeconds: 120 });
+  });
+
+  test("editar a duração de um bloco concluído atualiza variância sem distorcer elapsedSeconds ao voltar", async () => {
+    const { service, advanceSeconds } = setupFixture();
+    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 900 });
+    await service.createBlock(programmer, program.id, { title: "Oferta", durationSeconds: 600 });
+    const [louvor] = (await service.getById(programmer, program.id)).program.blocks;
+
+    await service.controlTimer(programmer, program.id, { action: "START" });
+    advanceSeconds(600);
+    await service.controlTimer(programmer, program.id, { action: "NEXT" });
+
+    let res = await service.updateBlock(programmer, program.id, louvor.id, { durationSeconds: 1200 });
+    expect(res.program.blocks[0]).toMatchObject({ elapsedSeconds: 600, varianceSeconds: -600 });
+
+    advanceSeconds(30);
+    res = await service.controlTimer(programmer, program.id, { action: "PREVIOUS" });
+    expect(res.program).toMatchObject({ activeBlockId: louvor.id, blockElapsedSeconds: 630 });
+  });
+
+  test("ir e voltar rapidamente entre blocos preserva os milissegundos e continua contando o tempo", async () => {
+    const { service, advanceMs } = setupFixture();
+    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 900 });
+    await service.createBlock(programmer, program.id, { title: "Oferta", durationSeconds: 600 });
+    const [louvor] = (await service.getById(programmer, program.id)).program.blocks;
+
+    await service.controlTimer(programmer, program.id, { action: "START" });
+
+    for (let i = 0; i < 3; i += 1) {
+      advanceMs(400);
+      await service.controlTimer(programmer, program.id, { action: "NEXT" });
+      advanceMs(400);
+      await service.controlTimer(programmer, program.id, { action: "PREVIOUS" });
+    }
+
+    advanceMs(600);
+    const paused = await service.controlTimer(programmer, program.id, { action: "PAUSE" });
+    expect(paused.program).toMatchObject({ activeBlockId: louvor.id, blockElapsedSeconds: 3 });
   });
 
   test("não inicia uma programação enquanto outra está ao vivo na mesma tela", async () => {
@@ -852,6 +990,54 @@ describe("telas de retorno", () => {
 
     await expect(screensService.list(makeActor(ROLES.VOLUNTEER, "vol-louvor", ["dept-louvor"]))).rejects.toMatchObject({
       statusCode: 403,
+    });
+  });
+
+  test("evento de vários dias reserva a tela durante todo o período do evento", async () => {
+    const { service, screensService, advanceTo } = setupFixture();
+
+    const { program } = await service.create(
+      programmer,
+      standalone("Congresso de jovens", "2026-12-18T19:00:00.000Z", "2026-12-20T21:00:00.000Z", {
+        returnScreenId: "screen-templo",
+        screenLeadMinutes: 60,
+      }),
+    );
+
+    expect(program.returnScreen.reservation).toEqual({
+      from: new Date("2026-12-18T18:00:00.000Z"),
+      until: new Date("2026-12-20T21:00:00.000Z"),
+    });
+
+    // Um culto no sábado no meio do congresso não pode usar a mesma tela
+    await expect(
+      service.create(
+        programmer,
+        standalone("Culto de Sábado", "2026-12-19T22:00:00.000Z", "2026-12-20T00:00:00.000Z", {
+          returnScreenId: "screen-templo",
+        }),
+      ),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    // Mesmo encerrando uma sessão na sexta-feira, a tela segue reservada e em uso no sábado
+    await service.createBlock(programmer, program.id, { title: "Abertura", durationSeconds: 600 });
+    advanceTo("2026-12-18T19:00:00.000Z");
+    await service.controlTimer(programmer, program.id, { action: "START" });
+    await service.controlTimer(programmer, program.id, { action: "FINISH" });
+
+    advanceTo("2026-12-19T15:00:00.000Z");
+    const { items } = await screensService.list(programmer);
+    const templo = items.find((s) => s.id === "screen-templo");
+    expect(templo).toMatchObject({
+      status: "IN_USE",
+      program: { id: program.id, name: "Congresso de jovens" },
+    });
+    expect(templo.reservations).toHaveLength(1);
+    expect(templo.reservations[0]).toMatchObject({
+      programId: program.id,
+      inUse: true,
+      from: new Date("2026-12-18T18:00:00.000Z"),
+      until: new Date("2026-12-20T21:00:00.000Z"),
     });
   });
 });

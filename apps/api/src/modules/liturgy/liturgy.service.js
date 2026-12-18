@@ -33,6 +33,7 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const PROGRAM_LIST_LOOKBACK_MS = 12 * 60 * 60 * 1000;
 const AGENDA_OPTIONS_LOOKBACK_MS = 3 * 60 * 60 * 1000;
 const AGENDA_OPTIONS_LIMIT = 20;
+const MISSCLICK_WINDOW_MS = 15 * 1000;
 
 const cleanOptionalText = (value) => {
   if (value === undefined) return undefined;
@@ -421,7 +422,12 @@ export function createLiturgyService({
 
       const patch = {};
       if (data.title !== undefined) patch.title = data.title;
-      if (data.durationSeconds !== undefined) patch.durationSeconds = data.durationSeconds;
+      if (data.durationSeconds !== undefined) {
+        patch.durationSeconds = data.durationSeconds;
+        if (Number.isFinite(block.elapsedSeconds)) {
+          patch.varianceSeconds = block.elapsedSeconds - data.durationSeconds;
+        }
+      }
       if (data.responsible !== undefined) patch.responsible = cleanOptionalText(data.responsible);
       if (data.notes !== undefined) patch.notes = cleanOptionalText(data.notes);
 
@@ -448,6 +454,7 @@ export function createLiturgyService({
           activeBlockId: fallback ? fallback.id : null,
           blockStartedAt: null,
           blockElapsedSeconds: 0,
+          lastTransition: null,
           controlRevision: { increment: 1 },
         });
       }
@@ -498,30 +505,105 @@ export function createLiturgyService({
       const currentIndex = blocks.findIndex((b) => b.id === program.activeBlockId);
       const currentBlock = blocks[currentIndex] ?? null;
       const keepRunning = program.timerStatus === "RUNNING";
-      const recordCurrent = () =>
-        currentBlock
-          ? [
-              {
-                blockId: currentBlock.id,
-                varianceSeconds: computeRunningElapsed(program, nowDate) - currentBlock.durationSeconds,
-              },
-            ]
-          : [];
-      const clearVariances = (fromIndex = 0, toIndex = blocks.length - 1) =>
+      const currentTiming = () => {
+        const elapsedSeconds = computeRunningElapsed(program, nowDate);
+        const remainderMs =
+          keepRunning && program.blockStartedAt
+            ? Math.max(0, nowDate.getTime() - new Date(program.blockStartedAt).getTime()) % 1000
+            : 0;
+        return { elapsedSeconds, remainderMs };
+      };
+      const elapsedOfRecordedBlock = (block) => {
+        if (Number.isFinite(block.elapsedSeconds)) return block.elapsedSeconds;
+        return Number.isFinite(block.varianceSeconds) ? block.durationSeconds + block.varianceSeconds : 0;
+      };
+      const elapsedReturningTo = (targetIndex) =>
+        blocks.slice(targetIndex, currentIndex).reduce((sum, block) => sum + elapsedOfRecordedBlock(block), 0) +
+        currentTiming().elapsedSeconds;
+      const recordCurrent = () => {
+        if (!currentBlock) return [];
+        const { elapsedSeconds } = currentTiming();
+        return [
+          {
+            blockId: currentBlock.id,
+            elapsedSeconds,
+            varianceSeconds: elapsedSeconds - currentBlock.durationSeconds,
+          },
+        ];
+      };
+      const clearBlockProgress = (fromIndex = 0, toIndex = blocks.length - 1) =>
         blocks
           .slice(Math.max(0, fromIndex), toIndex + 1)
-          .filter((block) => block.varianceSeconds !== null && block.varianceSeconds !== undefined)
-          .map((block) => ({ blockId: block.id, varianceSeconds: null }));
-      const leaveTo = (targetIndex) => {
-        if (currentIndex < 0 || targetIndex === currentIndex) return [];
-        return targetIndex > currentIndex ? recordCurrent() : clearVariances(targetIndex, currentIndex);
+          .filter(
+            (block) =>
+              (block.varianceSeconds !== null && block.varianceSeconds !== undefined) ||
+              (block.elapsedSeconds !== null && block.elapsedSeconds !== undefined),
+          )
+          .map((block) => ({ blockId: block.id, elapsedSeconds: null, varianceSeconds: null }));
+      const isMissclickReversal = (snapshot, fromId, toId) => {
+        if (!snapshot || snapshot.toBlockId !== fromId || snapshot.fromBlockId !== toId) return false;
+        const atMs = Date.parse(snapshot.at);
+        return Number.isFinite(atMs) && nowDate.getTime() - atMs <= MISSCLICK_WINDOW_MS;
       };
-      const moveTo = (target) => ({
-        timerStatus: keepRunning ? "RUNNING" : "PAUSED",
-        activeBlockId: target.id,
-        blockStartedAt: keepRunning ? nowDate : null,
-        blockElapsedSeconds: 0,
-      });
+      const transitionTo = (targetIndex) => {
+        const target = blocks[targetIndex];
+        const snapshot = program.lastTransition;
+        if (currentBlock && isMissclickReversal(snapshot, currentBlock.id, target.id)) {
+          const extraMs =
+            keepRunning && snapshot.wasRunning
+              ? Math.max(0, nowDate.getTime() - Date.parse(snapshot.at))
+              : 0;
+          const totalMs =
+            (snapshot.fromElapsedSeconds ?? 0) * 1000 + (snapshot.fromRemainderMs ?? 0) + extraMs;
+          const validIds = new Set(blocks.map((block) => block.id));
+          return {
+            patch: {
+              timerStatus: keepRunning ? "RUNNING" : "PAUSED",
+              activeBlockId: target.id,
+              blockStartedAt: keepRunning ? new Date(nowDate.getTime() - (totalMs % 1000)) : null,
+              blockElapsedSeconds: Math.floor(totalMs / 1000),
+              lastTransition: null,
+            },
+            changes: (snapshot.previousBlocks ?? []).filter((entry) => validIds.has(entry.blockId)),
+          };
+        }
+
+        const changes =
+          targetIndex > currentIndex ? recordCurrent() : clearBlockProgress(targetIndex, currentIndex);
+        const byId = new Map(blocks.map((block) => [block.id, block]));
+        const previousBlocks = changes.map(({ blockId: changedId }) => {
+          const prev = byId.get(changedId);
+          return {
+            blockId: changedId,
+            elapsedSeconds: prev?.elapsedSeconds ?? null,
+            varianceSeconds: prev?.varianceSeconds ?? null,
+          };
+        });
+        const { elapsedSeconds: currentElapsed, remainderMs } = currentTiming();
+        const nextElapsed = targetIndex < currentIndex ? elapsedReturningTo(targetIndex) : 0;
+        const nextSnapshot = currentBlock
+          ? {
+              fromBlockId: currentBlock.id,
+              toBlockId: target.id,
+              at: nowDate.toISOString(),
+              wasRunning: keepRunning,
+              fromElapsedSeconds: currentElapsed,
+              fromRemainderMs: remainderMs,
+              previousBlocks,
+            }
+          : null;
+
+        return {
+          patch: {
+            timerStatus: keepRunning ? "RUNNING" : "PAUSED",
+            activeBlockId: target.id,
+            blockStartedAt: keepRunning ? new Date(nowDate.getTime() - remainderMs) : null,
+            blockElapsedSeconds: nextElapsed,
+            lastTransition: nextSnapshot,
+          },
+          changes,
+        };
+      };
       const isFinishing = action === "FINISH" || (action === "NEXT" && currentIndex === blocks.length - 1);
 
       if (isFinishing) {
@@ -532,6 +614,7 @@ export function createLiturgyService({
             activeBlockId: null,
             blockStartedAt: null,
             blockElapsedSeconds: 0,
+            lastTransition: null,
             controlStartedAt: null,
             finishedAt: nowDate,
           },
@@ -550,7 +633,7 @@ export function createLiturgyService({
       }
 
       let patch = null;
-      let varianceChanges = [];
+      let blockChanges = [];
 
       if (action === "START") {
         const target = blockId ? blocks.find((b) => b.id === blockId) : blocks[0];
@@ -560,16 +643,18 @@ export function createLiturgyService({
           activeBlockId: target.id,
           blockStartedAt: nowDate,
           blockElapsedSeconds: 0,
+          lastTransition: null,
           controlStartedAt: isLive ? program.controlStartedAt : nowDate,
           finishedAt: null,
         };
-        varianceChanges = clearVariances();
+        blockChanges = clearBlockProgress();
       } else if (action === "PAUSE") {
         if (keepRunning) {
           patch = {
             timerStatus: "PAUSED",
             blockStartedAt: null,
-            blockElapsedSeconds: computeRunningElapsed(program, nowDate),
+            blockElapsedSeconds: currentTiming().elapsedSeconds,
+            lastTransition: null,
           };
         }
       } else if (action === "RESUME") {
@@ -578,31 +663,41 @@ export function createLiturgyService({
             timerStatus: "RUNNING",
             activeBlockId: program.activeBlockId ?? blocks[0].id,
             blockStartedAt: nowDate,
+            lastTransition: null,
           };
         }
       } else if (action === "SELECT") {
         const target = blocks.find((b) => b.id === blockId);
         if (!target) throw AppError.notFound("Bloco não encontrado nesta programação");
-        patch = moveTo(target);
-        varianceChanges = leaveTo(blocks.indexOf(target));
+        const targetIndex = blocks.indexOf(target);
+        if (targetIndex !== currentIndex) {
+          ({ patch, changes: blockChanges } = transitionTo(targetIndex));
+        }
       } else if (action === "NEXT") {
-        patch = moveTo(blocks[currentIndex + 1]);
-        varianceChanges = recordCurrent();
+        ({ patch, changes: blockChanges } = transitionTo(currentIndex + 1));
       } else if (action === "PREVIOUS") {
         const targetIndex = Math.max(0, currentIndex - 1);
-        patch = moveTo(blocks[targetIndex]);
-        varianceChanges = leaveTo(targetIndex);
+        if (targetIndex !== currentIndex) {
+          ({ patch, changes: blockChanges } = transitionTo(targetIndex));
+        }
       } else if (action === "ADJUST") {
         if (currentIndex < 0) throw AppError.badRequest("Nenhum bloco ativo para ajustar o tempo");
-        patch = { blockElapsedSeconds: (program.blockElapsedSeconds ?? 0) - deltaSeconds };
+        patch = {
+          blockElapsedSeconds: (program.blockElapsedSeconds ?? 0) - deltaSeconds,
+          lastTransition: null,
+        };
       } else if (action === "RESTART_BLOCK") {
         if (currentIndex < 0) throw AppError.badRequest("Nenhum bloco ativo para reiniciar o tempo");
-        patch = { blockStartedAt: keepRunning ? nowDate : null, blockElapsedSeconds: 0 };
+        patch = {
+          blockStartedAt: keepRunning ? nowDate : null,
+          blockElapsedSeconds: 0,
+          lastTransition: null,
+        };
       }
 
       if (!patch) return commit(program, program);
       const updated = await repository.updateProgramTimer(program.id, patch, {
-        varianceChanges,
+        blockChanges,
         expectedRevision: currentRevision,
       });
       if (!updated) throw controlledByOtherConflict();

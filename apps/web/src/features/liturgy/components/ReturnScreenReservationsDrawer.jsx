@@ -1,25 +1,27 @@
 "use client";
 
 import { useRef } from "react";
-import {
-  PROGRAM_STATUS_LABELS,
-  describeStart,
-  formatTimeOfDay,
-} from "../utils/programFormat";
+import { PROGRAM_STATUS_LABELS, describeStart } from "../utils/programFormat";
 import { LiturgyDrawerFrame } from "./LiturgyDrawerFrame";
 import styles from "./LiturgyDrawer.module.css";
 
 function groupByDay(reservations) {
   const groups = [];
   for (const reservation of reservations) {
-    const { dateIso, display } = describeStart(reservation.from);
+    const from = describeStart(reservation.from);
+    const until = describeStart(reservation.until);
+    const isMultiDay = from.dateIso !== until.dateIso;
+    const key = isMultiDay ? `${from.dateIso}_${until.dateIso}` : from.dateIso;
+    const label = isMultiDay
+      ? `${from.display.fullDateLabel} – ${until.display.fullDateLabel}`
+      : from.display.fullDateLabel;
     const current = groups.at(-1);
-    if (current?.dateIso === dateIso) {
+    if (current?.key === key) {
       current.items.push(reservation);
     } else {
       groups.push({
-        dateIso,
-        label: display.fullDateLabel,
+        key,
+        label,
         items: [reservation],
       });
     }
@@ -28,13 +30,8 @@ function groupByDay(reservations) {
 }
 
 function describeReservationDetails(reservation) {
-  const parts = [
-    `Culto ${formatTimeOfDay(reservation.startsAt)} às ${formatTimeOfDay(reservation.endsAt)}`,
-  ];
-  if (reservation.leadMinutes > 0) {
-    parts.push(`${reservation.leadMinutes} min de antecedência`);
-  }
-  return parts.join(" · ");
+  const from = describeStart(reservation.from);
+  return `Liberada a partir das ${from.time}`;
 }
 
 export function ReturnScreenReservationsDrawer({ screen, onClose }) {
@@ -61,46 +58,51 @@ export function ReturnScreenReservationsDrawer({ screen, onClose }) {
       ) : (
         groups.map((group) => (
           <section
-            key={group.dateIso}
+            key={group.key}
             className={styles.reservationDay}
             aria-label={group.label}
           >
             <h3 className={styles.reservationDayTitle}>{group.label}</h3>
             <ul className={styles.optionList}>
-              {group.items.map((reservation) => (
-                <li key={reservation.programId}>
-                  <div className={styles.reservationRow}>
-                    <span className={styles.reservationTime}>
-                      <span className={styles.reservationTimeFrom}>
-                        {formatTimeOfDay(reservation.from)}
+              {group.items.map((reservation) => {
+                const from = describeStart(reservation.from);
+                const until = describeStart(reservation.until);
+
+                return (
+                  <li key={reservation.programId}>
+                    <div className={styles.reservationRow}>
+                      <span className={styles.reservationTime}>
+                        <span className={styles.reservationTimeFrom}>
+                          {from.time}
+                        </span>
+                        <span className={styles.reservationTimeUntil}>
+                          até {until.time}
+                        </span>
                       </span>
-                      <span className={styles.reservationTimeUntil}>
-                        até {formatTimeOfDay(reservation.until)}
+                      <span className={styles.optionText}>
+                        <span className={styles.optionTitle}>
+                          {reservation.name}
+                        </span>
+                        <span className={styles.optionMeta}>
+                          {describeReservationDetails(reservation)}
+                        </span>
                       </span>
-                    </span>
-                    <span className={styles.optionText}>
-                      <span className={styles.optionTitle}>
-                        {reservation.name}
-                      </span>
-                      <span className={styles.optionMeta}>
-                        {describeReservationDetails(reservation)}
-                      </span>
-                    </span>
-                    {(reservation.inUse || reservation.status === "LIVE") && (
-                      <span
-                        className={styles.optionPill}
-                        data-status={
-                          reservation.status === "LIVE" ? "LIVE" : "FREE"
-                        }
-                      >
-                        {reservation.status === "LIVE"
-                          ? PROGRAM_STATUS_LABELS.LIVE
-                          : "Em uso"}
-                      </span>
-                    )}
-                  </div>
-                </li>
-              ))}
+                      {(reservation.inUse || reservation.status === "LIVE") && (
+                        <span
+                          className={styles.optionPill}
+                          data-status={
+                            reservation.status === "LIVE" ? "LIVE" : "FREE"
+                          }
+                        >
+                          {reservation.status === "LIVE"
+                            ? PROGRAM_STATUS_LABELS.LIVE
+                            : "Em uso"}
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))

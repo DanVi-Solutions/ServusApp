@@ -32,7 +32,7 @@ export function ProgramNoticeDrawer({ program, onSaved, onClose }) {
 
   const trimmed = text.trim();
 
-  const run = async (request, label) => {
+  const run = async (request, celebrate = false) => {
     setIsSaving(true);
     setError("");
     const result = await request();
@@ -42,8 +42,8 @@ export function ProgramNoticeDrawer({ program, onSaved, onClose }) {
       return false;
     }
     onSaved?.(result.data);
-    if (label) {
-      await closeDrawerAfterSave(dialogRef.current, { label });
+    if (celebrate) {
+      await closeDrawerAfterSave(dialogRef.current, { label: "", fast: true });
     } else {
       await closeAnimatedRightDrawer(dialogRef.current);
     }
@@ -54,7 +54,7 @@ export function ProgramNoticeDrawer({ program, onSaved, onClose }) {
   const handleSubmit = (event) => {
     event.preventDefault();
     if (isSaving || !trimmed) return;
-    run(() => sendProgramNotice(program.id, trimmed), "Aviso na tela");
+    run(() => sendProgramNotice(program.id, trimmed), true);
   };
 
   return (

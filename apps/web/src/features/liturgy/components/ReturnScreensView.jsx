@@ -21,7 +21,7 @@ import {
   deleteReturnScreen,
   listReturnScreens,
 } from "../services/liturgyService";
-import { describeStart } from "../utils/programFormat";
+import { describeStart, formatShortDayMonth } from "../utils/programFormat";
 import { ScreenMonitorBadge } from "./ScreenMonitorBadge";
 import styles from "./ReturnScreensView.module.css";
 
@@ -32,8 +32,12 @@ function describeNextReservation(screen) {
     (reservation) => !reservation.inUse,
   );
   if (!upcoming) return null;
-  const { display, time } = describeStart(upcoming.from);
-  return `${upcoming.name} · ${display.weekdayShort} ${display.day} ${display.monthShort}, ${time}`;
+  const from = describeStart(upcoming.from);
+  const until = describeStart(upcoming.until);
+  if (from.dateIso === until.dateIso) {
+    return `${upcoming.name} · ${formatShortDayMonth(from.display)}`;
+  }
+  return `${upcoming.name} · ${formatShortDayMonth(from.display)} - ${formatShortDayMonth(until.display)}`;
 }
 
 export function ReturnScreensView() {

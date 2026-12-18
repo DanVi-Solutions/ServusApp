@@ -1,4 +1,10 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
+
+const normalizeLiturgyPatch = (data) =>
+  "lastTransition" in data && data.lastTransition === null
+    ? { ...data, lastTransition: Prisma.DbNull }
+    : data;
 
 const blockSelect = {
   id: true,
@@ -6,6 +12,7 @@ const blockSelect = {
   position: true,
   title: true,
   durationSeconds: true,
+  elapsedSeconds: true,
   varianceSeconds: true,
   responsible: true,
   notes: true,
@@ -57,7 +64,7 @@ const findScreenWithPrograms = (id, since, client = prisma) =>
 const scopedRepository = (client) => ({
   findScreenWithPrograms: (id, since) => findScreenWithPrograms(id, since, client),
   createProgram: (data) => client.liturgy.create({ data, include: programInclude }),
-  updateProgram: (id, data) => client.liturgy.update({ where: { id }, data, include: programInclude }),
+  updateProgram: (id, data) => client.liturgy.update({ where: { id }, data: normalizeLiturgyPatch(data), include: programInclude }),
 });
 
 export const liturgyRepository = {
@@ -129,15 +136,18 @@ export const liturgyRepository = {
     return count > 0;
   },
 
-  async updateProgramTimer(id, data, { varianceChanges = [], expectedRevision }) {
+  async updateProgramTimer(id, data, { blockChanges = [], expectedRevision }) {
     return prisma.$transaction(async (tx) => {
       const { count } = await tx.liturgy.updateMany({
         where: { id, controlRevision: expectedRevision },
-        data: { ...data, controlRevision: { increment: 1 } },
+        data: { ...normalizeLiturgyPatch(data), controlRevision: { increment: 1 } },
       });
       if (count === 0) return null;
-      for (const { blockId, varianceSeconds } of varianceChanges) {
-        await tx.liturgyBlock.update({ where: { id: blockId }, data: { varianceSeconds } });
+      for (const { blockId, varianceSeconds, elapsedSeconds } of blockChanges) {
+        await tx.liturgyBlock.update({
+          where: { id: blockId },
+          data: { varianceSeconds, elapsedSeconds },
+        });
       }
       return findProgram(id, tx);
     });
@@ -147,7 +157,7 @@ export const liturgyRepository = {
     return prisma.$transaction(async (tx) => {
       const { count } = await tx.liturgy.updateMany({
         where: { id, controlRevision: expectedRevision },
-        data: { ...data, controlRevision: { increment: 1 } },
+        data: { ...normalizeLiturgyPatch(data), controlRevision: { increment: 1 } },
       });
       if (count === 0) return null;
       const { blocks, ...period } = run;
@@ -210,7 +220,7 @@ export const liturgyRepository = {
     return prisma.$transaction(async (tx) => {
       const { count } = await tx.liturgy.updateMany({
         where: { id: liturgyId, controlRevision: expectedRevision },
-        data: { controlRevision: { increment: 1 } },
+        data: { lastTransition: Prisma.DbNull, controlRevision: { increment: 1 } },
       });
       if (count === 0) return null;
       for (const [position, id] of blockIds.entries()) {

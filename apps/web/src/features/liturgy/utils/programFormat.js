@@ -2,6 +2,7 @@ import {
   APP_TIME_ZONE,
   extractDateAndTimeInZone,
   formatScheduleDateDisplay,
+  formatWeekdayShortTitle,
 } from "@/features/schedules/utils/scheduleDates";
 
 export const DEFAULT_SCREEN_LEAD_MINUTES = 60;
@@ -32,6 +33,14 @@ export function describeStart(startsAt) {
   };
 }
 
+export function formatShortDayMonth(display) {
+  return `${display.day} de ${display.monthShort.toLowerCase()}`;
+}
+
+export function formatShortDate(display) {
+  return `${formatWeekdayShortTitle(display.weekdayFull)}, ${formatShortDayMonth(display)}`;
+}
+
 export function describePeriod(startsAt, endsAt) {
   const start = describeStart(startsAt);
   if (!endsAt) return start.label;
@@ -39,7 +48,7 @@ export function describePeriod(startsAt, endsAt) {
   if (end.dateIso === start.dateIso) {
     return `${start.display.fullDateLabel} · ${start.time} às ${end.time}`;
   }
-  return `${start.display.weekdayShort} ${start.display.day} ${start.display.monthShort}, ${start.time} até ${end.display.weekdayShort} ${end.display.day} ${end.display.monthShort}, ${end.time}`;
+  return `${formatShortDate(start.display)}, ${start.time} até ${formatShortDate(end.display)}, ${end.time}`;
 }
 
 export function formatTimeOfDay(value) {
@@ -52,7 +61,7 @@ export function describeMoment(value, referenceValue) {
     moment.dateIso ===
     extractDateAndTimeInZone(referenceValue, APP_TIME_ZONE).dateIso;
   if (isSameDay) return `às ${moment.time}`;
-  return `em ${moment.display.day} ${moment.display.monthShort} às ${moment.time}`;
+  return `em ${formatShortDayMonth(moment.display)} às ${moment.time}`;
 }
 
 export const programHref = (id) =>

@@ -12,7 +12,6 @@ import {
   computeServerOffsetMs,
   formatClock,
   formatCountdown,
-  formatDuration,
   useLiturgyTimer,
 } from "../hooks/useLiturgyTimer";
 import { getReturnScreenStreamUrl } from "../services/liturgyService";
@@ -124,6 +123,20 @@ export function ReturnScreenView({ token }) {
       : (feed?.program ?? null);
   const screenName = feed?.screen?.name ?? "Tela de retorno";
   const isOffline = phase === "ready" && connection !== "open";
+  const isLive = Boolean(program) && program.status === "LIVE";
+  const notice = program?.notice ?? null;
+  const hasNotice = Boolean(notice);
+  const [displayedNotice, setDisplayedNotice] = useState(notice?.text ?? "");
+  if (notice?.text && notice.text !== displayedNotice) {
+    setDisplayedNotice(notice.text);
+  }
+  const isOvertimeOrZero =
+    isLive && Boolean(timer.activeBlock) && timer.remainingSeconds <= 0;
+  const liveTone = isOvertimeOrZero
+    ? "overtime"
+    : isLive && timer.isWarning
+      ? "warning"
+      : "normal";
 
   let content;
   if (phase === "missing") {
@@ -152,6 +165,7 @@ export function ReturnScreenView({ token }) {
         title={program.name}
         subtitle={`Início às ${formatTimeOfDay(program.startsAt)}${firstBlock ? ` · Primeiro bloco: ${firstBlock.title}` : ""}`}
         clock={clock}
+        notice={notice}
       />
     );
   } else if (program.status !== "LIVE") {
@@ -160,23 +174,37 @@ export function ReturnScreenView({ token }) {
         title={program.name}
         subtitle="Programação encerrada"
         clock={clock}
+        notice={notice}
       />
     );
   } else {
-    content = <LiveState program={program} timer={timer} clock={clock} />;
+    content = (
+      <LiveState
+        program={program}
+        timer={timer}
+        clock={clock}
+        tone={liveTone}
+        hasNotice={hasNotice}
+        displayedNotice={displayedNotice}
+      />
+    );
   }
 
   return (
     <main
       className={styles.screen}
+      data-tone={liveTone}
+      data-notice={hasNotice || undefined}
       data-cursor-hidden={cursorHidden || undefined}
       onDoubleClick={toggleFullscreen}
       title="Clique duas vezes ou pressione F para tela cheia"
     >
-      {program?.notice && (
-        <div key={program.notice.sentAt} className={styles.notice} role="alert">
-          {program.notice.text}
-        </div>
+      {hasNotice && (
+        <span
+          key={notice.sentAt}
+          className={styles.noticeFlash}
+          aria-hidden="true"
+        />
       )}
       {content}
       {isOffline && (
@@ -196,11 +224,23 @@ function describeUpcoming(reservation) {
   return `${from.display.fullDateLabel} · a partir das ${from.time}${startNote}`;
 }
 
-function IdleState({ title, subtitle, clock, upcoming = null }) {
+function IdleState({
+  title,
+  subtitle,
+  clock,
+  upcoming = null,
+  notice = null,
+}) {
   return (
     <section className={styles.idle}>
       <h1 className={styles.idleTitle}>{title}</h1>
-      <p className={styles.idleClock}>{clock}</p>
+      {notice ? (
+        <p className={styles.idleNotice} role="alert">
+          {notice.text}
+        </p>
+      ) : (
+        <p className={styles.idleClock}>{clock}</p>
+      )}
       {subtitle && <p className={styles.idleSubtitle}>{subtitle}</p>}
       {upcoming && (
         <div className={styles.upcoming}>
@@ -215,21 +255,30 @@ function IdleState({ title, subtitle, clock, upcoming = null }) {
   );
 }
 
-function LiveState({ program, timer, clock }) {
-  const {
-    activeBlock,
-    nextBlock,
-    remainingSeconds,
-    isOvertime,
-    isWarning,
-    progressPercent,
-  } = timer;
+function LiveState({
+  program,
+  timer,
+  clock,
+  tone,
+  hasNotice,
+  displayedNotice,
+}) {
+  const { activeBlock, remainingSeconds } = timer;
   const focusClock = program.displayFocus === "CLOCK";
   const isPaused = program.timerStatus === "PAUSED";
   const countdown = activeBlock
     ? formatCountdown(Math.max(0, remainingSeconds))
     : "--:--";
-  const tone = isOvertime ? "overtime" : isWarning ? "warning" : "normal";
+  const timerSlot = hasNotice
+    ? "bottom-left"
+    : focusClock
+      ? "bottom-center"
+      : "hero";
+  const clockSlot = hasNotice
+    ? "bottom-right"
+    : focusClock
+      ? "hero"
+      : "bottom-center";
 
   return (
     <section
@@ -242,31 +291,32 @@ function LiveState({ program, timer, clock }) {
         {isPaused && <span className={styles.pausedTag}>Pausado</span>}
       </h1>
 
-      <p className={styles.main}>{focusClock ? clock : countdown}</p>
-
-      <div className={styles.progress} aria-hidden="true">
-        <span
-          className={styles.progressFill}
-          style={{ width: `${progressPercent}%` }}
-        />
+      <div
+        className={styles.noticeHero}
+        data-visible={hasNotice || undefined}
+        role={hasNotice ? "alert" : undefined}
+        aria-hidden={!hasNotice || undefined}
+      >
+        {displayedNotice}
       </div>
 
-      <footer className={styles.footer}>
-        <p className={styles.next}>
-          {nextBlock ? (
-            <>
-              <span className={styles.nextLabel}>A seguir</span>
-              {nextBlock.title}
-              <span className={styles.nextDuration}>
-                {formatDuration(nextBlock.durationSeconds)}
-              </span>
-            </>
-          ) : (
-            <span className={styles.nextLabel}>Último bloco</span>
-          )}
-        </p>
-        <p className={styles.secondary}>{focusClock ? countdown : clock}</p>
-      </footer>
+      <p
+        className={styles.readout}
+        data-role="timer"
+        data-slot={timerSlot}
+        data-long={countdown.length >= 7 || undefined}
+      >
+        {countdown}
+      </p>
+
+      <p
+        className={styles.readout}
+        data-role="clock"
+        data-slot={clockSlot}
+        data-long={clock.length >= 7 || undefined}
+      >
+        {clock}
+      </p>
     </section>
   );
 }

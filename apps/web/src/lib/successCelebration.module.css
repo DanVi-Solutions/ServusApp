@@ -107,6 +107,14 @@
   opacity: 0;
 }
 
+.label:empty {
+  display: none;
+}
+
+.stage:has(.label:empty) .figure {
+  margin-block-end: 0;
+}
+
 .caption {
   max-width: 28ch;
   color: var(--ink-secondary);
