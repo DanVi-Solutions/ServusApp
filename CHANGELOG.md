@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.4.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.3.0...v1.4.0) (2026-12-18)
+
+
+### Funcionalidades
+
+* adiciona telas de retorno no servus ([26ba0aa](https://github.com/DanVi-Solutions/ServusApp/commit/26ba0aa33d460a0c8d61981e95fdd80ad626b625))
+* exibe janela personalizada para usuarios autorizados a espectarem ([0595265](https://github.com/DanVi-Solutions/ServusApp/commit/059526574a14fc5607236ff33ae10efbc2f31439))
+
+
+### Correções
+
+* Ajuste de Lint ([dc9dc9d](https://github.com/DanVi-Solutions/ServusApp/commit/dc9dc9d6f90de18b48da84f33778f6cb30050055))
+* ajustes gerais na aba de programação ([95c0ab6](https://github.com/DanVi-Solutions/ServusApp/commit/95c0ab6ea640b61f4368a47a05b54934f90db32a))
+* ajustes na tela de controle ([59976df](https://github.com/DanVi-Solutions/ServusApp/commit/59976df13663e5ef989c5dd36c67030937a60cdd))
+* correção de bugs da tela de programação e melhoria na tela de retorno ([88d166b](https://github.com/DanVi-Solutions/ServusApp/commit/88d166bae79ef4e412c49bdcd4a6b636fe41d88e))
+
 ## [1.3.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.2.0...v1.3.0) (2026-12-14)
 
 
