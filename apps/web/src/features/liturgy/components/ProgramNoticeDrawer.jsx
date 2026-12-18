@@ -12,12 +12,6 @@ import { LiturgyDrawerFrame } from "./LiturgyDrawerFrame";
 import styles from "./LiturgyDrawer.module.css";
 
 const MAX_LENGTH = 160;
-const QUICK_NOTICES = [
-  "Encerrar em 2 minutos",
-  "Finalizar agora",
-  "Estender por mais 5 minutos",
-  "Chamar o próximo",
-];
 
 export function ProgramNoticeDrawer({ program, onSaved, onClose }) {
   const dialogRef = useRef(null);
@@ -113,26 +107,6 @@ export function ProgramNoticeDrawer({ program, onSaved, onClose }) {
         <span id={counterId} className={styles.counter}>
           {text.length}/{MAX_LENGTH}
         </span>
-      </div>
-
-      <div className={styles.fieldGroup}>
-        <span className={styles.fieldLabel}>Sugestões</span>
-        <div className={styles.inlineActions}>
-          {QUICK_NOTICES.map((suggestion) => (
-            <button
-              key={suggestion}
-              type="button"
-              className={styles.ghostButton}
-              disabled={isSaving}
-              onClick={() => {
-                setText(suggestion);
-                textRef.current?.focus();
-              }}
-            >
-              {suggestion}
-            </button>
-          ))}
-        </div>
       </div>
 
       {error && (
