@@ -6,6 +6,7 @@ import {
   assertCanListReturnScreens,
   assertCanManageReturnScreens,
   canManageReturnScreens,
+  liturgyDepartmentOf,
 } from "../liturgy/liturgy.policy.js";
 import { liturgyRepository } from "../liturgy/liturgy.repository.js";
 import { currentProgramOf, programNameOf, toScreenFeed, toScreenSummary } from "../liturgy/liturgy.state.js";
@@ -58,6 +59,7 @@ export function createReturnScreensService({
       const rows = await repository.list(since(nowDate));
       return {
         canManage: canManageReturnScreens(auth, accessDepartments),
+        hasLiturgyDepartment: Boolean(liturgyDepartmentOf(accessDepartments)),
         items: rows.map((row) => summarize(row, nowDate)),
         serverNow: nowDate.toISOString(),
       };

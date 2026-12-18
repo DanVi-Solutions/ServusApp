@@ -123,20 +123,10 @@ export function hasDemandManagementRole(entityOrRole) {
 
 export function canManageLiturgy(entity, departments = null) {
   if (!entity) return false;
-  if (isAtLeast(entity, ROLES.GENERAL_MANAGER)) return true;
-  const userDepartments = Array.isArray(entity.departments)
-    ? entity.departments
-    : [];
-  if (userDepartments.some((dept) => Boolean(dept?.hasLiturgy))) {
-    return true;
-  }
-  if (Array.isArray(departments)) {
-    const userIds = new Set(getDepartmentIds(entity));
-    return departments.some(
-      (dept) => Boolean(dept?.hasLiturgy) && userIds.has(dept.id)
-    );
-  }
-  return false;
+  if (isAdmin(entity)) return true;
+  return userDepartmentsWithFlags(entity, departments).some((dept) =>
+    Boolean(dept?.hasLiturgy),
+  );
 }
 
 export function canViewLiturgy(entity, departments = null) {
@@ -145,24 +135,29 @@ export function canViewLiturgy(entity, departments = null) {
   return Boolean(entity.canViewLiturgy);
 }
 
-export function canAuthorizeLiturgyViewers(entity) {
-  if (!entity) return false;
-  return isAtLeast(entity, ROLES.GENERAL_MANAGER);
+export function canAuthorizeLiturgyViewers(entity, departments = null) {
+  return canManageLiturgy(entity, departments);
 }
 
 function userDepartmentsWithFlags(entity, departments) {
   const userIds = new Set(getDepartmentIds(entity));
-  const catalog = Array.isArray(departments) ? departments : [];
-  const own = Array.isArray(entity?.departments) ? entity.departments : [];
-  return [
-    ...own,
-    ...catalog.filter((dept) => userIds.has(dept?.id)),
-  ];
+  if (Array.isArray(departments) && departments.length > 0) {
+    const matched = departments.filter((dept) => userIds.has(dept?.id));
+    if (matched.length > 0) return matched;
+  }
+  return Array.isArray(entity?.departments) ? entity.departments : [];
 }
 
 export function canViewReturnScreens(entity, departments = null) {
   if (!entity) return false;
   if (isAdmin(entity)) return true;
+  if (
+    Array.isArray(departments) &&
+    departments.length > 0 &&
+    !departments.some((dept) => Boolean(dept?.hasLiturgy))
+  ) {
+    return false;
+  }
   return userDepartmentsWithFlags(entity, departments).some(
     (dept) => Boolean(dept?.hasLiturgy) || Boolean(dept?.hasReturnScreens),
   );

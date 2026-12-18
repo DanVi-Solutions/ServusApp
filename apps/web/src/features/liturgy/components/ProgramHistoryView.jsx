@@ -18,6 +18,7 @@ import {
   describeStart,
   formatTimeOfDay,
   programHref,
+  programTagOf,
 } from "../utils/programFormat";
 import pageStyles from "./ProgramView.module.css";
 import styles from "./ProgramHistoryView.module.css";
@@ -174,7 +175,11 @@ export function ProgramHistoryView({ programId }) {
     Boolean(program) &&
     describeStart(program.startsAt).dateIso !==
       describeStart(program.endsAt).dateIso;
-  const canCopy = Boolean(history?.canManage) && program?.status !== "LIVE";
+  const serverNowMs = history?.serverNow ? Date.parse(history.serverNow) : NaN;
+  const isEnded =
+    Boolean(program) && programTagOf(program, serverNowMs) === "FINISHED";
+  const canCopy =
+    Boolean(history?.canManage) && program?.status !== "LIVE" && !isEnded;
 
   return (
     <div className={pageStyles.page}>

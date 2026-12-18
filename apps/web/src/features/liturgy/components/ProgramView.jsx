@@ -66,6 +66,8 @@ const UNAVAILABLE_MESSAGES = {
 };
 
 const SHEET_DRAG_THRESHOLD_PX = 36;
+const SHEET_DRAG_START_PX = 4;
+const SHEET_FLICK_VELOCITY = 0.35;
 const SHEET_GAP_BELOW_DISPLAY_PX = 12;
 const SHEET_MIN_EXPANDED_PX = 260;
 const SHEET_MAX_VIEWPORT_SHARE = 0.88;
@@ -95,7 +97,7 @@ function describeHistory(runCount) {
 
 export function ProgramView({ programId }) {
   const toast = useToast();
-  const { openWorkspaceDrawer } = usePrivateWorkspace();
+  const { openWorkspaceDrawer, broadcastWorkspaceSync } = usePrivateWorkspace();
   const {
     phase,
     program,
@@ -118,7 +120,12 @@ export function ProgramView({ programId }) {
   const timer = useLiturgyTimer(previewProgram, serverOffsetMs);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [sheetHeight, setSheetHeight] = useState(null);
+  const [sheetDragHeight, setSheetDragHeight] = useState(null);
+  const [sheetDragProgress, setSheetDragProgress] = useState(0);
   const displayRef = useRef(null);
+  const sheetRef = useRef(null);
+  const sheetHandleRef = useRef(null);
+  const collapsedHeightRef = useRef(166);
   const sheetDragRef = useRef(null);
   const [pendingBlockDelete, setPendingBlockDelete] = useState(null);
   const [blockDeleteError, setBlockDeleteError] = useState("");
@@ -195,6 +202,10 @@ export function ProgramView({ programId }) {
       : null;
   const isAwaitingRelease =
     isFinished && releaseAtMs !== null && timer.serverNowMs < releaseAtMs;
+  const isEnded = tag === "FINISHED";
+  const canEdit = canManage && !isEnded;
+  const showPlanToolbar =
+    canManage && !isLive && (!isEnded || isAwaitingRelease);
 
   const reload = async () => {
     const latest = await getProgram(programId);
@@ -214,14 +225,22 @@ export function ProgramView({ programId }) {
     return true;
   };
 
-  const control = (action, extra = {}) =>
-    run(action, () =>
+  const control = async (action, extra = {}) => {
+    const ok = await run(action, () =>
       controlProgramTimer(programId, {
         action,
         ...extra,
         expectedRevision: program.controlRevision,
       }),
     );
+    if (
+      ok &&
+      (action === "START" || action === "FINISH" || action === "NEXT")
+    ) {
+      broadcastWorkspaceSync();
+    }
+    return ok;
+  };
 
   const handleReorder = async (blockIds) => {
     applyLocal((current) => ({
@@ -294,20 +313,119 @@ export function ProgramView({ programId }) {
   };
 
   const handleSheetPointerDown = (event) => {
+    if (typeof window === "undefined") return;
+    if (!window.matchMedia("(max-width: 959px)").matches) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const inHeader = Boolean(target.closest(`.${styles.sheetHeader}`));
+    const inCollapsedSummary =
+      !sheetExpanded && Boolean(target.closest(`.${styles.sheetSummary}`));
+    if (!inHeader && !inCollapsedSummary) return;
+
+    const control = target.closest("button, a, input");
+    if (control && control !== sheetHandleRef.current) return;
+
+    const sheetEl = sheetRef.current;
+    if (!sheetEl) return;
+
+    const currentHeight = sheetEl.getBoundingClientRect().height;
+    if (!sheetExpanded) {
+      collapsedHeightRef.current = currentHeight;
+    }
+    const collapsedHeight = collapsedHeightRef.current;
+    const expandedHeight = Math.max(
+      collapsedHeight + 1,
+      measureExpandedSheet(displayRef.current) ??
+        Math.round(window.innerHeight * 0.72),
+    );
+
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    sheetDragRef.current = { startY: event.clientY };
+    sheetDragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      lastY: event.clientY,
+      lastTime: performance.now(),
+      velocityY: 0,
+      startHeight: currentHeight,
+      collapsedHeight,
+      expandedHeight,
+      moved: false,
+      startedInHeader: inHeader,
+    };
   };
 
-  const handleSheetPointerUp = (event) => {
+  const handleSheetPointerMove = (event) => {
     const drag = sheetDragRef.current;
-    sheetDragRef.current = null;
-    if (!drag) return;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
     const deltaY = event.clientY - drag.startY;
-    if (Math.abs(deltaY) < SHEET_DRAG_THRESHOLD_PX) {
-      setSheetOpen(!sheetExpanded);
-    } else {
-      setSheetOpen(deltaY < 0);
+    if (!drag.moved) {
+      if (Math.abs(deltaY) < SHEET_DRAG_START_PX) return;
+      drag.moved = true;
     }
+
+    const now = performance.now();
+    const dt = Math.max(1, now - drag.lastTime);
+    drag.velocityY = (event.clientY - drag.lastY) / dt;
+    drag.lastY = event.clientY;
+    drag.lastTime = now;
+
+    const nextHeight = Math.round(
+      Math.min(
+        drag.expandedHeight,
+        Math.max(drag.collapsedHeight, drag.startHeight - deltaY),
+      ),
+    );
+    const span = Math.max(1, drag.expandedHeight - drag.collapsedHeight);
+    setSheetDragHeight(nextHeight);
+    setSheetDragProgress((nextHeight - drag.collapsedHeight) / span);
+  };
+
+  const finishSheetDrag = (event, { cancelled = false } = {}) => {
+    const drag = sheetDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    sheetDragRef.current = null;
+
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    setSheetDragHeight(null);
+    setSheetDragProgress(0);
+
+    if (cancelled) return;
+
+    if (!drag.moved) {
+      if (drag.startedInHeader) {
+        setSheetOpen(!sheetExpanded);
+      }
+      return;
+    }
+
+    const deltaY = event.clientY - drag.startY;
+    const finalHeight = Math.min(
+      drag.expandedHeight,
+      Math.max(drag.collapsedHeight, drag.startHeight - deltaY),
+    );
+    const progress =
+      (finalHeight - drag.collapsedHeight) /
+      Math.max(1, drag.expandedHeight - drag.collapsedHeight);
+
+    let nextExpanded;
+    if (drag.velocityY < -SHEET_FLICK_VELOCITY) {
+      nextExpanded = true;
+    } else if (drag.velocityY > SHEET_FLICK_VELOCITY) {
+      nextExpanded = false;
+    } else if (!sheetExpanded) {
+      nextExpanded = deltaY < -SHEET_DRAG_THRESHOLD_PX || progress > 0.35;
+    } else {
+      nextExpanded = !(deltaY > SHEET_DRAG_THRESHOLD_PX || progress < 0.65);
+    }
+
+    setSheetOpen(nextExpanded);
   };
 
   const startProgram = () => {
@@ -363,16 +481,24 @@ export function ProgramView({ programId }) {
     finishDialogRef.current?.close("confirm");
     setSheetOpen(false);
     apply(res.data);
+    broadcastWorkspaceSync();
   };
 
   const blockList = (
     <ProgramBlockList
       blocks={blocks}
       activeIndex={activeIndex}
-      canManage={canManage}
+      canManage={canEdit}
       canJump={isLive}
       dragByHandle={isLive}
       disabled={isBusy}
+      emptyMessage={
+        isEnded
+          ? program.runCount > 0
+            ? "Programação encerrada. Os blocos realizados estão disponíveis no histórico."
+            : "Esta programação foi encerrada sem blocos."
+          : undefined
+      }
       onReorder={handleReorder}
       onEdit={openBlockForm}
       onDelete={openBlockDelete}
@@ -389,7 +515,7 @@ export function ProgramView({ programId }) {
       className={styles.page}
       data-status={status}
       data-live={isLive || undefined}
-      data-has-toolbar={(canManage && !isLive) || undefined}
+      data-has-toolbar={showPlanToolbar || undefined}
     >
       <header className={styles.topBar}>
         <div className={styles.headingRow}>
@@ -438,7 +564,7 @@ export function ProgramView({ programId }) {
               )}
             </button>
           )}
-          {canManage && (
+          {canEdit && (
             <button
               type="button"
               className={styles.iconButton}
@@ -451,81 +577,88 @@ export function ProgramView({ programId }) {
           )}
         </div>
 
-        <div className={styles.chipRow}>
-          {tag && (
-            <span className={styles.statusPill} data-status={tag}>
-              {isLive && <span className={styles.liveDot} aria-hidden="true" />}
-              {PROGRAM_STATUS_LABELS[tag]}
-            </span>
-          )}
-          <span
-            className={styles.screenChip}
-            data-empty={program.returnScreen ? undefined : true}
-          >
-            <MonitorIcon />
-            {describeScreen(program)}
-          </span>
-          {connectionLabel && (
-            <span
-              className={styles.connection}
-              data-state={connection}
-              role="status"
-            >
-              <span className={styles.connectionDot} aria-hidden="true" />
-              {connectionLabel}
-            </span>
-          )}
-
-          {canManage && !isLive && (
-            <div className={styles.planToolbar}>
-              <button
-                type="button"
-                className={styles.planViewers}
-                onClick={openViewers}
+        {(!isLive || Boolean(connectionLabel)) && (
+          <div className={styles.chipRow}>
+            {!isLive && tag && (
+              <span className={styles.statusPill} data-status={tag}>
+                {PROGRAM_STATUS_LABELS[tag]}
+              </span>
+            )}
+            {!isLive && (
+              <span
+                className={styles.screenChip}
+                data-empty={program.returnScreen ? undefined : true}
               >
-                <EyePlusIcon />
-                Adicionar espectadores
-                {program.viewerCount > 0 && (
-                  <span className={styles.planViewersCount}>
-                    {program.viewerCount}
-                  </span>
+                <MonitorIcon />
+                {describeScreen(program)}
+              </span>
+            )}
+            {connectionLabel && (
+              <span
+                className={styles.connection}
+                data-state={connection}
+                role="status"
+              >
+                <span className={styles.connectionDot} aria-hidden="true" />
+                {connectionLabel}
+              </span>
+            )}
+
+            {showPlanToolbar && (
+              <div className={styles.planToolbar}>
+                {!isEnded && (
+                  <button
+                    type="button"
+                    className={styles.planViewers}
+                    onClick={openViewers}
+                  >
+                    <EyePlusIcon />
+                    Adicionar espectadores
+                    {program.viewerCount > 0 && (
+                      <span className={styles.planViewersCount}>
+                        {program.viewerCount}
+                      </span>
+                    )}
+                  </button>
                 )}
-              </button>
-              {isAwaitingRelease ? (
-                <button
-                  type="button"
-                  className={styles.planStart}
-                  data-tone="danger"
-                  disabled={isBusy}
-                  onClick={releaseScreen}
-                >
-                  <MonitorIcon />
-                  <span className={styles.planStartText}>
-                    Liberar tela de retorno
-                    <small>
-                      Liberação automática{" "}
-                      {describeMoment(releaseAtMs, timer.serverNowMs)}
-                    </small>
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className={styles.planStart}
-                  data-unavailable={Boolean(startHint) || undefined}
-                  disabled={isBusy || Boolean(startHint)}
-                  onClick={startProgram}
-                >
-                  <PlayIcon />
-                  <span className={styles.planStartText}>
-                    Iniciar a programação
-                    {startHint && <small>{startHint}</small>}
-                  </span>
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+                {isAwaitingRelease ? (
+                  <button
+                    type="button"
+                    className={styles.planStart}
+                    data-tone="danger"
+                    disabled={isBusy}
+                    onClick={releaseScreen}
+                  >
+                    <MonitorIcon />
+                    <span className={styles.planStartText}>
+                      Liberar tela de retorno
+                      <small>
+                        Liberação automática{" "}
+                        {describeMoment(releaseAtMs, timer.serverNowMs)}
+                      </small>
+                    </span>
+                  </button>
+                ) : (
+                  !isEnded && (
+                    <button
+                      type="button"
+                      className={styles.planStart}
+                      data-unavailable={Boolean(startHint) || undefined}
+                      disabled={isBusy || Boolean(startHint)}
+                      onClick={startProgram}
+                    >
+                      <PlayIcon />
+                      <span className={styles.planStartText}>
+                        Iniciar a programação
+                        {startHint && <small>{startHint}</small>}
+                      </span>
+                    </button>
+                  )
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </header>
 
       {isLive ? (
@@ -580,39 +713,51 @@ export function ProgramView({ programId }) {
             )}
           </section>
 
-          {sheetExpanded && (
+          {(sheetExpanded || sheetDragHeight !== null) && (
             <button
               type="button"
               className={styles.sheetScrim}
               aria-label="Recolher a programação"
+              style={
+                sheetDragHeight !== null
+                  ? { opacity: sheetDragProgress, animation: "none" }
+                  : undefined
+              }
               onClick={() => setSheetOpen(false)}
             />
           )}
 
           <section
+            ref={sheetRef}
             className={styles.sheet}
             data-expanded={sheetExpanded || undefined}
-            style={
-              sheetHeight
-                ? { "--sheet-expanded-height": `${sheetHeight}px` }
-                : undefined
+            data-dragging={sheetDragHeight !== null || undefined}
+            data-peeking={
+              (sheetDragHeight !== null && sheetDragProgress > 0.18) ||
+              undefined
             }
+            style={{
+              ...(sheetHeight
+                ? { "--sheet-expanded-height": `${sheetHeight}px` }
+                : {}),
+              ...(sheetDragHeight !== null
+                ? { height: `${sheetDragHeight}px` }
+                : {}),
+            }}
             aria-label="Blocos da programação"
+            onPointerDown={handleSheetPointerDown}
+            onPointerMove={handleSheetPointerMove}
+            onPointerUp={(event) => finishSheetDrag(event)}
+            onPointerCancel={(event) =>
+              finishSheetDrag(event, { cancelled: true })
+            }
+            onLostPointerCapture={(event) =>
+              finishSheetDrag(event, { cancelled: true })
+            }
           >
-            {canManage && (
-              <button
-                type="button"
-                className={styles.viewersFab}
-                aria-label="Adicionar ou remover espectadores"
-                title="Espectadores"
-                onClick={openViewers}
-              >
-                <EyePlusIcon />
-              </button>
-            )}
-
             <div className={styles.sheetHeader}>
               <button
+                ref={sheetHandleRef}
                 type="button"
                 className={styles.sheetHandle}
                 aria-expanded={sheetExpanded}
@@ -621,15 +766,16 @@ export function ProgramView({ programId }) {
                     ? "Recolher a programação"
                     : "Expandir a programação"
                 }
-                onPointerDown={handleSheetPointerDown}
-                onPointerUp={handleSheetPointerUp}
-                onPointerCancel={() => {
-                  sheetDragRef.current = null;
-                }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     setSheetOpen(!sheetExpanded);
+                  } else if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    setSheetOpen(true);
+                  } else if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    setSheetOpen(false);
                   }
                 }}
               >
@@ -638,6 +784,25 @@ export function ProgramView({ programId }) {
               <div className={styles.sheetTitleRow}>
                 <h2 className={styles.sheetTitle}>Programação</h2>
                 <span className={styles.sheetCount}>{totalLabel}</span>
+                {canManage && (
+                  <button
+                    type="button"
+                    className={styles.viewersFab}
+                    aria-label="Adicionar ou remover espectadores"
+                    title="Espectadores"
+                    onClick={openViewers}
+                  >
+                    <EyePlusIcon />
+                    {program.viewerCount > 0 && (
+                      <span
+                        className={styles.iconButtonCount}
+                        aria-hidden="true"
+                      >
+                        {program.viewerCount}
+                      </span>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -645,6 +810,7 @@ export function ProgramView({ programId }) {
               activeBlock={activeBlock}
               activeIndex={activeIndex}
               nextBlock={nextBlock}
+              hasTransitionSnapshot={Boolean(program.hasTransitionSnapshot)}
               onFinish={canManage ? openFinishDialog : null}
             />
 
@@ -700,7 +866,7 @@ export function ProgramView({ programId }) {
             <div className={styles.noticeBanner} role="status">
               <MegaphoneIcon />
               <span className={styles.noticeText}>{program.notice.text}</span>
-              {canManage && (
+              {canEdit && (
                 <button
                   type="button"
                   className={styles.noticeClose}
@@ -718,7 +884,7 @@ export function ProgramView({ programId }) {
 
           {blockList}
 
-          {canManage && (
+          {canEdit && (
             <div className={styles.planActions}>
               <button
                 type="button"
@@ -810,13 +976,21 @@ export function ProgramView({ programId }) {
   );
 }
 
-function SheetSummary({ activeBlock, activeIndex, nextBlock, onFinish }) {
+function SheetSummary({
+  activeBlock,
+  activeIndex,
+  nextBlock,
+  hasTransitionSnapshot = false,
+  onFinish,
+}) {
   const activeBlockId = activeBlock?.id ?? null;
   const [advance, setAdvance] = useState({
     blockId: activeBlockId,
     index: activeIndex,
+    hasSnapshot: hasTransitionSnapshot,
     count: 0,
     direction: "forward",
+    kind: "step",
   });
   const [playedCount, setPlayedCount] = useState(0);
 
@@ -825,13 +999,18 @@ function SheetSummary({ activeBlock, activeIndex, nextBlock, onFinish }) {
       advance.blockId !== null &&
       activeBlockId !== null &&
       activeIndex !== advance.index;
+    const isUndo = shouldPlay && advance.hasSnapshot && !hasTransitionSnapshot;
     setAdvance({
       blockId: activeBlockId,
       index: activeIndex,
+      hasSnapshot: hasTransitionSnapshot,
       count: shouldPlay ? advance.count + 1 : advance.count,
       direction:
         shouldPlay && activeIndex < advance.index ? "backward" : "forward",
+      kind: isUndo ? "undo" : "step",
     });
+  } else if (advance.hasSnapshot !== hasTransitionSnapshot) {
+    setAdvance({ ...advance, hasSnapshot: hasTransitionSnapshot });
   }
 
   const isLastBlock = Boolean(activeBlock) && !nextBlock;
@@ -852,10 +1031,28 @@ function SheetSummary({ activeBlock, activeIndex, nextBlock, onFinish }) {
           key={advance.count}
           className={styles.advanceSweep}
           data-direction={advance.direction}
+          data-kind={advance.kind}
           aria-hidden="true"
-          onAnimationEnd={() => setPlayedCount(advance.count)}
-          onAnimationCancel={() => setPlayedCount(advance.count)}
-        />
+          onAnimationEnd={(event) => {
+            if (event.target === event.currentTarget) {
+              setPlayedCount(advance.count);
+            }
+          }}
+          onAnimationCancel={(event) => {
+            if (event.target === event.currentTarget) {
+              setPlayedCount(advance.count);
+            }
+          }}
+        >
+          <span className={styles.advanceMotion}>
+            <span className={styles.motionCard} data-slot="leaving" />
+            <span className={styles.motionCard} data-slot="primary" />
+            <span className={styles.motionCard} data-slot="secondary" />
+            <span className={styles.motionBadge}>
+              {advance.kind === "undo" ? <RefreshCwIcon /> : <ArrowRightIcon />}
+            </span>
+          </span>
+        </span>
       )}
     </div>
   );
@@ -975,12 +1172,9 @@ function TimerDisplay({
       )}
       <p className={styles.displayLabel}>
         {activeBlock ? (
-          <>
-            <span className={styles.displayIndex}>
-              {activeIndex + 1}/{blocks.length}
-            </span>
-            <MarqueeText>{activeBlock.title}</MarqueeText>
-          </>
+          <span className={styles.displayIndex}>
+            {activeIndex + 1}/{blocks.length}
+          </span>
         ) : (
           "Nenhum bloco ativo"
         )}

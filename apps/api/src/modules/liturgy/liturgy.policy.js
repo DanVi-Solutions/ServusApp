@@ -1,5 +1,5 @@
 import { participatesIn } from "../../shared/auth/departmentAccess.js";
-import { ROLES, isAdmin, isAtLeast } from "../../shared/auth/roles.js";
+import { ROLES, isAdmin } from "../../shared/auth/roles.js";
 import { AppError } from "../../shared/errors/AppError.js";
 
 const SCREEN_MANAGER_ROLES = new Set([
@@ -12,7 +12,7 @@ export const liturgyDepartmentOf = (accessDepartments = []) =>
 
 export function canManageLiturgy(auth, liturgyDepartment) {
   if (!auth) return false;
-  if (isAtLeast(auth.role, ROLES.GENERAL_MANAGER)) return true;
+  if (isAdmin(auth)) return true;
   if (!liturgyDepartment?.hasLiturgy) return false;
   return participatesIn(auth, liturgyDepartment.id);
 }
@@ -28,6 +28,7 @@ export function canViewProgram(auth, liturgyDepartment, program) {
 export function canViewReturnScreens(auth, accessDepartments = []) {
   if (!auth) return false;
   if (isAdmin(auth)) return true;
+  if (!liturgyDepartmentOf(accessDepartments)) return false;
   return accessDepartments.some(
     (department) =>
       (department.hasLiturgy || department.hasReturnScreens) &&
@@ -48,7 +49,7 @@ export function canManageReturnScreens(auth, accessDepartments = []) {
 export function assertCanManageLiturgy(auth, liturgyDepartment) {
   if (!canManageLiturgy(auth, liturgyDepartment)) {
     throw AppError.forbidden(
-      "Apenas líderes gerais, administradores, desenvolvedores ou membros do ministério responsável podem alterar a programação",
+      "Apenas administradores, desenvolvedores ou membros do ministério responsável podem alterar a programação",
     );
   }
 }
@@ -63,7 +64,6 @@ export function assertCanViewProgram(auth, liturgyDepartment, program) {
 
 export function assertCanListReturnScreens(auth, accessDepartments) {
   if (canViewReturnScreens(auth, accessDepartments)) return;
-  if (canManageLiturgy(auth, liturgyDepartmentOf(accessDepartments))) return;
   throw AppError.forbidden("Você não tem acesso às telas de retorno");
 }
 

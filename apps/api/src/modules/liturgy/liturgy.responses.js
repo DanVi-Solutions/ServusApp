@@ -76,6 +76,7 @@ export const program = z.object({
 export const programListResponse = z.object({
   canManage: z.boolean(),
   canViewReturnScreens: z.boolean(),
+  hasLiturgyDepartment: z.boolean(),
   items: z.array(program),
   serverNow: dateTime,
 });
@@ -155,6 +156,7 @@ export const screenFeed = z.object({
     .object({
       name: z.string(),
       startsAt: dateTime,
+      endsAt: dateTime,
       status: programStatus,
       ...timerState,
       notice,
@@ -163,8 +165,8 @@ export const screenFeed = z.object({
     .nullable()
     .meta({ description: "`null` quando a tela está livre" }),
   nextReservation: z
-    .object({ name: z.string(), startsAt: dateTime, from: dateTime })
+    .object({ name: z.string(), startsAt: dateTime, endsAt: dateTime, from: dateTime })
     .nullable()
-    .meta({ description: "Próxima reserva da tela (início do culto e início da reserva)" }),
+    .meta({ description: "Próxima reserva da tela (início/fim do culto e início da reserva)" }),
   serverNow: dateTime,
 });

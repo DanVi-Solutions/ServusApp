@@ -6,12 +6,12 @@ function describeConnections(count) {
   return `${count} telas conectadas a este link agora`;
 }
 
-export function ScreenMonitorBadge({ count = 0 }) {
+export function ScreenMonitorBadge({ count = 0, isLive = false }) {
   const label = describeConnections(count);
   return (
     <span
       className={styles.monitor}
-      data-connected={count > 0 || undefined}
+      data-live={isLive || undefined}
       role="img"
       aria-label={label}
       title={label}

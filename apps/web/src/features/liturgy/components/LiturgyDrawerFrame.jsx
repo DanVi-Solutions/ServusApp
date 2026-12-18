@@ -17,6 +17,7 @@ import styles from "./LiturgyDrawer.module.css";
 export function LiturgyDrawerFrame({
   dialogRef,
   title,
+  subtitle = "",
   isBusy = false,
   submitLabel,
   submitDisabled = false,
@@ -101,6 +102,7 @@ export function LiturgyDrawerFrame({
         <h2 id={titleId} className={actionStyles.title}>
           {title}
         </h2>
+        {subtitle && <p className={formStyles.windowNote}>{subtitle}</p>}
       </div>
 
       <form className={styles.drawerForm} noValidate onSubmit={onSubmit}>

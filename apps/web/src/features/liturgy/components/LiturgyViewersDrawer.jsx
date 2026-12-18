@@ -33,8 +33,9 @@ export function LiturgyViewersDrawer({ program, onChanged, onClose }) {
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return viewers;
-    return viewers.filter(
+    const candidates = viewers.filter((viewer) => !viewer.managesByDepartment);
+    if (!query) return candidates;
+    return candidates.filter(
       (viewer) =>
         viewer.name.toLowerCase().includes(query) ||
         viewer.username?.toLowerCase().includes(query) ||

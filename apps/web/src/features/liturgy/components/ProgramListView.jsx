@@ -13,6 +13,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@/components/ui/icons";
+import { isAdmin } from "@/lib/roles";
 import { formatDuration } from "../hooks/useLiturgyTimer";
 import { deleteProgram, listPrograms } from "../services/liturgyService";
 import {
@@ -27,7 +28,8 @@ import styles from "./LiturgyPages.module.css";
 const REFRESH_INTERVAL_MS = 15000;
 
 export function ProgramListView() {
-  const { openWorkspaceDrawer } = usePrivateWorkspace();
+  const { openWorkspaceDrawer, currentUser, departments, syncVersion } =
+    usePrivateWorkspace();
   const toast = useToast();
   const deleteDialogRef = useRef(null);
   const [data, setData] = useState(null);
@@ -53,10 +55,16 @@ export function ProgramListView() {
       window.clearTimeout(initial);
       window.clearInterval(interval);
     };
-  }, [refresh]);
+  }, [refresh, syncVersion]);
 
   const items = data?.items ?? [];
   const canManage = Boolean(data?.canManage);
+  const userIsAdmin = isAdmin(currentUser);
+  const hasLiturgyDepartment =
+    typeof data?.hasLiturgyDepartment === "boolean"
+      ? data.hasLiturgyDepartment
+      : departments.some((dept) => Boolean(dept?.hasLiturgy));
+  const canCreateProgram = canManage && hasLiturgyDepartment;
   const serverNowMs = Date.parse(data?.serverNow);
 
   const openDelete = (program) => {
@@ -96,7 +104,7 @@ export function ProgramListView() {
           </p>
         </div>
 
-        {canManage && (
+        {canCreateProgram && (
           <QuickActions>
             <button
               type="button"
@@ -129,6 +137,26 @@ export function ProgramListView() {
             Tentar novamente
           </button>
         </div>
+      ) : userIsAdmin && !hasLiturgyDepartment ? (
+        <section
+          className={styles.emptyState}
+          aria-label="Nenhum ministério configurado"
+        >
+          <span className={styles.emptyIconBadge} aria-hidden="true">
+            <ClockIcon />
+          </span>
+          <h2 className={styles.emptyTitle}>
+            Nenhum ministério gerencia a programação ainda
+          </h2>
+          <p className={styles.emptyDesc}>
+            Ative a opção <strong>Gerenciar a programação dos cultos</strong> ao
+            criar ou editar um ministério em{" "}
+            <Link href="/ministries" className={styles.inlineLink}>
+              Ministérios
+            </Link>
+            .
+          </p>
+        </section>
       ) : items.length === 0 ? (
         <section className={styles.emptyState} aria-label="Nenhuma programação">
           <span className={styles.emptyIconBadge} aria-hidden="true">
@@ -163,14 +191,8 @@ export function ProgramListView() {
                 <header className={styles.cardHeader}>
                   <div className={styles.cardTitleRow}>
                     <div className={styles.cardHeading}>
-                      {tag && (
+                      {tag && tag !== "LIVE" && (
                         <span className={styles.statusPill} data-status={tag}>
-                          {tag === "LIVE" && (
-                            <span
-                              className={styles.liveDot}
-                              aria-hidden="true"
-                            />
-                          )}
                           {PROGRAM_STATUS_LABELS[tag]}
                         </span>
                       )}
@@ -183,18 +205,25 @@ export function ProgramListView() {
                         </Link>
                       </h2>
                     </div>
-                    {canDelete && (
-                      <div className={styles.cardActions}>
-                        <button
-                          type="button"
-                          aria-label={`Excluir a programação de ${program.name}`}
-                          title="Excluir programação"
-                          className={`${styles.cardIconAction} ${styles.cardIconActionDanger}`}
-                          onClick={() => openDelete(program)}
-                        >
-                          <TrashIcon />
-                        </button>
-                      </div>
+                    {tag === "LIVE" ? (
+                      <span className={styles.statusPill} data-status="LIVE">
+                        <span className={styles.liveDot} aria-hidden="true" />
+                        {PROGRAM_STATUS_LABELS.LIVE}
+                      </span>
+                    ) : (
+                      canDelete && (
+                        <div className={styles.cardActions}>
+                          <button
+                            type="button"
+                            aria-label={`Excluir a programação de ${program.name}`}
+                            title="Excluir programação"
+                            className={`${styles.cardIconAction} ${styles.cardIconActionDanger}`}
+                            onClick={() => openDelete(program)}
+                          >
+                            <TrashIcon />
+                          </button>
+                        </div>
+                      )
                     )}
                   </div>
                   <p className={styles.cardDescription}>
@@ -207,6 +236,7 @@ export function ProgramListView() {
                     {program.returnScreen ? (
                       <ScreenMonitorBadge
                         count={program.returnScreen.connectedDisplays}
+                        isLive={program.status === "LIVE"}
                       />
                     ) : (
                       <span className={styles.screenRowIcon} aria-hidden="true">

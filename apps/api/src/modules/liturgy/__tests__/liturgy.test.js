@@ -5,6 +5,13 @@ import { createReturnScreensService } from "../../return-screens/return-screens.
 import { canManageLiturgy, canManageReturnScreens, canViewProgram, canViewReturnScreens } from "../liturgy.policy.js";
 import { createLiturgyService } from "../liturgy.service.js";
 
+process.env.NODE_ENV ??= "test";
+process.env.DATABASE_URL ??= "postgresql://postgres:postgres@localhost:5432/midiasbn_test";
+process.env.JWT_SECRET ??= "test-jwt-secret-with-more-than-32-characters";
+process.env.CREDENTIAL_NUMBER_SECRET ??= "test-credential-secret-with-more-than-32-characters";
+
+const { createDepartmentsService } = require("../../departments/departments.service.js");
+
 const producao = { id: "dept-prod", name: "Produção", hasLiturgy: true, hasReturnScreens: false };
 const telao = { id: "dept-telao", name: "Telão", hasLiturgy: false, hasReturnScreens: true };
 const accessDepartments = [producao, telao];
@@ -303,11 +310,17 @@ const outsider = makeActor(ROLES.VOLUNTEER, "vol");
 const standalone = (name, startsAt, endsAt, extra = {}) => ({ name, startsAt, endsAt, ...extra });
 
 describe("liturgy.policy", () => {
-  test("programação: liderança geral, admins, devs e membros do ministério responsável gerenciam", () => {
-    expect(canManageLiturgy(makeActor(ROLES.DEVELOPER, "dev"), producao)).toBe(true);
-    expect(canManageLiturgy(makeActor(ROLES.GENERAL_MANAGER, "gm"), producao)).toBe(true);
+  test("programação: admins e devs sempre gerenciam; líder geral e demais papéis só se participarem do ministério com hasLiturgy", () => {
+    expect(canManageLiturgy(makeActor(ROLES.DEVELOPER, "dev"), null)).toBe(true);
+    expect(canManageLiturgy(makeActor(ROLES.ADMINISTRATOR, "adm"), producao)).toBe(true);
+    expect(canManageLiturgy(makeActor(ROLES.GENERAL_MANAGER, "gm", [producao.id]), producao)).toBe(true);
+    expect(canManageLiturgy(makeActor(ROLES.GENERAL_MANAGER, "gm-telao", [telao.id]), producao)).toBe(false);
+    expect(canManageLiturgy(makeActor(ROLES.GENERAL_MANAGER, "gm-fora", ["dept-louvor"]), producao)).toBe(false);
+    expect(canManageLiturgy(makeActor(ROLES.GENERAL_MANAGER, "gm-sem"), producao)).toBe(false);
     expect(canManageLiturgy(programmer, producao)).toBe(true);
+    expect(canManageLiturgy(makeActor(ROLES.SCHEDULER_MANAGER, "esc-prod", [producao.id]), producao)).toBe(true);
     expect(canManageLiturgy(makeActor(ROLES.DEPARTMENT_MANAGER, "mgr", [telao.id]), producao)).toBe(false);
+    expect(canManageLiturgy(makeActor(ROLES.VOLUNTEER, "vol-louvor", ["dept-louvor"]), producao)).toBe(false);
   });
 
   test("espectador só acompanha as programações em que foi incluído", () => {
@@ -317,21 +330,38 @@ describe("liturgy.policy", () => {
     expect(canViewProgram(programmer, producao, { viewers: [] })).toBe(true);
   });
 
-  test("telas de retorno: ministérios com programação ou visualização acessam; só gerente e líder geral gerenciam", () => {
+  test("telas de retorno: admins e devs sempre acessam; líder geral e demais papéis dependem do ministério", () => {
+    expect(canViewReturnScreens(makeActor(ROLES.DEVELOPER, "dev"), [])).toBe(true);
+    expect(canViewReturnScreens(makeActor(ROLES.ADMINISTRATOR, "adm"), [])).toBe(true);
+    expect(canManageReturnScreens(makeActor(ROLES.DEVELOPER, "dev"), [])).toBe(true);
+    expect(canManageReturnScreens(makeActor(ROLES.ADMINISTRATOR, "adm"), [])).toBe(true);
+
     expect(canViewReturnScreens(programmer, accessDepartments)).toBe(true);
     expect(canViewReturnScreens(makeActor(ROLES.VOLUNTEER, "vol-telao", [telao.id]), accessDepartments)).toBe(true);
+    expect(canViewReturnScreens(makeActor(ROLES.VOLUNTEER, "vol-louvor", ["dept-louvor"]), accessDepartments)).toBe(false);
+    expect(canViewReturnScreens(makeActor(ROLES.GENERAL_MANAGER, "gm-telao", [telao.id]), accessDepartments)).toBe(true);
     expect(canViewReturnScreens(makeActor(ROLES.GENERAL_MANAGER, "gm-fora", ["dept-louvor"]), accessDepartments)).toBe(
       false,
     );
-    expect(canViewReturnScreens(makeActor(ROLES.ADMINISTRATOR, "adm"), accessDepartments)).toBe(true);
+    expect(canViewReturnScreens(makeActor(ROLES.GENERAL_MANAGER, "gm-sem"), accessDepartments)).toBe(false);
+
+    const withoutLiturgy = [{ ...producao, hasLiturgy: false }, telao];
+    expect(canViewReturnScreens(makeActor(ROLES.VOLUNTEER, "vol-telao", [telao.id]), withoutLiturgy)).toBe(false);
+    expect(canViewReturnScreens(makeActor(ROLES.GENERAL_MANAGER, "gm-telao", [telao.id]), withoutLiturgy)).toBe(false);
+    expect(canViewReturnScreens(makeActor(ROLES.ADMINISTRATOR, "adm"), withoutLiturgy)).toBe(true);
+    expect(canViewReturnScreens(makeActor(ROLES.DEVELOPER, "dev"), withoutLiturgy)).toBe(true);
 
     expect(canManageReturnScreens(programmer, accessDepartments)).toBe(false);
+    expect(canManageReturnScreens(makeActor(ROLES.SCHEDULER_MANAGER, "esc-prod", [producao.id]), accessDepartments)).toBe(
+      false,
+    );
     expect(canManageReturnScreens(makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-prod", [producao.id]), accessDepartments)).toBe(
       true,
     );
     expect(
       canManageReturnScreens(makeActor(ROLES.GENERAL_MANAGER, "gm-prod", ["dept-louvor", producao.id]), accessDepartments),
     ).toBe(true);
+    expect(canManageReturnScreens(makeActor(ROLES.GENERAL_MANAGER, "gm-telao", [telao.id]), accessDepartments)).toBe(false);
     expect(canManageReturnScreens(makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-telao", [telao.id]), accessDepartments)).toBe(
       false,
     );
@@ -454,6 +484,17 @@ describe("programação", () => {
     const [louvor, palavra] = withBlocks.program.blocks;
 
     let res = await service.controlTimer(programmer, program.id, { action: "START" });
+    expect(res.program).toMatchObject({
+      status: "LIVE",
+      timerStatus: "PAUSED",
+      activeBlockId: louvor.id,
+      blockElapsedSeconds: 0,
+    });
+
+    advanceSeconds(30);
+    expect((await service.getById(programmer, program.id)).program.blockElapsedSeconds).toBe(0);
+
+    res = await service.controlTimer(programmer, program.id, { action: "RESUME" });
     expect(res.program).toMatchObject({ status: "LIVE", timerStatus: "RUNNING", activeBlockId: louvor.id });
 
     advanceSeconds(100);
@@ -518,6 +559,7 @@ describe("programação", () => {
     const variances = (res) => res.program.blocks.map((block) => block.varianceSeconds);
 
     await service.controlTimer(programmer, program.id, { action: "START" });
+    await service.controlTimer(programmer, program.id, { action: "RESUME" });
     advanceSeconds(660);
     let res = await service.controlTimer(programmer, program.id, { action: "NEXT" });
     expect(variances(res)).toEqual([60, null]);
@@ -547,6 +589,7 @@ describe("programação", () => {
     const [louvor, oferta] = (await service.getById(programmer, program.id)).program.blocks;
 
     await service.controlTimer(programmer, program.id, { action: "START" });
+    await service.controlTimer(programmer, program.id, { action: "RESUME" });
     advanceSeconds(120);
     await service.controlTimer(programmer, program.id, { action: "NEXT" });
 
@@ -580,17 +623,27 @@ describe("programação", () => {
     const [louvor, oferta] = (await service.getById(programmer, program.id)).program.blocks;
 
     await service.controlTimer(programmer, program.id, { action: "START" });
+    await service.controlTimer(programmer, program.id, { action: "RESUME" });
     advanceSeconds(900);
     let res = await service.controlTimer(programmer, program.id, { action: "NEXT" });
     expect(res.program.blocks[0]).toMatchObject({ elapsedSeconds: 900, varianceSeconds: 0 });
+    expect(res.program.hasTransitionSnapshot).toBe(true);
 
     advanceSeconds(240);
     res = await service.controlTimer(programmer, program.id, { action: "PREVIOUS" });
-    expect(res.program).toMatchObject({ activeBlockId: louvor.id, blockElapsedSeconds: 1140 });
+    expect(res.program).toMatchObject({
+      activeBlockId: louvor.id,
+      blockElapsedSeconds: 1140,
+      hasTransitionSnapshot: true,
+    });
 
     advanceSeconds(2);
     res = await service.controlTimer(programmer, program.id, { action: "NEXT" });
-    expect(res.program).toMatchObject({ activeBlockId: oferta.id, blockElapsedSeconds: 242 });
+    expect(res.program).toMatchObject({
+      activeBlockId: oferta.id,
+      blockElapsedSeconds: 242,
+      hasTransitionSnapshot: false,
+    });
     expect(res.program.blocks[0]).toMatchObject({ elapsedSeconds: 900, varianceSeconds: 0 });
   });
 
@@ -602,6 +655,7 @@ describe("programação", () => {
     const [louvor, oferta] = (await service.getById(programmer, program.id)).program.blocks;
 
     await service.controlTimer(programmer, program.id, { action: "START" });
+    await service.controlTimer(programmer, program.id, { action: "RESUME" });
     advanceSeconds(900);
     await service.controlTimer(programmer, program.id, { action: "NEXT" });
     advanceSeconds(120);
@@ -622,6 +676,7 @@ describe("programação", () => {
     const [louvor] = (await service.getById(programmer, program.id)).program.blocks;
 
     await service.controlTimer(programmer, program.id, { action: "START" });
+    await service.controlTimer(programmer, program.id, { action: "RESUME" });
     advanceSeconds(600);
     await service.controlTimer(programmer, program.id, { action: "NEXT" });
 
@@ -641,6 +696,7 @@ describe("programação", () => {
     const [louvor] = (await service.getById(programmer, program.id)).program.blocks;
 
     await service.controlTimer(programmer, program.id, { action: "START" });
+    await service.controlTimer(programmer, program.id, { action: "RESUME" });
 
     for (let i = 0; i < 3; i += 1) {
       advanceMs(400);
@@ -802,6 +858,7 @@ describe("programação", () => {
     await expect(service.controlTimer(programmer, program.id, { action: "FINISH" })).rejects.toMatchObject({ statusCode: 409 });
 
     await service.controlTimer(programmer, program.id, { action: "START" });
+    await service.controlTimer(programmer, program.id, { action: "RESUME" });
     advanceSeconds(660);
     await service.controlTimer(programmer, program.id, { action: "NEXT" });
     advanceSeconds(900);
@@ -944,6 +1001,76 @@ describe("programação", () => {
     await service.remove(programmer, program.id);
     await expect(service.getById(programmer, program.id)).rejects.toMatchObject({ statusCode: 404 });
   });
+
+  test("programação encerrada bloqueia edições, cópia e início, mantendo leitura e histórico", async () => {
+    const { service, advanceTo } = setupFixture();
+    const { program } = await service.create(
+      programmer,
+      standalone("Culto da Noite", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z", {
+        returnScreenId: "screen-templo",
+      }),
+    );
+    await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 600 });
+    await service.controlTimer(programmer, program.id, { action: "START" });
+    await service.controlTimer(programmer, program.id, { action: "FINISH" });
+    const [run] = (await service.listHistory(programmer, program.id)).items;
+    const copied = await service.copyRun(programmer, program.id, run.id);
+    const secondBlock = await service.createBlock(programmer, program.id, { title: "Palavra", durationSeconds: 900 });
+    const [louvor, palavra] = secondBlock.program.blocks;
+    expect(copied.program.blocks).toHaveLength(1);
+
+    // Após o horário previsto de fim (endsAt <= now), entra em modo somente visualização
+    advanceTo("2026-12-13T23:00:00.000Z");
+
+    await expect(service.createBlock(programmer, program.id, { title: "Extra", durationSeconds: 120 })).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    await expect(service.updateBlock(programmer, program.id, louvor.id, { title: "Abertura" })).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    await expect(service.deleteBlock(programmer, program.id, louvor.id)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(service.reorderBlocks(programmer, program.id, { blockIds: [palavra.id, louvor.id] })).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    await expect(service.copyRun(programmer, program.id, run.id)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(service.setViewerAccess(programmer, program.id, "vol", { canView: true })).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    await expect(service.update(programmer, program.id, { name: "Outro nome" })).rejects.toMatchObject({ statusCode: 409 });
+    await expect(service.update(programmer, program.id, { displayFocus: "CLOCK" })).rejects.toMatchObject({ statusCode: 409 });
+    await expect(service.controlTimer(programmer, program.id, { action: "START" })).rejects.toMatchObject({ statusCode: 409 });
+
+    await expect(service.getById(programmer, program.id)).resolves.toMatchObject({
+      program: { id: program.id, blocks: expect.arrayContaining([expect.objectContaining({ id: louvor.id })]) },
+    });
+    await expect(service.listHistory(programmer, program.id)).resolves.toMatchObject({
+      items: [expect.objectContaining({ id: run.id })],
+    });
+  });
+
+  test("programação encerrada após passar do horário bloqueia edições, mas permite liberar a tela manualmente", async () => {
+    const { service, lateId } = await setupOverrun();
+    await service.controlTimer(programmer, lateId, { action: "FINISH" });
+    const [run] = (await service.listHistory(programmer, lateId)).items;
+
+    await expect(service.createBlock(programmer, lateId, { title: "Extra", durationSeconds: 120 })).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    await expect(service.copyRun(programmer, lateId, run.id)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(service.setViewerAccess(programmer, lateId, "vol", { canView: true })).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    await expect(service.update(programmer, lateId, { returnScreenId: "screen-anexo" })).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    await expect(service.controlTimer(programmer, lateId, { action: "START" })).rejects.toMatchObject({ statusCode: 409 });
+
+    await expect(service.getById(programmer, lateId)).resolves.toMatchObject({ program: { id: lateId, status: "FINISHED" } });
+    await expect(service.listHistory(programmer, lateId)).resolves.toMatchObject({ items: [expect.objectContaining({ id: run.id })] });
+
+    const released = await service.update(programmer, lateId, { returnScreenId: null });
+    expect(released.program.returnScreen).toBeNull();
+  });
 });
 
 describe("telas de retorno", () => {
@@ -1039,5 +1166,189 @@ describe("telas de retorno", () => {
       from: new Date("2026-12-18T18:00:00.000Z"),
       until: new Date("2026-12-20T21:00:00.000Z"),
     });
+  });
+
+  test("líder geral fora de Produção/Telão não acessa programação nem telas; no Telão só visualiza telas; admin vê mesmo sem ministério configurado", async () => {
+    const { service, screensService, repository } = setupFixture();
+    const admin = makeActor(ROLES.ADMINISTRATOR, "adm");
+    const gmTelao = makeActor(ROLES.GENERAL_MANAGER, "gm-telao", [telao.id]);
+    const gmFora = makeActor(ROLES.GENERAL_MANAGER, "gm-fora", ["dept-louvor"]);
+
+    await expect(service.create(gmFora, { agendaEventId: "agenda-1" })).rejects.toMatchObject({ statusCode: 403 });
+    await expect(service.create(gmTelao, { agendaEventId: "agenda-1" })).rejects.toMatchObject({ statusCode: 403 });
+    await expect(screensService.list(gmFora)).rejects.toMatchObject({ statusCode: 403 });
+
+    const telaoList = await screensService.list(gmTelao);
+    expect(telaoList.canManage).toBe(false);
+    expect(telaoList.hasLiturgyDepartment).toBe(true);
+
+    const adminProgramsWithDept = await service.list(admin);
+    expect(adminProgramsWithDept).toMatchObject({
+      canManage: true,
+      canViewReturnScreens: true,
+      hasLiturgyDepartment: true,
+    });
+
+    repository.findAccessDepartments = async () => [];
+    const adminProgramsWithoutDept = await service.list(admin);
+    const adminScreensWithoutDept = await screensService.list(admin);
+    expect(adminProgramsWithoutDept).toMatchObject({
+      canManage: true,
+      canViewReturnScreens: true,
+      hasLiturgyDepartment: false,
+    });
+    expect(adminScreensWithoutDept).toMatchObject({
+      canManage: true,
+      hasLiturgyDepartment: false,
+    });
+  });
+
+  test("visualizar telas de retorno em ministérios exige um ministério gerenciando a programação e é limpo quando desativado ou excluído", async () => {
+    const depts = new Map([
+      [
+        "dept-prod",
+        {
+          id: "dept-prod",
+          name: "Produção",
+          description: null,
+          hasDemands: false,
+          hasSongs: false,
+          hasLiturgy: false,
+          hasReturnScreens: false,
+          membersCount: 0,
+        },
+      ],
+      [
+        "dept-telao",
+        {
+          id: "dept-telao",
+          name: "Telão",
+          description: null,
+          hasDemands: false,
+          hasSongs: false,
+          hasLiturgy: false,
+          hasReturnScreens: false,
+          membersCount: 0,
+        },
+      ],
+    ]);
+    let nextDeptId = 1;
+    const deptRepo = {
+      async findById(id) {
+        return depts.get(id) ?? null;
+      },
+      async findSongsDepartment() {
+        const match = [...depts.values()].find((d) => d.hasSongs);
+        return match ? { id: match.id, name: match.name } : null;
+      },
+      async findLiturgyDepartment() {
+        const match = [...depts.values()].find((d) => d.hasLiturgy);
+        return match ? { id: match.id, name: match.name } : null;
+      },
+      async create(data) {
+        const created = {
+          id: `dept-new-${nextDeptId++}`,
+          hasDemands: false,
+          hasSongs: false,
+          hasLiturgy: false,
+          hasReturnScreens: false,
+          membersCount: 0,
+          ...data,
+        };
+        depts.set(created.id, created);
+        return created;
+      },
+      async update(id, data) {
+        const next = { ...depts.get(id), ...data };
+        depts.set(id, next);
+        return next;
+      },
+      async delete(id) {
+        depts.delete(id);
+      },
+      async clearAllReturnScreens() {
+        for (const dept of depts.values()) {
+          if (dept.hasReturnScreens) dept.hasReturnScreens = false;
+        }
+      },
+    };
+    const deptService = createDepartmentsService({ repository: deptRepo });
+    const admin = makeActor(ROLES.ADMINISTRATOR, "admin-1");
+
+    await expect(deptService.create(admin, { name: "Telão Novo", hasReturnScreens: true })).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    await expect(deptService.update(admin, "dept-telao", { hasReturnScreens: true })).rejects.toMatchObject({
+      statusCode: 409,
+    });
+
+    const prod = await deptService.update(admin, "dept-prod", { hasLiturgy: true });
+    expect(prod).toMatchObject({ hasLiturgy: true, hasReturnScreens: true });
+
+    const prodKept = await deptService.update(admin, "dept-prod", { hasReturnScreens: false });
+    expect(prodKept).toMatchObject({ hasLiturgy: true, hasReturnScreens: true });
+
+    const telaoUpdated = await deptService.update(admin, "dept-telao", { hasReturnScreens: true });
+    expect(telaoUpdated.hasReturnScreens).toBe(true);
+
+    const { screensService } = setupFixture();
+    const mgrTelao = makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-telao", [telao.id]);
+    const telaoView = await screensService.list(mgrTelao);
+    expect(telaoView.canManage).toBe(false);
+    await expect(screensService.create(mgrTelao, { name: "Retorno Palco" })).rejects.toMatchObject({ statusCode: 403 });
+
+    await expect(
+      deptService.update(admin, "dept-prod", { hasLiturgy: false, hasReturnScreens: true }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    const prodDisabled = await deptService.update(admin, "dept-prod", { hasLiturgy: false });
+    expect(prodDisabled).toMatchObject({ hasLiturgy: false, hasReturnScreens: false });
+    expect(depts.get("dept-telao").hasReturnScreens).toBe(false);
+
+    const createdSelfAuto = await deptService.create(admin, {
+      name: "Mídia",
+      hasLiturgy: true,
+      hasReturnScreens: false,
+    });
+    expect(createdSelfAuto).toMatchObject({ hasLiturgy: true, hasReturnScreens: true });
+    await deptService.update(admin, "dept-telao", { hasReturnScreens: true });
+    expect(depts.get("dept-telao").hasReturnScreens).toBe(true);
+
+    await deptService.delete(admin, createdSelfAuto.id);
+    expect(depts.get("dept-telao").hasReturnScreens).toBe(false);
+  });
+
+  test("lista de espectadores omite quem já organiza a programação e resumo da tela expõe isLive", async () => {
+    const { service, screensService, repository } = setupFixture();
+    const origCandidates = repository.listViewerCandidates;
+    repository.listViewerCandidates = async () => [
+      ...(await origCandidates()),
+      {
+        id: "vol-prod",
+        name: "Produtor",
+        username: "prod",
+        role: ROLES.VOLUNTEER,
+        departments: [{ id: producao.id, name: producao.name, hasLiturgy: true }],
+      },
+    ];
+
+    const { program } = await service.create(programmer, {
+      agendaEventId: "agenda-1",
+      returnScreenId: "screen-templo",
+    });
+    const viewers = await service.listViewers(programmer, program.id);
+    expect(viewers.map((v) => v.id)).toEqual(["vol"]);
+
+    let screens = (await screensService.list(programmer)).items;
+    expect(screens.find((s) => s.id === "screen-templo")).toMatchObject({ status: "IN_USE", isLive: false });
+
+    await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 600 });
+    await service.controlTimer(programmer, program.id, { action: "START" });
+    screens = (await screensService.list(programmer)).items;
+    expect(screens.find((s) => s.id === "screen-templo")).toMatchObject({ status: "IN_USE", isLive: true });
+
+    await service.controlTimer(programmer, program.id, { action: "FINISH" });
+    screens = (await screensService.list(programmer)).items;
+    expect(screens.find((s) => s.id === "screen-templo")).toMatchObject({ status: "IN_USE", isLive: false });
   });
 });

@@ -24,6 +24,8 @@ function buildContentSecurityPolicy() {
         "http://127.0.0.1:*",
         "ws://127.0.0.1:*",
         "https:",
+        "ws:",
+        "wss:",
       ];
 
   const directives = [
@@ -49,6 +51,13 @@ function buildContentSecurityPolicy() {
   return directives.join("; ");
 }
 
+const allowedDevOrigins =
+  process.env.NODE_ENV !== "production" && process.env.NEXT_ALLOWED_DEV_ORIGINS
+    ? process.env.NEXT_ALLOWED_DEV_ORIGINS.split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+    : undefined;
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
@@ -56,6 +65,22 @@ const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  ...(allowedDevOrigins?.length ? { allowedDevOrigins } : {}),
+  async rewrites() {
+    if (
+      process.env.NODE_ENV === "production" ||
+      process.env.NEXT_PUBLIC_API_HOST !== "/_api"
+    ) {
+      return [];
+    }
+    const apiPort = process.env.SERVUS_API_PORT || "3333";
+    return [
+      {
+        source: "/_api/:path*",
+        destination: `http://127.0.0.1:${apiPort}/:path*`,
+      },
+    ];
+  },
   async headers() {
     const isProd = process.env.NODE_ENV === "production";
     const securityHeaders = [

@@ -747,6 +747,7 @@
   opacity: 0.62;
 }
 
+.controlledLiveTag,
 .liveTag,
 .soonTag {
   display: inline-flex;
@@ -757,6 +758,30 @@
   font-size: 0.71rem;
   font-weight: 750;
   white-space: nowrap;
+}
+
+.controlledLiveTag {
+  background-color: var(--status-danger-bg-pill);
+  color: var(--status-danger-ink);
+}
+
+.controlledLiveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .controlledLiveDot {
+    animation: agendaLivePulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes agendaLivePulse {
+  50% {
+    opacity: 0.25;
+  }
 }
 
 .liveTag {

@@ -12,7 +12,7 @@ COMPOSE_ENV_FILES := $(foreach f,.env apps/web/.env,$(if $(wildcard $(f)),--env-
 COMPOSE := docker compose $(COMPOSE_ENV_FILES)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up down restart logs ps dev db-up db-migrate db-seed db-studio push-keys
+.PHONY: help setup up down restart logs ps dev tunnel db-up db-migrate db-seed db-studio push-keys
 
 help: ## Lista os comandos disponíveis
 	@echo "Uso: make <comando> [APP=web|api]\n"
@@ -52,6 +52,10 @@ ps: ### Lista os serviços em execução
 dev: ### Inicia o serviço especificado APP=web|api (ou todos, se APP não for definido) em modo de desenvolvimento
 	@if [ "$(APP)" != "web" ]; then $(MAKE) --no-print-directory db-up; fi
 	npx turbo run dev $(if $(APP),--filter=$(PKG_PREFIX)$(APP))
+
+tunnel: ### Inicia o ambiente dev (db, api e web) e expõe via túnel SSH ou LAN (PROVIDER=localhost.run|pinggy|serveo|lan)
+	@$(MAKE) --no-print-directory db-up
+	@node scripts/tunnel.mjs $(if $(PROVIDER),--provider=$(PROVIDER))
 
 db-up: ### Inicia o banco de dados (Postgres) em um container Docker
 	$(COMPOSE) up -d db

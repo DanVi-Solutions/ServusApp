@@ -189,20 +189,120 @@
   line-height: 1.45;
 }
 
-.durationInputs {
-  display: flex;
+.durationPicker {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 0.5rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border-input);
+  border-radius: 14px;
+  background-color: var(--surface-subtle);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.durationInputs .input {
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+.durationPicker:focus-within {
+  border-color: var(--ink-primary);
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
 }
 
-.durationSeparator {
+.durationPicker[data-invalid] {
+  border-color: var(--status-danger-solid);
+}
+
+.durationStepper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  background-color: var(--surface-card);
+  color: var(--ink-primary);
+  font-size: 1.2rem;
   font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.12s ease;
+}
+
+.durationStepper:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.durationStepper:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.durationSegments {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.durationSegment {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12rem;
+}
+
+.durationDigitInput {
+  width: 3.6ch;
+  padding: 0.1rem 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 1.6rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  text-align: center;
+  outline: none;
+}
+
+.durationDigitInput:focus {
+  background-color: var(--surface-hover);
+}
+
+.durationColon {
+  padding-top: 0.1rem;
+  font-family: var(--font-mono);
+  font-size: 1.45rem;
+  font-weight: 750;
+  line-height: 1.1;
   color: var(--ink-muted);
+}
+
+.durationUnit {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.fieldHint[data-error] {
+  color: var(--status-danger-ink);
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .durationStepper:not(:disabled):hover {
+    background-color: var(--surface-chip);
+  }
 }
 
 .counter {
@@ -307,6 +407,11 @@
   font-size: 1.15rem;
   font-weight: 800;
   color: var(--ink-primary);
+}
+
+.dateDayRange {
+  font-size: 0.9rem;
+  letter-spacing: -0.03em;
 }
 
 .optionIcon {
@@ -505,8 +610,8 @@
   display: flex;
   align-items: center;
   gap: 0.8rem;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--border-item);
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border-input);
   border-radius: 12px;
   background-color: var(--surface-card);
 }
@@ -683,7 +788,8 @@
 .optionCard:focus-visible,
 .ghostButton:focus-visible,
 .dangerButton:focus-visible,
-.switchInput:focus-visible {
+.switchInput:focus-visible,
+.durationStepper:focus-visible {
   outline: 2px solid var(--ink-primary);
   outline-offset: 2px;
 }
@@ -694,6 +800,11 @@
   .ghostButton,
   .dangerButton {
     min-height: 48px;
+  }
+
+  .durationStepper {
+    width: 44px;
+    height: 44px;
   }
 }
 

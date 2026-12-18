@@ -234,7 +234,7 @@ export const liturgyRepository = {
     const rows = await prisma.credential.findMany({
       where: {
         status: "ACTIVE",
-        role: { notIn: ["DEVELOPER", "ADMINISTRATOR", "GENERAL_MANAGER"] },
+        role: { notIn: ["DEVELOPER", "ADMINISTRATOR"] },
       },
       select: {
         id: true,

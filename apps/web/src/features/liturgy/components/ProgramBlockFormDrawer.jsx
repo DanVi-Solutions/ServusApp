@@ -49,6 +49,62 @@ export function ProgramBlockFormDrawer({
         : "";
   const isValid = title.trim().length > 0 && !durationError;
 
+  const setTotalDuration = (nextTotal) => {
+    const clamped = Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, nextTotal));
+    const next = splitDuration(clamped);
+    setMinutes(String(next.minutes));
+    setSeconds(String(next.seconds).padStart(2, "0"));
+  };
+
+  const handleDecrement = () => {
+    const step = durationSeconds <= 60 ? 30 : 60;
+    setTotalDuration(durationSeconds - step);
+  };
+
+  const handleIncrement = () => {
+    setTotalDuration(durationSeconds + 60);
+  };
+
+  const handleMinutesChange = (event) => {
+    setMinutes(event.currentTarget.value.replace(/\D/g, ""));
+  };
+
+  const handleMinutesBlur = () => {
+    const clamped = Math.min(240, Math.max(0, Number(minutes) || 0));
+    setMinutes(String(clamped));
+  };
+
+  const handleMinutesKeyDown = (event) => {
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      const clamped = Math.min(240, (Number(minutes) || 0) + 1);
+      setMinutes(String(clamped));
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      const clamped = Math.max(0, (Number(minutes) || 0) - 1);
+      setMinutes(String(clamped));
+    }
+  };
+
+  const handleSecondsChange = (event) => {
+    setSeconds(event.currentTarget.value.replace(/\D/g, ""));
+  };
+
+  const handleSecondsBlur = () => {
+    const clamped = Math.min(59, Math.max(0, Number(seconds) || 0));
+    setSeconds(String(clamped).padStart(2, "0"));
+  };
+
+  const handleSecondsKeyDown = (event) => {
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setTotalDuration(durationSeconds + 5);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setTotalDuration(durationSeconds - 5);
+    }
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (isSaving || !isValid) return;
@@ -110,43 +166,86 @@ export function ProgramBlockFormDrawer({
 
       <fieldset className={styles.fieldGroup}>
         <legend className={styles.fieldLabel}>Duração</legend>
-        <div className={styles.durationInputs}>
-          <label htmlFor={minutesId} className="visually-hidden">
-            Minutos
-          </label>
-          <input
-            id={minutesId}
-            type="number"
-            inputMode="numeric"
-            min="0"
-            max="240"
-            value={minutes}
-            aria-invalid={durationError ? "true" : "false"}
-            className={`${styles.input} ${durationError ? styles.inputError : ""}`}
-            onChange={(event) => setMinutes(event.currentTarget.value)}
-          />
-          <span className={styles.durationSeparator} aria-hidden="true">
-            :
-          </span>
-          <label htmlFor={secondsId} className="visually-hidden">
-            Segundos
-          </label>
-          <input
-            id={secondsId}
-            type="number"
-            inputMode="numeric"
-            min="0"
-            max="59"
-            step="5"
-            value={seconds}
-            aria-invalid={durationError ? "true" : "false"}
-            className={`${styles.input} ${durationError ? styles.inputError : ""}`}
-            onChange={(event) => setSeconds(event.currentTarget.value)}
-          />
+        <div
+          className={styles.durationPicker}
+          data-invalid={Boolean(durationError) || undefined}
+        >
+          <button
+            type="button"
+            className={styles.durationStepper}
+            aria-label="Diminuir 1 minuto"
+            disabled={isSaving || durationSeconds <= MIN_SECONDS}
+            onClick={handleDecrement}
+          >
+            −
+          </button>
+
+          <div className={styles.durationSegments}>
+            <div className={styles.durationSegment}>
+              <label htmlFor={minutesId} className="visually-hidden">
+                Minutos
+              </label>
+              <input
+                id={minutesId}
+                type="text"
+                inputMode="numeric"
+                maxLength={3}
+                value={minutes}
+                aria-invalid={durationError ? "true" : "false"}
+                className={styles.durationDigitInput}
+                onFocus={(event) => event.currentTarget.select()}
+                onChange={handleMinutesChange}
+                onBlur={handleMinutesBlur}
+                onKeyDown={handleMinutesKeyDown}
+              />
+              <span className={styles.durationUnit} aria-hidden="true">
+                min
+              </span>
+            </div>
+
+            <span className={styles.durationColon} aria-hidden="true">
+              :
+            </span>
+
+            <div className={styles.durationSegment}>
+              <label htmlFor={secondsId} className="visually-hidden">
+                Segundos
+              </label>
+              <input
+                id={secondsId}
+                type="text"
+                inputMode="numeric"
+                maxLength={2}
+                value={seconds}
+                aria-invalid={durationError ? "true" : "false"}
+                className={styles.durationDigitInput}
+                onFocus={(event) => event.currentTarget.select()}
+                onChange={handleSecondsChange}
+                onBlur={handleSecondsBlur}
+                onKeyDown={handleSecondsKeyDown}
+              />
+              <span className={styles.durationUnit} aria-hidden="true">
+                seg
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className={styles.durationStepper}
+            aria-label="Aumentar 1 minuto"
+            disabled={isSaving || durationSeconds >= MAX_SECONDS}
+            onClick={handleIncrement}
+          >
+            +
+          </button>
         </div>
-        <p className={styles.fieldHint}>
-          {durationError || "Minutos : segundos"}
-        </p>
+
+        {durationError && (
+          <p className={styles.fieldHint} data-error role="alert">
+            {durationError}
+          </p>
+        )}
       </fieldset>
 
       <div className={styles.fieldGroup}>

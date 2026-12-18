@@ -15,7 +15,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@/components/ui/icons";
-import { copyTextToClipboard } from "@/lib/roles";
+import { copyTextToClipboard, isAdmin } from "@/lib/roles";
 import {
   buildReturnScreenLink,
   deleteReturnScreen,
@@ -34,19 +34,23 @@ function describeNextReservation(screen) {
   if (!upcoming) return null;
   const from = describeStart(upcoming.from);
   const until = describeStart(upcoming.until);
-  if (from.dateIso === until.dateIso) {
-    return `${upcoming.name} · ${formatShortDayMonth(from.display)}`;
-  }
-  return `${upcoming.name} · ${formatShortDayMonth(from.display)} - ${formatShortDayMonth(until.display)}`;
+  const period =
+    from.dateIso === until.dateIso
+      ? `${formatShortDayMonth(from.display)} · ${from.time} às ${until.time}`
+      : `${formatShortDayMonth(from.display)}, ${from.time} – ${formatShortDayMonth(until.display)}, ${until.time}`;
+  return { name: upcoming.name, period };
 }
 
 export function ReturnScreensView() {
-  const { openWorkspaceDrawer } = usePrivateWorkspace();
+  const { openWorkspaceDrawer, currentUser, departments, syncVersion } =
+    usePrivateWorkspace();
   const toast = useToast();
   const deleteDialogRef = useRef(null);
 
   const [screens, setScreens] = useState([]);
   const [canManage, setCanManage] = useState(false);
+  const [hasLiturgyDepartmentFromApi, setHasLiturgyDepartmentFromApi] =
+    useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [isForbidden, setIsForbidden] = useState(false);
@@ -59,6 +63,11 @@ export function ReturnScreensView() {
     if (res.ok && res.data) {
       setScreens(res.data.items ?? []);
       setCanManage(Boolean(res.data.canManage));
+      setHasLiturgyDepartmentFromApi(
+        typeof res.data.hasLiturgyDepartment === "boolean"
+          ? res.data.hasLiturgyDepartment
+          : null,
+      );
       setLoadError("");
     } else if (res.status === 403) {
       setIsForbidden(true);
@@ -77,7 +86,14 @@ export function ReturnScreensView() {
       window.clearTimeout(initial);
       window.clearInterval(interval);
     };
-  }, [refresh]);
+  }, [refresh, syncVersion]);
+
+  const userIsAdmin = isAdmin(currentUser);
+  const hasLiturgyDepartment =
+    hasLiturgyDepartmentFromApi !== null
+      ? hasLiturgyDepartmentFromApi
+      : departments.some((dept) => Boolean(dept?.hasLiturgy));
+  const canCreateScreen = canManage && hasLiturgyDepartment;
 
   const handleCopy = async (screen) => {
     const copied = await copyTextToClipboard(
@@ -155,7 +171,7 @@ export function ReturnScreensView() {
           </p>
         </div>
 
-        {canManage && (
+        {canCreateScreen && (
           <QuickActions>
             <button
               type="button"
@@ -186,6 +202,26 @@ export function ReturnScreensView() {
             Tentar novamente
           </button>
         </div>
+      ) : userIsAdmin && !hasLiturgyDepartment ? (
+        <section
+          className={styles.emptyState}
+          aria-label="Nenhum ministério configurado"
+        >
+          <span className={styles.emptyIconBadge} aria-hidden="true">
+            <MonitorIcon />
+          </span>
+          <h2 className={styles.emptyTitle}>
+            Nenhum ministério gerencia a programação ainda
+          </h2>
+          <p className={styles.emptyHint}>
+            Ative a opção <strong>Gerenciar a programação dos cultos</strong> ao
+            criar ou editar um ministério em{" "}
+            <Link href="/ministries" className={styles.inlineLink}>
+              Ministérios
+            </Link>{" "}
+            para configurar as telas de retorno.
+          </p>
+        </section>
       ) : screens.length === 0 ? (
         <section
           className={styles.emptyState}
@@ -214,13 +250,30 @@ export function ReturnScreensView() {
             const link = buildReturnScreenLink(screen.token);
             const nextReservation = describeNextReservation(screen);
             const isInUse = screen.status === "IN_USE";
+            const isLive = Boolean(
+              screen.isLive ||
+                screen.reservations?.some(
+                  (reservation) => reservation.status === "LIVE",
+                ),
+            );
             return (
               <article key={screen.id} className={styles.card}>
                 <header className={styles.cardHeader}>
                   <div className={styles.cardTopRow}>
                     <div className={styles.titleGroup}>
-                      <ScreenMonitorBadge count={screen.connectedDisplays} />
-                      <h2 className={styles.cardTitle}>{screen.name}</h2>
+                      <ScreenMonitorBadge
+                        count={screen.connectedDisplays}
+                        isLive={isLive}
+                      />
+                      <div className={styles.titleMeta}>
+                        <h2 className={styles.cardTitle}>{screen.name}</h2>
+                        <span
+                          className={styles.statusTag}
+                          data-state={isLive ? "live" : "free"}
+                        >
+                          {isLive ? "Em uso" : "Livre"}
+                        </span>
+                      </div>
                     </div>
 
                     {canManage && (
@@ -246,18 +299,6 @@ export function ReturnScreensView() {
                       </div>
                     )}
                   </div>
-
-                  {isInUse && (
-                    <div className={styles.cardStatus}>
-                      <span
-                        className={styles.inUseBadge}
-                        title={screen.program?.name}
-                      >
-                        <span className={styles.inUseDot} aria-hidden="true" />
-                        Em uso
-                      </span>
-                    </div>
-                  )}
                 </header>
 
                 <div className={styles.statsRegion}>
@@ -285,8 +326,14 @@ export function ReturnScreensView() {
                       <span className={styles.nextReservationLabel}>
                         Próxima reserva
                       </span>
-                      <span className={styles.nextReservationValue}>
-                        {nextReservation}
+                      <span
+                        className={styles.nextReservationValue}
+                        title={nextReservation.name}
+                      >
+                        {nextReservation.name}
+                      </span>
+                      <span className={styles.nextReservationMeta}>
+                        {nextReservation.period}
                       </span>
                     </span>
                   ) : (

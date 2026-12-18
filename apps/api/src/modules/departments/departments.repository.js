@@ -63,4 +63,11 @@ export const departmentsRepository = {
   async delete(id) {
     await prisma.department.delete({ where: { id } });
   },
+
+  async clearAllReturnScreens() {
+    await prisma.department.updateMany({
+      where: { hasReturnScreens: true },
+      data: { hasReturnScreens: false },
+    });
+  },
 };

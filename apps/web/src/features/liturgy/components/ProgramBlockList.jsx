@@ -28,6 +28,7 @@ export function ProgramBlockList({
   canJump = false,
   dragByHandle = false,
   disabled = false,
+  emptyMessage = "",
   onReorder,
   onEdit,
   onDelete,
@@ -67,9 +68,10 @@ export function ProgramBlockList({
   if (blocks.length === 0) {
     return (
       <p className={styles.emptyBlocks}>
-        {canManage
-          ? "Nenhum bloco ainda. Crie os blocos do culto na ordem em que vão acontecer."
-          : "A programação deste culto ainda não tem blocos."}
+        {emptyMessage ||
+          (canManage
+            ? "Nenhum bloco ainda. Crie os blocos do culto na ordem em que vão acontecer."
+            : "A programação deste culto ainda não tem blocos.")}
       </p>
     );
   }

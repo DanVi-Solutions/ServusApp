@@ -858,22 +858,54 @@
 
 .page[data-live] .padArea {
   flex: 1;
-  min-height: 0;
-  align-items: center;
-  padding-block: 0;
-  container-type: size;
-}
-
-.page[data-live] .pad {
-  --pad-width: min(300px, 76cqw, 96cqh);
-  --pad-height: var(--pad-width);
-
-  margin-block-start: 0;
+  min-height: 176px;
+  container-type: normal;
+  display: grid;
+  grid-template-columns: clamp(58px, 17vw, 84px) minmax(0, 1fr) clamp(
+      58px,
+      17vw,
+      84px
+    );
+  grid-template-rows: minmax(0, min(100%, 300px));
+  align-content: center;
+  align-items: stretch;
+  gap: clamp(0.45rem, 2vw, 0.75rem);
+  padding: 0;
 }
 
 .page[data-live] .sideButton {
-  width: clamp(44px, 22cqh, 58px);
-  height: clamp(44px, 22cqh, 58px);
+  position: static;
+  width: 100%;
+  height: 100%;
+  min-height: 84px;
+  border-radius: var(--radius-card);
+  gap: 0.3rem;
+  font-size: 0.7rem;
+}
+
+.page[data-live] .sideButton svg {
+  width: 19px;
+  height: 19px;
+}
+
+.page[data-live] .sideButtonStart {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.page[data-live] .sideButtonEnd {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.page[data-live] .pad {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 176px;
+  margin-block-start: 0;
+  border-radius: var(--radius-card);
 }
 
 @media (min-width: 960px) {
@@ -1024,12 +1056,18 @@
 }
 
 .display[data-notice] .varianceTotal[data-variance="late"],
-.display[data-notice] .displaySecondary .varianceTotal[data-variance="late"] strong {
+.display[data-notice]
+  .displaySecondary
+  .varianceTotal[data-variance="late"]
+  strong {
   color: #fca5a5;
 }
 
 .display[data-notice] .varianceTotal[data-variance="early"],
-.display[data-notice] .displaySecondary .varianceTotal[data-variance="early"] strong {
+.display[data-notice]
+  .displaySecondary
+  .varianceTotal[data-variance="early"]
+  strong {
   color: #86efac;
 }
 
@@ -1327,10 +1365,10 @@
   flex: none;
   width: var(--pad-width);
   height: var(--pad-height);
-  margin-block-start: 1.25rem;
+  margin-block-start: 0;
   overflow: hidden;
   border: 1px solid var(--border-control);
-  border-radius: 50%;
+  border-radius: var(--radius-card);
   background-color: var(--surface-card);
   box-shadow: var(--shadow-card);
 }
@@ -1356,28 +1394,28 @@
   clip-path: polygon(0 0, 100% 0, 50% 50%);
   align-items: flex-start;
   justify-content: center;
-  padding-block-start: 9%;
+  padding-block-start: clamp(12px, 8%, 24px);
 }
 
 .padWedge[data-position="right"] {
   clip-path: polygon(100% 0, 100% 100%, 50% 50%);
   align-items: center;
   justify-content: flex-end;
-  padding-inline-end: 9%;
+  padding-inline-end: 10%;
 }
 
 .padWedge[data-position="bottom"] {
   clip-path: polygon(0 100%, 100% 100%, 50% 50%);
   align-items: flex-end;
   justify-content: center;
-  padding-block-end: 9%;
+  padding-block-end: clamp(12px, 8%, 24px);
 }
 
 .padWedge[data-position="left"] {
   clip-path: polygon(0 0, 0 100%, 50% 50%);
   align-items: center;
   justify-content: flex-start;
-  padding-inline-start: 9%;
+  padding-inline-start: 10%;
 }
 
 .padWedgeContent {
@@ -1493,7 +1531,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 36%;
+  width: clamp(60px, 34%, 88px);
+  height: auto;
   aspect-ratio: 1;
   border: 0;
   border-radius: 50%;
@@ -1521,21 +1560,6 @@
 }
 
 @media (min-width: 720px) {
-  .page[data-live] .pad {
-    --pad-width: min(680px, 100cqw - 156px, 240cqh);
-    --pad-height: min(96cqh, var(--pad-width) / 1.9);
-
-    border-radius: 32px;
-  }
-
-  .padWedge[data-position="top"] {
-    padding-block-start: calc(var(--pad-height) * 0.09);
-  }
-
-  .padWedge[data-position="bottom"] {
-    padding-block-end: calc(var(--pad-height) * 0.09);
-  }
-
   .padWedge[data-position="left"] {
     padding-inline-start: 14%;
   }
@@ -1551,10 +1575,6 @@
   .padWedgeContent svg {
     width: 38px;
     height: 38px;
-  }
-
-  .padCenter {
-    height: 42%;
   }
 }
 
@@ -1662,22 +1682,198 @@ div.finishCard {
   }
 }
 
-.advanceSweep[data-direction="backward"] {
-  transform: scaleX(-1);
-}
-
 .advanceSweep {
   position: absolute;
   inset: -3px;
   z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   border-radius: 14px;
   background-color: var(--accent);
   pointer-events: none;
-  clip-path: polygon(-24% 0, -24% 0, -10% 50%, -24% 100%, -24% 100%, -10% 50%);
-  animation: advanceSweep 820ms forwards;
+  animation: advanceSweepForward 1150ms forwards;
 }
 
-@keyframes advanceSweep {
+.advanceSweep[data-direction="backward"] {
+  animation-name: advanceSweepBackward;
+}
+
+.advanceSweep[data-kind="undo"] {
+  background: linear-gradient(135deg, var(--accent), #2563eb);
+}
+
+.advanceMotion {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 156px;
+  height: 44px;
+}
+
+.motionCard {
+  position: absolute;
+  width: 46px;
+  height: 30px;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.34);
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+}
+
+.motionCard::before,
+.motionCard::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.6);
+}
+
+.motionCard::before {
+  top: 8px;
+  width: 24px;
+  height: 3.5px;
+}
+
+.motionCard::after {
+  bottom: 8px;
+  width: 15px;
+  height: 3px;
+}
+
+.motionCard[data-slot="primary"]::before,
+.motionCard[data-slot="primary"]::after {
+  background-color: rgba(15, 27, 61, 0.28);
+}
+
+.motionBadge {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.motionBadge svg {
+  width: 14px;
+  height: 14px;
+}
+
+.advanceSweep[data-direction="backward"] .motionBadge svg {
+  transform: rotate(180deg);
+}
+
+.advanceSweep[data-kind="undo"] .motionBadge {
+  background-color: #ffffff;
+  color: var(--accent);
+  box-shadow: 0 3px 10px rgba(15, 27, 61, 0.22);
+}
+
+.advanceSweep[data-direction="forward"][data-kind="step"]
+  .motionCard[data-slot="leaving"] {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  animation: motionLeaveLeft 560ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+.advanceSweep[data-direction="forward"][data-kind="step"]
+  .motionCard[data-slot="leaving"]::before,
+.advanceSweep[data-direction="forward"][data-kind="step"]
+  .motionCard[data-slot="leaving"]::after {
+  background-color: rgba(15, 27, 61, 0.28);
+}
+
+.advanceSweep[data-direction="forward"][data-kind="step"]
+  .motionCard[data-slot="primary"] {
+  animation: motionPromoteFromRight 560ms cubic-bezier(0.22, 1, 0.36, 1) 260ms
+    both;
+}
+
+.advanceSweep[data-direction="forward"][data-kind="step"]
+  .motionCard[data-slot="secondary"] {
+  animation: motionEnterRight 560ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+.advanceSweep[data-direction="forward"][data-kind="step"] .motionBadge {
+  animation: motionNudgeRight 560ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+.advanceSweep[data-direction="backward"][data-kind="step"]
+  .motionCard[data-slot="primary"] {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  animation: motionEnterLeft 560ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+.advanceSweep[data-direction="backward"][data-kind="step"]
+  .motionCard[data-slot="secondary"] {
+  animation: motionDemoteToRight 560ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+.advanceSweep[data-direction="backward"][data-kind="step"]
+  .motionCard[data-slot="leaving"] {
+  animation: motionLeaveRight 560ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+.advanceSweep[data-direction="backward"][data-kind="step"] .motionBadge {
+  animation: motionNudgeLeft 560ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+.advanceSweep[data-direction="forward"][data-kind="undo"]
+  .motionCard[data-slot="leaving"] {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  animation: motionLeaveLeft 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 260ms both;
+}
+
+.advanceSweep[data-direction="forward"][data-kind="undo"]
+  .motionCard[data-slot="leaving"]::before,
+.advanceSweep[data-direction="forward"][data-kind="undo"]
+  .motionCard[data-slot="leaving"]::after {
+  background-color: rgba(15, 27, 61, 0.28);
+}
+
+.advanceSweep[data-direction="forward"][data-kind="undo"]
+  .motionCard[data-slot="primary"] {
+  animation: motionPromoteFromRight 560ms cubic-bezier(0.34, 1.56, 0.64, 1)
+    260ms both;
+}
+
+.advanceSweep[data-direction="forward"][data-kind="undo"]
+  .motionCard[data-slot="secondary"] {
+  animation: motionEnterRight 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 260ms both;
+}
+
+.advanceSweep[data-direction="backward"][data-kind="undo"]
+  .motionCard[data-slot="primary"] {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  animation: motionEnterLeft 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 260ms both;
+}
+
+.advanceSweep[data-direction="backward"][data-kind="undo"]
+  .motionCard[data-slot="secondary"] {
+  animation: motionDemoteToRight 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 260ms
+    both;
+}
+
+.advanceSweep[data-direction="backward"][data-kind="undo"]
+  .motionCard[data-slot="leaving"] {
+  animation: motionLeaveRight 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 260ms both;
+}
+
+.advanceSweep[data-kind="undo"] .motionBadge {
+  animation: motionUndoSpin 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 260ms both;
+}
+
+@keyframes advanceSweepForward {
   0% {
     clip-path: polygon(
       -24% 0,
@@ -1690,7 +1886,18 @@ div.finishCard {
     animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
   }
 
-  58% {
+  26% {
+    clip-path: polygon(
+      -24% 0,
+      100% 0,
+      114% 50%,
+      100% 100%,
+      -24% 100%,
+      -10% 50%
+    );
+  }
+
+  76% {
     clip-path: polygon(
       -24% 0,
       100% 0,
@@ -1711,6 +1918,187 @@ div.finishCard {
       114% 100%,
       128% 50%
     );
+  }
+}
+
+@keyframes advanceSweepBackward {
+  0% {
+    clip-path: polygon(
+      124% 0,
+      124% 0,
+      110% 50%,
+      124% 100%,
+      124% 100%,
+      110% 50%
+    );
+    animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  26% {
+    clip-path: polygon(124% 0, 0% 0, -14% 50%, 0% 100%, 124% 100%, 110% 50%);
+  }
+
+  76% {
+    clip-path: polygon(124% 0, 0% 0, -14% 50%, 0% 100%, 124% 100%, 110% 50%);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.4);
+  }
+
+  100% {
+    clip-path: polygon(
+      -14% 0,
+      -14% 0,
+      -28% 50%,
+      -14% 100%,
+      -14% 100%,
+      -28% 50%
+    );
+  }
+}
+
+@keyframes motionLeaveLeft {
+  0%,
+  16% {
+    opacity: 1;
+    transform: translateX(-46px) scale(1);
+  }
+  85%,
+  100% {
+    opacity: 0;
+    transform: translateX(-92px) scale(0.84);
+  }
+}
+
+@keyframes motionPromoteFromRight {
+  0%,
+  16% {
+    opacity: 0.9;
+    transform: translateX(46px) scale(0.92);
+    background-color: rgba(255, 255, 255, 0.34);
+    border-color: rgba(255, 255, 255, 0.45);
+  }
+  72% {
+    opacity: 1;
+    transform: translateX(-46px) scale(1.06);
+    background-color: #ffffff;
+    border-color: #ffffff;
+  }
+  85%,
+  100% {
+    opacity: 1;
+    transform: translateX(-46px) scale(1);
+    background-color: #ffffff;
+    border-color: #ffffff;
+  }
+}
+
+@keyframes motionEnterRight {
+  0%,
+  16% {
+    opacity: 0;
+    transform: translateX(92px) scale(0.84);
+  }
+  85%,
+  100% {
+    opacity: 1;
+    transform: translateX(46px) scale(1);
+  }
+}
+
+@keyframes motionEnterLeft {
+  0%,
+  16% {
+    opacity: 0;
+    transform: translateX(-92px) scale(0.84);
+  }
+  72% {
+    opacity: 1;
+    transform: translateX(-46px) scale(1.06);
+  }
+  85%,
+  100% {
+    opacity: 1;
+    transform: translateX(-46px) scale(1);
+  }
+}
+
+@keyframes motionDemoteToRight {
+  0%,
+  16% {
+    opacity: 1;
+    transform: translateX(-46px) scale(1);
+    background-color: #ffffff;
+    border-color: #ffffff;
+  }
+  85%,
+  100% {
+    opacity: 1;
+    transform: translateX(46px) scale(0.95);
+    background-color: rgba(255, 255, 255, 0.34);
+    border-color: rgba(255, 255, 255, 0.45);
+  }
+}
+
+@keyframes motionLeaveRight {
+  0%,
+  16% {
+    opacity: 0.9;
+    transform: translateX(46px) scale(1);
+  }
+  85%,
+  100% {
+    opacity: 0;
+    transform: translateX(92px) scale(0.84);
+  }
+}
+
+@keyframes motionNudgeRight {
+  0%,
+  16% {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.8);
+  }
+  58% {
+    opacity: 1;
+    transform: translateX(4px) scale(1.08);
+  }
+  85%,
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes motionNudgeLeft {
+  0%,
+  16% {
+    opacity: 0;
+    transform: translateX(8px) scale(0.8);
+  }
+  58% {
+    opacity: 1;
+    transform: translateX(-4px) scale(1.08);
+  }
+  85%,
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes motionUndoSpin {
+  0%,
+  16% {
+    opacity: 0;
+    transform: scale(0.5) rotate(-180deg);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.14) rotate(12deg);
+  }
+  85%,
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
   }
 }
 
@@ -1808,6 +2196,18 @@ div.finishCard {
 }
 
 @media (max-width: 959px) {
+  .page[data-live] .subtitle {
+    display: none;
+  }
+
+  .page[data-live] .headingRow {
+    align-items: center;
+  }
+
+  .page[data-live] .backButton {
+    margin-block-start: 0;
+  }
+
   .sheet {
     position: fixed;
     inset-inline: 0;
@@ -1823,11 +2223,33 @@ div.finishCard {
     transition: height 0.32s var(--ease-sheet, ease);
   }
 
+  .sheet[data-dragging] {
+    transition: none;
+  }
+
   .sheet[data-expanded] {
     height: var(
       --sheet-expanded-height,
       calc(100dvh - var(--topbar-height, 64px) - 150px)
     );
+  }
+
+  .sheetHeader {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: grab;
+  }
+
+  .sheet[data-dragging] .sheetHeader {
+    cursor: grabbing;
+  }
+
+  .sheet:not([data-expanded]) .sheetSummary {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: grab;
   }
 
   .sheetHandle {
@@ -1846,7 +2268,8 @@ div.finishCard {
     cursor: grabbing;
   }
 
-  .sheetHandle:active .sheetGrip {
+  .sheetHandle:active .sheetGrip,
+  .sheet[data-dragging] .sheetGrip {
     width: 52px;
   }
 
@@ -1855,25 +2278,21 @@ div.finishCard {
   }
 
   .viewersFab {
-    position: absolute;
-    inset-inline-end: max(1rem, env(safe-area-inset-right));
-    inset-block-end: calc(100% + 12px);
+    position: relative;
     display: inline-flex;
-    transition:
-      width 0.32s var(--ease-sheet, ease),
-      height 0.32s var(--ease-sheet, ease),
-      inset-block-end 0.32s var(--ease-sheet, ease);
-  }
-
-  .sheet[data-expanded] .viewersFab {
-    inset-block-end: calc(100% - 56px);
-    width: 42px;
-    height: 42px;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
     box-shadow: none;
   }
 
-  .sheet[data-expanded] .sheetTitleRow {
-    padding-inline-end: 52px;
+  .viewersFab svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .viewersFab .iconButtonCount {
+    border-color: var(--surface-sheet, var(--surface-card));
   }
 
   .sheetScrim {
@@ -1893,7 +2312,8 @@ div.finishCard {
     display: none;
   }
 
-  .sheet[data-expanded] .sheetBody {
+  .sheet[data-expanded] .sheetBody,
+  .sheet[data-peeking] .sheetBody {
     display: block;
     flex: 1;
     min-height: 0;
@@ -1901,11 +2321,13 @@ div.finishCard {
     overscroll-behavior: contain;
   }
 
-  .sheet[data-expanded] .sheetFooter {
+  .sheet[data-expanded] .sheetFooter,
+  .sheet[data-peeking] .sheetFooter {
     display: flex;
   }
 
-  .sheet[data-expanded] .sheetSummary {
+  .sheet[data-expanded] .sheetSummary,
+  .sheet[data-peeking] .sheetSummary {
     display: none;
   }
 }
@@ -1922,11 +2344,6 @@ div.finishCard {
 
   .summaryDuration {
     display: none;
-  }
-
-  .viewersFab {
-    width: 46px;
-    height: 46px;
   }
 }
 
@@ -1982,13 +2399,17 @@ div.finishCard {
   .page[data-live] .padArea {
     grid-row: 1 / -1;
     grid-column: 2;
+    grid-template-columns: clamp(54px, 16%, 76px) minmax(0, 1fr) clamp(
+        54px,
+        16%,
+        76px
+      );
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
   }
-}
 
-@media (min-width: 720px) and (max-width: 959px) and (max-height: 560px) {
   .page[data-live] .pad {
-    --pad-width: min(100cqw - 116px, 190cqh);
-    --pad-height: min(96cqh, var(--pad-width) / 1.6);
+    min-height: 0;
   }
 }
 
@@ -2096,6 +2517,7 @@ div.finishCard {
   }
 
   .page[data-live] .padCenter {
+    width: auto;
     height: clamp(78px, 38%, 108px);
   }
 
@@ -2141,6 +2563,11 @@ div.finishCard {
   .secondaryButton,
   .addBlockButton {
     min-height: 48px;
+  }
+
+  .viewersFab {
+    width: 44px;
+    height: 44px;
   }
 
   .blockIconButton {

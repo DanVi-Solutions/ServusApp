@@ -29,6 +29,12 @@ export function programStatusOf(liturgy) {
   return PROGRAM_STATUS.RESERVED;
 }
 
+export function isProgramEnded(liturgy, nowDate) {
+  const status = programStatusOf(liturgy);
+  if (status === PROGRAM_STATUS.LIVE) return false;
+  return status === PROGRAM_STATUS.FINISHED || programEndOf(liturgy) <= nowDate;
+}
+
 export function screenReleaseAtOf(liturgy) {
   if (!liturgy.finishedAt) return null;
   if (finishedWithinPlan(liturgy)) return programEndOf(liturgy);
@@ -123,6 +129,7 @@ export function toProgram(liturgy, nowDate, { connectedDisplays = 0 } = {}) {
     status: programStatusOf(liturgy),
     ...timerStateOf(liturgy),
     controlRevision: liturgy.controlRevision ?? 0,
+    hasTransitionSnapshot: Boolean(liturgy.lastTransition),
     notice: noticeOf(liturgy),
     screenLeadMinutes: liturgy.screenLeadMinutes ?? 0,
     returnScreen: screen
@@ -165,13 +172,14 @@ export function toScreenFeed(screen, nowDate) {
       ? {
           name: programNameOf(liturgy),
           startsAt: programStartOf(liturgy),
+          endsAt: programEndOf(liturgy),
           status: programStatusOf(liturgy),
           ...timerStateOf(liturgy),
           notice: noticeOf(liturgy),
           blocks: liturgy.blocks.map(({ id, title, durationSeconds }) => ({ id, title, durationSeconds })),
         }
       : null,
-    nextReservation: next ? { name: next.name, startsAt: next.startsAt, from: next.from } : null,
+    nextReservation: next ? { name: next.name, startsAt: next.startsAt, endsAt: next.endsAt, from: next.from } : null,
     serverNow: nowDate.toISOString(),
   };
 }
@@ -201,6 +209,7 @@ export function toScreenSummary(screen, nowDate) {
     name: screen.name,
     token: screen.token,
     status: current ? SCREEN_STATUS.IN_USE : SCREEN_STATUS.FREE,
+    isLive: Boolean(current && programStatusOf(current) === PROGRAM_STATUS.LIVE),
     program: current ? { id: current.id, name: programNameOf(current) } : null,
     reservations: toScreenReservations(screen, nowDate),
     createdAt: screen.createdAt,

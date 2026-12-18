@@ -35,6 +35,16 @@ export function createDepartmentsService({
     }
   }
 
+  async function assertLiturgyExistsForReturnScreens(selfWillHaveLiturgy = false, excludeId = null) {
+    if (selfWillHaveLiturgy) return;
+    const existing = await repository.findLiturgyDepartment();
+    if (!existing || existing.id === excludeId) {
+      throw AppError.conflict(
+        "Defina primeiro um ministério responsável por gerenciar a programação dos cultos antes de habilitar a visualização das telas de retorno.",
+      );
+    }
+  }
+
   async function translateNameConflict(operation) {
     try {
       return await operation();
@@ -95,11 +105,15 @@ export function createDepartmentsService({
       if (data.hasLiturgy === true) {
         await assertSingleLiturgyDepartment();
       }
-      return translateNameConflict(() => repository.create(data));
+      if (data.hasReturnScreens === true) {
+        await assertLiturgyExistsForReturnScreens(data.hasLiturgy === true);
+      }
+      const payload = data.hasLiturgy === true ? { ...data, hasReturnScreens: true } : data;
+      return translateNameConflict(() => repository.create(payload));
     },
 
     async update(auth, id, data) {
-      await findDepartment(id);
+      const current = await findDepartment(id);
       assertCanUpdate(auth, id);
       if (data.hasSongs === true) {
         await assertSingleSongsDepartment(id);
@@ -107,7 +121,21 @@ export function createDepartmentsService({
       if (data.hasLiturgy === true) {
         await assertSingleLiturgyDepartment(id);
       }
-      return translateNameConflict(() => repository.update(id, data));
+      const nextHasLiturgy = data.hasLiturgy !== undefined ? data.hasLiturgy : Boolean(current.hasLiturgy);
+      const disablesLiturgy = Boolean(current.hasLiturgy) && data.hasLiturgy === false;
+      if (data.hasReturnScreens === true) {
+        await assertLiturgyExistsForReturnScreens(nextHasLiturgy, id);
+      }
+      const patch = disablesLiturgy
+        ? { ...data, hasReturnScreens: false }
+        : nextHasLiturgy
+          ? { ...data, hasReturnScreens: true }
+          : data;
+      const updated = await translateNameConflict(() => repository.update(id, patch));
+      if (disablesLiturgy) {
+        await repository.clearAllReturnScreens?.();
+      }
+      return updated;
     },
 
     async delete(auth, id) {
@@ -129,6 +157,10 @@ export function createDepartmentsService({
           );
         }
         throw error;
+      }
+
+      if (department.hasLiturgy) {
+        await repository.clearAllReturnScreens?.();
       }
     },
   };

@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { RibbonBackdrop } from "@/components/ribbons/RibbonBackdrop";
 import { openEventStream } from "@/lib/eventStream";
 import {
   computeServerOffsetMs,
@@ -15,10 +10,11 @@ import {
   useLiturgyTimer,
 } from "../hooks/useLiturgyTimer";
 import { getReturnScreenStreamUrl } from "../services/liturgyService";
-import { describeStart, formatTimeOfDay } from "../utils/programFormat";
+import { describePeriod, formatTimeOfDay } from "../utils/programFormat";
 import styles from "./ReturnScreenView.module.css";
 
 const CURSOR_IDLE_MS = 3000;
+const IDLE_SWAP_INTERVAL_MS = 7000;
 
 const subscribeNoop = () => () => {};
 const useIsClient = () =>
@@ -138,67 +134,52 @@ export function ReturnScreenView({ token }) {
       ? "warning"
       : "normal";
 
-  let content;
-  if (phase === "missing") {
-    content = (
-      <IdleState
-        title="Tela de retorno não encontrada"
-        subtitle="Confira o link da tela de retorno."
-        clock={clock}
-      />
-    );
-  } else if (phase === "loading") {
-    content = <IdleState title="Conectando..." clock={clock} />;
-  } else if (!program) {
-    content = (
-      <IdleState
-        title={screenName}
-        subtitle="Aguardando programação"
-        clock={clock}
-        upcoming={feed?.nextReservation ?? null}
-      />
-    );
-  } else if (program.status === "RESERVED" && !program.finishedAt) {
-    const firstBlock = program.blocks[0];
-    content = (
-      <IdleState
-        title={program.name}
-        subtitle={`Início às ${formatTimeOfDay(program.startsAt)}${firstBlock ? ` · Primeiro bloco: ${firstBlock.title}` : ""}`}
-        clock={clock}
-        notice={notice}
-      />
-    );
-  } else if (program.status !== "LIVE") {
-    content = (
-      <IdleState
-        title={program.name}
-        subtitle="Programação encerrada"
-        clock={clock}
-        notice={notice}
-      />
-    );
-  } else {
-    content = (
-      <LiveState
-        program={program}
-        timer={timer}
-        clock={clock}
-        tone={liveTone}
-        hasNotice={hasNotice}
-        displayedNotice={displayedNotice}
-      />
-    );
-  }
+  const upcomingReservation =
+    phase !== "ready" || isLive
+      ? null
+      : program && program.status === "RESERVED" && !program.finishedAt
+        ? {
+            name: program.name,
+            startsAt: program.startsAt,
+            endsAt: program.endsAt,
+            from: null,
+            isImminent: true,
+          }
+        : feed?.nextReservation
+          ? {
+              ...feed.nextReservation,
+              isImminent: false,
+            }
+          : null;
+
+  const idleTitle =
+    phase === "missing"
+      ? "Tela de retorno não encontrada"
+      : phase === "loading"
+        ? "Conectando..."
+        : screenName;
+  const idleSubtitle =
+    phase === "missing" ? "Confira o link da tela de retorno." : "";
 
   return (
     <main
       className={styles.screen}
+      data-live={isLive || undefined}
       data-tone={liveTone}
       data-notice={hasNotice || undefined}
       data-cursor-hidden={cursorHidden || undefined}
       onDoubleClick={toggleFullscreen}
       title="Clique duas vezes ou pressione F para tela cheia"
     >
+      <div className={styles.idleBackdrop} aria-hidden="true">
+        <RibbonBackdrop
+          gradientId="return-screen-idle-ribbons"
+          className={styles.idleRibbonsSvg}
+          ribbonClassName={styles.idleRibbon}
+        />
+        <span className={styles.idleGlow} />
+      </div>
+      <span className={styles.liveBackdrop} aria-hidden="true" />
       {hasNotice && (
         <span
           key={notice.sentAt}
@@ -206,7 +187,24 @@ export function ReturnScreenView({ token }) {
           aria-hidden="true"
         />
       )}
-      {content}
+      <IdleState
+        title={idleTitle}
+        subtitle={idleSubtitle}
+        clock={clock}
+        upcoming={upcomingReservation}
+        notice={notice}
+        visible={!isLive}
+      />
+      {isLive && (
+        <LiveState
+          program={program}
+          timer={timer}
+          clock={clock}
+          tone={liveTone}
+          hasNotice={hasNotice}
+          displayedNotice={displayedNotice}
+        />
+      )}
       {isOffline && (
         <p className={styles.offline} role="status">
           <span className={styles.offlineDot} aria-hidden="true" />
@@ -217,38 +215,98 @@ export function ReturnScreenView({ token }) {
   );
 }
 
-function describeUpcoming(reservation) {
-  const from = describeStart(reservation.from);
-  const startTime = formatTimeOfDay(reservation.startsAt);
-  const startNote = startTime === from.time ? "" : ` · início às ${startTime}`;
-  return `${from.display.fullDateLabel} · a partir das ${from.time}${startNote}`;
-}
-
 function IdleState({
   title,
-  subtitle,
+  subtitle = "",
   clock,
   upcoming = null,
   notice = null,
+  visible,
 }) {
+  const [activeSlide, setActiveSlide] = useState("clock");
+  const hasUpcoming = visible && Boolean(upcoming) && !notice && !subtitle;
+  const effectiveSlide = hasUpcoming ? activeSlide : "clock";
+
+  useEffect(() => {
+    if (!hasUpcoming) return undefined;
+    const interval = window.setInterval(() => {
+      setActiveSlide((current) =>
+        current === "clock" ? "upcoming" : "clock",
+      );
+    }, IDLE_SWAP_INTERVAL_MS);
+    return () => window.clearInterval(interval);
+  }, [hasUpcoming]);
+
   return (
-    <section className={styles.idle}>
-      <h1 className={styles.idleTitle}>{title}</h1>
-      {notice ? (
-        <p className={styles.idleNotice} role="alert">
-          {notice.text}
-        </p>
-      ) : (
-        <p className={styles.idleClock}>{clock}</p>
-      )}
-      {subtitle && <p className={styles.idleSubtitle}>{subtitle}</p>}
-      {upcoming && (
-        <div className={styles.upcoming}>
-          <span className={styles.upcomingLabel}>Próxima reserva</span>
-          <span className={styles.upcomingName}>{upcoming.name}</span>
-          <span className={styles.upcomingWhen}>
-            {describeUpcoming(upcoming)}
-          </span>
+    <section
+      className={styles.idleLayer}
+      data-visible={visible || undefined}
+      aria-hidden={!visible || undefined}
+    >
+      <header className={styles.idleHeader}>
+        <h1 className={styles.idleTitle}>{title}</h1>
+      </header>
+
+      <div className={styles.idleStage}>
+        {notice ? (
+          <p className={styles.idleNotice} role="alert">
+            {notice.text}
+          </p>
+        ) : subtitle ? (
+          <div className={styles.idleSlide} data-active>
+            <p className={styles.idleClock}>{clock}</p>
+            <p className={styles.idleSubtitle}>{subtitle}</p>
+          </div>
+        ) : (
+          <>
+            <div
+              className={styles.idleSlide}
+              data-active={effectiveSlide === "clock" || undefined}
+              aria-hidden={effectiveSlide !== "clock" || undefined}
+            >
+              <p className={styles.idleClock}>{clock}</p>
+            </div>
+            {upcoming && (
+              <div
+                className={styles.idleSlide}
+                data-active={effectiveSlide === "upcoming" || undefined}
+                aria-hidden={effectiveSlide !== "upcoming" || undefined}
+              >
+                <div className={styles.upcomingCard}>
+                  <span className={styles.upcomingLabel}>
+                    {upcoming.isImminent
+                      ? "A seguir nesta tela"
+                      : "Próxima reserva"}
+                  </span>
+                  <span className={styles.upcomingName}>{upcoming.name}</span>
+                  <span className={styles.upcomingWhen}>
+                    {describePeriod(upcoming.startsAt, upcoming.endsAt)}
+                  </span>
+                  {upcoming.from &&
+                    formatTimeOfDay(upcoming.from) !==
+                      formatTimeOfDay(upcoming.startsAt) && (
+                      <span className={styles.upcomingRelease}>
+                        Tela liberada a partir das{" "}
+                        {formatTimeOfDay(upcoming.from)}
+                      </span>
+                    )}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {hasUpcoming && (
+        <div className={styles.idleDots} aria-hidden="true">
+          <span
+            className={styles.idleDot}
+            data-active={effectiveSlide === "clock" || undefined}
+          />
+          <span
+            className={styles.idleDot}
+            data-active={effectiveSlide === "upcoming" || undefined}
+          />
         </div>
       )}
     </section>

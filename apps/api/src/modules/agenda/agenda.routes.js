@@ -73,6 +73,17 @@ r.get(
 );
 
 r.get(
+  "/live-programs",
+  {
+    summary: "Listar programações avulsas ao vivo",
+    description:
+      "Programações criadas fora da agenda que estão atualmente ao vivo no controle da liturgia.",
+    responses: { 200: res.liveStandaloneProgramList },
+  },
+  controller.listLiveStandalonePrograms,
+);
+
+r.get(
   "/:id",
   {
     summary: "Detalhar evento da agenda",

@@ -17,6 +17,7 @@ import {
   currentProgramOf,
   isBeforePlannedEnd,
   isHoldingScreen,
+  isProgramEnded,
   programEndOf,
   programExpiresAtOf,
   programNameOf,
@@ -244,6 +245,12 @@ export function createLiturgyService({
     }
   }
 
+  function assertProgramEditable(program) {
+    if (isProgramEnded(program, now())) {
+      throw AppError.conflict("Esta programação já foi encerrada e não pode mais ser editada");
+    }
+  }
+
   return {
     async list(auth) {
       const { accessDepartments, liturgyDepartment } = await loadAccess();
@@ -257,6 +264,7 @@ export function createLiturgyService({
       return {
         canManage,
         canViewReturnScreens: canViewReturnScreens(auth, accessDepartments),
+        hasLiturgyDepartment: Boolean(liturgyDepartment),
         items: rows.map((row) => present(row, nowDate)).sort(byStartTime),
         serverNow: nowDate.toISOString(),
       };
@@ -319,6 +327,16 @@ export function createLiturgyService({
     async update(auth, id, { name, startsAt, endsAt, returnScreenId, screenLeadMinutes, displayFocus }) {
       await assertManage(auth);
       const program = await findProgramOrThrow(id);
+      const isReleaseOnly =
+        returnScreenId === null &&
+        name === undefined &&
+        startsAt === undefined &&
+        endsAt === undefined &&
+        screenLeadMinutes === undefined &&
+        displayFocus === undefined;
+      if (!isReleaseOnly) {
+        assertProgramEditable(program);
+      }
       const patch = {};
 
       const changesPeriod = startsAt !== undefined || endsAt !== undefined;
@@ -349,10 +367,6 @@ export function createLiturgyService({
       const changesReservation =
         Boolean(targetScreenId) && (returnScreenId !== undefined || changesPeriod || screenLeadMinutes !== undefined);
 
-      if (returnScreenId && programStatusOf(program) === PROGRAM_STATUS.FINISHED) {
-        throw AppError.badRequest("O horário deste culto já terminou. Não é possível reservar uma tela de retorno.");
-      }
-
       const updated = await saveReservingScreen(
         changesReservation ? targetScreenId : null,
         { ...program, ...patch },
@@ -377,16 +391,21 @@ export function createLiturgyService({
       const program = await findProgramOrThrow(id);
       const viewerIds = new Set(program.viewers.map((viewer) => viewer.credentialId));
       const rows = await repository.listViewerCandidates();
-      return rows.map((row) => ({
-        ...row,
-        isViewer: viewerIds.has(row.id),
-        managesByDepartment: canManageLiturgy({ ...row, departmentIds: row.departments.map((d) => d.id) }, liturgyDepartment),
-      }));
+      return rows
+        .filter(
+          (row) => !canManageLiturgy({ ...row, departmentIds: row.departments.map((d) => d.id) }, liturgyDepartment),
+        )
+        .map((row) => ({
+          ...row,
+          isViewer: viewerIds.has(row.id),
+          managesByDepartment: false,
+        }));
     },
 
     async setViewerAccess(auth, id, credentialId, { canView }) {
       await assertManage(auth);
       const program = await findProgramOrThrow(id);
+      assertProgramEditable(program);
       const target = await repository.findActiveCredential(credentialId);
       if (!target) {
         throw AppError.notFound("Credencial não encontrada");
@@ -402,6 +421,7 @@ export function createLiturgyService({
     async createBlock(auth, id, data) {
       await assertManage(auth);
       const program = await findProgramOrThrow(id);
+      assertProgramEditable(program);
       const updated = await repository.createBlock(program.id, {
         title: data.title,
         durationSeconds: data.durationSeconds,
@@ -414,6 +434,7 @@ export function createLiturgyService({
     async updateBlock(auth, id, blockId, data) {
       await assertManage(auth);
       const program = await findProgramOrThrow(id);
+      assertProgramEditable(program);
 
       const block = await repository.findBlockById(blockId);
       if (!block || block.liturgyId !== program.id) {
@@ -438,6 +459,7 @@ export function createLiturgyService({
     async deleteBlock(auth, id, blockId) {
       await assertManage(auth);
       const program = await findProgramOrThrow(id);
+      assertProgramEditable(program);
 
       const block = await repository.findBlockById(blockId);
       if (!block || block.liturgyId !== program.id) {
@@ -465,6 +487,7 @@ export function createLiturgyService({
     async reorderBlocks(auth, id, { blockIds }) {
       await assertManage(auth);
       const program = await findProgramOrThrow(id);
+      assertProgramEditable(program);
 
       const existingIds = new Set(program.blocks.map((b) => b.id));
       const uniqueInput = new Set(blockIds);
@@ -491,6 +514,9 @@ export function createLiturgyService({
       const isLive = programStatusOf(program) === PROGRAM_STATUS.LIVE;
       if (action !== "START" && !isLive) {
         throw AppError.conflict("A programação não está ao vivo");
+      }
+      if (action === "START" && !isLive && isProgramEnded(program, now())) {
+        throw AppError.conflict("Esta programação já foi encerrada");
       }
       const blocks = program.blocks;
       if (blocks.length === 0) {
@@ -639,9 +665,9 @@ export function createLiturgyService({
         const target = blockId ? blocks.find((b) => b.id === blockId) : blocks[0];
         if (!target) throw AppError.notFound("Bloco não encontrado nesta programação");
         patch = {
-          timerStatus: "RUNNING",
+          timerStatus: "PAUSED",
           activeBlockId: target.id,
-          blockStartedAt: nowDate,
+          blockStartedAt: null,
           blockElapsedSeconds: 0,
           lastTransition: null,
           controlStartedAt: isLive ? program.controlStartedAt : nowDate,
@@ -724,6 +750,7 @@ export function createLiturgyService({
       if (programStatusOf(program) === PROGRAM_STATUS.LIVE) {
         throw AppError.conflict("Encerre a programação ao vivo antes de copiar um planejamento");
       }
+      assertProgramEditable(program);
       const run = await repository.findRun(program.id, runId);
       if (!run) {
         throw AppError.notFound("Programação não encontrada no histórico");

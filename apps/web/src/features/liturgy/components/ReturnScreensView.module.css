@@ -23,13 +23,20 @@
 }
 
 .grid {
-  composes: grid from "../../ministries/components/MinistriesView.module.css";
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+  gap: 1.2rem;
 }
 
 .card {
-  composes: card from "../../ministries/components/MinistriesView.module.css";
-  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  padding: 1.25rem 1.35rem;
+  border-radius: var(--radius-card);
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
 }
 
 .card > * {
@@ -37,18 +44,30 @@
 }
 
 .cardHeader {
-  composes: cardHeader from "../../ministries/components/MinistriesView.module.css";
+  padding-block-end: 1rem;
+  border-block-end: 1px solid var(--border-row);
 }
 
 .cardTopRow {
-  composes: cardTopRow from "../../ministries/components/MinistriesView.module.css";
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 .titleGroup {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 0.8rem;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.titleMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
   min-width: 0;
 }
 
@@ -57,6 +76,21 @@
   min-width: 0;
   margin-block-end: 0;
   overflow-wrap: anywhere;
+}
+
+.statusTag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.statusTag[data-state="free"] {
+  color: var(--status-success-ink);
+}
+
+.statusTag[data-state="live"] {
+  color: var(--status-danger-ink);
 }
 
 .cardTopActions {
@@ -72,17 +106,57 @@
 }
 
 .statsRegion {
-  composes: statsRegion from "../../ministries/components/MinistriesView.module.css";
-  gap: 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-block: 1rem;
+  border-block-end: 1px solid var(--border-row);
 }
 
 .cardFooter {
-  composes: cardFooter from "../../ministries/components/MinistriesView.module.css";
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding-block-start: 1rem;
   min-width: 0;
 }
 
 .footerButton {
-  composes: managingLink from "../../ministries/components/MinistriesView.module.css";
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 38px;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border-control);
+  border-radius: 10px;
+  background-color: transparent;
+  color: var(--ink-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.footerButton svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ink-muted);
+}
+
+@container (width < 290px) {
+  .cardFooter {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .footerButton {
+    width: 100%;
+  }
 }
 
 .emptyState {
@@ -99,6 +173,13 @@
 
 .emptyHint {
   composes: emptyHint from "../../ministries/components/MinistriesView.module.css";
+}
+
+.inlineLink {
+  font-weight: 650;
+  color: var(--ink-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .inUseBadge {
@@ -181,13 +262,17 @@
   .copyButton:hover {
     background-color: var(--accent-soft);
   }
+
+  .footerButton:hover {
+    background-color: var(--surface-chip);
+  }
 }
 
 .nextReservation {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.16rem;
   min-width: 0;
   line-height: 1.25;
 }
@@ -198,10 +283,19 @@
 }
 
 .nextReservationValue {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 650;
   color: var(--ink-primary);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nextReservationMeta {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .nextReservationEmpty {
@@ -237,7 +331,8 @@
 }
 
 .copyButton:focus-visible,
-.footerButton:focus-visible {
+.footerButton:focus-visible,
+.inlineLink:focus-visible {
   outline: 2px solid var(--ink-primary);
   outline-offset: 2px;
 }
