@@ -411,6 +411,7 @@ export function PrivateShell({ children }) {
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [unsavedChangesNoticeState, setUnsavedChangesNoticeState] =
     useState(null);
+  const [mobileTopbarHiddenState, setMobileTopbarHiddenState] = useState(null);
 
   const setUnsavedChangesNotice = useCallback(
     (notice) => {
@@ -423,6 +424,23 @@ export function PrivateShell({ children }) {
     unsavedChangesNoticeState?.pathname === pathname
       ? unsavedChangesNoticeState.notice
       : null;
+
+  const setMobileTopbarHidden = useCallback(
+    (hidden) => {
+      setMobileTopbarHiddenState(hidden ? { pathname } : null);
+    },
+    [pathname],
+  );
+
+  const mobileTopbarHidden = mobileTopbarHiddenState?.pathname === pathname;
+
+  useEffect(() => {
+    if (!mobileTopbarHidden) return;
+    profilePopoverRef.current?.hidePopover?.();
+    if (drawerDialogRef.current?.open) {
+      drawerDialogRef.current.close();
+    }
+  }, [mobileTopbarHidden]);
 
   useEffect(() => {
     authStatusRef.current = authStatus;
@@ -1010,7 +1028,12 @@ export function PrivateShell({ children }) {
         }
         return true;
       }),
-    [currentUser, departments, hasMusicDepartment, resolvedActiveMinistry?.hasDemands],
+    [
+      currentUser,
+      departments,
+      hasMusicDepartment,
+      resolvedActiveMinistry?.hasDemands,
+    ],
   );
 
   const canSwitchActiveMinistry = useMemo(() => {
@@ -1492,9 +1515,14 @@ export function PrivateShell({ children }) {
         setMaintenanceMode,
         unsavedChangesNotice,
         setUnsavedChangesNotice,
+        mobileTopbarHidden,
+        setMobileTopbarHidden,
       }}
     >
-      <div className={styles.workspace}>
+      <div
+        className={styles.workspace}
+        data-mobile-topbar-hidden={mobileTopbarHidden || undefined}
+      >
         <WorkspaceRibbons />
         <aside className={styles.desktopSidebar}>
           <SidebarContent

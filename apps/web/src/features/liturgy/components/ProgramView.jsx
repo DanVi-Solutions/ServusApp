@@ -97,7 +97,12 @@ function describeHistory(runCount) {
 
 export function ProgramView({ programId }) {
   const toast = useToast();
-  const { openWorkspaceDrawer, broadcastWorkspaceSync } = usePrivateWorkspace();
+  const {
+    openWorkspaceDrawer,
+    broadcastWorkspaceSync,
+    mobileTopbarHidden,
+    setMobileTopbarHidden,
+  } = usePrivateWorkspace();
   const {
     phase,
     program,
@@ -151,6 +156,13 @@ export function ProgramView({ programId }) {
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, [sheetExpanded]);
+
+  const isProgramLive = phase === "ready" && program?.status === "LIVE";
+
+  useEffect(() => {
+    setMobileTopbarHidden(isProgramLive);
+    return () => setMobileTopbarHidden(false);
+  }, [isProgramLive, setMobileTopbarHidden]);
 
   if (phase !== "ready" || !program) {
     const message = UNAVAILABLE_MESSAGES[phase];
@@ -515,6 +527,7 @@ export function ProgramView({ programId }) {
       className={styles.page}
       data-status={status}
       data-live={isLive || undefined}
+      data-topbar-hidden={(isLive && mobileTopbarHidden) || undefined}
       data-has-toolbar={showPlanToolbar || undefined}
     >
       <header className={styles.topBar}>

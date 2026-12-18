@@ -96,6 +96,34 @@
   border-color: var(--status-danger-border);
 }
 
+.cardPast {
+  opacity: 0.62;
+}
+
+.pastDivider {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-block: 0.6rem 0.1rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+.pastDivider:first-child {
+  margin-block-start: 0;
+}
+
+.pastDivider::before,
+.pastDivider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: var(--border-divider);
+}
+
 .cardLink {
   color: inherit;
   text-decoration: none;
