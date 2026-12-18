@@ -1,0 +1,43 @@
+.viewport {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.content {
+  display: inline-block;
+  vertical-align: top;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .viewport[data-overflowing] .content {
+    animation: marqueeReveal var(--marquee-duration) linear infinite;
+    will-change: transform;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewport[data-overflowing] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@keyframes marqueeReveal {
+  0%,
+  8% {
+    transform: translateX(0);
+  }
+
+  43%,
+  55% {
+    transform: translateX(var(--marquee-shift));
+  }
+
+  90%,
+  100% {
+    transform: translateX(0);
+  }
+}

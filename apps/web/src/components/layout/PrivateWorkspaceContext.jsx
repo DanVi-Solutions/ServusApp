@@ -52,6 +52,8 @@ export const PrivateWorkspaceContext = createContext({
   setMaintenanceMode: () => {},
   unsavedChangesNotice: null,
   setUnsavedChangesNotice: () => {},
+  mobileTopbarHidden: false,
+  setMobileTopbarHidden: () => {},
 });
 
 export function usePrivateWorkspace() {

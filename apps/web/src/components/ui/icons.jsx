@@ -774,6 +774,28 @@ export function UserPlusIcon({ className }) {
   );
 }
 
+export function EyePlusIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M1.5 14.5s3.2-5.75 8.75-5.75S19 14.5 19 14.5s-3.2 5.75-8.75 5.75S1.5 14.5 1.5 14.5Z" />
+      <circle cx="10.25" cy="14.5" r="2.5" />
+      <line x1="19.5" x2="19.5" y1="1.5" y2="7.5" />
+      <line x1="16.5" x2="22.5" y1="4.5" y2="4.5" />
+    </svg>
+  );
+}
+
 export function CopyIcon({ className }) {
   return (
     <svg
@@ -1431,6 +1453,64 @@ export function ListTreeIcon({ className }) {
       <path d="M21 18h-8" />
       <path d="M3 6v4c0 1.1.9 2 2 2h3" />
       <path d="M3 10v6c0 1.1.9 2 2 2h3" />
+    </svg>
+  );
+}
+
+export function PauseIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <rect x="6" y="4" width="4" height="16" rx="1.2" />
+      <rect x="14" y="4" width="4" height="16" rx="1.2" />
+    </svg>
+  );
+}
+
+export function MegaphoneIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1Z" />
+      <path d="M16.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M19.5 5.5a9 9 0 0 1 0 13" />
+    </svg>
+  );
+}
+
+export function HistoryIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M12 7v5l4 2" />
     </svg>
   );
 }

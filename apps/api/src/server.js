@@ -2,6 +2,7 @@ import { app } from "./app.js";
 import { prisma } from "./config/database.js";
 import { env } from "./config/env.js";
 import { startAgendaJobs } from "./modules/agenda/agenda.jobs.js";
+import { startProgramCleanupJob, startReturnScreenFeedJob } from "./modules/liturgy/liturgy.jobs.js";
 import { startDemandCleanupJob } from "./modules/demands/demands.cleanup.js";
 import { startCheckInReminderJob, startNotificationJobs } from "./modules/notifications/notifications.jobs.js";
 import { pushConfig } from "./modules/notifications/notifications.push.js";
@@ -19,6 +20,8 @@ const backgroundJobs = [
   startAgendaJobs(),
   startNotificationJobs(),
   startCheckInReminderJob(),
+  startReturnScreenFeedJob(),
+  startProgramCleanupJob(),
 ];
 
 if (!pushConfig.enabled) {

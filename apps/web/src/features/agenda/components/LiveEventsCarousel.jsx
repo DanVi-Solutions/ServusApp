@@ -45,6 +45,9 @@ function animateScroll(track, left, duration) {
 }
 
 function LiveEventSlide({ event, position, total, onOpenDetail }) {
+  const isControlledLive = Boolean(
+    event.liturgyLive || event.isStandaloneLiturgy,
+  );
   return (
     <article
       className={styles.slide}
@@ -53,7 +56,15 @@ function LiveEventSlide({ event, position, total, onOpenDetail }) {
       aria-label={`${position} de ${total}: ${event.name}`}
     >
       <div className={styles.datePanel}>
-        <span className={styles.liveLabel}>Agora</span>
+        <span
+          className={styles.liveLabel}
+          data-live={isControlledLive || undefined}
+        >
+          {isControlledLive && (
+            <span className={styles.liveDot} aria-hidden="true" />
+          )}
+          {isControlledLive ? "Ao vivo" : "Agora"}
+        </span>
         <span className={styles.day}>{event.day}</span>
         <span className={styles.month}>{event.monthShort}</span>
         <span className={styles.weekday}>{event.weekdayFull}</span>
@@ -98,18 +109,20 @@ function LiveEventSlide({ event, position, total, onOpenDetail }) {
           </ul>
         )}
 
-        <div className={styles.footer}>
-          <div className={styles.actions}>
-            <button
-              type="button"
-              className={styles.detailsButton}
-              onClick={() => onOpenDetail(event)}
-            >
-              <EyeIcon />
-              <span>Ver detalhes</span>
-            </button>
+        {!event.isStandaloneLiturgy && (
+          <div className={styles.footer}>
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className={styles.detailsButton}
+                onClick={() => onOpenDetail(event)}
+              >
+                <EyeIcon />
+                <span>Ver detalhes</span>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </article>
   );

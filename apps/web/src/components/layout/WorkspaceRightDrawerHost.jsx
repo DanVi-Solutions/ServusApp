@@ -6,6 +6,13 @@ import { AgendaExportDrawer } from "@/features/agenda/components/AgendaExportDra
 import { UnavailabilityFormDrawer } from "@/features/availability/components/UnavailabilityFormDrawer";
 import { DemandDetailDrawer } from "@/features/demands/components/DemandDetailDrawer";
 import { DemandFormDrawer } from "@/features/demands/components/DemandFormDrawer";
+import { LiturgyViewersDrawer } from "@/features/liturgy/components/LiturgyViewersDrawer";
+import { ProgramBlockFormDrawer } from "@/features/liturgy/components/ProgramBlockFormDrawer";
+import { ProgramCreateDrawer } from "@/features/liturgy/components/ProgramCreateDrawer";
+import { ProgramNoticeDrawer } from "@/features/liturgy/components/ProgramNoticeDrawer";
+import { ProgramSettingsDrawer } from "@/features/liturgy/components/ProgramSettingsDrawer";
+import { ReturnScreenFormDrawer } from "@/features/liturgy/components/ReturnScreenFormDrawer";
+import { ReturnScreenReservationsDrawer } from "@/features/liturgy/components/ReturnScreenReservationsDrawer";
 import { MinistryAssignLeaderDrawer } from "@/features/ministries/components/MinistryAssignLeaderDrawer";
 import { MinistryFormDrawer } from "@/features/ministries/components/MinistryFormDrawer";
 import { ParticipantFormDrawer } from "@/features/participants/components/ParticipantFormDrawer";
@@ -207,6 +214,68 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
           schedules={payload.schedules}
           selectedScheduleId={payload.selectedScheduleId}
           onSelectSchedule={payload.onSelectSchedule}
+          onClose={handleClose}
+        />
+      );
+    case "return-screen-form":
+      return (
+        <ReturnScreenFormDrawer
+          key={key}
+          screen={payload.screen}
+          onSaved={payload.onSaved}
+          onClose={handleClose}
+        />
+      );
+    case "return-screen-reservations":
+      return (
+        <ReturnScreenReservationsDrawer
+          key={key}
+          screen={payload.screen}
+          onClose={handleClose}
+        />
+      );
+    case "program-create":
+      return (
+        <ProgramCreateDrawer
+          key={key}
+          onCreated={payload.onCreated}
+          onClose={handleClose}
+        />
+      );
+    case "program-settings":
+      return (
+        <ProgramSettingsDrawer
+          key={key}
+          program={payload.program}
+          onSaved={payload.onSaved}
+          onClose={handleClose}
+        />
+      );
+    case "program-block-form":
+      return (
+        <ProgramBlockFormDrawer
+          key={key}
+          programId={payload.programId}
+          block={payload.block}
+          onSaved={payload.onSaved}
+          onClose={handleClose}
+        />
+      );
+    case "program-notice":
+      return (
+        <ProgramNoticeDrawer
+          key={key}
+          program={payload.program}
+          onSaved={payload.onSaved}
+          onClose={handleClose}
+        />
+      );
+    case "liturgy-viewers":
+      return (
+        <LiturgyViewersDrawer
+          key={key}
+          program={payload.program}
+          onChanged={payload.onChanged}
           onClose={handleClose}
         />
       );

@@ -31,6 +31,10 @@ export function listAgendaEvents({ year } = {}) {
   return apiRequest(`/agenda${query}`);
 }
 
+export function listLiveStandalonePrograms() {
+  return apiRequest("/agenda/live-programs");
+}
+
 export function getAgendaEvent(id) {
   return apiRequest(`/agenda/${encodeURIComponent(id)}`);
 }

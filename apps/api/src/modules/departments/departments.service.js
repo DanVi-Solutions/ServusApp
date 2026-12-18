@@ -26,6 +26,25 @@ export function createDepartmentsService({
     }
   }
 
+  async function assertSingleLiturgyDepartment(excludeId = null) {
+    const existing = await repository.findLiturgyDepartment();
+    if (existing && existing.id !== excludeId) {
+      throw AppError.conflict(
+        `O ministério "${existing.name}" já é o responsável pela liturgia dos cultos. Desative a opção lá primeiro.`,
+      );
+    }
+  }
+
+  async function assertLiturgyExistsForReturnScreens(selfWillHaveLiturgy = false, excludeId = null) {
+    if (selfWillHaveLiturgy) return;
+    const existing = await repository.findLiturgyDepartment();
+    if (!existing || existing.id === excludeId) {
+      throw AppError.conflict(
+        "Defina primeiro um ministério responsável por gerenciar a programação dos cultos antes de habilitar a visualização das telas de retorno.",
+      );
+    }
+  }
+
   async function translateNameConflict(operation) {
     try {
       return await operation();
@@ -33,6 +52,9 @@ export function createDepartmentsService({
       if (isUniqueViolationOn(error, "department_name")) throw AppError.conflict("Já existe um ministério com esse nome");
       if (isUniqueViolationOn(error, "department_single_has_songs")) {
         throw AppError.conflict("Já existe um ministério definido como responsável pelas músicas dos cultos.");
+      }
+      if (isUniqueViolationOn(error, "department_single_has_liturgy")) {
+        throw AppError.conflict("Já existe um ministério definido como responsável pela liturgia dos cultos.");
       }
       throw error;
     }
@@ -80,16 +102,40 @@ export function createDepartmentsService({
       if (data.hasSongs === true) {
         await assertSingleSongsDepartment();
       }
-      return translateNameConflict(() => repository.create(data));
+      if (data.hasLiturgy === true) {
+        await assertSingleLiturgyDepartment();
+      }
+      if (data.hasReturnScreens === true) {
+        await assertLiturgyExistsForReturnScreens(data.hasLiturgy === true);
+      }
+      const payload = data.hasLiturgy === true ? { ...data, hasReturnScreens: true } : data;
+      return translateNameConflict(() => repository.create(payload));
     },
 
     async update(auth, id, data) {
-      await findDepartment(id);
+      const current = await findDepartment(id);
       assertCanUpdate(auth, id);
       if (data.hasSongs === true) {
         await assertSingleSongsDepartment(id);
       }
-      return translateNameConflict(() => repository.update(id, data));
+      if (data.hasLiturgy === true) {
+        await assertSingleLiturgyDepartment(id);
+      }
+      const nextHasLiturgy = data.hasLiturgy !== undefined ? data.hasLiturgy : Boolean(current.hasLiturgy);
+      const disablesLiturgy = Boolean(current.hasLiturgy) && data.hasLiturgy === false;
+      if (data.hasReturnScreens === true) {
+        await assertLiturgyExistsForReturnScreens(nextHasLiturgy, id);
+      }
+      const patch = disablesLiturgy
+        ? { ...data, hasReturnScreens: false }
+        : nextHasLiturgy
+          ? { ...data, hasReturnScreens: true }
+          : data;
+      const updated = await translateNameConflict(() => repository.update(id, patch));
+      if (disablesLiturgy) {
+        await repository.clearAllReturnScreens?.();
+      }
+      return updated;
     },
 
     async delete(auth, id) {
@@ -111,6 +157,10 @@ export function createDepartmentsService({
           );
         }
         throw error;
+      }
+
+      if (department.hasLiturgy) {
+        await repository.clearAllReturnScreens?.();
       }
     },
   };

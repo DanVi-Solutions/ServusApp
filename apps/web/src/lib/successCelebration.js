@@ -400,13 +400,17 @@ const INTROS = {
   swap: swapPeople,
 };
 
-function revealBadge({ glow, ripple, sparks, badge, check, label, caption }) {
+function revealBadge(
+  { glow, ripple, sparks, badge, check, label, caption },
+  scale = 1,
+) {
+  const t = (ms) => Math.round(ms * scale);
   badge.animate(
     [
       { opacity: 1, transform: "scale(0.2)" },
       { opacity: 1, transform: "scale(1)" },
     ],
-    { duration: 500, easing: EASE_SPRING, fill: "forwards" },
+    { duration: t(500), easing: EASE_SPRING, fill: "forwards" },
   );
   glow.animate(
     [
@@ -414,14 +418,14 @@ function revealBadge({ glow, ripple, sparks, badge, check, label, caption }) {
       { opacity: 1, transform: "scale(1)", offset: 0.4 },
       { opacity: 0.6, transform: "scale(1.12)" },
     ],
-    { duration: 900, easing: "ease-out", fill: "forwards" },
+    { duration: t(900), easing: "ease-out", fill: "forwards" },
   );
   ripple.animate(
     [
       { opacity: 0.8, transform: "scale(0.9)" },
       { opacity: 0, transform: "scale(1.75)" },
     ],
-    { duration: 780, delay: 120, easing: EASE_OUT_EXPO },
+    { duration: t(780), delay: t(120), easing: EASE_OUT_EXPO },
   );
   sparks.forEach((spark, index) => {
     const angle = (360 / SPARK_COUNT) * index + 22.5;
@@ -439,12 +443,17 @@ function revealBadge({ glow, ripple, sparks, badge, check, label, caption }) {
           transform: `rotate(${angle}deg) translateY(-${distance}px) scale(0)`,
         },
       ],
-      { duration: 680, delay: 140, easing: EASE_OUT_EXPO, fill: "forwards" },
+      {
+        duration: t(680),
+        delay: t(140),
+        easing: EASE_OUT_EXPO,
+        fill: "forwards",
+      },
     );
   });
   check.animate([{ strokeDashoffset: 34 }, { strokeDashoffset: 0 }], {
-    duration: 360,
-    delay: 200,
+    duration: t(360),
+    delay: t(200),
     easing: "cubic-bezier(0.65, 0, 0.35, 1)",
     fill: "forwards",
   });
@@ -455,8 +464,8 @@ function revealBadge({ glow, ripple, sparks, badge, check, label, caption }) {
         { opacity: 1, transform: "translateY(0)" },
       ],
       {
-        duration: 340,
-        delay: 260 + index * 80,
+        duration: t(340),
+        delay: t(260 + index * 80),
         easing: EASE_OUT_EXPO,
         fill: "forwards",
       },
@@ -466,7 +475,7 @@ function revealBadge({ glow, ripple, sparks, badge, check, label, caption }) {
 
 export async function playSuccessInside(
   container,
-  { variant = "save", label = "Salvo", caption = "", people } = {},
+  { variant = "save", label = "Salvo", caption = "", people, fast = false } = {},
 ) {
   if (typeof window === "undefined" || !container) return () => {};
 
@@ -475,10 +484,14 @@ export async function playSuccessInside(
   container.append(parts.stage);
 
   const reducedMotion = prefersReducedMotion();
+  const contentExitMs = fast ? 120 : CONTENT_EXIT_MS;
+  const holdMs = fast ? 300 : HOLD_MS;
+  const scale = fast ? 0.48 : 1;
+
   const contentAnimations = fadeOutContent(
     container,
     parts.stage,
-    reducedMotion ? 1 : CONTENT_EXIT_MS,
+    reducedMotion ? 1 : contentExitMs,
   );
   const restore = () => {
     contentAnimations.forEach((animation) => animation.cancel());
@@ -487,15 +500,15 @@ export async function playSuccessInside(
 
   if (reducedMotion) {
     parts.stage.dataset.phase = "shown";
-    await wait(HOLD_MS + 300);
+    await wait(fast ? 260 : HOLD_MS + 300);
     return restore;
   }
 
-  await wait(CONTENT_EXIT_MS * 0.55);
+  await wait(contentExitMs * 0.55);
   await INTROS[variant]?.(parts);
   if (variant !== "save") navigator.vibrate?.([14, 60, 24]);
-  revealBadge(parts);
-  await wait(HOLD_MS);
+  revealBadge(parts, scale);
+  await wait(holdMs);
   return restore;
 }
 
@@ -507,7 +520,7 @@ async function celebrateThenClose(dialog, options, close) {
   try {
     if (button && !prefersReducedMotion()) {
       button.setAttribute("data-save-done", "");
-      await wait(DOTS_MERGE_MS);
+      await wait(options?.fast ? 80 : DOTS_MERGE_MS);
     }
     restore = await playSuccessInside(dialog, options);
     await close(dialog);

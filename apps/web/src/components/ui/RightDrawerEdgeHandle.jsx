@@ -11,7 +11,7 @@ import {
 import styles from "./RightDrawerEdgeHandle.module.css";
 
 const COLLAPSED_DRAWER_SELECTOR =
-  'dialog[data-side-drawer="right"][open][data-collapsed="true"]:not([data-closing])';
+  'dialog[data-side-drawer="right"][open][data-collapsed="true"]:not([data-closing], [data-own-edge-handle])';
 
 function findCollapsedDrawerLabel(dialog) {
   if (!dialog) return "Continuar painel";

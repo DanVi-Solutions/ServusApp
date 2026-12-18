@@ -12,6 +12,7 @@ const eventSelect = {
   published: true,
   createdAt: true,
   updatedAt: true,
+  liturgy: { select: { id: true, timerStatus: true } },
   createdBy: { select: { id: true, name: true } },
   departments: {
     select: {
@@ -84,6 +85,25 @@ export const agendaRepository = {
       orderBy: [{ startsAt: "asc" }, { name: "asc" }],
     });
     return rows.map(toAgendaEvent);
+  },
+
+  listLiveStandaloneLiturgies() {
+    return prisma.liturgy.findMany({
+      where: {
+        agendaEventId: null,
+        timerStatus: { in: ["RUNNING", "PAUSED"] },
+      },
+      select: {
+        id: true,
+        name: true,
+        startsAt: true,
+        endsAt: true,
+        timerStatus: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: [{ startsAt: "asc" }, { name: "asc" }],
+    });
   },
 
   listPublished({ from, until }) {

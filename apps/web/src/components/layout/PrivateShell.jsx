@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -22,10 +23,12 @@ import {
   ChevronDownIcon,
   ChurchIcon,
   ClipboardListIcon,
+  ClockIcon,
   CloseIcon,
   LayersIcon,
   LogOutIcon,
   MenuIcon,
+  MonitorIcon,
   MusicIcon,
   SettingsIcon,
   SmartphoneIcon,
@@ -47,6 +50,7 @@ import {
   listDepartments,
 } from "@/features/participants/services/credentialsService";
 import { PrimaryDevicePrompt } from "@/features/devices/components/PrimaryDevicePrompt";
+import { LiveProgramDock } from "@/features/liturgy/components/LiveProgramDock";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { useNotificationCenter } from "@/features/notifications/hooks/useNotificationCenter";
 import {
@@ -90,6 +94,8 @@ import {
   canAccessSettings,
   canListCredentials,
   canSeeRecurringEvents,
+  canViewLiturgy,
+  canViewReturnScreens,
   computeInitials,
   computeMinistryCode,
   CREDENTIAL_STATUS,
@@ -127,6 +133,16 @@ const NAV_ITEMS = [
     href: "/songs",
     label: "Músicas",
     icon: MusicIcon,
+  },
+  {
+    href: "/liturgy",
+    label: "Programação",
+    icon: ClockIcon,
+  },
+  {
+    href: "/return-screens",
+    label: "Telas de retorno",
+    icon: MonitorIcon,
   },
   {
     href: "/participants",
@@ -221,6 +237,8 @@ function mapDepartmentToMinistryUi(dept, index, allParticipants = []) {
     description: dept.description || "",
     hasDemands: Boolean(dept.hasDemands),
     hasSongs: Boolean(dept.hasSongs),
+    hasLiturgy: Boolean(dept.hasLiturgy),
+    hasReturnScreens: Boolean(dept.hasReturnScreens),
     participantCount:
       typeof dept.membersCount === "number"
         ? dept.membersCount
@@ -395,6 +413,7 @@ export function PrivateShell({ children }) {
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [unsavedChangesNoticeState, setUnsavedChangesNoticeState] =
     useState(null);
+  const [mobileTopbarHiddenState, setMobileTopbarHiddenState] = useState(null);
 
   const setUnsavedChangesNotice = useCallback(
     (notice) => {
@@ -407,6 +426,23 @@ export function PrivateShell({ children }) {
     unsavedChangesNoticeState?.pathname === pathname
       ? unsavedChangesNoticeState.notice
       : null;
+
+  const setMobileTopbarHidden = useCallback(
+    (hidden) => {
+      setMobileTopbarHiddenState(hidden ? { pathname } : null);
+    },
+    [pathname],
+  );
+
+  const mobileTopbarHidden = mobileTopbarHiddenState?.pathname === pathname;
+
+  useEffect(() => {
+    if (!mobileTopbarHidden) return;
+    profilePopoverRef.current?.hidePopover?.();
+    if (drawerDialogRef.current?.open) {
+      drawerDialogRef.current.close();
+    }
+  }, [mobileTopbarHidden]);
 
   useEffect(() => {
     authStatusRef.current = authStatus;
@@ -974,6 +1010,12 @@ export function PrivateShell({ children }) {
         if (item.href === "/songs") {
           return isAdmin(currentUser) || hasMusicDepartment;
         }
+        if (item.href === "/liturgy") {
+          return canViewLiturgy(currentUser, departments);
+        }
+        if (item.href === "/return-screens") {
+          return canViewReturnScreens(currentUser, departments);
+        }
         if (item.href === "/participants") {
           return canListCredentials(currentUser);
         }
@@ -988,7 +1030,12 @@ export function PrivateShell({ children }) {
         }
         return true;
       }),
-    [currentUser, hasMusicDepartment, resolvedActiveMinistry?.hasDemands],
+    [
+      currentUser,
+      departments,
+      hasMusicDepartment,
+      resolvedActiveMinistry?.hasDemands,
+    ],
   );
 
   const canSwitchActiveMinistry = useMemo(() => {
@@ -1470,9 +1517,14 @@ export function PrivateShell({ children }) {
         setMaintenanceMode,
         unsavedChangesNotice,
         setUnsavedChangesNotice,
+        mobileTopbarHidden,
+        setMobileTopbarHidden,
       }}
     >
-      <div className={styles.workspace}>
+      <div
+        className={styles.workspace}
+        data-mobile-topbar-hidden={mobileTopbarHidden || undefined}
+      >
         <WorkspaceRibbons />
         <aside className={styles.desktopSidebar}>
           <SidebarContent
@@ -1695,6 +1747,9 @@ export function PrivateShell({ children }) {
           )}
 
           <main className={styles.content}>{children}</main>
+          <Suspense fallback={null}>
+            <LiveProgramDock />
+          </Suspense>
         </div>
       </div>
       <WorkspaceRightDrawerHost
