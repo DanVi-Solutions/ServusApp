@@ -1,6 +1,12 @@
 import { AppError } from "../../shared/errors/AppError.js";
 import { isPrismaError } from "../../shared/errors/prismaErrors.js";
-import { programChannel, publish as publishEvent, screenChannel, subscriberCount } from "./liturgy.events.js";
+import {
+  WATCH_CHANNEL,
+  programChannel,
+  publish as publishEvent,
+  screenChannel,
+  subscriberCount,
+} from "./liturgy.events.js";
 import {
   assertCanManageLiturgy,
   assertCanViewProgram,
@@ -28,6 +34,8 @@ import {
   toProgram,
   toRun,
   toScreenFeed,
+  toViewerProgram,
+  viewerIdsOf,
 } from "./liturgy.state.js";
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -99,6 +107,11 @@ export function createLiturgyService({
     return toProgram(liturgy, nowDate, { connectedDisplays });
   }
 
+  function presentFor(canManage, liturgy, nowDate) {
+    const program = present(liturgy, nowDate);
+    return canManage ? program : toViewerProgram(program);
+  }
+
   function assertScreenAvailable(screen, candidate, nowDate) {
     const wanted = claimedWindowOf(candidate, nowDate);
     const conflict = screen.liturgies
@@ -155,9 +168,13 @@ export function createLiturgyService({
     const serverNow = nowDate.toISOString();
 
     if (updated) {
-      publish(programChannel(updated.id), "update", { program: present(updated, nowDate), serverNow });
+      const program = present(updated, nowDate);
+      const viewerIds = viewerIdsOf(updated);
+      publish(programChannel(updated.id), "update", { program, viewerIds, serverNow });
+      publish(WATCH_CHANNEL, "update", { program, viewerIds, serverNow });
     } else if (previous) {
       publish(programChannel(previous.id), "removed", { id: previous.id, serverNow });
+      publish(WATCH_CHANNEL, "removed", { id: previous.id, serverNow });
     }
 
     const screenIds = new Set([previous?.returnScreenId, updated?.returnScreenId].filter(Boolean));
@@ -265,7 +282,25 @@ export function createLiturgyService({
         canManage,
         canViewReturnScreens: canViewReturnScreens(auth, accessDepartments),
         hasLiturgyDepartment: Boolean(liturgyDepartment),
-        items: rows.map((row) => present(row, nowDate)).sort(byStartTime),
+        items: rows.map((row) => presentFor(canManage, row, nowDate)).sort(byStartTime),
+        serverNow: nowDate.toISOString(),
+      };
+    },
+
+    async listWatching(auth) {
+      const { liturgyDepartment } = await loadAccess();
+      const nowDate = now();
+      const canManage = canManageLiturgy(auth, liturgyDepartment);
+      const rows = await repository.listPrograms({
+        since: new Date(nowDate.getTime() - PROGRAM_LIST_LOOKBACK_MS),
+        viewerId: canManage ? null : auth.id,
+      });
+      return {
+        canManage,
+        items: rows
+          .filter((row) => programStatusOf(row) === PROGRAM_STATUS.LIVE)
+          .map((row) => presentFor(canManage, row, nowDate))
+          .sort(byStartTime),
         serverNow: nowDate.toISOString(),
       };
     },
@@ -285,9 +320,10 @@ export function createLiturgyService({
       const program = await findProgramOrThrow(id);
       assertCanViewProgram(auth, liturgyDepartment, program);
       const nowDate = now();
+      const canManage = canManageLiturgy(auth, liturgyDepartment);
       return {
-        canManage: canManageLiturgy(auth, liturgyDepartment),
-        program: present(program, nowDate),
+        canManage,
+        program: presentFor(canManage, program, nowDate),
         serverNow: nowDate.toISOString(),
       };
     },
@@ -415,6 +451,7 @@ export function createLiturgyService({
       } else {
         await repository.removeViewer(program.id, credentialId);
       }
+      await broadcast(program, await findProgramOrThrow(program.id));
       return { ...target, isViewer: Boolean(canView) };
     },
 
@@ -731,13 +768,12 @@ export function createLiturgyService({
     },
 
     async listHistory(auth, id) {
-      const { liturgyDepartment } = await loadAccess();
+      await assertManage(auth);
       const program = await findProgramOrThrow(id);
-      assertCanViewProgram(auth, liturgyDepartment, program);
       const runs = await repository.listRuns(program.id);
       const nowDate = now();
       return {
-        canManage: canManageLiturgy(auth, liturgyDepartment),
+        canManage: true,
         program: present(program, nowDate),
         items: runs.map(toRun),
         serverNow: nowDate.toISOString(),

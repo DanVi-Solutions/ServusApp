@@ -2,6 +2,7 @@ const subscribersByChannel = new Map();
 
 export const programChannel = (liturgyId) => `program:${liturgyId}`;
 export const screenChannel = (screenId) => `screen:${screenId}`;
+export const WATCH_CHANNEL = "program-watch";
 
 export function subscribe(channel, listener) {
   if (!subscribersByChannel.has(channel)) {

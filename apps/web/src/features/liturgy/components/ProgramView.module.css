@@ -665,6 +665,12 @@
   inset: -0.5rem -0.35rem -0.5rem -0.6rem;
 }
 
+.dragHandleSlot {
+  width: 30px;
+  height: 40px;
+  flex-shrink: 0;
+}
+
 .blockIndex {
   display: inline-flex;
   align-items: center;
@@ -2603,7 +2609,8 @@ div.finishCard {
     height: 40px;
   }
 
-  .dragHandle {
+  .dragHandle,
+  .dragHandleSlot {
     width: 24px;
     height: 44px;
   }

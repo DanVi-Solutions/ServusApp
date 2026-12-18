@@ -34,6 +34,8 @@ export function ProgramBlockList({
   onDelete,
   onJump,
 }) {
+  const lockedCount = activeIndex + 1;
+  const hasReorderableBlocks = blocks.length - lockedCount > 1;
   const {
     listRef,
     draggingId,
@@ -45,7 +47,7 @@ export function ProgramBlockList({
   } = useSortableList(blocks, {
     onReorder,
     disabled: !canManage || disabled,
-    lockedCount: activeIndex + 1,
+    lockedCount,
   });
   const [armedId, setArmedId] = useState(null);
   const [confirmingId, setConfirmingId] = useState(null);
@@ -102,6 +104,7 @@ export function ProgramBlockList({
       {blocks.map((block, index) => {
         const isActive = index === activeIndex;
         const isDone = activeIndex >= 0 && index < activeIndex;
+        const isReorderable = hasReorderableBlocks && index >= lockedCount;
         const dragProps = canManage ? getItemProps(block.id) : {};
         const isArmed = canSelect && armedId === block.id && !isActive;
         const isConfirming = confirmingId === block.id && !isActive;
@@ -157,18 +160,21 @@ export function ProgramBlockList({
             style={getItemStyle(index)}
             {...(dragByHandle ? {} : dragProps)}
           >
-            {canManage && (
-              <button
-                className={styles.dragHandle}
-                {...(dragByHandle ? dragProps : {})}
-                {...getKeyboardHandleProps(
-                  block.id,
-                  `Reordenar o bloco ${block.title}. Segure e arraste, ou use as setas.`,
-                )}
-              >
-                <GripVerticalIcon />
-              </button>
-            )}
+            {canManage &&
+              (isReorderable ? (
+                <button
+                  className={styles.dragHandle}
+                  {...(dragByHandle ? dragProps : {})}
+                  {...getKeyboardHandleProps(
+                    block.id,
+                    `Reordenar o bloco ${block.title}. Segure e arraste, ou use as setas.`,
+                  )}
+                >
+                  <GripVerticalIcon />
+                </button>
+              ) : (
+                <span className={styles.dragHandleSlot} aria-hidden="true" />
+              ))}
             {canSelect ? (
               <button
                 type="button"

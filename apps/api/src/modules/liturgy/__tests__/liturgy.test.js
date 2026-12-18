@@ -4,6 +4,8 @@ import { ROLES } from "../../../shared/auth/roles.js";
 import { createReturnScreensService } from "../../return-screens/return-screens.service.js";
 import { canManageLiturgy, canManageReturnScreens, canViewProgram, canViewReturnScreens } from "../liturgy.policy.js";
 import { createLiturgyService } from "../liturgy.service.js";
+import { createLiturgyController } from "../liturgy.controller.js";
+import { WATCH_CHANNEL, programChannel, publish as publishLive } from "../liturgy.events.js";
 
 process.env.NODE_ENV ??= "test";
 process.env.DATABASE_URL ??= "postgresql://postgres:postgres@localhost:5432/midiasbn_test";
@@ -1350,5 +1352,191 @@ describe("telas de retorno", () => {
     await service.controlTimer(programmer, program.id, { action: "FINISH" });
     screens = (await screensService.list(programmer)).items;
     expect(screens.find((s) => s.id === "screen-templo")).toMatchObject({ status: "IN_USE", isLive: false });
+  });
+});
+
+function openFakeStream(auth, params = {}) {
+  const chunks = [];
+  const closeHandlers = [];
+  const req = { auth, params, socket: {}, on: (event, handler) => event === "close" && closeHandlers.push(handler) };
+  const res = {
+    setHeader() {},
+    flushHeaders() {},
+    on() {},
+    write: (chunk) => chunks.push(chunk),
+    end() {
+      res.writableEnded = true;
+    },
+  };
+  return {
+    req,
+    res,
+    received: () =>
+      chunks
+        .join("")
+        .split("\n\n")
+        .filter(Boolean)
+        .map((block) => {
+          const [, event] = block.match(/^event: (.+)$/m);
+          const [, data] = block.match(/^data: (.+)$/m);
+          return { event, data: JSON.parse(data) };
+        }),
+    close: () => closeHandlers.forEach((handler) => handler()),
+  };
+}
+
+describe("espectadores ao vivo", () => {
+  async function setupWatchedProgram() {
+    const fixture = setupFixture();
+    const { service } = fixture;
+    const { program } = await service.create(programmer, { agendaEventId: "agenda-1" });
+    await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 600 });
+    await service.createBlock(programmer, program.id, { title: "Palavra", durationSeconds: 1200 });
+    await service.setViewerAccess(programmer, program.id, "vol", { canView: true });
+    await service.controlTimer(programmer, program.id, { action: "START" });
+    await service.controlTimer(programmer, program.id, { action: "RESUME" });
+    fixture.advanceSeconds(660);
+    await service.controlTimer(programmer, program.id, { action: "NEXT" });
+    await service.sendNotice(programmer, program.id, { text: "Encerrar em 2 minutos" });
+    return { ...fixture, programId: program.id };
+  }
+
+  test("espectador não recebe avisos, atrasos, foco no relógio nem o histórico; quem organiza recebe tudo", async () => {
+    const { service, programId } = await setupWatchedProgram();
+    await service.update(programmer, programId, { displayFocus: "CLOCK" });
+
+    const managed = await service.getById(programmer, programId);
+    expect(managed.program.notice).toMatchObject({ text: "Encerrar em 2 minutos" });
+    expect(managed.program.displayFocus).toBe("CLOCK");
+    expect(managed.program.blocks.map((block) => block.varianceSeconds)).toEqual([60, null]);
+
+    for (const program of [(await service.getById(outsider, programId)).program, (await service.list(outsider)).items[0]]) {
+      expect(program.notice).toBeNull();
+      expect(program.displayFocus).toBe("TIMER");
+      expect(program.blocks.map((block) => block.varianceSeconds)).toEqual([null, null]);
+      expect(program.blocks.map((block) => block.title)).toEqual(["Louvor", "Palavra"]);
+    }
+
+    await expect(service.listHistory(outsider, programId)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(service.listHistory(programmer, programId)).resolves.toMatchObject({ canManage: true });
+  });
+
+  test("lista ao vivo traz ao espectador só as programações em que foi incluído e a quem organiza todas", async () => {
+    const { service, programId } = await setupWatchedProgram();
+    const other = await service.create(programmer, standalone("Ensaio", "2026-12-13T21:00:00.000Z", "2026-12-13T22:00:00.000Z"));
+    await service.setViewerAccess(programmer, other.program.id, "vol", { canView: true });
+
+    const watching = await service.listWatching(outsider);
+    expect(watching.canManage).toBe(false);
+    expect(watching.items.map((program) => program.id)).toEqual([programId]);
+    expect(watching.items[0]).toMatchObject({ status: "LIVE", notice: null });
+
+    const managed = await service.listWatching(programmer);
+    expect(managed.canManage).toBe(true);
+    expect(managed.items.map((program) => program.id)).toEqual([programId]);
+    expect(managed.items[0].notice).toMatchObject({ text: "Encerrar em 2 minutos" });
+
+    await service.setViewerAccess(programmer, programId, "vol", { canView: false });
+    expect((await service.listWatching(outsider)).items).toEqual([]);
+    expect((await service.listWatching(programmer)).items).toHaveLength(1);
+
+    await service.controlTimer(programmer, programId, { action: "FINISH" });
+    expect((await service.listWatching(programmer)).items).toEqual([]);
+  });
+
+  test("toda mudança chega ao canal de acompanhamento com os espectadores atuais", async () => {
+    const { service, events, programId } = await setupWatchedProgram();
+    const watchEvents = () => events.filter((e) => e.channel === WATCH_CHANNEL);
+
+    expect(watchEvents().at(-1)).toMatchObject({
+      event: "update",
+      payload: { viewerIds: ["vol"], program: { id: programId, notice: { text: "Encerrar em 2 minutos" } } },
+    });
+
+    await service.setViewerAccess(programmer, programId, "vol", { canView: false });
+    expect(watchEvents().at(-1)).toMatchObject({ event: "update", payload: { viewerIds: [] } });
+
+    await service.controlTimer(programmer, programId, { action: "PAUSE" });
+    expect(watchEvents().at(-1)).toMatchObject({ event: "update", payload: { viewerIds: [], program: { timerStatus: "PAUSED" } } });
+  });
+
+  test("fluxo de acompanhamento filtra o espectador e entrega tudo ao vivo para quem organiza", async () => {
+    const liveProgram = { id: "prog-live", status: "LIVE", notice: null, blocks: [] };
+    const controller = createLiturgyController({
+      listWatching: async (auth) => ({
+        canManage: auth.id !== "vol",
+        items: auth.id === "vol" ? [liveProgram] : [],
+        serverNow: "2026-12-13T21:00:00.000Z",
+      }),
+    });
+    const viewer = openFakeStream(outsider);
+    const manager = openFakeStream(programmer);
+    await controller.watch(viewer.req, viewer.res);
+    await controller.watch(manager.req, manager.res);
+
+    const publishWatch = (event, payload) => publishLive(WATCH_CHANNEL, event, { serverNow: "2026-12-13T21:01:00.000Z", ...payload });
+    publishWatch("update", { program: { id: "prog-other", status: "LIVE" }, viewerIds: ["someone"] });
+    const newProgram = {
+      id: "prog-new",
+      status: "LIVE",
+      displayFocus: "CLOCK",
+      notice: { text: "Aviso" },
+      blocks: [{ id: "b1", varianceSeconds: 45 }],
+    };
+    publishWatch("update", { program: newProgram, viewerIds: ["vol"] });
+    publishWatch("update", { program: { ...liveProgram, status: "RESERVED" }, viewerIds: ["vol"] });
+    publishWatch("removed", { id: "prog-new" });
+    publishWatch("removed", { id: "prog-new" });
+
+    expect(viewer.received().map(({ event, data }) => `${event}:${data.program?.id ?? data.id ?? ""}`)).toEqual([
+      "snapshot:",
+      "update:prog-new",
+      "removed:prog-live",
+      "removed:prog-new",
+    ]);
+    const viewerNew = viewer.received()[1].data;
+    expect(viewerNew).not.toHaveProperty("viewerIds");
+    expect(viewerNew.program).toMatchObject({ notice: null, displayFocus: "TIMER", blocks: [{ varianceSeconds: null }] });
+
+    const managerEvents = manager.received();
+    expect(managerEvents.map(({ event, data }) => `${event}:${data.program?.id ?? data.id ?? ""}`)).toEqual([
+      "snapshot:",
+      "update:prog-other",
+      "update:prog-new",
+      "removed:prog-new",
+    ]);
+    expect(managerEvents[2].data.program).toMatchObject({ notice: { text: "Aviso" }, displayFocus: "CLOCK" });
+    viewer.close();
+    manager.close();
+  });
+
+  test("fluxo da programação esconde aviso e atraso do espectador e o desconecta quando o acesso é retirado", async () => {
+    const program = {
+      id: "prog-stream",
+      notice: { text: "Aviso", sentAt: "2026-12-13T21:00:00.000Z" },
+      blocks: [{ id: "b1", varianceSeconds: 30 }],
+    };
+    const controller = createLiturgyController({
+      getById: async (auth) => ({ canManage: auth.id !== "vol", program, serverNow: "2026-12-13T21:00:00.000Z" }),
+    });
+    const viewer = openFakeStream(outsider, { id: program.id });
+    const manager = openFakeStream(programmer, { id: program.id });
+    await controller.stream(viewer.req, viewer.res);
+    await controller.stream(manager.req, manager.res);
+
+    publishLive(programChannel(program.id), "update", { program, viewerIds: ["vol"], serverNow: "2026-12-13T21:01:00.000Z" });
+    publishLive(programChannel(program.id), "update", { program, viewerIds: [], serverNow: "2026-12-13T21:02:00.000Z" });
+
+    const [, viewerUpdate, forbidden] = viewer.received();
+    expect(viewerUpdate.data.program).toMatchObject({ notice: null, blocks: [{ id: "b1", varianceSeconds: null }] });
+    expect(viewerUpdate.data).not.toHaveProperty("viewerIds");
+    expect(forbidden.event).toBe("forbidden");
+    expect(viewer.res.writableEnded).toBe(true);
+
+    const managerUpdates = manager.received().filter(({ event }) => event === "update");
+    expect(managerUpdates).toHaveLength(2);
+    expect(managerUpdates[0].data.program.notice).toMatchObject({ text: "Aviso" });
+    expect(managerUpdates[0].data).not.toHaveProperty("viewerIds");
+    manager.close();
   });
 });

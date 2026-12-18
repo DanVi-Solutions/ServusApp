@@ -546,7 +546,7 @@ export function ProgramView({ programId }) {
               {describePeriod(program.startsAt, program.endsAt)}
             </p>
           </div>
-          {!isLive && (
+          {canManage && !isLive && (
             <Link
               href={programHistoryHref(programId)}
               className={styles.iconButton}
@@ -1155,13 +1155,22 @@ function TimerDisplay({
     progressPercent,
     serverNowMs,
   } = timer;
-  const focusClock = program.displayFocus === "CLOCK";
+  const focusClock = canManage && program.displayFocus === "CLOCK";
+  const isLate = canManage && isOvertime;
   const overtime = activeBlock ? formatDuration(-remainingSeconds) : "";
-  const countdown = activeBlock ? formatCountdown(remainingSeconds) : "--:--";
+  const countdown = activeBlock
+    ? formatCountdown(
+        canManage ? remainingSeconds : Math.max(0, remainingSeconds),
+      )
+    : "--:--";
   const clock = formatClock(serverNowMs);
   const notice = program.notice ?? null;
   const hasNotice = Boolean(notice);
-  const tone = isOvertime ? "overtime" : isWarning ? "warning" : "normal";
+  const tone = isLate
+    ? "overtime"
+    : isWarning || isOvertime
+      ? "warning"
+      : "normal";
   const totalVariance = totalVarianceOf(
     blocks,
     activeBlock,
@@ -1227,10 +1236,10 @@ function TimerDisplay({
         </div>
       ) : (
         <p className={styles.displayMain} aria-live="off">
-          {isOvertime && !focusClock && (
+          {isLate && !focusClock && (
             <span className={styles.overtimeTag}>Atraso</span>
           )}
-          {focusClock ? clock : isOvertime ? overtime : countdown}
+          {focusClock ? clock : isLate ? overtime : countdown}
         </p>
       )}
       <div className={styles.progressTrack} aria-hidden="true">
@@ -1239,41 +1248,43 @@ function TimerDisplay({
           style={{ width: `${progressPercent}%` }}
         />
       </div>
-      <div
-        className={styles.displaySecondary}
-        data-notice={hasNotice || undefined}
-      >
-        {hasNotice ? (
-          <>
-            <span className={styles.displaySecondaryStart}>
-              Relógio <strong>{clock}</strong>
-            </span>
-            <span className={styles.displayNoticeTimer}>
-              {isOvertime && (
-                <span className={styles.displayNoticeTimerTag}>Atraso</span>
-              )}
-              <strong>{isOvertime ? overtime : countdown}</strong>
-            </span>
-            <VarianceTotal seconds={totalVariance} />
-          </>
-        ) : (
-          <>
-            <span>
-              {focusClock ? (
-                <>
-                  {isOvertime ? "Atraso" : "Bloco"}{" "}
-                  <strong>{isOvertime ? overtime : countdown}</strong>
-                </>
-              ) : (
-                <>
-                  Relógio <strong>{clock}</strong>
-                </>
-              )}
-            </span>
-            <VarianceTotal seconds={totalVariance} />
-          </>
-        )}
-      </div>
+      {(canManage || hasNotice) && (
+        <div
+          className={styles.displaySecondary}
+          data-notice={hasNotice || undefined}
+        >
+          {hasNotice ? (
+            <>
+              <span className={styles.displaySecondaryStart}>
+                Relógio <strong>{clock}</strong>
+              </span>
+              <span className={styles.displayNoticeTimer}>
+                {isLate && (
+                  <span className={styles.displayNoticeTimerTag}>Atraso</span>
+                )}
+                <strong>{isLate ? overtime : countdown}</strong>
+              </span>
+              {canManage && <VarianceTotal seconds={totalVariance} />}
+            </>
+          ) : (
+            <>
+              <span>
+                {focusClock ? (
+                  <>
+                    {isLate ? "Atraso" : "Bloco"}{" "}
+                    <strong>{isLate ? overtime : countdown}</strong>
+                  </>
+                ) : (
+                  <>
+                    Relógio <strong>{clock}</strong>
+                  </>
+                )}
+              </span>
+              <VarianceTotal seconds={totalVariance} />
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -23,6 +23,10 @@ export function getProgramStreamUrl(id) {
   return apiUrl(programPath(id, "/stream"));
 }
 
+export function getWatchingStreamUrl() {
+  return apiUrl("/liturgy/watching/stream");
+}
+
 export function createProgram({
   agendaEventId,
   name,

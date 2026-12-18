@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -49,6 +50,7 @@ import {
   listDepartments,
 } from "@/features/participants/services/credentialsService";
 import { PrimaryDevicePrompt } from "@/features/devices/components/PrimaryDevicePrompt";
+import { LiveProgramDock } from "@/features/liturgy/components/LiveProgramDock";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { useNotificationCenter } from "@/features/notifications/hooks/useNotificationCenter";
 import {
@@ -1745,6 +1747,9 @@ export function PrivateShell({ children }) {
           )}
 
           <main className={styles.content}>{children}</main>
+          <Suspense fallback={null}>
+            <LiveProgramDock />
+          </Suspense>
         </div>
       </div>
       <WorkspaceRightDrawerHost

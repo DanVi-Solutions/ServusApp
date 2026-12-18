@@ -53,6 +53,9 @@ export function useProgramLive(programId) {
         } else if (event === "removed") {
           setState((prev) => ({ ...prev, phase: "removed" }));
           closeStreamRef.current?.();
+        } else if (event === "forbidden") {
+          setState((prev) => ({ ...prev, phase: "forbidden" }));
+          closeStreamRef.current?.();
         } else if (
           event === "http-error" &&
           UNAVAILABLE_STATUSES.has(data?.status)

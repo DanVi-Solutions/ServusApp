@@ -1,6 +1,7 @@
 import { openEventStream } from "../../shared/http/eventStream.js";
-import { programChannel, subscribe } from "./liturgy.events.js";
+import { WATCH_CHANNEL, programChannel, subscribe } from "./liturgy.events.js";
 import { liturgyService } from "./liturgy.service.js";
+import { toViewerProgram } from "./liturgy.state.js";
 
 export function createLiturgyController(service = liturgyService) {
   return {
@@ -26,8 +27,41 @@ export function createLiturgyController(service = liturgyService) {
       stream.send("snapshot", snapshot);
 
       const unsubscribe = subscribe(programChannel(req.params.id), (event, payload) => {
-        stream.send(event, payload);
-        if (event === "removed") stream.end();
+        if (event !== "update") {
+          stream.send(event, payload);
+          if (event === "removed") stream.end();
+          return;
+        }
+        const { viewerIds = [], ...update } = payload;
+        if (snapshot.canManage) {
+          stream.send(event, update);
+        } else if (viewerIds.includes(req.auth.id)) {
+          stream.send(event, { ...update, program: toViewerProgram(update.program) });
+        } else {
+          stream.send("forbidden", { id: req.params.id, serverNow: update.serverNow });
+          stream.end();
+        }
+      });
+      stream.onClose(unsubscribe);
+    },
+
+    async watch(req, res) {
+      const snapshot = await service.listWatching(req.auth);
+      const stream = openEventStream(req, res);
+      stream.send("snapshot", snapshot);
+
+      const watching = new Set(snapshot.items.map((program) => program.id));
+      const unsubscribe = subscribe(WATCH_CHANNEL, (event, payload) => {
+        if (event === "update") {
+          const { program, viewerIds = [], serverNow } = payload;
+          if (program.status === "LIVE" && (snapshot.canManage || viewerIds.includes(req.auth.id))) {
+            watching.add(program.id);
+            stream.send("update", { program: snapshot.canManage ? program : toViewerProgram(program), serverNow });
+            return;
+          }
+        }
+        const id = payload.id ?? payload.program?.id;
+        if (watching.delete(id)) stream.send("removed", { id, serverNow: payload.serverNow });
       });
       stream.onClose(unsubscribe);
     },

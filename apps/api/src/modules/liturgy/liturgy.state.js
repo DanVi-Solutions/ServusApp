@@ -150,6 +150,17 @@ export function toProgram(liturgy, nowDate, { connectedDisplays = 0 } = {}) {
   };
 }
 
+export function toViewerProgram(program) {
+  return {
+    ...program,
+    notice: null,
+    displayFocus: "TIMER",
+    blocks: program.blocks.map((block) => ({ ...block, varianceSeconds: null })),
+  };
+}
+
+export const viewerIdsOf = (liturgy) => (liturgy?.viewers ?? []).map((viewer) => viewer.credentialId);
+
 export function toRun(run) {
   return {
     id: run.id,

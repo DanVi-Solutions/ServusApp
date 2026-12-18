@@ -24,6 +24,7 @@ const manageRule = markdown(
 );
 const viewRule = markdown(
   "**Quem pode:** quem organiza as programações e os espectadores definidos em cada programação (somente leitura).",
+  "Espectadores não recebem avisos, atrasos e adiantamentos dos blocos nem o foco no relógio.",
 );
 
 export const liturgyRouter = createDocumentedRouter({
@@ -66,6 +67,23 @@ r.get(
     responses: { 200: res.agendaOptionsResponse },
   },
   controller.listAgendaOptions,
+);
+
+r.get(
+  "/watching/stream",
+  {
+    summary: "Acompanhar as programações ao vivo (SSE)",
+    description: markdown(
+      "Fluxo Server-Sent Events (`text/event-stream`) autenticado pelo cabeçalho `Authorization`, com as programações " +
+        "ao vivo: todas para quem organiza as programações e, para espectadores, aquelas em que foram incluídos.",
+      "Eventos: `snapshot` ao conectar, `update` quando uma delas muda ou entra ao vivo e `removed` quando sai do ar " +
+        "ou o acesso é retirado.",
+      "",
+      viewRule,
+    ),
+    responses: { 200: { description: "Fluxo SSE (`text/event-stream`)" } },
+  },
+  controller.watch,
 );
 
 r.post(
@@ -231,7 +249,7 @@ r.get(
   "/:id/history",
   {
     summary: "Histórico das programações feitas neste culto",
-    description: markdown("Da mais recente para a mais antiga, com o atraso ou adiantamento de cada bloco.", "", viewRule),
+    description: markdown("Da mais recente para a mais antiga, com o atraso ou adiantamento de cada bloco.", "", manageRule),
     params: programIdParams,
     responses: { 200: res.programHistoryResponse },
   },
