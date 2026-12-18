@@ -45,6 +45,12 @@
   }
 }
 
+@media (min-width: 960px) and (hover: hover) and (pointer: fine) {
+  :global(body:has([data-live-dock-bar])) .toastViewport {
+    inset-block-end: calc(76px + 1.35rem);
+  }
+}
+
 @media (min-width: 768px) {
   .toastViewportBottomLeft {
     inset-inline-start: 1.35rem;

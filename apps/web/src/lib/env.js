@@ -2,6 +2,10 @@ function normalizeApiHost(rawValue) {
   const trimmed = String(rawValue ?? "").trim().replace(/\/+$/, "");
   if (!trimmed) return "";
 
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed;
+  }
+
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {

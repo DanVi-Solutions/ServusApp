@@ -48,6 +48,38 @@
   composes: heroDateLabel from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
+.liveLabel[data-live] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background-color: var(--status-danger-solid, #dc2626);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+
+.liveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .liveDot {
+    animation: carouselLivePulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes carouselLivePulse {
+  50% {
+    opacity: 0.28;
+  }
+}
+
 .day {
   composes: heroDay from "../../schedules/components/MonthlyScheduleView.module.css";
 }

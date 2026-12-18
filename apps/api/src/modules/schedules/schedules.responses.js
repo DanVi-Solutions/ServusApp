@@ -5,6 +5,7 @@ const department = z.object({
   id: z.uuid(),
   name: z.string(),
   hasSongs: z.boolean().optional(),
+  hasLiturgy: z.boolean().optional(),
 });
 const person = z.object({
   id: z.uuid(),

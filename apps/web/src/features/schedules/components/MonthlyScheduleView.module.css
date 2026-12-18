@@ -2689,27 +2689,24 @@
   transition:
     border-color 0.15s ease,
     background-color 0.15s ease,
-    opacity 0.15s ease;
+    box-shadow 0.15s ease;
 }
 
-.eventSongRowDragging {
-  opacity: 0.5;
+.eventSongsList[data-sortable] .eventSongRow {
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
-.eventSongRowTouchDragging {
-  position: relative;
-  z-index: 10;
+.eventSongRow[data-holding] {
+  transform: scale(0.985);
+  transition: transform 0.45s ease;
+}
+
+.eventSongRow[data-dragging] {
   border-color: var(--accent);
-  background-color: var(--surface-card);
-  box-shadow: var(--shadow-picker);
-  opacity: 0.96;
-  pointer-events: none;
-  transition: none;
-}
-
-.eventSongRowDropTarget {
-  border-color: var(--accent);
-  background-color: var(--accent-tint);
+  box-shadow: var(--shadow-float);
+  cursor: grabbing;
 }
 
 .eventSongDragHandle {
@@ -2731,13 +2728,9 @@
   -webkit-touch-callout: none;
 }
 
-.eventSongDragHandleHolding {
-  background-color: var(--accent-soft);
-  color: var(--accent-ink);
-  box-shadow: 0 0 0 2px var(--accent);
-  transition:
-    background-color 0.25s ease,
-    box-shadow 0.25s ease;
+.eventSongDragHandle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .eventSongDragHandle:active {

@@ -1,0 +1,46 @@
+.monitor {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 52px;
+  height: 46px;
+  color: var(--ink-muted);
+  transition: color 0.2s ease;
+}
+
+.monitor[data-live] {
+  color: var(--status-danger-ink, #ef4444);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .monitor[data-live] {
+    animation: monitorLivePulse 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes monitorLivePulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.38;
+  }
+}
+
+.monitorShape {
+  width: 100%;
+  height: 100%;
+}
+
+.count {
+  position: absolute;
+  inset: 2px 2px auto;
+  display: grid;
+  height: 31px;
+  place-items: center;
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}

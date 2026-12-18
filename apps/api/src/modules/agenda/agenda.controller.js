@@ -15,6 +15,10 @@ export function createAgendaController(service = agendaService) {
       res.json(await service.list(req.auth, req.validated.query));
     },
 
+    async listLiveStandalonePrograms(req, res) {
+      res.json(await service.listLiveStandalonePrograms());
+    },
+
     async getById(req, res) {
       res.json(await service.getById(req.auth, req.validated.params.id));
     },

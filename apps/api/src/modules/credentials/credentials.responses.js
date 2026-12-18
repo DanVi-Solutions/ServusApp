@@ -11,6 +11,8 @@ const department = z
     name: z.string().meta({ example: "Mídia" }),
     hasDemands: z.boolean().optional(),
     hasSongs: z.boolean().optional(),
+    hasLiturgy: z.boolean().optional(),
+    hasReturnScreens: z.boolean().optional(),
   })
   .meta({ description: "Ministério" });
 const person = z.object({ id, name: z.string() });
@@ -23,6 +25,7 @@ export const credential = z.object({
     description: "Situação da conta. Veja a introdução da documentação.",
   }),
   role,
+  canViewLiturgy: z.boolean().optional(),
   departments: z.array(department).meta({ description: "Ministérios dos quais a pessoa participa." }),
   pendingTransfer: z
     .object({

@@ -79,3 +79,8 @@ export const checkInQrRotateRateLimit = createLimiter(
 );
 
 export const tooManyAttemptsResponse = { description: "Muitas tentativas; aguarde alguns minutos" };
+
+export const returnScreenStreamRateLimit = createLimiter(
+  120,
+  "Muitas conexões da tela de retorno. Tente novamente em alguns minutos.",
+);

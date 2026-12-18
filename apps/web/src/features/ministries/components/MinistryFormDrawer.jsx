@@ -50,6 +50,16 @@ export function MinistryFormDrawer({
       Boolean(dept?.hasSongs) &&
       (!isEditingMinistry || dept.id !== ministry?.id),
   );
+  const existingLiturgyDepartment = departments.find(
+    (dept) =>
+      Boolean(dept?.hasLiturgy) &&
+      (!isEditingMinistry || dept.id !== ministry?.id)
+  );
+  const otherReturnScreensDepartments = departments.filter(
+    (dept) =>
+      Boolean(dept?.hasReturnScreens) &&
+      (!isEditingMinistry || dept.id !== ministry?.id)
+  );
 
   const drawerTitleId = useId();
   const nameInputId = useId();
@@ -59,6 +69,10 @@ export function MinistryFormDrawer({
   const demandsHintId = useId();
   const songsSwitchId = useId();
   const songsHintId = useId();
+  const liturgySwitchId = useId();
+  const liturgyHintId = useId();
+  const returnScreensSwitchId = useId();
+  const returnScreensHintId = useId();
 
   const dialogRef = useRef(null);
   const nameInputRef = useRef(null);
@@ -78,10 +92,23 @@ export function MinistryFormDrawer({
   const [ministryHasSongs, setMinistryHasSongs] = useState(() =>
     isEditingMinistry ? Boolean(ministry.hasSongs) : false,
   );
+  const [ministryHasLiturgy, setMinistryHasLiturgy] = useState(() =>
+    isEditingMinistry ? Boolean(ministry.hasLiturgy) : false
+  );
+  const [ministryHasReturnScreens, setMinistryHasReturnScreens] = useState(
+    () =>
+      isEditingMinistry
+        ? Boolean(ministry.hasLiturgy || ministry.hasReturnScreens)
+        : false,
+  );
   const [nameError, setNameError] = useState("");
   const [createFormError, setCreateFormError] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const hasAnyLiturgyDepartment =
+    Boolean(existingLiturgyDepartment) || ministryHasLiturgy;
+  const effectiveHasReturnScreens =
+    ministryHasLiturgy || (hasAnyLiturgyDepartment && ministryHasReturnScreens);
 
   useEffect(() => {
     return () => {
@@ -175,6 +202,12 @@ export function MinistryFormDrawer({
       if (ministryHasSongs !== Boolean(ministry.hasSongs)) {
         patch.hasSongs = ministryHasSongs;
       }
+      if (ministryHasLiturgy !== Boolean(ministry.hasLiturgy)) {
+        patch.hasLiturgy = ministryHasLiturgy;
+      }
+      if (effectiveHasReturnScreens !== Boolean(ministry.hasReturnScreens)) {
+        patch.hasReturnScreens = effectiveHasReturnScreens;
+      }
 
       if (Object.keys(patch).length === 0) {
         await closeAnimatedRightDrawer(dialogRef.current);
@@ -188,9 +221,9 @@ export function MinistryFormDrawer({
         setIsCreating(false);
         if (
           result.status === 409 &&
-          !String(result.error ?? "")
+          String(result.error ?? "")
             .toLowerCase()
-            .includes("músicas")
+            .includes("nome")
         ) {
           const conflictMsg =
             result.error || "Já existe um ministério com esse nome.";
@@ -222,15 +255,17 @@ export function MinistryFormDrawer({
       description: trimmedDescription,
       hasDemands: ministryHasDemands,
       hasSongs: ministryHasSongs,
+      hasLiturgy: ministryHasLiturgy,
+      hasReturnScreens: effectiveHasReturnScreens,
     });
 
     if (!result.ok || !result.data) {
       setIsCreating(false);
       if (
         result.status === 409 &&
-        !String(result.error ?? "")
+        String(result.error ?? "")
           .toLowerCase()
-          .includes("músicas")
+          .includes("nome")
       ) {
         const conflictMsg =
           result.error || "Já existe um ministério com esse nome.";
@@ -428,6 +463,99 @@ export function MinistryFormDrawer({
                 className={styles.switchInput}
                 onChange={(event) => {
                   setMinistryHasSongs(event.currentTarget.checked);
+                  if (createFormError) setCreateFormError("");
+                }}
+              />
+            </div>
+          </div>
+
+          <div
+            className={`${styles.switchCard} ${
+              ministryHasLiturgy ? styles.switchCardActive : ""
+            } ${
+              Boolean(existingLiturgyDepartment) && !ministryHasLiturgy
+                ? styles.switchCardDisabled
+                : ""
+            }`}
+          >
+            <div className={styles.switchHeaderRow}>
+              <div className={styles.switchLead}>
+                <label htmlFor={liturgySwitchId} className={styles.switchTitle}>
+                  Gerenciar a programação dos cultos
+                </label>
+                <p id={liturgyHintId} className={styles.switchHint}>
+                  {existingLiturgyDepartment && !ministryHasLiturgy
+                    ? `O ministério "${existingLiturgyDepartment.name}" já é o responsável pela programação dos cultos. Desative a opção lá antes de habilitar aqui.`
+                    : isEditingMinistry &&
+                        Boolean(ministry?.hasLiturgy) &&
+                        !ministryHasLiturgy &&
+                        otherReturnScreensDepartments.length > 0
+                      ? "Ao desativar, a visualização das telas de retorno também será desativada nos demais ministérios."
+                      : "Define este ministério (ex.: Produção) como responsável por montar a programação, controlar o timer e gerenciar as telas de retorno."}
+                </p>
+              </div>
+
+              <input
+                id={liturgySwitchId}
+                type="checkbox"
+                role="switch"
+                name="hasLiturgy"
+                checked={ministryHasLiturgy}
+                disabled={
+                  isCreating ||
+                  (Boolean(existingLiturgyDepartment) && !ministryHasLiturgy)
+                }
+                aria-describedby={liturgyHintId}
+                className={styles.switchInput}
+                onChange={(event) => {
+                  const checked = event.currentTarget.checked;
+                  setMinistryHasLiturgy(checked);
+                  if (checked) {
+                    setMinistryHasReturnScreens(true);
+                  } else if (!existingLiturgyDepartment) {
+                    setMinistryHasReturnScreens(false);
+                  }
+                  if (createFormError) setCreateFormError("");
+                }}
+              />
+            </div>
+          </div>
+
+          <div
+            className={`${styles.switchCard} ${
+              effectiveHasReturnScreens ? styles.switchCardActive : ""
+            } ${!hasAnyLiturgyDepartment ? styles.switchCardDisabled : ""}`}
+          >
+            <div className={styles.switchHeaderRow}>
+              <div className={styles.switchLead}>
+                <label
+                  htmlFor={returnScreensSwitchId}
+                  className={styles.switchTitle}
+                >
+                  Visualizar telas de retorno
+                </label>
+                <p id={returnScreensHintId} className={styles.switchHint}>
+                  {ministryHasLiturgy
+                    ? "Ativado automaticamente porque este ministério gerencia a programação dos cultos e também administra as telas de retorno."
+                    : !hasAnyLiturgyDepartment
+                      ? "Defina primeiro um ministério responsável por gerenciar a programação dos cultos para habilitar a visualização das telas de retorno."
+                      : "Permite que os membros deste ministério (ex.: Telão) vejam as telas de retorno e copiem os links para o ProPresenter."}
+                </p>
+              </div>
+
+              <input
+                id={returnScreensSwitchId}
+                type="checkbox"
+                role="switch"
+                name="hasReturnScreens"
+                checked={effectiveHasReturnScreens}
+                disabled={
+                  isCreating || !hasAnyLiturgyDepartment || ministryHasLiturgy
+                }
+                aria-describedby={returnScreensHintId}
+                className={styles.switchInput}
+                onChange={(event) => {
+                  setMinistryHasReturnScreens(event.currentTarget.checked);
                   if (createFormError) setCreateFormError("");
                 }}
               />

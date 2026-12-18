@@ -6,6 +6,8 @@ const departmentSelect = {
   description: true,
   hasDemands: true,
   hasSongs: true,
+  hasLiturgy: true,
+  hasReturnScreens: true,
   _count: { select: { credentials: { where: { pending: false, credential: { role: { not: "DEVELOPER" } } } } } },
 };
 
@@ -43,6 +45,13 @@ export const departmentsRepository = {
     });
   },
 
+  async findLiturgyDepartment() {
+    return prisma.department.findFirst({
+      where: { hasLiturgy: true },
+      select: { id: true, name: true },
+    });
+  },
+
   async create(data) {
     return toDepartment(await prisma.department.create({ data, select: departmentSelect }));
   },
@@ -53,5 +62,12 @@ export const departmentsRepository = {
 
   async delete(id) {
     await prisma.department.delete({ where: { id } });
+  },
+
+  async clearAllReturnScreens() {
+    await prisma.department.updateMany({
+      where: { hasReturnScreens: true },
+      data: { hasReturnScreens: false },
+    });
   },
 };

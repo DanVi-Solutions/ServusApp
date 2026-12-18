@@ -384,4 +384,75 @@ describe("agenda lead time and schedule date lock", () => {
     });
     expect(localDateOf(updatedRegular.scheduleAt)).toBe(differentDate);
   });
+
+  test("agendaService expõe liturgyLive em eventos da agenda e lista programações avulsas ao vivo", async () => {
+    const baseDate = localDateOf(new Date(Date.now() + 2 * ONE_DAY_MS));
+    const startsAt = slotInstant(baseDate, "19:00");
+    const endsAt = slotInstant(baseDate, "21:00");
+    const now = new Date();
+
+    const repository = {
+      list: jest.fn(async () => [
+        {
+          id: "ev-live",
+          name: "Culto ao Vivo",
+          description: null,
+          location: null,
+          startsAt,
+          endsAt,
+          times: ["19:00"],
+          published: true,
+          liturgy: { id: "lit-1", timerStatus: "PAUSED" },
+          createdBy: null,
+          departments: [],
+          schedules: [],
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: "ev-idle",
+          name: "Culto Normal",
+          description: null,
+          location: null,
+          startsAt,
+          endsAt,
+          times: ["19:00"],
+          published: true,
+          liturgy: { id: "lit-2", timerStatus: "IDLE" },
+          createdBy: null,
+          departments: [],
+          schedules: [],
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]),
+      listLiveStandaloneLiturgies: jest.fn(async () => [
+        {
+          id: "lit-standalone",
+          name: "Vigília Especial",
+          startsAt,
+          endsAt,
+          timerStatus: "RUNNING",
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]),
+    };
+
+    const service = createAgendaService({ repository });
+    const viewer = makeActor(ROLES.VOLUNTEER, "vol-1");
+
+    const listed = await service.list(viewer);
+    expect(listed.find((e) => e.id === "ev-live").liturgyLive).toBe(true);
+    expect(listed.find((e) => e.id === "ev-idle").liturgyLive).toBe(false);
+
+    const standalone = await service.listLiveStandalonePrograms();
+    expect(standalone).toHaveLength(1);
+    expect(standalone[0]).toMatchObject({
+      id: "lit-standalone",
+      name: "Vigília Especial",
+      liturgyLive: true,
+      isStandaloneLiturgy: true,
+    });
+  });
 });

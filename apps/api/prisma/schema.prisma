@@ -51,6 +51,18 @@ enum DemandStatus {
   COMPLETED
 }
 
+enum LiturgyTimerStatus {
+  IDLE
+  RUNNING
+  PAUSED
+  FINISHED
+}
+
+enum LiturgyDisplayFocus {
+  TIMER
+  CLOCK
+}
+
 enum NotificationType {
   SCHEDULE_ASSIGNED
   SCHEDULE_UNASSIGNED
@@ -109,6 +121,7 @@ model Credential {
   createdDemands         Demand[]               @relation("DemandCreator")
   createdAgendaEvents      AgendaEvent[]             @relation("AgendaEventCreator")
   addedScheduleSongs       ScheduleSong[]            @relation("ScheduleSongAddedBy")
+  liturgyViews             LiturgyViewer[]
 
   @@map("credential")
 }
@@ -153,6 +166,8 @@ model Department {
   description String? @db.VarChar(255)
   hasDemands  Boolean @default(false) @map("has_demands")
   hasSongs    Boolean @default(false) @map("has_songs")
+  hasLiturgy  Boolean @default(false) @map("has_liturgy")
+  hasReturnScreens Boolean @default(false) @map("has_return_screens")
 
   credentials     CredentialDepartment[]     @relation("DepartmentCredentials")
   transfersFrom   CredentialDepartment[]     @relation("TransferFrom")
@@ -404,6 +419,7 @@ model AgendaEvent {
   createdBy   Credential?             @relation("AgendaEventCreator", fields: [createdById], references: [id], onDelete: SetNull)
   departments AgendaEventDepartment[]
   schedules   Schedule[]
+  liturgy     Liturgy?
 
   @@index([startsAt])
   @@map("agenda_event")
@@ -448,6 +464,112 @@ model ScheduleSong {
 
   @@index([scheduleId, position])
   @@map("schedule_song")
+}
+
+model ReturnScreen {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique @db.VarChar(60)
+  token     String   @unique @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  liturgies Liturgy[]
+
+  @@map("return_screen")
+}
+
+model Liturgy {
+  id                  String              @id @default(uuid(7)) @db.Uuid
+  agendaEventId       String?             @unique @map("agenda_event_id") @db.Uuid
+  name                String              @db.VarChar(80)
+  startsAt            DateTime            @map("starts_at") @db.Timestamptz(6)
+  endsAt              DateTime            @map("ends_at") @db.Timestamptz(6)
+  returnScreenId      String?             @map("return_screen_id") @db.Uuid
+  screenLeadMinutes   Int                 @default(0) @map("screen_lead_minutes") @db.SmallInt
+  timerStatus         LiturgyTimerStatus  @default(IDLE) @map("timer_status")
+  activeBlockId       String?             @map("active_block_id") @db.Uuid
+  blockStartedAt      DateTime?           @map("block_started_at") @db.Timestamptz(6)
+  blockElapsedSeconds Int                 @default(0) @map("block_elapsed_seconds")
+  controlRevision     Int                 @default(0) @map("control_revision")
+  controlStartedAt    DateTime?           @map("control_started_at") @db.Timestamptz(6)
+  lastTransition      Json?               @map("last_transition")
+  finishedAt          DateTime?           @map("finished_at") @db.Timestamptz(6)
+  displayFocus        LiturgyDisplayFocus @default(TIMER) @map("display_focus")
+  noticeText          String?             @map("notice_text") @db.VarChar(160)
+  noticeSentAt        DateTime?           @map("notice_sent_at") @db.Timestamptz(6)
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  agendaEvent  AgendaEvent?   @relation(fields: [agendaEventId], references: [id], onDelete: SetNull)
+  returnScreen ReturnScreen?  @relation(fields: [returnScreenId], references: [id], onDelete: SetNull)
+  blocks       LiturgyBlock[]
+  viewers      LiturgyViewer[]
+  runs         LiturgyRun[]
+
+  @@index([startsAt])
+  @@index([returnScreenId])
+  @@map("liturgy")
+}
+
+model LiturgyViewer {
+  liturgyId    String   @map("liturgy_id") @db.Uuid
+  credentialId String   @map("credential_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  liturgy    Liturgy    @relation(fields: [liturgyId], references: [id], onDelete: Cascade)
+  credential Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+
+  @@id([liturgyId, credentialId])
+  @@index([credentialId])
+  @@map("liturgy_viewer")
+}
+
+model LiturgyBlock {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  liturgyId       String   @map("liturgy_id") @db.Uuid
+  position        Int      @default(0) @db.SmallInt
+  title           String   @db.VarChar(120)
+  durationSeconds Int      @map("duration_seconds")
+  elapsedSeconds  Int?     @map("elapsed_seconds")
+  varianceSeconds Int?     @map("variance_seconds")
+  responsible     String?  @db.VarChar(80)
+  notes           String?  @db.VarChar(255)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  liturgy Liturgy @relation(fields: [liturgyId], references: [id], onDelete: Cascade)
+
+  @@index([liturgyId, position])
+  @@map("liturgy_block")
+}
+
+model LiturgyRun {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  liturgyId  String   @map("liturgy_id") @db.Uuid
+  startedAt  DateTime @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime @map("finished_at") @db.Timestamptz(6)
+
+  liturgy Liturgy           @relation(fields: [liturgyId], references: [id], onDelete: Cascade)
+  blocks  LiturgyRunBlock[]
+
+  @@index([liturgyId, startedAt])
+  @@map("liturgy_run")
+}
+
+model LiturgyRunBlock {
+  id              String  @id @default(uuid(7)) @db.Uuid
+  runId           String  @map("run_id") @db.Uuid
+  position        Int     @db.SmallInt
+  title           String  @db.VarChar(120)
+  durationSeconds Int     @map("duration_seconds")
+  varianceSeconds Int?    @map("variance_seconds")
+  responsible     String? @db.VarChar(80)
+  notes           String? @db.VarChar(255)
+
+  run LiturgyRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, position])
+  @@map("liturgy_run_block")
 }
 
 model MonthlyReportSnapshot {

@@ -77,6 +77,9 @@ function present(event, auth) {
     startsAt: event.startsAt,
     endsAt,
     published: event.published,
+    liturgyLive:
+      event.liturgy?.timerStatus === "RUNNING" ||
+      event.liturgy?.timerStatus === "PAUSED",
     createdBy: event.createdBy,
     departments: event.departments.map(({ id, name, leadMinutes }) => ({
       id,
@@ -173,6 +176,29 @@ export function createAgendaService({
       return (
         await repository.list({ ...range, publishedOnly: !canEditAgenda(auth) })
       ).map((event) => present(event, auth));
+    },
+
+    async listLiveStandalonePrograms() {
+      const rows = (await repository.listLiveStandaloneLiturgies?.()) ?? [];
+      return rows.map((row) => {
+        const startsAt = row.startsAt;
+        const endsAt = row.endsAt ?? row.startsAt;
+        const date = localDateOf(startsAt);
+        const endDate = localDateOf(endsAt);
+        return {
+          id: row.id,
+          name: row.name,
+          date,
+          endDate,
+          startTime: localTimeOf(startsAt),
+          endTime: localTimeOf(endsAt),
+          isMultiDay: endDate > date,
+          startsAt,
+          endsAt,
+          liturgyLive: true,
+          isStandaloneLiturgy: true,
+        };
+      });
     },
 
     async getById(auth, id) {

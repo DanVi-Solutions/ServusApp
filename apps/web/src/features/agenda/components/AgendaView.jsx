@@ -37,6 +37,7 @@ import {
   formatAgendaEventForUi,
   getAgendaWindow,
   listAgendaEvents,
+  listLiveStandalonePrograms,
   updateAgendaEvent,
 } from "@/features/agenda/services/agendaService";
 import {
@@ -69,6 +70,7 @@ import styles from "./AgendaView.module.css";
 
 const TIME_SCOPE = Object.freeze({ UPCOMING: "upcoming", PAST: "past" });
 const STATUS_CLOCK_INTERVAL_MS = 30 * 1000;
+const LIVE_POLL_INTERVAL_MS = 15 * 1000;
 const PUBLIC_AGENDA_PATH = "/agenda-anual";
 const PUBLIC_HINT_STORAGE_KEY = "servus_public_agenda_hint_v1";
 const PUBLIC_HINT_DURATION_MS = 9000;
@@ -105,9 +107,12 @@ const VIEW_CALENDAR = "calendar";
 const startMsOf = (event) => Date.parse(event.firstSlotAt);
 
 function upcomingOrderOf(nowMs) {
-  const isOngoing = (event) => startMsOf(event) <= nowMs;
+  const isOngoing = (event) =>
+    Boolean(event.liturgyLive) || startMsOf(event) <= nowMs;
   return (a, b) =>
-    Number(isOngoing(b)) - Number(isOngoing(a)) || startMsOf(a) - startMsOf(b);
+    Number(Boolean(b.liturgyLive)) - Number(Boolean(a.liturgyLive)) ||
+    Number(isOngoing(b)) - Number(isOngoing(a)) ||
+    startMsOf(a) - startMsOf(b);
 }
 
 const pastOrder = (a, b) => startMsOf(b) - startMsOf(a);
@@ -358,6 +363,7 @@ export function AgendaView() {
 
   const [agendaWindow, setAgendaWindow] = useState(null);
   const [loadedEvents, setLoadedEvents] = useState([]);
+  const [liveStandalonePrograms, setLiveStandalonePrograms] = useState([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -376,9 +382,10 @@ export function AgendaView() {
   const [isCancelling, setIsCancelling] = useState(false);
 
   const loadAgenda = useCallback(async () => {
-    const [windowResult, eventsResult] = await Promise.all([
+    const [windowResult, eventsResult, liveProgramsResult] = await Promise.all([
       getAgendaWindow(),
       listAgendaEvents(),
+      listLiveStandalonePrograms(),
     ]);
     setIsLoading(false);
 
@@ -398,11 +405,31 @@ export function AgendaView() {
         formatAgendaEventForUi(item, now),
       ),
     );
+    setLiveStandalonePrograms(
+      liveProgramsResult.ok && Array.isArray(liveProgramsResult.data)
+        ? liveProgramsResult.data.map((item) =>
+            formatAgendaEventForUi(
+              {
+                ...item,
+                published: true,
+                departments: [],
+                isStandaloneLiturgy: true,
+                liturgyLive: true,
+              },
+              now,
+            ),
+          )
+        : [],
+    );
   }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(loadAgenda, 0);
-    return () => window.clearTimeout(timer);
+    const poll = window.setInterval(loadAgenda, LIVE_POLL_INTERVAL_MS);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(poll);
+    };
   }, [loadAgenda, syncVersion]);
 
   useEffect(() => {
@@ -422,13 +449,21 @@ export function AgendaView() {
     [events, nowMs],
   );
 
-  const liveEvents = useMemo(
-    () =>
-      events
-        .filter((event) => statusById.get(event.id) === EVENT_STATUS.LIVE)
-        .sort((a, b) => Date.parse(a.firstSlotAt) - Date.parse(b.firstSlotAt)),
-    [events, statusById],
-  );
+  const liveEvents = useMemo(() => {
+    const agendaLive = events.filter((event) => {
+      const status = statusById.get(event.id);
+      return (
+        status === EVENT_STATUS.CONTROLLED_LIVE ||
+        status === EVENT_STATUS.LIVE
+      );
+    });
+    return [...agendaLive, ...liveStandalonePrograms].sort(
+      (a, b) =>
+        Number(Boolean(b.liturgyLive || b.isStandaloneLiturgy)) -
+          Number(Boolean(a.liturgyLive || a.isStandaloneLiturgy)) ||
+        Date.parse(a.firstSlotAt) - Date.parse(b.firstSlotAt),
+    );
+  }, [events, liveStandalonePrograms, statusById]);
 
   const canEdit = Boolean(agendaWindow?.canEdit);
   const showStaffingLegend = useMemo(() => events.some(hasStaffing), [events]);

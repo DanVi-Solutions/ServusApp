@@ -6,7 +6,7 @@ import {
   temporaryCredentialExpiresAt,
 } from "../../shared/auth/credentialNumberHash.js";
 
-const departmentRef = { select: { id: true, name: true, hasDemands: true, hasSongs: true } };
+const departmentRef = { select: { id: true, name: true, hasDemands: true, hasSongs: true, hasLiturgy: true, hasReturnScreens: true } };
 
 const credentialSelect = {
   id: true,
@@ -15,6 +15,7 @@ const credentialSelect = {
   phone: true,
   status: true,
   role: true,
+  _count: { select: { liturgyViews: true } },
   credentialNumber: true,
   credentialNumberEncrypted: true,
   credentialNumberExpiresAt: true,
@@ -49,6 +50,7 @@ function toCredential(row) {
 
   const {
     departments,
+    _count: counts,
     credentialNumber: _legacyNumber,
     credentialNumberEncrypted: _encryptedNumber,
     credentialNumberExpiresAt: _expiresAt,
@@ -59,6 +61,7 @@ function toCredential(row) {
 
   return {
     ...rest,
+    canViewLiturgy: (counts?.liturgyViews ?? 0) > 0,
     credentialNumber: resolveTemporaryCredentialNumber(row),
     departmentIds: active.map((d) => d.department.id),
     departments: active.map((d) => d.department),

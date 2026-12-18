@@ -106,6 +106,7 @@ export const agendaEvent = z.object({
       description:
         "`false` = rascunho, visível só para quem edita a agenda e sem escalas.",
     }),
+  liturgyLive: z.boolean(),
   createdBy: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   departments: z.array(
     z.object({
@@ -132,6 +133,22 @@ export const agendaEvent = z.object({
 });
 
 export const agendaEventList = z.array(agendaEvent);
+
+export const liveStandaloneProgram = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  date: z.string(),
+  endDate: z.string(),
+  startTime: z.string(),
+  endTime: z.string(),
+  isMultiDay: z.boolean(),
+  startsAt: z.iso.datetime(),
+  endsAt: z.iso.datetime(),
+  liturgyLive: z.boolean(),
+  isStandaloneLiturgy: z.boolean(),
+});
+
+export const liveStandaloneProgramList = z.array(liveStandaloneProgram);
 
 export const agendaEventDetail = agendaEvent.extend({
   songSets: z

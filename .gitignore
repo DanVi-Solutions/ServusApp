@@ -34,3 +34,6 @@ yarn-error.log*
 
 # turbo
 .turbo
+
+#Código de acesso dev
+dev.txt
