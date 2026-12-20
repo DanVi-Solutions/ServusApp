@@ -14,6 +14,7 @@ import { isInsideWindow } from "../../shared/time/scheduleWindow.js";
 import { localDateOf, localTimeOf } from "../../shared/time/zonedTime.js";
 import { messages } from "../notifications/notifications.messages.js";
 import { notifier as defaultNotifier } from "../notifications/notifications.notifier.js";
+import { notificationsRepository } from "../notifications/notifications.repository.js";
 import { scheduleAgendaEvents } from "./agenda.jobs.js";
 import {
   assertCanEditAgenda,
@@ -96,6 +97,7 @@ function present(event, auth) {
 export function createAgendaService({
   repository = agendaRepository,
   notifier = defaultNotifier,
+  recipients = notificationsRepository,
   schedules = schedulesRepository,
 } = {}) {
   async function findEvent(id) {
@@ -131,6 +133,30 @@ export function createAgendaService({
         except,
       });
     }
+  }
+
+  async function announceToManagers(event, departmentIds, except) {
+    const departments = event.departments.filter(({ id }) =>
+      departmentIds.includes(id),
+    );
+    if (!event.published || departments.length === 0) return;
+
+    await notifier.safely(async () => {
+      const departmentNamesByManager = new Map();
+      for (const { id, name } of departments) {
+        for (const managerId of await recipients.scheduleManagersOf(id)) {
+          const names = departmentNamesByManager.get(managerId) ?? [];
+          departmentNamesByManager.set(managerId, [...names, name]);
+        }
+      }
+      await notifier.send(
+        [...departmentNamesByManager].map(([credentialId, names]) => ({
+          credentialId,
+          message: messages.agendaEventPublished(event, names),
+        })),
+        { except },
+      );
+    });
   }
 
   function planDepartments(auth, current, departmentIds) {
@@ -254,7 +280,9 @@ export function createAgendaService({
         createdById: auth.id,
       });
       await scheduleAgendaEvents({ repository });
-      return present(await findEvent(id), auth);
+      const event = await findEvent(id);
+      await announceToManagers(event, departmentIds, auth.id);
+      return present(event, auth);
     },
 
     async update(
@@ -538,7 +566,13 @@ export function createAgendaService({
         );
       }
       await scheduleAgendaEvents({ repository });
-      return present(await findEvent(id), auth);
+      const event = await findEvent(id);
+      await announceToManagers(
+        event,
+        current.published ? added : finalDepartmentIds,
+        auth.id,
+      );
+      return present(event, auth);
     },
 
     async delete(auth, id) {

@@ -1,10 +1,7 @@
 import { describe, expect, test } from "@jest/globals";
 import { Prisma } from "@prisma/client";
 import { ROLES } from "../../../shared/auth/roles.js";
-import { createReturnScreensService } from "../../return-screens/return-screens.service.js";
 import { canManageLiturgy, canManageReturnScreens, canViewProgram, canViewReturnScreens } from "../liturgy.policy.js";
-import { createLiturgyService } from "../liturgy.service.js";
-import { createLiturgyController } from "../liturgy.controller.js";
 import { WATCH_CHANNEL, programChannel, publish as publishLive } from "../liturgy.events.js";
 
 process.env.NODE_ENV ??= "test";
@@ -13,6 +10,9 @@ process.env.JWT_SECRET ??= "test-jwt-secret-with-more-than-32-characters";
 process.env.CREDENTIAL_NUMBER_SECRET ??= "test-credential-secret-with-more-than-32-characters";
 
 const { createDepartmentsService } = require("../../departments/departments.service.js");
+const { createReturnScreensService } = require("../../return-screens/return-screens.service.js");
+const { createLiturgyController } = require("../liturgy.controller.js");
+const { createLiturgyService } = require("../liturgy.service.js");
 
 const producao = { id: "dept-prod", name: "Produção", hasLiturgy: true, hasReturnScreens: false };
 const telao = { id: "dept-telao", name: "Telão", hasLiturgy: false, hasReturnScreens: true };
@@ -84,6 +84,9 @@ function setupFixture() {
     async findProgram(id) {
       return hydrate(programs.get(id));
     },
+    async listAutoAdvancing() {
+      return [...programs.values()].filter((p) => p.autoAdvance && p.timerStatus === "RUNNING").map(hydrate);
+    },
     async listAgendaOptions() {
       const used = new Set([...programs.values()].map((p) => p.agendaEventId));
       return [...agendaEvents.values()].filter((event) => !used.has(event.id));
@@ -116,6 +119,7 @@ function setupFixture() {
         activeBlockId: null,
         blockStartedAt: null,
         blockElapsedSeconds: 0,
+        autoAdvance: false,
         controlRevision: 0,
         controlStartedAt: null,
         lastTransition: null,
@@ -278,11 +282,36 @@ function setupFixture() {
 
   const publish = (channel, event, payload) => events.push({ channel, event, payload });
   const now = () => currentTime;
+  const notifications = [];
+  const notifier = {
+    to: async (credentialIds, message, options) => notifications.push({ credentialIds, message, options }),
+  };
+
+  const scheduled = [];
+  const scheduleOnce = (work, delayMs) => {
+    const entry = { work, dueAt: currentTime.getTime() + delayMs };
+    scheduled.push(entry);
+    return () => {
+      if (scheduled.includes(entry)) scheduled.splice(scheduled.indexOf(entry), 1);
+    };
+  };
+  const createService = () =>
+    createLiturgyService({ repository: liturgyRepository, now, publish, countDisplays: () => 1, notifier, scheduleOnce });
 
   return {
     events,
+    notifications,
+    scheduled,
     repository: liturgyRepository,
-    service: createLiturgyService({ repository: liturgyRepository, now, publish, countDisplays: () => 1 }),
+    service: createService(),
+    createService,
+    async runScheduled() {
+      const due = scheduled.filter((entry) => entry.dueAt <= currentTime.getTime());
+      for (const entry of due) {
+        scheduled.splice(scheduled.indexOf(entry), 1);
+        await entry.work();
+      }
+    },
     screensService: createReturnScreensService({
       repository: screensRepository,
       accessRepository: liturgyRepository,
@@ -1384,6 +1413,193 @@ function openFakeStream(auth, params = {}) {
     close: () => closeHandlers.forEach((handler) => handler()),
   };
 }
+
+describe("avanço automático", () => {
+  async function setupLive({ durations = [60, 120, 90] } = {}) {
+    const fixture = setupFixture();
+    const { service } = fixture;
+    const { program } = await service.create(programmer, { agendaEventId: "agenda-1", returnScreenId: "screen-templo" });
+    for (const [index, durationSeconds] of durations.entries()) {
+      await service.createBlock(programmer, program.id, { title: `Bloco ${index + 1}`, durationSeconds });
+    }
+    const send = async (action, extra = {}) =>
+      (await service.controlTimer(programmer, program.id, { action, ...extra })).program;
+    const read = async () => (await service.getById(programmer, program.id)).program;
+    const activeTitle = async () => {
+      const current = await read();
+      return current.blocks.find((block) => block.id === current.activeBlockId)?.title;
+    };
+    await send("START");
+    await send("RESUME");
+    return { ...fixture, id: program.id, send, read, activeTitle };
+  }
+
+  test("começa desligado e não avança sozinho", async () => {
+    const { read, activeTitle, scheduled, advanceSeconds, runScheduled } = await setupLive();
+    expect((await read()).autoAdvance).toBe(false);
+    expect(scheduled).toHaveLength(0);
+    advanceSeconds(90);
+    await runScheduled();
+    expect(await activeTitle()).toBe("Bloco 1");
+  });
+
+  test("ligado, avança exatamente no zero, sem atraso, e se desliga", async () => {
+    const { send, read, activeTitle, advanceSeconds, advanceMs, runScheduled, lastScreenFeed } = await setupLive();
+    expect((await send("AUTO_ADVANCE", { enabled: true })).autoAdvance).toBe(true);
+
+    advanceMs(59_999);
+    await runScheduled();
+    expect(await activeTitle()).toBe("Bloco 1");
+
+    advanceMs(1);
+    await runScheduled();
+    expect(await activeTitle()).toBe("Bloco 2");
+    const advanced = await read();
+    expect(advanced).toMatchObject({ autoAdvance: false, timerStatus: "RUNNING", blockElapsedSeconds: 0 });
+    expect(advanced.blocks[0].varianceSeconds).toBe(0);
+    expect(lastScreenFeed("screen-templo").program.activeBlockId).toBe(advanced.activeBlockId);
+
+    advanceSeconds(300);
+    await runScheduled();
+    expect(await activeTitle()).toBe("Bloco 2");
+  });
+
+  test("todos os operadores recebem em tempo real quando liga, desliga e avança; espectadores não veem o estado", async () => {
+    const { send, events, id, service, repository, advanceSeconds, runScheduled } = await setupLive();
+    const lastState = () => events.filter((e) => e.channel === programChannel(id)).at(-1).payload.program;
+    await send("AUTO_ADVANCE", { enabled: true });
+    expect(lastState().autoAdvance).toBe(true);
+    await repository.addViewer(id, outsider.id);
+    expect((await service.getById(outsider, id)).program.autoAdvance).toBe(false);
+    await send("AUTO_ADVANCE", { enabled: false });
+    expect(lastState().autoAdvance).toBe(false);
+    await send("AUTO_ADVANCE", { enabled: true });
+    advanceSeconds(60);
+    await runScheduled();
+    expect(lastState()).toMatchObject({ autoAdvance: false, blocks: [{ varianceSeconds: 0 }, {}, {}] });
+  });
+
+  test("acompanha pausa, retomada, ajustes, zerar e mudança de duração", async () => {
+    const { send, read, activeTitle, scheduled, advanceSeconds, runScheduled, service, id } = await setupLive();
+    await send("AUTO_ADVANCE", { enabled: true });
+    advanceSeconds(30);
+    await send("PAUSE");
+    expect(scheduled).toHaveLength(0);
+    advanceSeconds(600);
+    expect((await send("RESUME")).autoAdvance).toBe(true);
+    await send("ADJUST", { deltaSeconds: 60 });
+    advanceSeconds(89);
+    await runScheduled();
+    expect(await activeTitle()).toBe("Bloco 1");
+
+    await send("RESTART_BLOCK");
+    const { activeBlockId } = await read();
+    await service.updateBlock(programmer, id, activeBlockId, { durationSeconds: 45 });
+    expect(scheduled).toHaveLength(1);
+    advanceSeconds(44);
+    await runScheduled();
+    expect(await activeTitle()).toBe("Bloco 1");
+    advanceSeconds(1);
+    await runScheduled();
+    expect(await activeTitle()).toBe("Bloco 2");
+  });
+
+  test.each([
+    ["avançar manualmente", "NEXT"],
+    ["encerrar", "FINISH"],
+    ["reiniciar a programação", "START"],
+  ])("%s desliga o avanço", async (_name, action) => {
+    const { send, scheduled } = await setupLive();
+    await send("AUTO_ADVANCE", { enabled: true });
+    expect((await send(action)).autoAdvance).toBe(false);
+    expect(scheduled).toHaveLength(0);
+  });
+
+  test("voltar de bloco ou excluir o bloco atual também desliga", async () => {
+    const { send, service, id, scheduled, advanceSeconds } = await setupLive();
+    await send("NEXT");
+    advanceSeconds(20);
+    await send("AUTO_ADVANCE", { enabled: true });
+    expect((await send("PREVIOUS")).autoAdvance).toBe(false);
+    await send("NEXT");
+    const armed = await send("AUTO_ADVANCE", { enabled: true });
+    const { program } = await service.deleteBlock(programmer, id, armed.activeBlockId);
+    expect(program.autoAdvance).toBe(false);
+    expect(scheduled).toHaveLength(0);
+  });
+
+  test("não liga no último bloco nem depois do tempo acabar", async () => {
+    const { send, advanceSeconds } = await setupLive({ durations: [60, 60] });
+    advanceSeconds(60);
+    await expect(send("AUTO_ADVANCE", { enabled: true })).rejects.toMatchObject({ statusCode: 409 });
+    await send("ADJUST", { deltaSeconds: 60 });
+    expect((await send("AUTO_ADVANCE", { enabled: true })).autoAdvance).toBe(true);
+    await send("NEXT");
+    await expect(send("AUTO_ADVANCE", { enabled: true })).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  test("se o bloco virar o último, o zero só desliga o avanço, sem encerrar a programação", async () => {
+    const { send, read, service, id, advanceSeconds, runScheduled } = await setupLive({ durations: [60, 60] });
+    const armed = await send("AUTO_ADVANCE", { enabled: true });
+    await service.deleteBlock(programmer, id, armed.blocks[1].id);
+    advanceSeconds(60);
+    await runScheduled();
+    expect(await read()).toMatchObject({ status: "LIVE", autoAdvance: false, activeBlockId: armed.activeBlockId });
+  });
+
+  test("toque em avançar junto com o avanço automático não pula dois blocos", async () => {
+    const { send, activeTitle, advanceSeconds, runScheduled } = await setupLive();
+    const seen = await send("AUTO_ADVANCE", { enabled: true });
+    advanceSeconds(60);
+    await runScheduled();
+    await expect(send("NEXT", { expectedRevision: seen.controlRevision })).rejects.toMatchObject({ statusCode: 409 });
+    expect(await activeTitle()).toBe("Bloco 2");
+  });
+
+  test("retoma depois de a API reiniciar, sem avançar duas vezes", async () => {
+    const { send, activeTitle, advanceSeconds, runScheduled, scheduled, createService } = await setupLive();
+    await send("AUTO_ADVANCE", { enabled: true });
+    const restarted = createService();
+    expect(await restarted.resumeAutoAdvances()).toBe(1);
+    expect(await restarted.resumeAutoAdvances()).toBe(1);
+    expect(scheduled).toHaveLength(2);
+    advanceSeconds(60);
+    await runScheduled();
+    expect(await activeTitle()).toBe("Bloco 2");
+  });
+
+  test("quem não organiza a programação não pode ligar", async () => {
+    const { service, id } = await setupLive();
+    await expect(
+      service.controlTimer(outsider, id, { action: "AUTO_ADVANCE", enabled: true }),
+    ).rejects.toMatchObject({ statusCode: 403 });
+  });
+});
+
+describe("notificações de espectador", () => {
+  test("avisa quem ganha e quem perde a autorização, sem repetir quando nada muda", async () => {
+    const { service, notifications } = setupFixture();
+    const { program } = await service.create(programmer, { agendaEventId: "agenda-1" });
+
+    await service.setViewerAccess(programmer, program.id, "vol", { canView: false });
+    expect(notifications).toEqual([]);
+
+    await service.setViewerAccess(programmer, program.id, "vol", { canView: true });
+    await service.setViewerAccess(programmer, program.id, "vol", { canView: true });
+    expect(notifications).toHaveLength(1);
+    expect(notifications[0]).toMatchObject({
+      credentialIds: ["vol"],
+      message: { type: "PROGRAM_VIEW_GRANTED", link: `/liturgy?programacao=${program.id}` },
+      options: { except: programmer.id },
+    });
+    expect(notifications[0].message.body).toContain("Culto de Domingo — domingo, 13/12 às 18:00");
+
+    await service.setViewerAccess(programmer, program.id, "vol", { canView: false });
+    await service.setViewerAccess(programmer, program.id, "vol", { canView: false });
+    expect(notifications).toHaveLength(2);
+    expect(notifications[1]).toMatchObject({ credentialIds: ["vol"], message: { type: "PROGRAM_VIEW_REVOKED", link: "/schedule" } });
+  });
+});
 
 describe("espectadores ao vivo", () => {
   async function setupWatchedProgram() {

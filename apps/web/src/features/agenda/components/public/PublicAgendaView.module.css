@@ -12,7 +12,7 @@
   --deep: #0b4fc0;
   --glow-gradient: linear-gradient(100deg, var(--sky) 0%, var(--blue) 100%);
   --display: var(--font-sans);
-  --topbar-height: 4.5rem;
+  --topbar-height: calc(4.5rem + env(safe-area-inset-top, 0px));
 
   position: relative;
   isolation: isolate;
@@ -159,7 +159,7 @@
   width: min(1120px, 100%);
   min-height: var(--topbar-height);
   margin-inline: auto;
-  padding: 0.6rem 1rem;
+  padding: calc(0.6rem + env(safe-area-inset-top, 0px)) 1rem 0.6rem;
 }
 
 .brand {
@@ -561,8 +561,9 @@
 }
 
 .eventDayRange {
-  font-size: 1.55rem;
+  font-size: 1.4rem;
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .eventWeekday {
@@ -672,6 +673,10 @@
   .eventDay {
     font-size: 2rem;
   }
+
+  .eventDayRange {
+    font-size: 1.1rem;
+  }
 }
 
 .shareButton {
@@ -730,7 +735,7 @@
 
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
   .page {
-    --topbar-height: 3.5rem;
+    --topbar-height: calc(3.5rem + env(safe-area-inset-top, 0px));
   }
 
   .topbar {

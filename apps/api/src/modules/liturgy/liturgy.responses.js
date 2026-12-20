@@ -50,6 +50,9 @@ export const program = z.object({
   isStandalone: z.boolean().meta({ description: "Culto avulso (fora da agenda)" }),
   status: programStatus,
   ...timerState,
+  autoAdvance: z.boolean().meta({
+    description: "Avanço automático armado: ao chegar a zero, passa para o próximo bloco e se desliga",
+  }),
   controlRevision: z
     .number()
     .int()

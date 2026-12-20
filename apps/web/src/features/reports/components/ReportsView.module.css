@@ -117,7 +117,7 @@
   background-color: var(--surface-card);
   color: var(--ink-primary);
   font: inherit;
-  font-size: 0.86rem;
+  font-size: max(var(--field-font-min), 0.86rem);
   font-weight: 550;
   text-align: left;
   cursor: pointer;
@@ -952,7 +952,7 @@
   border-radius: 10px;
   background-color: var(--surface-subtle);
   color: var(--ink-primary);
-  font-size: 0.83rem;
+  font-size: max(var(--field-font-min), 0.83rem);
 }
 
 .searchInput::placeholder {

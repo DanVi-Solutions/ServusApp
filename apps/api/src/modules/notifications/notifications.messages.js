@@ -15,6 +15,8 @@ const PARTICIPANTS_PAGE = "/participants";
 const PROFILE_PAGE = "/profile";
 const DEMANDS_PAGE = "/demands";
 const AVAILABILITY_PAGE = "/availability";
+const AGENDA_PAGE = "/agenda";
+const programPage = (id) => `/liturgy?programacao=${encodeURIComponent(id)}`;
 
 const scheduleLabel = (schedule) => `${schedule.name} (${schedule.department.name})`;
 const when = (schedule) => formatMoment(schedule.scheduleAt);
@@ -250,6 +252,30 @@ export const messages = {
     title: "Atualize sua disponibilidade",
     body: `O mês de ${formatMonthName(nextMonth)} está chegando. Revise seus dias, períodos, culto e ausências para as próximas escalas.`,
     link: AVAILABILITY_PAGE,
+    scheduleId: null,
+  }),
+
+  programViewGranted: (program) => ({
+    type: "PROGRAM_VIEW_GRANTED",
+    title: "Você pode acompanhar uma programação",
+    body: `Agora você pode acompanhar ao vivo a programação de ${program.name} — ${formatMoment(program.startsAt)}.`,
+    link: programPage(program.id),
+    scheduleId: null,
+  }),
+
+  programViewRevoked: (program) => ({
+    type: "PROGRAM_VIEW_REVOKED",
+    title: "Acesso à programação retirado",
+    body: `Você não acompanha mais a programação de ${program.name} — ${formatMoment(program.startsAt)}.`,
+    link: SCHEDULE_PAGE,
+    scheduleId: null,
+  }),
+
+  agendaEventPublished: (event, departmentNames) => ({
+    type: "AGENDA_EVENT_PUBLISHED",
+    title: "Novo evento na agenda",
+    body: `${event.name} — ${formatMoment(event.startsAt)}. Organize os voluntários de ${listNames(departmentNames)}.`,
+    link: event.schedules.length > 0 ? SCHEDULE_PAGE : AGENDA_PAGE,
     scheduleId: null,
   }),
 

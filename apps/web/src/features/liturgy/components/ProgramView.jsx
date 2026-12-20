@@ -95,6 +95,19 @@ function describeHistory(runCount) {
   return `Histórico de programações: ${runCount === 1 ? "1 feita" : `${runCount} feitas`}`;
 }
 
+function withPendingAdjust(program, pendingAdjust) {
+  if (!program || !pendingAdjust) return program;
+  const isAlreadyApplied =
+    pendingAdjust.sentAtRevision !== undefined &&
+    pendingAdjust.sentAtRevision !== program.controlRevision;
+  if (isAlreadyApplied) return program;
+  return {
+    ...program,
+    blockElapsedSeconds:
+      (program.blockElapsedSeconds ?? 0) - pendingAdjust.seconds,
+  };
+}
+
 export function ProgramView({ programId }) {
   const toast = useToast();
   const {
@@ -113,15 +126,8 @@ export function ProgramView({ programId }) {
     applyLocal,
   } = useProgramLive(programId);
   const [busyAction, setBusyAction] = useState("");
-  const [pendingAdjustSeconds, setPendingAdjustSeconds] = useState(0);
-  const previewProgram =
-    program && pendingAdjustSeconds !== 0
-      ? {
-          ...program,
-          blockElapsedSeconds:
-            (program.blockElapsedSeconds ?? 0) - pendingAdjustSeconds,
-        }
-      : program;
+  const [pendingAdjust, setPendingAdjust] = useState(null);
+  const previewProgram = withPendingAdjust(program, pendingAdjust);
   const timer = useLiturgyTimer(previewProgram, serverOffsetMs);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [sheetHeight, setSheetHeight] = useState(null);
@@ -296,16 +302,18 @@ export function ProgramView({ programId }) {
     await run("notice", () => clearProgramNotice(programId));
   };
 
+  const previewAdjust = (seconds) =>
+    setPendingAdjust(seconds ? { seconds } : null);
+
   const handleAdjustCommit = async (deltaSeconds) => {
-    if (!deltaSeconds) {
-      setPendingAdjustSeconds(0);
-      return;
-    }
-    setPendingAdjustSeconds(deltaSeconds);
+    setPendingAdjust({
+      seconds: deltaSeconds,
+      sentAtRevision: program.controlRevision,
+    });
     try {
       await control("ADJUST", { deltaSeconds });
     } finally {
-      setPendingAdjustSeconds(0);
+      setPendingAdjust(null);
     }
   };
 
@@ -700,6 +708,11 @@ export function ProgramView({ programId }) {
                 hasPrevious={activeIndex > 0}
                 hasActive={Boolean(activeBlock)}
                 isLastBlock={activeIndex === blocks.length - 1}
+                isTimeOver={timer.remainingSeconds <= 0}
+                isAutoAdvanceOn={Boolean(program.autoAdvance)}
+                onToggleAutoAdvance={() =>
+                  control("AUTO_ADVANCE", { enabled: !program.autoAdvance })
+                }
                 onToggleFocus={() =>
                   run("focus", () =>
                     updateProgram(programId, {
@@ -720,7 +733,7 @@ export function ProgramView({ programId }) {
                     ? openFinishDialog
                     : () => control("NEXT")
                 }
-                onAdjustPreview={setPendingAdjustSeconds}
+                onAdjustPreview={previewAdjust}
                 onAdjustCommit={handleAdjustCommit}
               />
             )}

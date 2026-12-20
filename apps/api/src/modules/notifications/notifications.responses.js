@@ -28,6 +28,9 @@ const notificationType = z
     "DEMAND_REOPENED",
     "DEMAND_DELETED",
     "AVAILABILITY_UPDATE_REMINDER",
+    "PROGRAM_VIEW_GRANTED",
+    "PROGRAM_VIEW_REVOKED",
+    "AGENDA_EVENT_PUBLISHED",
   ])
   .meta({ description: "O que originou o aviso. Útil para escolher ícone ou cor no frontend." });
 

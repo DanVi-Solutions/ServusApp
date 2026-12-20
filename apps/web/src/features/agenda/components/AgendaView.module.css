@@ -357,6 +357,9 @@
 .searchFieldWrap {
   composes: searchFieldWrap from "../../schedules/components/MonthlyScheduleView.module.css";
   grid-area: search;
+}
+
+.filterCard .searchFieldWrap {
   min-width: 0;
 }
 

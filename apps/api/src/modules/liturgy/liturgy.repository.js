@@ -90,6 +90,10 @@ export const liturgyRepository = {
 
   findProgram: (id) => findProgram(id),
 
+  async listAutoAdvancing() {
+    return prisma.liturgy.findMany({ where: { autoAdvance: true, timerStatus: "RUNNING" }, include: programInclude });
+  },
+
   async listAgendaOptions({ from, endsAfter, limit }) {
     return prisma.agendaEvent.findMany({
       where: { startsAt: { gte: from }, endsAt: { gt: endsAfter }, liturgy: { is: null } },
