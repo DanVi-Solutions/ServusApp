@@ -90,6 +90,9 @@ enum NotificationType {
   DEMAND_DELETED
   AVAILABILITY_UPDATE_REMINDER
   CHECK_IN_REMINDER
+  PROGRAM_VIEW_GRANTED
+  PROGRAM_VIEW_REVOKED
+  AGENDA_EVENT_PUBLISHED
 }
 
 // SCHEMAS:
@@ -490,6 +493,7 @@ model Liturgy {
   activeBlockId       String?             @map("active_block_id") @db.Uuid
   blockStartedAt      DateTime?           @map("block_started_at") @db.Timestamptz(6)
   blockElapsedSeconds Int                 @default(0) @map("block_elapsed_seconds")
+  autoAdvance         Boolean             @default(false) @map("auto_advance")
   controlRevision     Int                 @default(0) @map("control_revision")
   controlStartedAt    DateTime?           @map("control_started_at") @db.Timestamptz(6)
   lastTransition      Json?               @map("last_transition")

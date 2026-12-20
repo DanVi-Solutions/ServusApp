@@ -1514,3 +1514,23 @@ export function HistoryIcon({ className }) {
     </svg>
   );
 }
+
+export function SkipForwardIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m5 4 10 8-10 8z" />
+      <path d="M19 5v14" />
+    </svg>
+  );
+}

@@ -222,6 +222,13 @@
 
   --font-sans: var(--font-outfit), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --field-font-min: 0px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --field-font-min: 16px;
+  }
 }
 
 :root[data-theme="dark"] {
@@ -473,6 +480,22 @@ input {
   font: inherit;
 }
 
+fieldset {
+  min-inline-size: 0;
+}
+
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="time"]) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    appearance: none;
+  }
+
+  input::-webkit-date-and-time-value {
+    text-align: start;
+  }
+}
+
 /* Hides content visually while keeping it accessible to screen readers */
 .visually-hidden {
   position: absolute !important;
@@ -499,6 +522,8 @@ dialog[data-side-drawer="right"][open][data-collapsed="true"]::backdrop {
 }
 
 dialog[data-side-drawer="right"] {
+  padding-block-start: env(safe-area-inset-top, 0px);
+  padding-inline-end: env(safe-area-inset-right, 0px);
   transition-duration: 320ms;
   transition-timing-function: cubic-bezier(0.4, 0, 0.9, 0.6);
 }
@@ -524,6 +549,7 @@ dialog[data-side-drawer="right"][open]:where(:not([data-closing]))::backdrop {
     width: 100vw;
     height: 88dvh;
     max-height: 88dvh;
+    padding-block-start: 0;
     border: 0;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     box-shadow: var(--shadow-sheet);
