@@ -567,6 +567,30 @@ export function AgendaView() {
     });
   };
 
+  const draftEvents = canEdit
+    ? events.filter((event) => !event.published && !event.isPast)
+    : [];
+
+  const openPublishBatch = () => {
+    if (!canEdit) return;
+    openWorkspaceDrawer("publish-batch", {
+      kind: "event",
+      items: draftEvents.map((event) => ({
+        id: event.id,
+        title: event.name,
+        details: [
+          `${event.fullDateLabel} • ${event.timesLabel}`,
+          ...(event.departments.length > 0
+            ? [event.departments.map((department) => department.name).join(", ")]
+            : []),
+        ],
+      })),
+      publishItem: (eventId) =>
+        updateAgendaEvent(eventId, { published: true }),
+      onPublished: refreshAfterChange,
+    });
+  };
+
   const openEdit = (event) => {
     if (!canEdit || event.isPast) return;
     openWorkspaceDrawer("agenda-event-form", {
@@ -728,6 +752,19 @@ export function AgendaView() {
               <PlusIcon />
               <span>Novo evento</span>
             </button>
+            {draftEvents.length > 0 && (
+              <button
+                type="button"
+                className={styles.publishBatchButton}
+                onClick={openPublishBatch}
+              >
+                <SendIcon />
+                <span>Publicar em lote</span>
+                <span data-badge="" className={styles.publishBatchCount}>
+                  {draftEvents.length}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               className={styles.exportButton}

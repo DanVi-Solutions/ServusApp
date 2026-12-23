@@ -46,42 +46,30 @@ import {
   subScheduleOutsideParentReason,
 } from "./schedules.subschedules.js";
 
-const NEVER_DISTRIBUTED_ROLES = [
-  ROLES.DEVELOPER,
-  ROLES.ADMINISTRATOR,
-  ROLES.GENERAL_MANAGER,
-];
-
-function distributionFilterFor(auth, includeSelf) {
-  if (auth.role === ROLES.GENERAL_MANAGER) {
-    return {
-      excludeRoles: includeSelf
-        ? [ROLES.DEVELOPER, ROLES.ADMINISTRATOR]
-        : NEVER_DISTRIBUTED_ROLES,
-      isAllowed: (member) =>
-        !isAdmin(member) &&
-        (member.role !== ROLES.GENERAL_MANAGER ||
-          (includeSelf && member.id === auth.id)),
-    };
-  }
-
-  if (auth.role === ROLES.DEPARTMENT_MANAGER) {
-    return {
-      excludeRoles: includeSelf
-        ? NEVER_DISTRIBUTED_ROLES
-        : [...NEVER_DISTRIBUTED_ROLES, ROLES.DEPARTMENT_MANAGER],
-      isAllowed: (member) =>
-        !isAdmin(member) &&
-        member.role !== ROLES.GENERAL_MANAGER &&
-        (member.role !== ROLES.DEPARTMENT_MANAGER ||
-          (includeSelf && member.id === auth.id)),
-    };
-  }
+function distributionFilterFor(
+  auth,
+  {
+    includeGeneralManager = false,
+    includeDepartmentManagers = false,
+    includeSchedulerManagers = false,
+  } = {},
+) {
+  const includesSelfAsGeneralManager =
+    includeGeneralManager && auth.role === ROLES.GENERAL_MANAGER;
+  const excludeRoles = [
+    ROLES.DEVELOPER,
+    ROLES.ADMINISTRATOR,
+    ...(includesSelfAsGeneralManager ? [] : [ROLES.GENERAL_MANAGER]),
+    ...(includeDepartmentManagers ? [] : [ROLES.DEPARTMENT_MANAGER]),
+    ...(includeSchedulerManagers ? [] : [ROLES.SCHEDULER_MANAGER]),
+  ];
 
   return {
-    excludeRoles: NEVER_DISTRIBUTED_ROLES,
+    excludeRoles,
     isAllowed: (member) =>
-      !isAdmin(member) && member.role !== ROLES.GENERAL_MANAGER,
+      !isAdmin(member) &&
+      !excludeRoles.includes(member.role) &&
+      (member.role !== ROLES.GENERAL_MANAGER || member.id === auth.id),
   };
 }
 
@@ -289,11 +277,7 @@ export function createSchedulesService({
     return schedule;
   }
 
-  async function loadDistributionSlots(
-    auth,
-    requests,
-    { includeSelf = false } = {},
-  ) {
+  async function loadDistributionSlots(auth, requests, inclusion) {
     const schedules = await repository.findManyByIds(
       requests.map((request) => request.scheduleId),
     );
@@ -303,10 +287,7 @@ export function createSchedulesService({
     const requested = new Map(
       requests.map((request) => [request.scheduleId, request.volunteers]),
     );
-    const { excludeRoles, isAllowed } = distributionFilterFor(
-      auth,
-      includeSelf,
-    );
+    const { excludeRoles, isAllowed } = distributionFilterFor(auth, inclusion);
 
     return Promise.all(
       schedules.map(async (schedule) => {
@@ -725,10 +706,19 @@ export function createSchedulesService({
 
     async autoAssign(
       auth,
-      { schedules: requests, dryRun, seed = randomSeed(), includeSelf = false },
+      {
+        schedules: requests,
+        dryRun,
+        seed = randomSeed(),
+        includeGeneralManager = false,
+        includeDepartmentManagers = false,
+        includeSchedulerManagers = false,
+      },
     ) {
       const slots = await loadDistributionSlots(auth, requests, {
-        includeSelf,
+        includeGeneralManager,
+        includeDepartmentManagers,
+        includeSchedulerManagers,
       });
       const picksBySlot = distribute(slots, {
         ...(await loadCommitments(slots)),

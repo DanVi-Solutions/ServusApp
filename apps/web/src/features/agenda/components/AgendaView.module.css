@@ -418,6 +418,14 @@
   composes: exportScheduleButton from "../../schedules/components/MonthlyScheduleView.module.css";
 }
 
+.publishBatchButton {
+  composes: publishAllButton from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
+.publishBatchCount {
+  composes: publishAllCount from "../../schedules/components/MonthlyScheduleView.module.css";
+}
+
 .headerActions {
   flex: 0 1 auto;
   max-width: 100%;

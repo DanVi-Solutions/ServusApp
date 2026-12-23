@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
+import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
@@ -9,7 +10,8 @@ import {
   CheckIcon,
   CloseIcon,
   ChurchIcon,
-  UsersIcon,
+  MinusIcon,
+  PlusIcon,
 } from "@/components/ui/icons";
 import { autoAssignSchedules } from "@/features/schedules/services/schedulesService";
 import { resolveRoleCode, ROLES } from "@/lib/roles";
@@ -20,6 +22,9 @@ import {
   setupRightDrawerOutsideCollapse,
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
+import actionStyles from "@/components/ui/ActionDialog.module.css";
+import formStyles from "@/components/ui/FormDrawer.module.css";
 import drawerStyles from "./MonthlyScheduleView.module.css";
 import styles from "./AutoAssignDrawer.module.css";
 
@@ -40,7 +45,21 @@ const uniquePeopleIn = (distribution) =>
     )
   ).size;
 
-const peopleLabel = (count) => (count === 1 ? "1 pessoa" : `${count} pessoas`);
+const LEADERSHIP_OPTIONS = [
+  {
+    key: "includeGeneralManager",
+    label: "Líder geral",
+    onlyForGeneralManager: true,
+  },
+  { key: "includeDepartmentManagers", label: "Gerente de ministério" },
+  { key: "includeSchedulerManagers", label: "Gerente de escalas" },
+];
+
+const NO_LEADERSHIP = {
+  includeGeneralManager: false,
+  includeDepartmentManagers: false,
+  includeSchedulerManagers: false,
+};
 
 function groupByMinistry(schedules) {
   const groups = new Map();
@@ -60,19 +79,20 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
   const { currentUser, notifySchedulesChanged } = usePrivateWorkspace();
   const toast = useToast();
 
-  const roleCode = resolveRoleCode(currentUser);
-  const canOptInSelf =
-    roleCode === ROLES.GENERAL_MANAGER ||
-    roleCode === ROLES.DEPARTMENT_MANAGER;
+  const isGeneralManager =
+    resolveRoleCode(currentUser) === ROLES.GENERAL_MANAGER;
+  const leadershipOptions = LEADERSHIP_OPTIONS.filter(
+    (option) => isGeneralManager || !option.onlyForGeneralManager
+  );
 
   const titleId = useId();
-  const includeSelfId = useId();
+  const leadershipLegendId = useId();
   const dialogRef = useRef(null);
   const closeBtnRef = useRef(null);
   const isCleaningUpRef = useRef(false);
 
   const [counts, setCounts] = useState(() => new Map());
-  const [includeSelf, setIncludeSelf] = useState(false);
+  const [inclusion, setInclusion] = useState(NO_LEADERSHIP);
   const [preview, setPreview] = useState(null);
   const [isBusy, setIsBusy] = useState(false);
   const [formError, setFormError] = useState("");
@@ -145,6 +165,12 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
     setCounts((prev) => new Map(prev).set(scheduleId, value));
   };
 
+  const stepCount = (scheduleId, delta) => {
+    const current = parseVolunteers(counts.get(scheduleId)) ?? DEFAULT_VOLUNTEERS;
+    const next = Math.min(MAX_VOLUNTEERS, Math.max(1, current + delta));
+    setCount(scheduleId, String(next));
+  };
+
   const allSelected =
     schedules.length > 0 && counts.size === schedules.length;
 
@@ -186,12 +212,15 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
       return;
     }
 
-    const effectiveIncludeSelf = canOptInSelf && includeSelf;
+    const effectiveInclusion = {
+      ...inclusion,
+      includeGeneralManager: isGeneralManager && inclusion.includeGeneralManager,
+    };
     setIsBusy(true);
     const res = await autoAssignSchedules({
       schedules: requests,
       dryRun: true,
-      includeSelf: effectiveIncludeSelf,
+      ...effectiveInclusion,
     });
     setIsBusy(false);
 
@@ -202,7 +231,7 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
     setFormError("");
     setPreview({
       requests,
-      includeSelf: effectiveIncludeSelf,
+      inclusion: effectiveInclusion,
       result: res.data,
     });
   };
@@ -213,7 +242,7 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
     const res = await autoAssignSchedules({
       schedules: preview.requests,
       seed: preview.result.seed,
-      includeSelf: Boolean(preview.includeSelf),
+      ...preview.inclusion,
     });
     setIsBusy(false);
 
@@ -223,8 +252,10 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
     }
 
     notifySchedulesChanged();
-    await closeAnimatedRightDrawer(dialogRef.current);
     const people = uniquePeopleIn(res.data);
+    await closeDrawerAfterSave(dialogRef.current, {
+      label: people === 1 ? "1 escalada" : `${people} escaladas`,
+    });
     toast.success(
       people === 1
         ? "1 pessoa escalada pela distribuição automática."
@@ -248,106 +279,130 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
       }}
       onClose={handleDialogClose}
     >
-      <div className={drawerStyles.scheduleDrawerHeader}>
-        <div>
-          <p className={drawerStyles.scheduleDrawerEyebrow}>
-            DISTRIBUIÇÃO AUTOMÁTICA
-          </p>
-          <h2 id={titleId} className={drawerStyles.scheduleDrawerTitle}>
-            {result ? "Confira a distribuição" : "Distribuir voluntários"}
-          </h2>
-        </div>
-
+      <div className={formStyles.header}>
         <button
           ref={closeBtnRef}
           type="button"
           aria-label="Fechar distribuição automática"
           disabled={isBusy}
-          className={drawerStyles.drawerCloseButton}
+          className={actionStyles.closeButton}
           onClick={closeDrawer}
         >
           <CloseIcon />
         </button>
+
+        <h2 id={titleId} className={actionStyles.title}>
+          {result ? "Confira a distribuição" : "Distribuição automática"}
+        </h2>
       </div>
 
       <div className={drawerStyles.scheduleDrawerForm}>
         <div className={drawerStyles.scheduleDrawerBody}>
           {!result ? (
-            <>
-              <p className={styles.intro}>
-                Selecione as escalas e quantas pessoas cada uma deve ter. O
-                sistema escolhe quem está disponível no dia e período, respeita
-                as ausências e evita repetir a mesma pessoa no mesmo dia.
+            schedules.length === 0 ? (
+              <p className={drawerStyles.recurringEmptyNote}>
+                Nenhuma escala disponível para distribuir no período liberado.
               </p>
-
-              {schedules.length === 0 ? (
-                <p className={drawerStyles.recurringEmptyNote}>
-                  Não há escalas que aceitem distribuição automática no período
-                  liberado. Escalas de inscrição voluntária ficam de fora.
+            ) : (
+              <>
+                <p className={styles.intro}>
+                  O sistema escolhe quem está disponível, respeitando ausências
+                  e sem repetir a pessoa no mesmo dia.
                 </p>
-              ) : (
-                <>
-                  {canOptInSelf && (
-                    <label
-                      htmlFor={includeSelfId}
-                      className={`${styles.selfOptInCard} ${
-                        includeSelf ? styles.selfOptInCardActive : ""
-                      }`}
-                    >
-                      <input
-                        id={includeSelfId}
-                        type="checkbox"
-                        name="includeSelf"
-                        checked={includeSelf}
-                        disabled={isBusy}
-                        className={styles.checkbox}
-                        onChange={(event) => {
-                          setIncludeSelf(event.currentTarget.checked);
-                          setFormError("");
-                        }}
-                      />
-                      <span className={styles.selfOptInText}>
-                        <span className={styles.selfOptInTitle}>
-                          Incluir-me na distribuição automática
-                        </span>
-                        <span className={styles.selfOptInDesc}>
-                          Marque se também quiser ser considerado(a), respeitando
-                          sua disponibilidade e ausências.
-                        </span>
-                      </span>
-                    </label>
-                  )}
 
+                <fieldset
+                  aria-labelledby={leadershipLegendId}
+                  className={styles.section}
+                >
+                  <legend
+                    id={leadershipLegendId}
+                    className={styles.sectionTitle}
+                  >
+                    Incluir também
+                  </legend>
+                  <p className={styles.hint}>
+                    Por padrão, só os voluntários entram.
+                  </p>
+                  <div className={styles.chipRow}>
+                    {leadershipOptions.map((option) => {
+                      const isChecked = inclusion[option.key];
+                      return (
+                        <label
+                          key={option.key}
+                          className={`${styles.chip} ${
+                            isChecked ? styles.chipActive : ""
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            name={option.key}
+                            checked={isChecked}
+                            disabled={isBusy}
+                            className={styles.chipInput}
+                            onChange={(event) => {
+                              const { checked } = event.currentTarget;
+                              setInclusion((prev) => ({
+                                ...prev,
+                                [option.key]: checked,
+                              }));
+                              setFormError("");
+                            }}
+                          />
+                          {isChecked ? (
+                            <CheckIcon className={styles.chipIcon} />
+                          ) : (
+                            <PlusIcon className={styles.chipIcon} />
+                          )}
+                          <span>{option.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                <section
+                  aria-labelledby={`${titleId}-schedules`}
+                  className={styles.section}
+                >
                   <div className={styles.listToolbar}>
-                    <span className={styles.selectionCount}>
-                      {counts.size === 0
-                        ? "Nenhuma escala selecionada"
-                        : `${counts.size} de ${schedules.length} selecionada(s)`}
-                    </span>
+                    <h3
+                      id={`${titleId}-schedules`}
+                      className={styles.sectionTitle}
+                    >
+                      Escalas
+                      {counts.size > 0 && (
+                        <span className={styles.countBadge}>
+                          {counts.size}/{schedules.length}
+                        </span>
+                      )}
+                    </h3>
                     <button
                       type="button"
                       className={styles.textButton}
                       onClick={toggleAll}
                     >
-                      {allSelected ? "Limpar seleção" : "Selecionar todas"}
+                      {allSelected ? "Limpar" : "Selecionar todas"}
                     </button>
                   </div>
+                  <p className={styles.hint}>
+                    Marque as escalas e quantas pessoas cada uma precisa.
+                  </p>
 
                   {groups.map((group) => (
-                    <section
+                    <div
                       key={group.id}
+                      role="group"
                       aria-label={group.name}
                       className={styles.group}
                     >
                       {showMinistryHeadings && (
-                        <h3 className={styles.groupTitle}>{group.name}</h3>
+                        <h4 className={styles.groupTitle}>{group.name}</h4>
                       )}
                       <ul className={styles.scheduleList}>
                         {group.schedules.map((schedule) => {
                           const value = counts.get(schedule.id);
                           const isSelected = value !== undefined;
                           const parsed = parseVolunteers(value);
-                          const countInputId = `${titleId}-${schedule.id}`;
 
                           return (
                             <li
@@ -363,6 +418,17 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
                                   className={styles.checkbox}
                                   onChange={() => toggleSchedule(schedule)}
                                 />
+                                <span
+                                  className={styles.dateTile}
+                                  aria-hidden="true"
+                                >
+                                  <span className={styles.dateDay}>
+                                    {schedule.day}
+                                  </span>
+                                  <span className={styles.dateMonth}>
+                                    {schedule.monthShort}
+                                  </span>
+                                </span>
                                 <span className={styles.scheduleText}>
                                   <span className={styles.scheduleName}>
                                     {schedule.title}
@@ -373,32 +439,44 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
                                     )}
                                   </span>
                                   <span className={styles.scheduleMeta}>
-                                    {schedule.fullDateLabel} • {schedule.time} •{" "}
-                                    {schedule.assignedCount} escalado(s)
+                                    <span className="visually-hidden">
+                                      {schedule.fullDateLabel},{" "}
+                                    </span>
+                                    <span aria-hidden="true">
+                                      {schedule.weekdayFull} •{" "}
+                                    </span>
+                                    {schedule.time}
                                   </span>
                                 </span>
                               </label>
 
                               {isSelected && (
-                                <div className={styles.countField}>
-                                  <label
-                                    htmlFor={countInputId}
-                                    className={styles.countLabel}
+                                <div
+                                  role="group"
+                                  aria-label={`Pessoas em ${schedule.title}`}
+                                  className={styles.stepper}
+                                >
+                                  <button
+                                    type="button"
+                                    aria-label="Uma pessoa a menos"
+                                    disabled={isBusy || (parsed ?? 1) <= 1}
+                                    className={styles.stepperButton}
+                                    onClick={() => stepCount(schedule.id, -1)}
                                   >
-                                    Voluntários
-                                  </label>
+                                    <MinusIcon />
+                                  </button>
                                   <input
-                                    id={countInputId}
                                     type="number"
                                     inputMode="numeric"
                                     min={1}
                                     max={MAX_VOLUNTEERS}
                                     step={1}
                                     value={value}
+                                    aria-label="Quantidade de pessoas"
                                     aria-invalid={parsed ? "false" : "true"}
-                                    className={`${drawerStyles.drawerInput} ${
-                                      styles.countInput
-                                    } ${parsed ? "" : drawerStyles.drawerInputError}`}
+                                    className={`${styles.stepperInput} ${
+                                      parsed ? "" : styles.stepperInputError
+                                    }`}
                                     onChange={(event) =>
                                       setCount(
                                         schedule.id,
@@ -406,41 +484,50 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
                                       )
                                     }
                                   />
-                                  {parsed !== null &&
-                                    parsed <= schedule.assignedCount && (
-                                      <span className={styles.countHint}>
-                                        Já tem {schedule.assignedCount}: ninguém
-                                        será adicionado.
-                                      </span>
-                                    )}
+                                  <button
+                                    type="button"
+                                    aria-label="Uma pessoa a mais"
+                                    disabled={
+                                      isBusy || (parsed ?? 0) >= MAX_VOLUNTEERS
+                                    }
+                                    className={styles.stepperButton}
+                                    onClick={() => stepCount(schedule.id, 1)}
+                                  >
+                                    <PlusIcon />
+                                  </button>
                                 </div>
                               )}
                             </li>
                           );
                         })}
                       </ul>
-                    </section>
+                    </div>
                   ))}
-                </>
-              )}
-            </>
+                </section>
+              </>
+            )
           ) : (
             <>
-              <div className={styles.summary}>
-                <span className={styles.summaryIcon} aria-hidden="true">
-                  <UsersIcon />
-                </span>
-                <p>
-                  <strong>{peopleLabel(uniquePeopleIn(result))}</strong>{" "}
-                  {uniquePeopleIn(result) === 1 ? "vai preencher" : "vão preencher"}{" "}
-                  {result.assignedTotal === 1
-                    ? "1 vaga"
-                    : `${result.assignedTotal} vagas`}{" "}
-                  em {result.schedules.length} escala(s).
-                  {result.missingTotal > 0 &&
-                    ` ${result.missingTotal} vaga(s) ficarão sem ninguém por falta de pessoas disponíveis.`}
-                </p>
-              </div>
+              <p className={styles.intro}>
+                Nada é salvo até você confirmar. Volte para ajustar se precisar.
+              </p>
+
+              <dl className={styles.stats}>
+                <div className={styles.stat}>
+                  <dt>Preenchidas</dt>
+                  <dd>{result.assignedTotal}</dd>
+                </div>
+                <div className={styles.stat}>
+                  <dt>Pessoas</dt>
+                  <dd>{uniquePeopleIn(result)}</dd>
+                </div>
+                {result.missingTotal > 0 && (
+                  <div className={`${styles.stat} ${styles.statWarning}`}>
+                    <dt>Sem ninguém</dt>
+                    <dd>{result.missingTotal}</dd>
+                  </div>
+                )}
+              </dl>
 
               <ul className={styles.resultList}>
                 {result.schedules.map((item) => {
@@ -448,21 +535,39 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
                   return (
                     <li key={item.schedule.id} className={styles.resultCard}>
                       <div className={styles.resultHeader}>
-                        <span className={styles.scheduleName}>
-                          {original?.title ?? item.schedule.name}
+                        {original && (
+                          <span className={styles.dateTile} aria-hidden="true">
+                            <span className={styles.dateDay}>
+                              {original.day}
+                            </span>
+                            <span className={styles.dateMonth}>
+                              {original.monthShort}
+                            </span>
+                          </span>
+                        )}
+                        <span className={styles.scheduleText}>
+                          <span className={styles.scheduleName}>
+                            {original?.title ?? item.schedule.name}
+                          </span>
+                          <span className={styles.scheduleMeta}>
+                            {original
+                              ? `${original.weekdayFull} • ${original.time}`
+                              : item.schedule.department?.name}
+                          </span>
                         </span>
-                        <span className={styles.scheduleMeta}>
-                          {original
-                            ? `${original.fullDateLabel} • ${original.time} • ${original.ministryName}`
-                            : item.schedule.department?.name}
-                        </span>
+                        {item.missing > 0 && (
+                          <span className={styles.missingTag}>
+                            <AlertTriangleIcon className={styles.missingIcon} />
+                            Faltam {item.missing}
+                          </span>
+                        )}
                       </div>
 
                       {item.assigned.length === 0 ? (
                         <p className={styles.resultEmpty}>
                           {item.missing > 0
-                            ? "Ninguém disponível para esta escala."
-                            : `Já tem ${item.alreadyAssigned} pessoa(s): nada a adicionar.`}
+                            ? "Ninguém disponível"
+                            : "Nada a adicionar"}
                         </p>
                       ) : (
                         <ul className={styles.pickList}>
@@ -474,27 +579,25 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
                               <CheckIcon className={styles.pickIcon} />
                               <span>{pick.credential.name}</span>
                               {pick.worshipConflict && (
-                                <span className={styles.worshipTag}>
+                                <span
+                                  className={styles.worshipTag}
+                                  title="Horário do culto que a pessoa frequenta"
+                                >
                                   <ChurchIcon className={styles.worshipIcon} />
-                                  Horário do culto
+                                  Culto
                                 </span>
                               )}
                               {pick.sameDayConflict && (
-                                <span className={styles.sameDayTag}>
-                                  Outra escala no mesmo dia
+                                <span
+                                  className={styles.sameDayTag}
+                                  title="Outra escala no mesmo dia"
+                                >
+                                  Mesmo dia
                                 </span>
                               )}
                             </li>
                           ))}
                         </ul>
-                      )}
-
-                      {item.missing > 0 && item.assigned.length > 0 && (
-                        <p className={styles.missingNote}>
-                          <AlertTriangleIcon className={styles.missingIcon} />
-                          Faltou {item.missing} pessoa(s) disponível(is) para
-                          chegar a {item.requested}.
-                        </p>
                       )}
                     </li>
                   );
@@ -511,13 +614,13 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
           )}
         </div>
 
-        <div className={drawerStyles.scheduleDrawerFooter}>
+        <div className={`${formStyles.footer} ${saveFooterClassName}`}>
           {result ? (
             <>
               <button
                 type="button"
                 disabled={isBusy}
-                className={drawerStyles.drawerCancelButton}
+                className={actionStyles.cancelButton}
                 onClick={() => {
                   setPreview(null);
                   setFormError("");
@@ -525,37 +628,37 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
               >
                 Voltar e ajustar
               </button>
-              <button
+              <SaveButton
+                key="confirm"
                 type="button"
+                isSaving={isBusy}
                 disabled={isBusy || result.assignedTotal === 0}
-                aria-busy={isBusy}
-                className={drawerStyles.drawerSubmitButton}
+                className={actionStyles.confirmButton}
                 onClick={handleConfirm}
               >
-                <CheckIcon />
-                <span>{isBusy ? "Salvando..." : "Confirmar distribuição"}</span>
-              </button>
+                <span>Confirmar</span>
+              </SaveButton>
             </>
           ) : (
             <>
               <button
                 type="button"
                 disabled={isBusy}
-                className={drawerStyles.drawerCancelButton}
+                className={actionStyles.cancelButton}
                 onClick={closeDrawer}
               >
                 Cancelar
               </button>
-              <button
+              <SaveButton
+                key="preview"
                 type="button"
+                isSaving={isBusy}
                 disabled={isBusy || schedules.length === 0}
-                aria-busy={isBusy}
-                className={drawerStyles.drawerSubmitButton}
+                className={actionStyles.confirmButton}
                 onClick={handlePreview}
               >
-                <UsersIcon />
-                <span>{isBusy ? "Calculando..." : "Ver distribuição"}</span>
-              </button>
+                <span>Ver distribuição</span>
+              </SaveButton>
             </>
           )}
         </div>

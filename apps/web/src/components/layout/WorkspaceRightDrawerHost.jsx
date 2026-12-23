@@ -18,6 +18,7 @@ import { MinistryFormDrawer } from "@/features/ministries/components/MinistryFor
 import { ParticipantFormDrawer } from "@/features/participants/components/ParticipantFormDrawer";
 import { RecurringEventFormDrawer } from "@/features/recurring-events/components/RecurringEventFormDrawer";
 import { AutoAssignDrawer } from "@/features/schedules/components/AutoAssignDrawer";
+import { PublishBatchDrawer } from "@/features/schedules/components/PublishBatchDrawer";
 import { ReplaceDeclinedDrawer } from "@/features/schedules/components/ReplaceDeclinedDrawer";
 import { ScheduleFormDrawer } from "@/features/schedules/components/ScheduleFormDrawer";
 import { SubScheduleFormDrawer } from "@/features/schedules/components/SubScheduleFormDrawer";
@@ -174,6 +175,17 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
         <AutoAssignDrawer
           key={key}
           schedules={payload.schedules}
+          onClose={handleClose}
+        />
+      );
+    case "publish-batch":
+      return (
+        <PublishBatchDrawer
+          key={key}
+          kind={payload.kind}
+          items={payload.items}
+          publishItem={payload.publishItem}
+          onPublished={payload.onPublished}
           onClose={handleClose}
         />
       );
