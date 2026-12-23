@@ -337,14 +337,18 @@ export function autoAssignSchedules({
   schedules,
   dryRun = false,
   seed,
-  includeSelf = false,
+  includeGeneralManager = false,
+  includeDepartmentManagers = false,
+  includeSchedulerManagers = false,
 }) {
   return apiRequest("/schedules/auto-assign", {
     method: "POST",
     body: {
       schedules,
       dryRun,
-      includeSelf: Boolean(includeSelf),
+      includeGeneralManager: Boolean(includeGeneralManager),
+      includeDepartmentManagers: Boolean(includeDepartmentManagers),
+      includeSchedulerManagers: Boolean(includeSchedulerManagers),
       ...(typeof seed === "number" ? { seed } : {}),
     },
   });

@@ -286,21 +286,6 @@ function describeConfirmModal(modal) {
           },
         ],
       };
-    case "publish-all":
-      return {
-        tone: "primary",
-        icon: <SendIcon />,
-        title: "Publicar todas as escalas?",
-        action: "Publicar todas",
-        subject: `${modal.count} em rascunho`,
-        facts: [
-          {
-            icon: <CalendarCheckIcon />,
-            text: "Só as que estão no período liberado",
-          },
-          { icon: <UsersIcon />, text: "A equipe passa a ver as escalas" },
-        ],
-      };
     default:
       return {
         tone: "primary",
@@ -956,6 +941,34 @@ export function MonthlyScheduleView() {
       ),
     [activeMinistryId, currentUser, events, isGeneralManager, scheduleWindow],
   );
+
+  const openPublishBatch = () =>
+    openWorkspaceDrawer("publish-batch", {
+      kind: "schedule",
+      items: draftEvents.map((event) => ({
+        id: event.id,
+        title: event.title,
+        groupId: event.ministryId,
+        groupName: event.ministryName,
+        details: [
+          `${event.fullDateLabel} • ${event.time}`,
+          ...(event.assignedCount > 0
+            ? [
+                event.assignedCount === 1
+                  ? "1 pessoa escalada"
+                  : `${event.assignedCount} pessoas escaladas`,
+              ]
+            : []),
+        ],
+        warning: event.assignedCount === 0 ? "Ninguém escalado ainda" : null,
+      })),
+      publishItem: (scheduleId) =>
+        updateSchedule(scheduleId, { published: true }),
+      onPublished: async () => {
+        await refreshSchedules();
+        broadcastWorkspaceSync();
+      },
+    });
 
   const autoAssignableSchedules = useMemo(
     () =>
@@ -1748,35 +1761,6 @@ export function MonthlyScheduleView() {
       return;
     }
 
-    if (confirmModal.type === "publish-all") {
-      const results = await Promise.all(
-        draftEvents.map((item) => updateSchedule(item.id, { published: true })),
-      );
-      setIsConfirmingAction(false);
-
-      const failed = results.filter((r) => !r.ok);
-      const publishedCount = results.length - failed.length;
-
-      if (publishedCount > 0) {
-        await refreshSchedules();
-        broadcastWorkspaceSync();
-      }
-
-      if (failed.length > 0) {
-        setConfirmError(
-          failed[0].error ||
-            `Não foi possível publicar ${failed.length} escala(s).`,
-        );
-        return;
-      }
-
-      confirmDialogRef.current?.close("confirm");
-      toast.success(
-        `Todas as ${publishedCount} escala(s) pendentes foram publicadas.`,
-      );
-      return;
-    }
-
     if (
       confirmModal.type === "delete-song" &&
       confirmModal.event &&
@@ -2550,15 +2534,10 @@ export function MonthlyScheduleView() {
               <button
                 type="button"
                 className={styles.publishAllButton}
-                onClick={() =>
-                  openConfirmModal({
-                    type: "publish-all",
-                    count: draftEvents.length,
-                  })
-                }
+                onClick={openPublishBatch}
               >
                 <SendIcon />
-                <span>Publicar pendentes</span>
+                <span>Publicar em lote</span>
                 <span data-badge="" className={styles.publishAllCount}>
                   {draftEvents.length}
                 </span>

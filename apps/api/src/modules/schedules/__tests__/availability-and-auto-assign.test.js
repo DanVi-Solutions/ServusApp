@@ -290,18 +290,28 @@ function setupSchedulesFixture({ membersList, schedulesList }) {
 }
 
 describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabilities", () => {
-  test("autoAssignBody defaults includeSelf to false and accepts boolean toggle", () => {
+  test("autoAssignBody defaults every leadership toggle to false and accepts opt-ins", () => {
     const id = "11111111-1111-4111-8111-111111111111";
     const parsedDefault = autoAssignBody.parse({
       schedules: [{ scheduleId: id, volunteers: 2 }],
     });
-    expect(parsedDefault.includeSelf).toBe(false);
+    expect(parsedDefault).toMatchObject({
+      includeGeneralManager: false,
+      includeDepartmentManagers: false,
+      includeSchedulerManagers: false,
+    });
 
     const parsedOptIn = autoAssignBody.parse({
       schedules: [{ scheduleId: id, volunteers: 2 }],
-      includeSelf: true,
+      includeGeneralManager: true,
+      includeDepartmentManagers: true,
+      includeSchedulerManagers: true,
     });
-    expect(parsedOptIn.includeSelf).toBe(true);
+    expect(parsedOptIn).toMatchObject({
+      includeGeneralManager: true,
+      includeDepartmentManagers: true,
+      includeSchedulerManagers: true,
+    });
   });
 
   test("GENERAL_MANAGER availability, unavailabilities, and worship service are evaluated instead of always-available", async () => {
@@ -420,28 +430,25 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
     ).resolves.toMatchObject({ warnings: [] });
   });
 
-  test("autoAssign by GENERAL_MANAGER includes DEPARTMENT_MANAGER+down by default, and includes only self GM when includeSelf is true", async () => {
+  function setupLeadershipFixture() {
     const sundayIso = nextWeekdayIso(7);
     const scheduleAt = slotInstant(sundayIso, "19:30");
-
-    const gm1 = makeActor(ROLES.GENERAL_MANAGER, "gm-1", ["dept-1"], {
-      availabilities: allAvailableWeek(),
-    });
-    const gm2 = makeActor(ROLES.GENERAL_MANAGER, "gm-2", ["dept-1"], {
-      availabilities: allAvailableWeek(),
-    });
-    const mgr = makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-1", ["dept-1"], {
-      availabilities: allAvailableWeek(),
-    });
-    const sched = makeActor(ROLES.SCHEDULER_MANAGER, "sched-1", ["dept-1"], {
-      availabilities: allAvailableWeek(),
-    });
-    const vol = makeActor(ROLES.VOLUNTEER, "vol-1", ["dept-1"], {
-      availabilities: allAvailableWeek(),
-    });
-
+    const available = { availabilities: allAvailableWeek() };
+    const people = {
+      gm1: makeActor(ROLES.GENERAL_MANAGER, "gm-1", ["dept-1"], available),
+      gm2: makeActor(ROLES.GENERAL_MANAGER, "gm-2", ["dept-1"], available),
+      mgr1: makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-1", ["dept-1"], available),
+      mgr2: makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-2", ["dept-1"], available),
+      sched: makeActor(
+        ROLES.SCHEDULER_MANAGER,
+        "sched-1",
+        ["dept-1"],
+        available,
+      ),
+      vol: makeActor(ROLES.VOLUNTEER, "vol-1", ["dept-1"], available),
+    };
     const { service } = setupSchedulesFixture({
-      membersList: [gm1, gm2, mgr, sched, vol],
+      membersList: Object.values(people),
       schedulesList: [
         {
           id: "s-1",
@@ -455,89 +462,57 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
       ],
     });
 
-    // Without includeSelf: mgr, sched, vol (3 people) can be picked, neither gm1 nor gm2
-    const defaultRun = await service.autoAssign(gm1, {
-      schedules: [{ scheduleId: "s-1", volunteers: 5 }],
-      dryRun: true,
-      seed: 42,
-      includeSelf: false,
-    });
-    const defaultIds = defaultRun.schedules[0].assigned.map(
-      (p) => p.credential.id,
-    );
-    expect(defaultIds.sort()).toEqual(["mgr-1", "sched-1", "vol-1"]);
-    expect(defaultRun.schedules[0].missing).toBe(2);
+    const pickedBy = async (actor, inclusion = {}) => {
+      const run = await service.autoAssign(actor, {
+        schedules: [{ scheduleId: "s-1", volunteers: 10 }],
+        dryRun: true,
+        seed: 42,
+        ...inclusion,
+      });
+      return run.schedules[0].assigned.map((pick) => pick.credential.id).sort();
+    };
 
-    // With includeSelf: gm1 is included alongside mgr, sched, vol (4 people), gm2 still excluded
-    const selfRun = await service.autoAssign(gm1, {
-      schedules: [{ scheduleId: "s-1", volunteers: 5 }],
-      dryRun: true,
-      seed: 42,
-      includeSelf: true,
-    });
-    const selfIds = selfRun.schedules[0].assigned.map((p) => p.credential.id);
-    expect(selfIds.sort()).toEqual(["gm-1", "mgr-1", "sched-1", "vol-1"]);
-    expect(selfRun.schedules[0].missing).toBe(1);
+    return { people, pickedBy };
+  }
+
+  test("autoAssign picks only volunteers by default, whoever runs it", async () => {
+    const { people, pickedBy } = setupLeadershipFixture();
+
+    expect(await pickedBy(people.gm1)).toEqual(["vol-1"]);
+    expect(await pickedBy(people.mgr1)).toEqual(["vol-1"]);
+    expect(await pickedBy(people.sched)).toEqual(["vol-1"]);
   });
 
-  test("autoAssign by DEPARTMENT_MANAGER includes SCHEDULER_MANAGER+down, opts self in cleanly, and never includes GENERAL_MANAGER", async () => {
-    const sundayIso = nextWeekdayIso(7);
-    const scheduleAt = slotInstant(sundayIso, "19:30");
+  test("autoAssign adds department managers and scheduler managers only when asked", async () => {
+    const { people, pickedBy } = setupLeadershipFixture();
 
-    const gm = makeActor(ROLES.GENERAL_MANAGER, "gm-1", ["dept-1"], {
-      availabilities: allAvailableWeek(),
-    });
-    const mgr1 = makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-1", ["dept-1"], {
-      availabilities: allAvailableWeek(),
-    });
-    const mgr2 = makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-2", ["dept-1"], {
-      availabilities: allAvailableWeek(),
-    });
-    const sched = makeActor(ROLES.SCHEDULER_MANAGER, "sched-1", ["dept-1"], {
-      availabilities: allAvailableWeek(),
-    });
-    const vol = makeActor(ROLES.VOLUNTEER, "vol-1", ["dept-1"], {
-      availabilities: allAvailableWeek(),
-    });
+    expect(
+      await pickedBy(people.mgr1, { includeDepartmentManagers: true }),
+    ).toEqual(["mgr-1", "mgr-2", "vol-1"]);
+    expect(
+      await pickedBy(people.sched, { includeSchedulerManagers: true }),
+    ).toEqual(["sched-1", "vol-1"]);
+    expect(
+      await pickedBy(people.gm1, {
+        includeDepartmentManagers: true,
+        includeSchedulerManagers: true,
+      }),
+    ).toEqual(["mgr-1", "mgr-2", "sched-1", "vol-1"]);
+  });
 
-    const { service } = setupSchedulesFixture({
-      membersList: [gm, mgr1, mgr2, sched, vol],
-      schedulesList: [
-        {
-          id: "s-1",
-          name: "Culto Noite",
-          scheduleAt,
-          published: false,
-          selfSignup: false,
-          volunteersNeeded: null,
-          department: { id: "dept-1", name: "Mídia" },
-        },
-      ],
-    });
+  test("includeGeneralManager adds only the general manager running it and is ignored for anyone else", async () => {
+    const { people, pickedBy } = setupLeadershipFixture();
 
-    // Without includeSelf: only sched-1 and vol-1
-    const defaultRun = await service.autoAssign(mgr1, {
-      schedules: [{ scheduleId: "s-1", volunteers: 5 }],
-      dryRun: true,
-      seed: 7,
-      includeSelf: false,
-    });
-    const defaultIds = defaultRun.schedules[0].assigned.map(
-      (p) => p.credential.id,
+    expect(await pickedBy(people.gm1, { includeGeneralManager: true })).toEqual(
+      ["gm-1", "vol-1"],
     );
-    expect(defaultIds.sort()).toEqual(["sched-1", "vol-1"]);
-
-    // With includeSelf: mgr-1, sched-1, vol-1 — never mgr-2 and NEVER gm-1
-    const selfRun = await service.autoAssign(mgr1, {
-      schedules: [{ scheduleId: "s-1", volunteers: 5 }],
-      dryRun: true,
-      seed: 7,
-      includeSelf: true,
-    });
-    const selfIds = selfRun.schedules[0].assigned.map((p) => p.credential.id);
-    expect(selfIds.sort()).toEqual(["mgr-1", "sched-1", "vol-1"]);
-    expect(selfIds).not.toContain("gm-1");
-    expect(selfIds).not.toContain("mgr-2");
+    expect(
+      await pickedBy(people.mgr1, {
+        includeGeneralManager: true,
+        includeDepartmentManagers: true,
+        includeSchedulerManagers: true,
+      }),
+    ).toEqual(["mgr-1", "mgr-2", "sched-1", "vol-1"]);
   });
 
   test("timed unavailability filters schedules inside [startAt, endAt) and leaves same-day times outside the range available", async () => {

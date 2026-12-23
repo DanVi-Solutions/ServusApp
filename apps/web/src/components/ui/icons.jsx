@@ -496,6 +496,25 @@ export function PlusIcon({ className }) {
   );
 }
 
+export function MinusIcon({ className }) {
+  return (
+    <svg
+      className={className}
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 12h14" />
+    </svg>
+  );
+}
+
 export function CalendarXIcon({ className }) {
   return (
     <svg

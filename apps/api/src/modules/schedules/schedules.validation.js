@@ -210,9 +210,17 @@ export const autoAssignBody = z.object({
     description:
       "`true` só calcula e devolve a proposta, sem salvar. Use para mostrar uma prévia ao usuário.",
   }),
-  includeSelf: z.boolean().default(false).meta({
+  includeGeneralManager: z.boolean().default(false).meta({
     description:
-      "Quando `true`, inclui a própria pessoa logada na distribuição automática (aplicável a `GENERAL_MANAGER` e `DEPARTMENT_MANAGER`).",
+      "Quando `true` e quem executa é `GENERAL_MANAGER`, ele próprio entra na distribuição. Outros líderes gerais nunca entram.",
+  }),
+  includeDepartmentManagers: z.boolean().default(false).meta({
+    description:
+      "Quando `true`, os gerentes do ministério (`DEPARTMENT_MANAGER`) de cada escala podem ser escolhidos.",
+  }),
+  includeSchedulerManagers: z.boolean().default(false).meta({
+    description:
+      "Quando `true`, os responsáveis das escalas (`SCHEDULER_MANAGER`) do ministério de cada escala podem ser escolhidos.",
   }),
   seed: z
     .number()

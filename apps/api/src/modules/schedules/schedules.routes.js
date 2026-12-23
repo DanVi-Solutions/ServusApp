@@ -365,10 +365,10 @@ r.post(
       "- não registrou ausência que cubra o horário;",
       "- não tem outra escala, de qualquer ministério, começando a menos de 1h40 do horário desta.",
       "",
-      "Administradores e desenvolvedores nunca entram na distribuição. Quando o líder geral executa a distribuição, " +
-        "do gerente do ministério para baixo entra automaticamente e ele só entra se enviar `includeSelf: true`. Quando " +
-        "o gerente do ministério executa, do responsável das escalas para baixo entra automaticamente, ele só entra " +
-        "com `includeSelf: true`, e o líder geral nunca entra.",
+      "Administradores e desenvolvedores nunca entram na distribuição. Por padrão só os voluntários entram. " +
+        "`includeDepartmentManagers: true` inclui os gerentes do ministério e `includeSchedulerManagers: true` inclui " +
+        "os responsáveis das escalas. `includeGeneralManager: true` só vale quando o líder geral executa e inclui " +
+        "apenas ele próprio; outros líderes gerais nunca entram.",
       "",
       "**Critérios de preferência:**",
       "1. evitar escalar a pessoa no horário do culto de domingo que ela frequenta — se não houver alternativa, " +
