@@ -95,7 +95,7 @@ cd apps/web && npm run lint
 ```
 
 - Os testes existem na API e no `packages/logger`. **O frontend não tem testes automatizados**: confira mudanças visuais no navegador.
-- O CI roda apenas **lint e build**, e o hook de pre-commit não roda testes. Rode os testes localmente, porque o PR não vai acusar uma falha.
+- O CI roda apenas **lint, formatação e build**, e o hook de pre-commit não roda testes. Rode os testes localmente, porque o PR não vai acusar uma falha.
 - A documentação da API fica em `http://localhost:3333/docs`. Em produção, vem desligada por padrão.
 
 ### Lint e formatação no commit
@@ -108,6 +108,7 @@ O hook `.husky/pre-commit` roda o lint-staged **só nos arquivos preparados** (`
 
 - Cada app tem seu `lint-staged.config.mjs`, porque o ESLint é configurado por app. O da raiz cobre o restante.
 - `.prettierrc.json` define 80 colunas, e 120 em `apps/api`. `.prettierignore` protege arquivos gerados.
+- O workflow `Lint` repete no PR as regras do hook: ESLint sem avisos em cada app e `prettier --check` só nos arquivos alterados. Mudou uma regra ou extensão em `lint-staged.config.mjs`, mude também em `.github/workflows/lint.yml`.
 - Muitos arquivos antigos ainda não seguem o Prettier e são formatados por inteiro no primeiro commit que os altera. **Não rode `npm run format` na raiz** no meio de outra tarefa: o diff fica enorme.
 - Se o commit falhar com `Failed to restore unstaged changes`, há edições não preparadas ao lado das linhas formatadas. Prepare o arquivo inteiro e tente de novo.
 

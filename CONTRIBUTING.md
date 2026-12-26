@@ -114,7 +114,7 @@ npm run test
 npm run build
 ```
 
-Todo PR para `main` ou `develop` passa automaticamente pelas verificações de **lint** e **build** da API e do frontend no GitHub Actions. Além disso, o workflow `Guard Main Branch` aceita PRs na `main` apenas a partir de `develop`, de branches `hotfix/*` ou do PR automático do `release-please`. O PR só é integrado com todas as verificações aprovadas.
+Todo PR para `main` ou `develop` passa automaticamente pelas verificações de **lint** e **build** da API e do frontend no GitHub Actions, além da **formatação** dos arquivos alterados. Além disso, o workflow `Guard Main Branch` aceita PRs na `main` apenas a partir de `develop`, de branches `hotfix/*` ou do PR automático do `release-please`. O PR só é integrado com todas as verificações aprovadas.
 
 **Checklist:**
 

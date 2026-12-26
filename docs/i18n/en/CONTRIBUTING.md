@@ -114,7 +114,7 @@ npm run test
 npm run build
 ```
 
-Every PR targeting `main` or `develop` automatically runs **lint** and **build** checks for both API and frontend on GitHub Actions. Additionally, the `Guard Main Branch` workflow restricts merges into `main` exclusively to PRs coming from `develop`, `hotfix/*` branches, or automated `release-please` PRs. A PR is only merged once all checks pass.
+Every PR targeting `main` or `develop` automatically runs **lint** and **build** checks for both API and frontend on GitHub Actions, plus a **formatting** check on the changed files. Additionally, the `Guard Main Branch` workflow restricts merges into `main` exclusively to PRs coming from `develop`, `hotfix/*` branches, or automated `release-please` PRs. A PR is only merged once all checks pass.
 
 **Checklist:**
 

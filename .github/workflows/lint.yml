@@ -42,3 +42,29 @@ jobs:
 
       - name: Lint ${{ matrix.target.name }}
         run: npx turbo run lint --filter=${{ matrix.target.package }}
+
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check formatting of changed files
+        run: |
+          git diff --name-only -z --diff-filter=ACMR HEAD^1 HEAD -- \
+            '*.js' '*.jsx' '*.mjs' '*.cjs' '*.css' '*.md' |
+            xargs -0 --no-run-if-empty npx prettier --check
