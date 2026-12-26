@@ -73,7 +73,7 @@ Each domain module lives in `apps/api/src/modules/<module>/`:
 
 ### Code style
 
-- Prettier defines formatting and ESLint checks code quality. Run `npm run format` before committing.
+- Prettier defines formatting and ESLint checks code quality. A pre-commit hook fixes staged files and includes the fixes in the same commit; errors that cannot be fixed automatically abort it.
 - Prefer clear naming over comments explaining what code does.
 
 ## Branches & commits
@@ -109,7 +109,6 @@ Commits follow **[Conventional Commits](https://www.conventionalcommits.org/)** 
 Before opening a PR, run in the repository root:
 
 ```sh
-npm run format
 npm run lint
 npm run test
 npm run build

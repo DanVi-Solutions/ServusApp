@@ -624,7 +624,6 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   padding-block-end: 0.35rem;
-  scrollbar-width: thin;
 }
 
 .barChart {

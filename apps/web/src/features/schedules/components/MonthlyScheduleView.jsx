@@ -597,7 +597,10 @@ function EventSongsSection({
                     </div>
                   </div>
 
-                  <div className={styles.eventSongControls} data-sortable-ignore>
+                  <div
+                    className={styles.eventSongControls}
+                    data-sortable-ignore
+                  >
                     <button
                       type="button"
                       className={`${styles.eventSongMiniBtn} ${styles.eventSongLyricsBtn}`}
@@ -2721,10 +2724,10 @@ export function MonthlyScheduleView() {
           <div className={styles.heroBody}>
             <div className={styles.heroTopRow}>
               <div>
-                <p className={styles.ministryKicker}>
+                <h2 className={styles.heroTitle}>{nextUserSchedule.title}</h2>
+                <p className={styles.heroMinistry}>
                   {nextUserSchedule.ministryName}
                 </p>
-                <h2 className={styles.heroTitle}>{nextUserSchedule.title}</h2>
               </div>
 
               <span

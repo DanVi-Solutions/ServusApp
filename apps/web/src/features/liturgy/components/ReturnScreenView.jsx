@@ -361,12 +361,12 @@ function IdleState({
             aria-hidden={effectiveSlide !== "upcoming" || undefined}
           >
             <div className={styles.upcoming}>
-              <span className={styles.upcomingEyebrow}>
+              <span className={styles.upcomingName}>{upcoming.name}</span>
+              <span className={styles.upcomingStatus}>
                 {upcoming.isImminent
                   ? "A seguir nesta tela"
                   : "Próxima reserva"}
               </span>
-              <span className={styles.upcomingName}>{upcoming.name}</span>
               <dl className={styles.upcomingFacts}>
                 <div className={styles.upcomingFact}>
                   <dt>Dia</dt>

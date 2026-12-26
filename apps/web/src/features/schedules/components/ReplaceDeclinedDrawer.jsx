@@ -116,7 +116,7 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
 
   const closeDrawer = () => closeAnimatedRightDrawer(dialogRef.current);
   const chosen = candidates?.find(
-    (candidate) => candidate.credential.id === chosenId
+    (candidate) => candidate.credential.id === chosenId,
   );
   const chosenReasons = chosen ? attentionReasons(chosen) : [];
 
@@ -127,7 +127,7 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
     const res = await replaceDeclinedAssignment(
       event.id,
       person.memberId,
-      chosen.credential.id
+      chosen.credential.id,
     );
     setIsSaving(false);
 
@@ -139,7 +139,7 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
     notifySchedulesChanged();
     await closeAnimatedRightDrawer(dialogRef.current);
     toast.success(
-      `${chosen.credential.name} assumiu o lugar de ${person.name}.`
+      `${chosen.credential.name} assumiu o lugar de ${person.name}.`,
     );
   };
 
@@ -168,7 +168,6 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
     >
       <div className={styles.scheduleDrawerHeader}>
         <div>
-          <p className={styles.scheduleDrawerEyebrow}>SUBSTITUIÇÃO</p>
           <h2 id={titleId} className={styles.scheduleDrawerTitle}>
             Substituir {person.name}
           </h2>
@@ -269,7 +268,11 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
           chosen
             ? [
                 {
-                  icon: isUnavailable(chosen) ? <CalendarXIcon /> : <ChurchIcon />,
+                  icon: isUnavailable(chosen) ? (
+                    <CalendarXIcon />
+                  ) : (
+                    <ChurchIcon />
+                  ),
                   text: (
                     <>
                       <strong>{chosen.credential.name}</strong>{" "}

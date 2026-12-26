@@ -494,15 +494,6 @@
   border-block-end: 1px solid var(--border-divider);
 }
 
-.drawerEyebrow {
-  font-size: 0.67rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-  margin-block-end: 0.2rem;
-}
-
 .drawerTitle {
   font-size: 1.25rem;
   font-weight: 700;
