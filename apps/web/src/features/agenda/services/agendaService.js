@@ -35,6 +35,17 @@ export function listLiveStandalonePrograms() {
   return apiRequest("/agenda/live-programs");
 }
 
+export function listAgendaScheduleConflicts() {
+  return apiRequest("/agenda/schedule-conflicts");
+}
+
+export function resolveAgendaScheduleConflicts(resolutions) {
+  return apiRequest("/agenda/schedule-conflicts/resolve", {
+    method: "POST",
+    body: { resolutions },
+  });
+}
+
 export function getAgendaEvent(id) {
   return apiRequest(`/agenda/${encodeURIComponent(id)}`);
 }

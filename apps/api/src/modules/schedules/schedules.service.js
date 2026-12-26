@@ -150,14 +150,19 @@ function ensureVolunteersNeededWhenSelfSignup({
   }
 }
 
-const suitabilityRank = (candidate) =>
-  (candidate.scheduleConflict ? 4 : 0) +
-  (candidate.available ? 0 : 2) +
-  (candidate.worshipConflict ? 1 : 0);
+const suitabilityRank = (candidate) => {
+  if (candidate.scheduleConflict) return 6;
+  const unavailableRank = candidate.available
+    ? 0
+    : candidate.isUnavailable
+      ? 2
+      : 1;
+  return unavailableRank * 2 + (candidate.worshipConflict ? 1 : 0);
+};
 
 const byAvailabilityThenName = (a, b) =>
   suitabilityRank(a) - suitabilityRank(b) ||
-  a.credential.name.localeCompare(b.credential.name);
+  a.credential.name.localeCompare(b.credential.name, "pt-BR");
 
 const withCheckInWindow = (assignment) => ({
   ...assignment,
@@ -504,7 +509,7 @@ export function createSchedulesService({
       return scheduleWindow();
     },
 
-    list(auth, { departmentId, from = new Date(), to }) {
+    list(auth, { departmentId, from = new Date(), to, includeDetails = false }) {
       if (
         departmentId &&
         !isAdmin(auth) &&
@@ -521,7 +526,13 @@ export function createSchedulesService({
             manageableDepartmentIds: managedScheduleDepartmentIds(auth),
             memberDepartmentIds: auth.departmentIds,
           };
-      return repository.list({ visibility, departmentId, from, to });
+      return repository.list({
+        visibility,
+        departmentId,
+        from,
+        to,
+        includeDetails,
+      });
     },
 
     async listMine(auth, { from = stillCheckingIn() }) {

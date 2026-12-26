@@ -93,6 +93,12 @@ enum NotificationType {
   PROGRAM_VIEW_GRANTED
   PROGRAM_VIEW_REVOKED
   AGENDA_EVENT_PUBLISHED
+  AGENDA_SCHEDULE_CONFLICT
+}
+
+enum AgendaScheduleConflictStatus {
+  PENDING
+  KEPT_BOTH
 }
 
 // SCHEMAS:
@@ -125,6 +131,7 @@ model Credential {
   createdAgendaEvents      AgendaEvent[]             @relation("AgendaEventCreator")
   addedScheduleSongs       ScheduleSong[]            @relation("ScheduleSongAddedBy")
   liturgyViews             LiturgyViewer[]
+  resolvedAgendaConflicts  AgendaScheduleConflict[]  @relation("AgendaConflictResolver")
 
   @@map("credential")
 }
@@ -179,6 +186,7 @@ model Department {
   demands         Demand[]
   agendaEvents    AgendaEventDepartment[]
   reportSnapshots MonthlyReportSnapshot[]
+  agendaScheduleConflicts AgendaScheduleConflict[]
 
   @@map("department")
 }
@@ -222,6 +230,8 @@ model Schedule {
   credentials   CredentialSchedule[]
   notifications Notification[]
   songs         ScheduleSong[]
+  agendaConflictsAsAgenda AgendaScheduleConflict[] @relation("AgendaConflictAgendaSchedule")
+  agendaConflictsAsManual AgendaScheduleConflict[] @relation("AgendaConflictManualSchedule")
 
   parentSchedule Schedule?       @relation("ScheduleSubSchedules", fields: [parentScheduleId], references: [id], onDelete: Cascade)
   subSchedules   Schedule[]      @relation("ScheduleSubSchedules")
@@ -440,6 +450,27 @@ model AgendaEventDepartment {
   @@id([agendaEventId, departmentId])
   @@index([departmentId])
   @@map("agenda_event_department")
+}
+
+model AgendaScheduleConflict {
+  id               String                       @id @default(uuid(7)) @db.Uuid
+  departmentId     String                       @map("department_id") @db.Uuid
+  agendaScheduleId String                       @map("agenda_schedule_id") @db.Uuid
+  manualScheduleId String                       @map("manual_schedule_id") @db.Uuid
+  status           AgendaScheduleConflictStatus @default(PENDING)
+  resolvedAt       DateTime?                    @map("resolved_at") @db.Timestamptz(6)
+  resolvedById     String?                      @map("resolved_by_id") @db.Uuid
+  createdAt        DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  department     Department  @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  agendaSchedule Schedule    @relation("AgendaConflictAgendaSchedule", fields: [agendaScheduleId], references: [id], onDelete: Cascade)
+  manualSchedule Schedule    @relation("AgendaConflictManualSchedule", fields: [manualScheduleId], references: [id], onDelete: Cascade)
+  resolvedBy     Credential? @relation("AgendaConflictResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@unique([agendaScheduleId, manualScheduleId])
+  @@index([departmentId, status])
+  @@index([status])
+  @@map("agenda_schedule_conflict")
 }
 
 model ScheduleSong {

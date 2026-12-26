@@ -898,7 +898,153 @@ describe("snapshots mensais e integração com cleanup", () => {
       unconfirmedSoon: 1,
       withoutAvailability: 0,
       overdueDemands: 0,
+      dueSoonDemands: 0,
       total: 3,
     });
+  });
+
+  test("alertas de demandas respeitam papel e hasDemands e excluem sem grade do total", async () => {
+    const members = [
+      {
+        id: "m-no-avail",
+        name: "Sem Grade",
+        username: "semgrade",
+        role: ROLES.VOLUNTEER,
+        status: "ACTIVE",
+        departments: [{ departmentId: DEPT_1.id, department: DEPT_1 }],
+        availabilities: [],
+        unavailabilities: [],
+      },
+    ];
+    const demands = [
+      {
+        id: "d-overdue",
+        title: "Trocar cabo HDMI",
+        status: "IN_PROGRESS",
+        dueAt: new Date(FIXED_NOW.getTime() - 2 * 24 * 60 * 60 * 1000),
+        completedAt: null,
+        departmentId: DEPT_1.id,
+        department: { id: DEPT_1.id, name: DEPT_1.name },
+        _count: { assignees: 1 },
+      },
+      {
+        id: "d-soon",
+        title: "Atualizar arte do culto",
+        status: "IN_PROGRESS",
+        dueAt: new Date(FIXED_NOW.getTime() + 3 * 24 * 60 * 60 * 1000),
+        completedAt: null,
+        departmentId: DEPT_1.id,
+        department: { id: DEPT_1.id, name: DEPT_1.name },
+        _count: { assignees: 0 },
+      },
+      {
+        id: "d-far",
+        title: "Planejar conferência",
+        status: "IN_PROGRESS",
+        dueAt: new Date(FIXED_NOW.getTime() + 14 * 24 * 60 * 60 * 1000),
+        completedAt: null,
+        departmentId: DEPT_1.id,
+        department: { id: DEPT_1.id, name: DEPT_1.name },
+        _count: { assignees: 1 },
+      },
+      {
+        id: "d-done-soon",
+        title: "Demanda concluída",
+        status: "COMPLETED",
+        dueAt: new Date(FIXED_NOW.getTime() + 1 * 24 * 60 * 60 * 1000),
+        completedAt: FIXED_NOW,
+        departmentId: DEPT_1.id,
+        department: { id: DEPT_1.id, name: DEPT_1.name },
+        _count: { assignees: 1 },
+      },
+    ];
+
+    const serviceWithDemands = createReportsService({
+      repository: createRepoMock({
+        departments: [DEPT_1, DEPT_2],
+        schedules: [],
+        members,
+        demands,
+      }),
+      now: () => FIXED_NOW,
+      getWindow: FIXED_WINDOW,
+    });
+
+    const dmWithDemands = await serviceWithDemands.overview(
+      makeActor(ROLES.DEPARTMENT_MANAGER, [DEPT_1.id]),
+      {},
+    );
+    expect(dmWithDemands.alerts.demandsEnabled).toBe(true);
+    expect(dmWithDemands.alerts.overdueDemands.map((d) => d.id)).toEqual([
+      "d-overdue",
+    ]);
+    expect(dmWithDemands.alerts.dueSoonDemands.map((d) => d.id)).toEqual([
+      "d-soon",
+    ]);
+    expect(dmWithDemands.alerts.totals).toMatchObject({
+      withoutAvailability: 1,
+      overdueDemands: 1,
+      dueSoonDemands: 1,
+      total: 2,
+    });
+
+    const dmWithoutDemands = await serviceWithDemands.overview(
+      makeActor(ROLES.DEPARTMENT_MANAGER, [DEPT_2.id]),
+      {},
+    );
+    expect(dmWithoutDemands.alerts.demandsEnabled).toBe(false);
+    expect(dmWithoutDemands.alerts.overdueDemands).toEqual([]);
+    expect(dmWithoutDemands.alerts.dueSoonDemands).toEqual([]);
+    expect(dmWithoutDemands.alerts.totals.total).toBe(0);
+
+    const scheduler = await serviceWithDemands.overview(
+      makeActor(ROLES.SCHEDULER_MANAGER, [DEPT_1.id]),
+      {},
+    );
+    expect(scheduler.alerts.demandsEnabled).toBe(false);
+    expect(scheduler.alerts.overdueDemands).toEqual([]);
+    expect(scheduler.alerts.dueSoonDemands).toEqual([]);
+    expect(scheduler.alerts.totals).toMatchObject({
+      overdueDemands: 0,
+      dueSoonDemands: 0,
+      total: 0,
+    });
+
+    const adminAll = await serviceWithDemands.overview(
+      makeActor(ROLES.ADMINISTRATOR, []),
+      {},
+    );
+    expect(adminAll.alerts.demandsEnabled).toBe(true);
+    expect(adminAll.alerts.overdueDemands.map((d) => d.id)).toEqual([
+      "d-overdue",
+    ]);
+    expect(adminAll.alerts.dueSoonDemands.map((d) => d.id)).toEqual(["d-soon"]);
+
+    const devFilteredNoDemands = await serviceWithDemands.overview(
+      makeActor(ROLES.DEVELOPER, []),
+      { departmentId: DEPT_2.id },
+    );
+    expect(devFilteredNoDemands.alerts.demandsEnabled).toBe(false);
+    expect(devFilteredNoDemands.alerts.overdueDemands).toEqual([]);
+    expect(devFilteredNoDemands.alerts.dueSoonDemands).toEqual([]);
+
+    const serviceNoDeptHasDemands = createReportsService({
+      repository: createRepoMock({
+        departments: [DEPT_2],
+        schedules: [],
+        members: [],
+        demands: [],
+      }),
+      now: () => FIXED_NOW,
+      getWindow: FIXED_WINDOW,
+    });
+
+    const adminNoneEnabled = await serviceNoDeptHasDemands.overview(
+      makeActor(ROLES.ADMINISTRATOR, []),
+      {},
+    );
+    expect(adminNoneEnabled.alerts.demandsEnabled).toBe(false);
+    expect(adminNoneEnabled.alerts.overdueDemands).toEqual([]);
+    expect(adminNoneEnabled.alerts.dueSoonDemands).toEqual([]);
   });
 });

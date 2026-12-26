@@ -107,8 +107,6 @@ const scheduleBase = z.object({
     .meta({ description: "Quantidade de músicas vinculadas à escala." }),
 });
 
-export const scheduleList = z.array(scheduleBase);
-
 export const window = z.object({
   cycleMonth: z
     .string()
@@ -160,6 +158,13 @@ export const schedule = scheduleBase.extend({
   ),
   songs: z.array(scheduleSong).optional(),
 });
+
+export const scheduleList = z.array(
+  scheduleBase.extend({
+    assignments: schedule.shape.assignments.optional(),
+    songs: schedule.shape.songs,
+  }),
+);
 
 const nearbySchedule = z.object({
   id: z.uuid(),

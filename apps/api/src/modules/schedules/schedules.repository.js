@@ -144,7 +144,7 @@ const availabilityAtSelect = (at, weekday) => ({
 const SCHEDULABLE_STATUSES = ["ACTIVE", "RECOVERING"];
 
 export const schedulesRepository = {
-  async list({ visibility, departmentId, from, to }) {
+  async list({ visibility, departmentId, from, to, includeDetails = false }) {
     const rows = await prisma.schedule.findMany({
       where: {
         ...visibilityFilter(visibility),
@@ -152,7 +152,7 @@ export const schedulesRepository = {
         endsAt: { gte: from },
         ...(to && { scheduleAt: { lt: to } }),
       },
-      select: scheduleSummarySelect,
+      select: includeDetails ? scheduleDetailSelect : scheduleSummarySelect,
       orderBy: [{ scheduleAt: "asc" }, { department: { name: "asc" } }],
     });
     return rows.map(toSchedule);

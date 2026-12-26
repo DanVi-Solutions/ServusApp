@@ -31,6 +31,7 @@ const notificationType = z
     "PROGRAM_VIEW_GRANTED",
     "PROGRAM_VIEW_REVOKED",
     "AGENDA_EVENT_PUBLISHED",
+    "AGENDA_SCHEDULE_CONFLICT",
   ])
   .meta({ description: "O que originou o aviso. Útil para escolher ícone ou cor no frontend." });
 
@@ -77,9 +78,17 @@ export const pushTestResult = z.object({
 export const urgent = z.object({
   items: z.array(
     z.object({
-      type: z.enum(["CHANGE_REQUESTS_RECEIVED", "PENDING_CONFIRMATIONS"]),
+      type: z.enum([
+        "AGENDA_SCHEDULE_CONFLICTS",
+        "DECLINED_ASSIGNMENTS",
+        "CHANGE_REQUESTS_RECEIVED",
+        "CHANGE_REQUESTS_REJECTED",
+        "PENDING_CONFIRMATIONS",
+        "AGENDA_NEXT_YEAR_PLANNING",
+      ]),
       count: z.number().int().positive(),
       link: z.string().meta({ example: "/schedule?scope=my-scales" }),
+      year: z.number().int().optional(),
     }),
   ),
 });
