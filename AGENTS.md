@@ -247,7 +247,7 @@ Assinantes de SSE (`liturgy.events.js`), avanço automático, jobs e rate limit 
 - Branches: `feat/`, `fix/`, `hotfix/`, `docs/`, `refactor/`, `test/`, `chore/`.
 - A `main` só recebe PRs de `develop`, de `hotfix/*` ou do release-please.
 - Commits em Conventional Commits, com descrição em português: `fix(auth): corrige rotação de refresh token`.
-- O pre-commit corrige e valida os arquivos preparados (seção 3).
+- O pre-commit recusa commits direto na `main` e corrige e valida os arquivos preparados (seção 3). Se for recusado, crie uma branch com `git switch -c`.
 - **O hook bloqueia `git commit -m`** e abre o assistente do Commitizen, que exige terminal interativo. Se não puder usá-lo, entregue a mensagem pronta para a pessoa. Não contorne com `--no-verify`.
 - `feat` e `fix` vão para o changelog público. Escreva pensando em quem usa o app.
 - Não edite versão, `CHANGELOG.md` nem `.release-please-manifest.json` como parte de outra mudança: o release-please cuida disso.

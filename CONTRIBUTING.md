@@ -86,6 +86,8 @@ git checkout -b feat/filtro-escalas-por-turno
 
 Prefixos: `feat/`, `fix/`, `hotfix/`, `docs/`, `refactor/`, `test/`, `chore/`.
 
+O hook de pre-commit recusa commits feitos direto na `main`.
+
 Os commits seguem o padrão **[Conventional Commits](https://www.conventionalcommits.org/pt-br/)** e são validados pelo Commitlint, por meio de hooks do Husky.
 
 > [!IMPORTANT]

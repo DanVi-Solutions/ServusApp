@@ -86,6 +86,8 @@ git checkout -b feat/schedule-shift-filter
 
 Prefixes: `feat/`, `fix/`, `hotfix/`, `docs/`, `refactor/`, `test/`, `chore/`.
 
+The pre-commit hook rejects commits made directly on `main`.
+
 Commits follow **[Conventional Commits](https://www.conventionalcommits.org/)** and are validated by Commitlint via Husky hooks.
 
 > [!IMPORTANT]
