@@ -119,11 +119,17 @@ export function getScheduleWindow() {
   return apiRequest("/schedules/window");
 }
 
-export function listSchedules({ departmentId, from, to } = {}) {
+export function listSchedules({
+  departmentId,
+  from,
+  to,
+  includeDetails = false,
+} = {}) {
   const params = new URLSearchParams();
   if (departmentId) params.set("departmentId", departmentId);
   if (from) params.set("from", from);
   if (to) params.set("to", to);
+  if (includeDetails) params.set("includeDetails", "true");
 
   const query = params.toString();
   return apiRequest(`/schedules${query ? `?${query}` : ""}`);

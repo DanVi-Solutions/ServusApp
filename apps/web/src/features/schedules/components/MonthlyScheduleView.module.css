@@ -200,6 +200,27 @@
   }
 }
 
+.conflictBanner {
+  border-color: var(--status-danger-border);
+  border-inline-start-color: var(--status-danger-solid);
+  background-color: var(--status-danger-bg-soft);
+}
+
+.conflictIconWrap {
+  background-color: var(--status-danger-badge);
+  color: var(--status-danger-ink);
+}
+
+.conflictBanner .conflictIconWrap::before,
+.conflictBanner .conflictIconWrap::after {
+  border-color: var(--status-danger-solid);
+  background-color: var(--status-danger-badge);
+}
+
+.conflictBanner .bannerNote {
+  color: var(--status-danger-ink);
+}
+
 .substitutionBody {
   min-width: 0;
   flex: 1;
@@ -1955,8 +1976,10 @@
 }
 
 .memberScheduleConflictTag {
+  margin-block-start: 0.16rem;
   font-size: 0.7rem;
   font-weight: 650;
+  line-height: 1.2;
   color: var(--status-danger-ink);
 }
 

@@ -1,5 +1,138 @@
 import { prisma } from "../../config/database.js";
+import { localDateOf } from "../../shared/time/zonedTime.js";
+import { overlaps } from "../schedules/schedules.overlap.js";
+import {
+  computeAllSubScheduleEndUpdates,
+  fitsParentPeriod,
+} from "../schedules/schedules.subschedules.js";
 import { songSetSelect } from "../songs/songs.summary.js";
+
+const conflictScheduleSelect = {
+  id: true,
+  name: true,
+  description: true,
+  scheduleAt: true,
+  endsAt: true,
+  isMultiDay: true,
+  published: true,
+  agendaEventId: true,
+  agendaSlot: true,
+  selfSignup: true,
+  volunteersNeeded: true,
+  department: { select: { id: true, name: true, hasSongs: true } },
+  credentials: { select: { confirmedAt: true, changeStatus: true } },
+  _count: { select: { songs: true } },
+  subSchedules: {
+    select: {
+      id: true,
+      published: true,
+      credentials: { select: { confirmedAt: true, changeStatus: true } },
+      _count: { select: { songs: true } },
+    },
+  },
+};
+
+async function transferScheduleContent(tx, source, target, state) {
+  const existingByCredential =
+    state?.byCredential ??
+    new Map(target.credentials.map((row) => [row.credentialId, row]));
+  const existingIds = [...existingByCredential.keys()];
+
+  await tx.credentialSchedule.updateMany({
+    where: {
+      scheduleId: source.id,
+      ...(existingIds.length > 0 && {
+        credentialId: { notIn: existingIds },
+      }),
+    },
+    data: { scheduleId: target.id },
+  });
+
+  for (const sourceRow of source.credentials) {
+    const targetRow = existingByCredential.get(sourceRow.credentialId);
+    if (!targetRow) {
+      existingByCredential.set(sourceRow.credentialId, {
+        ...sourceRow,
+        scheduleId: target.id,
+      });
+      continue;
+    }
+
+    const patch = {};
+    if (!targetRow.confirmedAt && sourceRow.confirmedAt) {
+      patch.confirmedAt = sourceRow.confirmedAt;
+    }
+    if (!targetRow.checkedInAt && sourceRow.checkedInAt) {
+      patch.checkedInAt = sourceRow.checkedInAt;
+    }
+    if (!targetRow.reminderSentAt && sourceRow.reminderSentAt) {
+      patch.reminderSentAt = sourceRow.reminderSentAt;
+    }
+    if (!targetRow.checkInReminderSentAt && sourceRow.checkInReminderSentAt) {
+      patch.checkInReminderSentAt = sourceRow.checkInReminderSentAt;
+    }
+    if (
+      targetRow.changeStatus === "NONE" &&
+      sourceRow.changeStatus !== "NONE"
+    ) {
+      patch.changeStatus = sourceRow.changeStatus;
+      patch.credentialChangeId = sourceRow.credentialChangeId;
+    }
+
+    if (Object.keys(patch).length > 0) {
+      await tx.credentialSchedule.update({
+        where: { id: targetRow.id },
+        data: patch,
+      });
+      Object.assign(targetRow, patch);
+    }
+  }
+
+  if (source.songs.length > 0) {
+    const hasTargetSongs = state
+      ? state.songCount > 0
+      : target.songs.length > 0;
+    if (!hasTargetSongs) {
+      await tx.scheduleSong.updateMany({
+        where: { scheduleId: source.id },
+        data: { scheduleId: target.id },
+      });
+      if (state) {
+        state.songCount = source.songs.length;
+        state.maxSongPosition = Math.max(
+          ...source.songs.map((song) => song.position),
+        );
+      }
+    } else {
+      const offset =
+        (state
+          ? state.maxSongPosition
+          : Math.max(...target.songs.map((song) => song.position))) + 1;
+      for (const song of source.songs) {
+        await tx.scheduleSong.update({
+          where: { id: song.id },
+          data: {
+            scheduleId: target.id,
+            position: song.position + offset,
+          },
+        });
+      }
+      if (state) {
+        state.songCount += source.songs.length;
+        state.maxSongPosition =
+          offset + Math.max(...source.songs.map((song) => song.position));
+      }
+    }
+  }
+
+  await tx.notification.updateMany({
+    where: {
+      scheduleId: source.id,
+      type: { not: "AGENDA_SCHEDULE_CONFLICT" },
+    },
+    data: { scheduleId: target.id },
+  });
+}
 
 const eventSelect = {
   id: true,
@@ -173,6 +306,20 @@ export const agendaRepository = {
       leadMinutesByDepartment = {},
     },
   ) {
+    const hasRelatedChanges =
+      dropScheduleIds.length > 0 ||
+      moves.length > 0 ||
+      scheduleTimeUpdates.length > 0 ||
+      removeDepartmentIds.length > 0 ||
+      addDepartmentIds.length > 0 ||
+      Object.keys(syncedSlotsByDepartment).length > 0 ||
+      Object.keys(leadMinutesByDepartment).length > 0;
+
+    if (!hasRelatedChanges) {
+      await prisma.agendaEvent.update({ where: { id }, data });
+      return;
+    }
+
     await prisma.$transaction(async (tx) => {
       if (dropScheduleIds.length > 0) {
         await tx.schedule.deleteMany({
@@ -270,9 +417,11 @@ export const agendaRepository = {
     return prisma.department.count({ where: { id: { in: ids } } });
   },
 
-  listSchedulingCandidates({ from, until }) {
+  listSchedulingCandidates({ from, until, agendaEventId }) {
     return prisma.agendaEventDepartment.findMany({
       where: {
+        ...(agendaEventId && { agendaEventId }),
+        syncedSlots: { isEmpty: true },
         agendaEvent: {
           published: true,
           endsAt: { gte: from },
@@ -294,30 +443,47 @@ export const agendaRepository = {
           },
         },
       },
+      orderBy: [{ agendaEventId: "asc" }, { departmentId: "asc" }],
     });
   },
 
-  async createSchedules(schedules, syncedSlotUpdates) {
+  async createSchedules(schedules, syncedSlotUpdates = []) {
     if (schedules.length === 0) return 0;
-    return prisma.$transaction(async (tx) => {
-      const { count } = await tx.schedule.createMany({
-        data: schedules,
-        skipDuplicates: true,
-      });
-      for (const {
-        agendaEventId,
-        departmentId,
-        syncedSlots,
-      } of syncedSlotUpdates) {
-        await tx.agendaEventDepartment.update({
-          where: {
-            agendaEventId_departmentId: { agendaEventId, departmentId },
-          },
-          data: { syncedSlots },
+
+    const groupedUpdates = new Map();
+    for (const { agendaEventId, departmentId, syncedSlots } of syncedSlotUpdates) {
+      const key = `${agendaEventId}|${syncedSlots.join(",")}`;
+      const existing = groupedUpdates.get(key);
+      if (existing) {
+        existing.departmentIds.push(departmentId);
+      } else {
+        groupedUpdates.set(key, {
+          agendaEventId,
+          syncedSlots,
+          departmentIds: [departmentId],
         });
       }
-      return count;
-    });
+    }
+
+    const updateOps = [...groupedUpdates.values()].map(
+      ({ agendaEventId, syncedSlots, departmentIds }) =>
+        prisma.agendaEventDepartment.updateMany({
+          where: {
+            agendaEventId,
+            departmentId: { in: departmentIds },
+          },
+          data: { syncedSlots },
+        }),
+    );
+
+    const [created] = await prisma.$transaction([
+      prisma.schedule.createMany({
+        data: schedules,
+        skipDuplicates: true,
+      }),
+      ...updateOps,
+    ]);
+    return created.count;
   },
 
   async deleteBefore(date) {
@@ -325,5 +491,318 @@ export const agendaRepository = {
       where: { endsAt: { lt: date } },
     });
     return count;
+  },
+
+  async registerScheduleConflicts({ agendaEventIds, now = new Date() } = {}) {
+    if (Array.isArray(agendaEventIds) && agendaEventIds.length === 0) return [];
+
+    const agendaSchedules = await prisma.schedule.findMany({
+      where: {
+        agendaEventId: Array.isArray(agendaEventIds)
+          ? { in: agendaEventIds }
+          : { not: null },
+        parentScheduleId: null,
+        endsAt: { gt: now },
+      },
+      select: {
+        id: true,
+        name: true,
+        departmentId: true,
+        scheduleAt: true,
+        endsAt: true,
+      },
+    });
+    if (agendaSchedules.length === 0) return [];
+
+    const departmentIds = [
+      ...new Set(agendaSchedules.map((schedule) => schedule.departmentId)),
+    ];
+    const minStart = Math.min(
+      ...agendaSchedules.map((schedule) => schedule.scheduleAt.getTime()),
+    );
+    const maxEnd = Math.max(
+      ...agendaSchedules.map((schedule) => schedule.endsAt.getTime()),
+    );
+
+    const manualSchedules = await prisma.schedule.findMany({
+      where: {
+        departmentId: { in: departmentIds },
+        agendaEventId: null,
+        parentScheduleId: null,
+        scheduleAt: { lt: new Date(maxEnd) },
+        endsAt: { gt: new Date(Math.max(now.getTime(), minStart)) },
+      },
+      select: {
+        id: true,
+        departmentId: true,
+        scheduleAt: true,
+        endsAt: true,
+      },
+    });
+    if (manualSchedules.length === 0) return [];
+
+    const pairs = [];
+    for (const agenda of agendaSchedules) {
+      for (const manual of manualSchedules) {
+        if (
+          manual.departmentId === agenda.departmentId &&
+          overlaps(agenda, manual)
+        ) {
+          pairs.push({
+            departmentId: agenda.departmentId,
+            agendaScheduleId: agenda.id,
+            manualScheduleId: manual.id,
+          });
+        }
+      }
+    }
+    if (pairs.length === 0) return [];
+
+    return prisma.agendaScheduleConflict.createManyAndReturn({
+      data: pairs,
+      skipDuplicates: true,
+      select: {
+        id: true,
+        departmentId: true,
+        agendaSchedule: {
+          select: {
+            id: true,
+            name: true,
+            scheduleAt: true,
+            endsAt: true,
+            department: { select: { id: true, name: true } },
+          },
+        },
+        manualSchedule: {
+          select: {
+            id: true,
+            name: true,
+            scheduleAt: true,
+            endsAt: true,
+          },
+        },
+      },
+    });
+  },
+
+  listPendingScheduleConflicts({ departmentIds, now = new Date() } = {}) {
+    if (Array.isArray(departmentIds) && departmentIds.length === 0) return [];
+    return prisma.agendaScheduleConflict.findMany({
+      where: {
+        status: "PENDING",
+        ...(Array.isArray(departmentIds) && {
+          departmentId: { in: departmentIds },
+        }),
+        agendaSchedule: { endsAt: { gt: now } },
+        manualSchedule: { endsAt: { gt: now } },
+      },
+      select: {
+        id: true,
+        departmentId: true,
+        status: true,
+        createdAt: true,
+        agendaSchedule: { select: conflictScheduleSelect },
+        manualSchedule: { select: conflictScheduleSelect },
+      },
+      orderBy: [{ agendaSchedule: { scheduleAt: "asc" } }, { createdAt: "asc" }],
+    });
+  },
+
+  findScheduleConflictById(id) {
+    return prisma.agendaScheduleConflict.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        departmentId: true,
+        status: true,
+        agendaScheduleId: true,
+        manualScheduleId: true,
+      },
+    });
+  },
+
+  async keepBothScheduleConflict(id, resolvedById, resolvedAt = new Date()) {
+    const conflict = await prisma.agendaScheduleConflict.findUnique({
+      where: { id },
+      select: { agendaScheduleId: true, status: true },
+    });
+    if (!conflict || conflict.status !== "PENDING") return false;
+
+    await prisma.$transaction([
+      prisma.agendaScheduleConflict.update({
+        where: { id },
+        data: { status: "KEPT_BOTH", resolvedAt, resolvedById },
+      }),
+      prisma.notification.deleteMany({
+        where: {
+          scheduleId: conflict.agendaScheduleId,
+          type: "AGENDA_SCHEDULE_CONFLICT",
+        },
+      }),
+    ]);
+    return true;
+  },
+
+  async mergeScheduleConflict(conflict) {
+    return prisma.$transaction(async (tx) => {
+      const includeWithSubs = {
+        credentials: true,
+        songs: { select: { id: true, position: true } },
+        subSchedules: {
+          include: {
+            credentials: true,
+            songs: { select: { id: true, position: true } },
+          },
+        },
+      };
+
+      const [agendaSchedule, manualSchedule] = await Promise.all([
+        tx.schedule.findUnique({
+          where: { id: conflict.agendaScheduleId },
+          include: includeWithSubs,
+        }),
+        tx.schedule.findUnique({
+          where: { id: conflict.manualScheduleId },
+          include: includeWithSubs,
+        }),
+      ]);
+      if (!agendaSchedule || !manualSchedule) return false;
+
+      const agendaState = {
+        byCredential: new Map(
+          agendaSchedule.credentials.map((row) => [row.credentialId, row]),
+        ),
+        songCount: agendaSchedule.songs.length,
+        maxSongPosition:
+          agendaSchedule.songs.length > 0
+            ? Math.max(...agendaSchedule.songs.map((song) => song.position))
+            : -1,
+      };
+
+      await transferScheduleContent(
+        tx,
+        manualSchedule,
+        agendaSchedule,
+        agendaState,
+      );
+
+      const agendaSpansSeveralDays =
+        localDateOf(agendaSchedule.endsAt) >
+        localDateOf(agendaSchedule.scheduleAt);
+      const manualHasSubSchedules = manualSchedule.subSchedules.length > 0;
+      const shouldBeMultiDay =
+        agendaSpansSeveralDays &&
+        (agendaSchedule.isMultiDay ||
+          manualSchedule.isMultiDay ||
+          manualHasSubSchedules);
+
+      if (manualHasSubSchedules && shouldBeMultiDay) {
+        const agendaSubsByStart = new Map(
+          agendaSchedule.subSchedules.map((sub) => [
+            sub.scheduleAt.getTime(),
+            sub,
+          ]),
+        );
+
+        for (const manualSub of manualSchedule.subSchedules) {
+          const matchingAgendaSub = agendaSubsByStart.get(
+            manualSub.scheduleAt.getTime(),
+          );
+          if (matchingAgendaSub) {
+            await transferScheduleContent(tx, manualSub, matchingAgendaSub);
+            if (!matchingAgendaSub.published && manualSub.published) {
+              await tx.schedule.update({
+                where: { id: matchingAgendaSub.id },
+                data: { published: true },
+              });
+            }
+          } else {
+            await tx.schedule.update({
+              where: { id: manualSub.id },
+              data: {
+                parentScheduleId: agendaSchedule.id,
+                agendaEventId: agendaSchedule.agendaEventId,
+                agendaSlot: null,
+                name: agendaSchedule.name,
+              },
+            });
+          }
+        }
+
+        const updatedSubs = await tx.schedule.findMany({
+          where: { parentScheduleId: agendaSchedule.id },
+          select: { id: true, scheduleAt: true, endsAt: true },
+        });
+        const fittingSubs = updatedSubs.filter((sub) =>
+          fitsParentPeriod(agendaSchedule, sub.scheduleAt),
+        );
+        const endUpdates = computeAllSubScheduleEndUpdates(
+          agendaSchedule,
+          fittingSubs,
+        );
+        for (const { id: subId, endsAt } of endUpdates) {
+          await tx.schedule.update({
+            where: { id: subId },
+            data: { endsAt },
+          });
+        }
+      } else if (manualHasSubSchedules) {
+        for (const manualSub of manualSchedule.subSchedules) {
+          await transferScheduleContent(
+            tx,
+            manualSub,
+            agendaSchedule,
+            agendaState,
+          );
+        }
+      }
+
+      await tx.notification.deleteMany({
+        where: {
+          scheduleId: { in: [agendaSchedule.id, manualSchedule.id] },
+          type: "AGENDA_SCHEDULE_CONFLICT",
+        },
+      });
+
+      await tx.schedule.delete({ where: { id: manualSchedule.id } });
+
+      const anySubPublished = manualSchedule.subSchedules.some(
+        (sub) => sub.published,
+      );
+      const keepRecurringLink =
+        !shouldBeMultiDay &&
+        manualSchedule.recurringEventId &&
+        !agendaSchedule.recurringEventId &&
+        manualSchedule.scheduleAt.getTime() ===
+          agendaSchedule.scheduleAt.getTime();
+
+      await tx.schedule.update({
+        where: { id: agendaSchedule.id },
+        data: {
+          published:
+            agendaSchedule.published ||
+            manualSchedule.published ||
+            anySubPublished,
+          isMultiDay: shouldBeMultiDay,
+          ...(shouldBeMultiDay
+            ? { selfSignup: false, volunteersNeeded: null }
+            : {
+                selfSignup: manualSchedule.selfSignup,
+                volunteersNeeded:
+                  manualSchedule.volunteersNeeded ??
+                  agendaSchedule.volunteersNeeded,
+              }),
+          requireCheckInQr: manualSchedule.requireCheckInQr,
+          attendanceNoticeSentAt:
+            agendaSchedule.attendanceNoticeSentAt ??
+            manualSchedule.attendanceNoticeSentAt,
+          ...(keepRecurringLink && {
+            recurringEventId: manualSchedule.recurringEventId,
+          }),
+        },
+      });
+
+      return true;
+    });
   },
 };

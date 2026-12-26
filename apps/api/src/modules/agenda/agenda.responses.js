@@ -172,3 +172,46 @@ export const publicAgenda = z.object({
     }),
   ),
 });
+
+const conflictScheduleSummary = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  description: z.string().nullable(),
+  scheduleAt: z.iso.datetime(),
+  endsAt: z.iso.datetime(),
+  isMultiDay: z.boolean(),
+  subSchedulesCount: z.number().int(),
+  published: z.boolean(),
+  agendaEventId: z.uuid().nullable(),
+  agendaSlot: z.string().nullable(),
+  selfSignup: z.boolean(),
+  volunteersNeeded: z.number().int().nullable(),
+  assignedCount: z.number().int(),
+  confirmedCount: z.number().int(),
+  songsCount: z.number().int(),
+  department: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    hasSongs: z.boolean(),
+  }),
+});
+
+export const agendaScheduleConflictList = z.array(
+  z.object({
+    id: z.uuid(),
+    department: z.object({
+      id: z.uuid(),
+      name: z.string(),
+      hasSongs: z.boolean(),
+    }),
+    createdAt: z.iso.datetime(),
+    agendaSchedule: conflictScheduleSummary,
+    manualSchedule: conflictScheduleSummary,
+  }),
+);
+
+export const resolveScheduleConflictsResult = z.object({
+  merged: z.number().int(),
+  keptBoth: z.number().int(),
+  remaining: z.number().int(),
+});

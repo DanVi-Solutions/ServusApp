@@ -40,8 +40,60 @@ export const notificationsRepository = {
       where: {
         credentialId,
         confirmedAt: null,
-        changeStatus: { in: ["NONE", "REJECTED"] },
+        changeStatus: "NONE",
         schedule: upcomingPublished(now),
+      },
+    });
+  },
+
+  countChangeRequestsRejected(credentialId, now) {
+    return prisma.credentialSchedule.count({
+      where: {
+        credentialId,
+        changeStatus: "REJECTED",
+        schedule: upcomingPublished(now),
+      },
+    });
+  },
+
+  countDeclinedAssignmentsToResolve(departmentIds, now) {
+    if (Array.isArray(departmentIds) && departmentIds.length === 0) return 0;
+    return prisma.credentialSchedule.count({
+      where: {
+        changeStatus: "DECLINED",
+        schedule: {
+          ...upcomingPublished(now),
+          isMultiDay: false,
+          ...(Array.isArray(departmentIds) && {
+            departmentId: { in: departmentIds },
+          }),
+        },
+      },
+    });
+  },
+
+  countAgendaEventsInRange({ from, until, departmentIds }) {
+    if (Array.isArray(departmentIds) && departmentIds.length === 0) return 0;
+    return prisma.agendaEvent.count({
+      where: {
+        startsAt: { gte: from, lt: until },
+        ...(Array.isArray(departmentIds) && {
+          departments: { some: { departmentId: { in: departmentIds } } },
+        }),
+      },
+    });
+  },
+
+  countPendingAgendaScheduleConflicts(departmentIds, now) {
+    if (Array.isArray(departmentIds) && departmentIds.length === 0) return 0;
+    return prisma.agendaScheduleConflict.count({
+      where: {
+        status: "PENDING",
+        ...(Array.isArray(departmentIds) && {
+          departmentId: { in: departmentIds },
+        }),
+        agendaSchedule: { endsAt: { gt: now } },
+        manualSchedule: { endsAt: { gt: now } },
       },
     });
   },
@@ -116,6 +168,24 @@ export const notificationsRepository = {
     return ids(
       prisma.credential.findMany({
         where: { ...activeMemberOf(departmentId), role: { in: SCHEDULE_MANAGER_ROLES } },
+        select: { id: true },
+      }),
+    );
+  },
+
+  scheduleConflictReviewersOf(departmentId) {
+    return ids(
+      prisma.credential.findMany({
+        where: {
+          status: { in: RECIPIENT_STATUSES },
+          OR: [
+            { role: { in: ["ADMINISTRATOR", "DEVELOPER"] } },
+            {
+              role: { in: SCHEDULE_MANAGER_ROLES },
+              departments: { some: { departmentId, pending: false } },
+            },
+          ],
+        },
         select: { id: true },
       }),
     );

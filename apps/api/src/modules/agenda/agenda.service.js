@@ -1,5 +1,9 @@
-import { participatesIn } from "../../shared/auth/departmentAccess.js";
-import { isAdmin } from "../../shared/auth/roles.js";
+import {
+  assertCanManageSchedulesOf,
+  managedScheduleDepartmentIds,
+  participatesIn,
+} from "../../shared/auth/departmentAccess.js";
+import { hasScheduleManagementRole, isAdmin } from "../../shared/auth/roles.js";
 import { AppError } from "../../shared/errors/AppError.js";
 import {
   scheduleAtForSlot,
@@ -53,6 +57,50 @@ const canSeeStaffingOf = (auth, departmentId) =>
   Boolean(auth) &&
   canEditAgenda(auth) &&
   (isAdmin(auth) || participatesIn(auth, departmentId));
+
+const canReviewConflicts = (actor) =>
+  isAdmin(actor) || hasScheduleManagementRole(actor.role);
+
+function assertCanReviewConflicts(actor) {
+  if (!canReviewConflicts(actor)) {
+    throw AppError.forbidden(
+      "Apenas responsáveis pelas escalas, líderes e administradores podem revisar conflitos",
+    );
+  }
+}
+
+function presentConflictSchedule(schedule) {
+  const subSchedules = schedule.subSchedules ?? [];
+  const allCredentials = [
+    ...(schedule.credentials ?? []),
+    ...subSchedules.flatMap((sub) => sub.credentials ?? []),
+  ];
+  const active = allCredentials.filter(
+    (row) => row.changeStatus !== "DECLINED",
+  );
+  const confirmed = active.filter((row) => row.confirmedAt != null);
+  const songsCount =
+    (schedule._count?.songs ?? 0) +
+    subSchedules.reduce((total, sub) => total + (sub._count?.songs ?? 0), 0);
+  return {
+    id: schedule.id,
+    name: schedule.name,
+    description: schedule.description ?? null,
+    scheduleAt: schedule.scheduleAt,
+    endsAt: schedule.endsAt,
+    isMultiDay: Boolean(schedule.isMultiDay),
+    subSchedulesCount: subSchedules.length,
+    published: Boolean(schedule.published),
+    agendaEventId: schedule.agendaEventId ?? null,
+    agendaSlot: schedule.agendaSlot ?? null,
+    selfSignup: Boolean(schedule.selfSignup),
+    volunteersNeeded: schedule.volunteersNeeded ?? null,
+    assignedCount: active.length,
+    confirmedCount: confirmed.length,
+    songsCount,
+    department: schedule.department,
+  };
+}
 
 function present(event, auth) {
   const scheduledDepartmentIds = new Set(
@@ -279,7 +327,14 @@ export function createAgendaService({
         leadMinutesByDepartment: leads,
         createdById: auth.id,
       });
-      await scheduleAgendaEvents({ repository });
+      if (data.published) {
+        await scheduleAgendaEvents({
+          repository,
+          agendaEventId: id,
+          notifier,
+          recipients,
+        });
+      }
       const event = await findEvent(id);
       await announceToManagers(event, departmentIds, auth.id);
       return present(event, auth);
@@ -565,7 +620,14 @@ export function createAgendaService({
           auth.id,
         );
       }
-      await scheduleAgendaEvents({ repository });
+      if (data.published ?? current.published) {
+        await scheduleAgendaEvents({
+          repository,
+          agendaEventId: id,
+          notifier,
+          recipients,
+        });
+      }
       const event = await findEvent(id);
       await announceToManagers(
         event,
@@ -591,6 +653,54 @@ export function createAgendaService({
         messages.agendaEventCancelled,
         auth.id,
       );
+    },
+
+    async listScheduleConflicts(auth) {
+      assertCanReviewConflicts(auth);
+      const departmentIds = isAdmin(auth)
+        ? null
+        : managedScheduleDepartmentIds(auth);
+      const rows = await repository.listPendingScheduleConflicts({
+        departmentIds,
+      });
+      return rows.map((row) => ({
+        id: row.id,
+        department: row.agendaSchedule.department,
+        createdAt: row.createdAt,
+        agendaSchedule: presentConflictSchedule(row.agendaSchedule),
+        manualSchedule: presentConflictSchedule(row.manualSchedule),
+      }));
+    },
+
+    async resolveScheduleConflicts(auth, { resolutions }) {
+      assertCanReviewConflicts(auth);
+      let merged = 0;
+      let keptBoth = 0;
+
+      for (const { conflictId, action } of resolutions) {
+        const conflict = await repository.findScheduleConflictById(conflictId);
+        if (!conflict || conflict.status !== "PENDING") continue;
+        assertCanManageSchedulesOf(auth, conflict.departmentId);
+
+        if (action === "KEEP_BOTH") {
+          if (await repository.keepBothScheduleConflict(conflict.id, auth.id)) {
+            keptBoth += 1;
+          }
+        } else if (action === "MERGE") {
+          if (await repository.mergeScheduleConflict(conflict)) {
+            merged += 1;
+          }
+        }
+      }
+
+      const departmentIds = isAdmin(auth)
+        ? null
+        : managedScheduleDepartmentIds(auth);
+      const remaining = (
+        await repository.listPendingScheduleConflicts({ departmentIds })
+      ).length;
+
+      return { merged, keptBoth, remaining };
     },
   };
 }

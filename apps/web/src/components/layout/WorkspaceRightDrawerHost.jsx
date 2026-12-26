@@ -3,6 +3,7 @@
 import { AgendaEventDetailDrawer } from "@/features/agenda/components/AgendaEventDetailDrawer";
 import { AgendaEventFormDrawer } from "@/features/agenda/components/AgendaEventFormDrawer";
 import { AgendaExportDrawer } from "@/features/agenda/components/AgendaExportDrawer";
+import { AgendaScheduleConflictsDrawer } from "@/features/agenda/components/AgendaScheduleConflictsDrawer";
 import { UnavailabilityFormDrawer } from "@/features/availability/components/UnavailabilityFormDrawer";
 import { DemandDetailDrawer } from "@/features/demands/components/DemandDetailDrawer";
 import { DemandFormDrawer } from "@/features/demands/components/DemandFormDrawer";
@@ -62,6 +63,15 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
           event={payload.event}
           window={payload.window}
           onSaved={payload.onSaved}
+          onClose={handleClose}
+        />
+      );
+    case "agenda-schedule-conflicts":
+      return (
+        <AgendaScheduleConflictsDrawer
+          key={key}
+          conflicts={payload.conflicts}
+          onResolved={payload.onResolved}
           onClose={handleClose}
         />
       );

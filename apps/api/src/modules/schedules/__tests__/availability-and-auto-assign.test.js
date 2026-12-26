@@ -39,7 +39,7 @@ const {
 } = require("../../unavailabilities/unavailabilities.service.js");
 const { createSchedulesService } = require("../schedules.service.js");
 const { overlaps } = require("../schedules.overlap.js");
-const { autoAssignBody } = require("../schedules.validation.js");
+const { autoAssignBody, listQuery } = require("../schedules.validation.js");
 
 const makeActor = (role, id, departmentIds = ["dept-1"], extra = {}) => ({
   id,
@@ -934,5 +934,184 @@ describe("schedules that start less than 1h40 apart", () => {
     await expect(
       service.substituteCandidates(pending, "asg-vol-req"),
     ).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  test("candidatesAt and availableCredentials order members across all 7 availability buckets with conflicts sorted alphabetically last", async () => {
+    const sundayIso = nextWeekdayIso(7);
+    const scheduleAt = slotInstant(sundayIso, "10:30");
+    const endsAt = slotInstant(sundayIso, "12:10");
+    const block = {
+      id: "unav-1",
+      startAt: slotInstant(sundayIso, "00:00"),
+      endAt: slotInstant(sundayIso, "23:59"),
+    };
+    const manager = makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-1", ["dept-1"], {
+      availabilities: allAvailableWeek(),
+    });
+    const availNoWorship = {
+      ...makeActor(ROLES.VOLUNTEER, "avail-free", ["dept-1"], {
+        availabilities: allAvailableWeek(),
+      }),
+      name: "Zoe Disponivel",
+    };
+    const availWorship = {
+      ...makeActor(ROLES.VOLUNTEER, "avail-worship", ["dept-1"], {
+        availabilities: allAvailableWeek(),
+        worshipService: "SUNDAY_1030",
+      }),
+      name: "Ana Disponivel Culto",
+    };
+    const noWeeklyNoWorship = {
+      ...makeActor(ROLES.VOLUNTEER, "noweek-free", ["dept-1"], {
+        availabilities: [],
+      }),
+      name: "Bruno Sem Disponibilidade",
+    };
+    const noWeeklyWorship = {
+      ...makeActor(ROLES.VOLUNTEER, "noweek-worship", ["dept-1"], {
+        availabilities: [],
+        worshipService: "SUNDAY_1030",
+      }),
+      name: "Carla Sem Disp Culto",
+    };
+    const blockedNoWorship = {
+      ...makeActor(ROLES.VOLUNTEER, "blocked-free", ["dept-1"], {
+        availabilities: allAvailableWeek(),
+        unavailabilities: [block],
+      }),
+      name: "Diego Bloqueado",
+    };
+    const blockedWorship = {
+      ...makeActor(ROLES.VOLUNTEER, "blocked-worship", ["dept-1"], {
+        availabilities: allAvailableWeek(),
+        worshipService: "SUNDAY_1030",
+        unavailabilities: [block],
+      }),
+      name: "Elena Bloqueada Culto",
+    };
+    const conflictAvailable = {
+      ...makeActor(ROLES.VOLUNTEER, "conflict-avail", ["dept-1"], {
+        availabilities: allAvailableWeek(),
+      }),
+      name: "Zilda Escalada Disp",
+    };
+    const conflictBlockedWorship = {
+      ...makeActor(ROLES.VOLUNTEER, "conflict-blocked", ["dept-1"], {
+        availabilities: [],
+        worshipService: "SUNDAY_1030",
+        unavailabilities: [block],
+      }),
+      name: "Aline Escalada Bloqueada",
+    };
+
+    const department = { id: "dept-1", name: "Mídia" };
+    const { service } = setupSchedulesFixture({
+      membersList: [
+        conflictAvailable,
+        blockedWorship,
+        noWeeklyWorship,
+        availWorship,
+        blockedNoWorship,
+        noWeeklyNoWorship,
+        conflictBlockedWorship,
+        availNoWorship,
+        manager,
+      ],
+      schedulesList: [
+        {
+          id: "s-other",
+          name: "Culto Paralelo",
+          scheduleAt: slotInstant(sundayIso, "10:00"),
+          endsAt: slotInstant(sundayIso, "11:40"),
+          isMultiDay: false,
+          published: true,
+          department,
+          assignments: [
+            {
+              id: "asg-other-1",
+              changeStatus: "NONE",
+              credential: {
+                id: conflictAvailable.id,
+                name: conflictAvailable.name,
+                username: conflictAvailable.username,
+                role: conflictAvailable.role,
+              },
+            },
+            {
+              id: "asg-other-2",
+              changeStatus: "NONE",
+              credential: {
+                id: conflictBlockedWorship.id,
+                name: conflictBlockedWorship.name,
+                username: conflictBlockedWorship.username,
+                role: conflictBlockedWorship.role,
+              },
+            },
+          ],
+        },
+        {
+          id: "s-target",
+          name: "Culto 10:30",
+          scheduleAt,
+          endsAt,
+          isMultiDay: false,
+          published: true,
+          department,
+          assignments: [],
+        },
+      ],
+    });
+
+    const expectedOrder = [
+      "mgr-1",
+      "avail-free",
+      "avail-worship",
+      "noweek-free",
+      "noweek-worship",
+      "blocked-free",
+      "blocked-worship",
+      "conflict-blocked",
+      "conflict-avail",
+    ];
+
+    const fromCandidatesAt = await service.candidatesAt(manager, {
+      departmentId: "dept-1",
+      scheduleAt,
+      endsAt,
+      scheduleId: "s-target",
+    });
+    expect(fromCandidatesAt.map((c) => c.credential.id)).toEqual(expectedOrder);
+
+    const fromAvailable = await service.availableCredentials(
+      manager,
+      "s-target",
+    );
+    expect(fromAvailable.map((c) => c.credential.id)).toEqual(expectedOrder);
+  });
+
+  test("listQuery parses includeDetails and schedulesService.list forwards it to repository", async () => {
+    expect(listQuery.parse({ includeDetails: "true" }).includeDetails).toBe(
+      true,
+    );
+    expect(listQuery.parse({ includeDetails: "false" }).includeDetails).toBe(
+      false,
+    );
+    expect(listQuery.parse({}).includeDetails).toBeUndefined();
+
+    const listMock = jest.fn(async () => []);
+    const service = createSchedulesService({
+      repository: { list: listMock },
+    });
+    const admin = makeActor(ROLES.ADMINISTRATOR, "admin-1", []);
+
+    await service.list(admin, { includeDetails: true });
+    expect(listMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ includeDetails: true }),
+    );
+
+    await service.list(admin, {});
+    expect(listMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ includeDetails: false }),
+    );
   });
 });

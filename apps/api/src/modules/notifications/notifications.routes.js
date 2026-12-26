@@ -70,8 +70,12 @@ r.get(
     summary: "Urgências",
     description: markdown(
       "Pendências que a pessoa precisa resolver, calculadas na hora (não são notificações gravadas):",
+      "- `AGENDA_SCHEDULE_CONFLICTS`: conflitos pendentes entre escalas geradas pela Agenda Anual e escalas criadas fora dela (apenas gestores e administração);",
+      "- `DECLINED_ASSIGNMENTS`: voluntários que avisaram ausência sem substituto e aguardam substituição pelos gestores;",
       "- `CHANGE_REQUESTS_RECEIVED`: pedidos de substituição em que ela foi indicada e ainda não respondeu;",
-      "- `PENDING_CONFIRMATIONS`: escalas publicadas, ainda por acontecer, em que ela não confirmou presença.",
+      "- `CHANGE_REQUESTS_REJECTED`: pedidos de substituição feitos pela pessoa que foram recusados;",
+      "- `PENDING_CONFIRMATIONS`: escalas publicadas, ainda por acontecer, em que ela não confirmou presença;",
+      "- `AGENDA_NEXT_YEAR_PLANNING`: aviso apenas ao líder geral e administrador (não exibido para desenvolvedor) quando o próximo ano da Agenda Anual é liberado para planejamento e ainda não há eventos cadastrados nele.",
       "",
       "Somem sozinhas quando resolvidas. `link` leva à página onde dá para resolver.",
       "",

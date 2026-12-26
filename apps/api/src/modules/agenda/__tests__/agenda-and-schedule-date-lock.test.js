@@ -455,4 +455,107 @@ describe("agenda lead time and schedule date lock", () => {
       isStandaloneLiturgy: true,
     });
   });
+
+  test("scheduleAgendaEvents passes agendaEventId only when provided", async () => {
+    const repository = {
+      listSchedulingCandidates: jest.fn(async () => []),
+      createSchedules: jest.fn(async () => 0),
+    };
+
+    await scheduleAgendaEvents({ repository });
+    expect(repository.listSchedulingCandidates).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ agendaEventId: expect.anything() }),
+    );
+
+    await scheduleAgendaEvents({ repository, agendaEventId: "agenda-42" });
+    expect(repository.listSchedulingCandidates).toHaveBeenLastCalledWith(
+      expect.objectContaining({ agendaEventId: "agenda-42" }),
+    );
+  });
+
+  test("agendaService.create and update scope scheduleAgendaEvents to the event and skip drafts", async () => {
+    const futureDate = localDateOf(new Date(Date.now() + 5 * ONE_DAY_MS));
+    const startsAt = slotInstant(futureDate, "19:00");
+    const endsAt = slotInstant(futureDate, "21:00");
+
+    let eventState = null;
+    const repository = {
+      create: jest.fn(async (payload) => {
+        eventState = {
+          id: "ev-1",
+          name: payload.name,
+          description: payload.description ?? null,
+          location: payload.location ?? null,
+          startsAt: payload.startsAt,
+          endsAt: payload.endsAt,
+          times: payload.times,
+          published: Boolean(payload.published),
+          createdBy: { id: "admin-1", name: "admin-1" },
+          departments: payload.departmentIds.map((id) => ({
+            id,
+            name: id,
+            syncedSlots: [],
+            leadMinutes: payload.leadMinutesByDepartment[id] ?? 0,
+          })),
+          schedules: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        return eventState.id;
+      }),
+      findById: jest.fn(async () => eventState),
+      update: jest.fn(async (_id, payload) => {
+        eventState = { ...eventState, ...payload.data };
+      }),
+      countExistingDepartments: jest.fn(async (ids) => ids.length),
+      listSchedulingCandidates: jest.fn(async () => []),
+      createSchedules: jest.fn(async () => 0),
+    };
+    const notifier = {
+      send: jest.fn(async () => {}),
+      to: jest.fn(async () => {}),
+      safely: async (fn) => fn(),
+    };
+    const recipients = {
+      scheduleManagersOf: async () => [],
+    };
+
+    const service = createAgendaService({ repository, notifier, recipients });
+    const admin = makeActor(ROLES.ADMINISTRATOR, "admin-1", []);
+
+    await service.create(admin, {
+      name: "Culto Rascunho",
+      date: futureDate,
+      startTime: "19:00",
+      endTime: "21:00",
+      published: false,
+      departmentIds: ["dept-1"],
+    });
+    expect(repository.listSchedulingCandidates).not.toHaveBeenCalled();
+
+    await service.update(admin, "ev-1", { name: "Culto Rascunho Editado" });
+    expect(repository.listSchedulingCandidates).not.toHaveBeenCalled();
+
+    await service.update(admin, "ev-1", { published: true });
+    expect(repository.listSchedulingCandidates).toHaveBeenCalledTimes(1);
+    expect(repository.listSchedulingCandidates).toHaveBeenLastCalledWith(
+      expect.objectContaining({ agendaEventId: "ev-1" }),
+    );
+
+    repository.listSchedulingCandidates.mockClear();
+    await service.create(admin, {
+      name: "Culto Publicado",
+      date: futureDate,
+      startTime: "19:00",
+      endTime: "21:00",
+      published: true,
+      departmentIds: ["dept-1"],
+    });
+    expect(repository.listSchedulingCandidates).toHaveBeenCalledTimes(1);
+    expect(repository.listSchedulingCandidates).toHaveBeenLastCalledWith(
+      expect.objectContaining({ agendaEventId: "ev-1" }),
+    );
+
+    expect(startsAt < endsAt).toBe(true);
+  });
 });
