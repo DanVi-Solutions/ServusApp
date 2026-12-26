@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionDialog } from "@/components/ui/ActionDialog";
+import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
 import { useEffect, useId, useRef, useState } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -10,7 +11,6 @@ import {
   CalendarXIcon,
   ChurchIcon,
   CloseIcon,
-  SwapIcon,
 } from "@/components/ui/icons";
 import {
   getAvailableCredentials,
@@ -24,7 +24,10 @@ import {
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
 import { computeInitials } from "@/lib/roles";
+import { closeDrawerAfterSave } from "@/lib/successCelebration";
 import { worshipServiceLabel } from "@/lib/worshipServices";
+import actionStyles from "@/components/ui/ActionDialog.module.css";
+import formStyles from "@/components/ui/FormDrawer.module.css";
 import { MemberOptionCard } from "./MemberOptionCard";
 import styles from "./MonthlyScheduleView.module.css";
 
@@ -137,7 +140,9 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
     }
 
     notifySchedulesChanged();
-    await closeAnimatedRightDrawer(dialogRef.current);
+    await closeDrawerAfterSave(dialogRef.current, {
+      label: "Substituição feita",
+    });
     toast.success(
       `${chosen.credential.name} assumiu o lugar de ${person.name}.`,
     );
@@ -236,25 +241,24 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
           )}
         </div>
 
-        <div className={styles.scheduleDrawerFooter}>
+        <div className={`${formStyles.footer} ${saveFooterClassName}`}>
           <button
             type="button"
             disabled={isSaving}
-            className={styles.drawerCancelButton}
+            className={actionStyles.cancelButton}
             onClick={closeDrawer}
           >
             Cancelar
           </button>
-          <button
+          <SaveButton
             type="button"
+            isSaving={isSaving}
             disabled={isSaving || !chosen}
-            aria-busy={isSaving}
-            className={styles.drawerSubmitButton}
+            className={actionStyles.confirmButton}
             onClick={handleSubmit}
           >
-            <SwapIcon />
-            <span>{isSaving ? "Substituindo..." : "Colocar no lugar"}</span>
-          </button>
+            <span>Colocar no lugar</span>
+          </SaveButton>
         </div>
       </div>
 
