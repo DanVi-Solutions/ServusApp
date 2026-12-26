@@ -58,10 +58,6 @@
   composes: drawerHeader from "../../recurring-events/components/RecurringEventsView.module.css";
 }
 
-.drawerEyebrow {
-  composes: drawerEyebrow from "../../recurring-events/components/RecurringEventsView.module.css";
-}
-
 .drawerTitle {
   composes: drawerTitle from "../../recurring-events/components/RecurringEventsView.module.css";
 }
@@ -1419,7 +1415,11 @@
   inset: 0;
   border-radius: 999px;
   border: 1.5px solid var(--status-amber-accent);
-  background-color: rgba(212, 154, 46, 0.16);
+  background-color: color-mix(
+    in srgb,
+    var(--status-amber-accent) 16%,
+    transparent
+  );
   opacity: 0;
   pointer-events: none;
 }
@@ -1430,7 +1430,8 @@
   }
 
   .planningBannerIconWrap::after {
-    animation: planningRadarPing 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.75s infinite;
+    animation: planningRadarPing 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.75s
+      infinite;
   }
 }
 

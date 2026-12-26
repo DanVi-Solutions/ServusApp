@@ -723,20 +723,18 @@
   border-block-end: 1px solid var(--border-divider);
 }
 
-.drawerEyebrow {
-  font-size: 0.67rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-  margin-block-end: 0.2rem;
-}
-
 .drawerTitle {
   font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: -0.025em;
   color: var(--ink-primary);
+}
+
+.drawerSubtitle {
+  margin-block-start: 0.2rem;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
 }
 
 .drawerCloseButton {
@@ -1242,15 +1240,6 @@
   gap: 1rem;
   padding: 1.25rem 1.35rem 1rem;
   border-block-end: 1px solid var(--border-divider);
-}
-
-.confirmEyebrow {
-  font-size: 0.67rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--status-danger-ink);
-  margin-block-end: 0.2rem;
 }
 
 .confirmTitle {
@@ -1830,8 +1819,8 @@
   }
 
   .drawerFooter {
-    padding: 0.68rem 1.15rem
-      max(0.68rem, env(safe-area-inset-bottom, 0px)) 1.15rem;
+    padding: 0.68rem 1.15rem max(0.68rem, env(safe-area-inset-bottom, 0px))
+      1.15rem;
   }
 
   .catalogResultsList {

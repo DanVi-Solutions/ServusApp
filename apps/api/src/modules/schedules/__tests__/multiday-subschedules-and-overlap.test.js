@@ -1,18 +1,13 @@
 import { describe, expect, jest, test } from "@jest/globals";
 
 process.env.NODE_ENV ??= "test";
-process.env.DATABASE_URL ??=
-  "postgresql://postgres:postgres@localhost:5432/midiasbn_test";
+process.env.DATABASE_URL ??= "postgresql://postgres:postgres@localhost:5432/midiasbn_test";
 process.env.JWT_SECRET ??= "test-jwt-secret-with-more-than-32-characters";
-process.env.CREDENTIAL_NUMBER_SECRET ??=
-  "test-credential-secret-with-more-than-32-characters";
+process.env.CREDENTIAL_NUMBER_SECRET ??= "test-credential-secret-with-more-than-32-characters";
 
 const { ROLES } = require("../../../shared/auth/roles.js");
 const { slotInstant } = require("../../../shared/time/agendaSlots.js");
-const {
-  endOfLocalDayExclusive,
-  localDateOf,
-} = require("../../../shared/time/zonedTime.js");
+const { endOfLocalDayExclusive, localDateOf } = require("../../../shared/time/zonedTime.js");
 const { overlaps } = require("../schedules.overlap.js");
 const { createSchedulesService } = require("../schedules.service.js");
 const { scheduleAgendaEvents } = require("../../agenda/agenda.jobs.js");
@@ -114,9 +109,7 @@ describe("agenda multi-dia e subescalas dinâmicas", () => {
     const repository = {
       findById: jest.fn(async (id) => store.get(id) ?? null),
       listSubSchedulesOf: jest.fn(async (parentId) =>
-        [...store.values()]
-          .filter((s) => s.parentScheduleId === parentId)
-          .sort((a, b) => a.scheduleAt - b.scheduleAt),
+        [...store.values()].filter((s) => s.parentScheduleId === parentId).sort((a, b) => a.scheduleAt - b.scheduleAt),
       ),
       create: jest.fn(async (data) => {
         seq += 1;
@@ -149,6 +142,7 @@ describe("agenda multi-dia e subescalas dinâmicas", () => {
     };
 
     const notifier = {
+      send: jest.fn(async () => []),
       safely: async (fn) => fn(),
       to: jest.fn(async () => {}),
       discardAboutSchedule: jest.fn(async () => {}),
@@ -164,9 +158,7 @@ describe("agenda multi-dia e subescalas dinâmicas", () => {
     const mgr = makeActor();
 
     // 1. Não permite escalar direto no evento pai multi-dia
-    await expect(service.assign(mgr, parent.id, "vol-1")).rejects.toMatchObject(
-      { statusCode: 422 },
-    );
+    await expect(service.assign(mgr, parent.id, "vol-1")).rejects.toMatchObject({ statusCode: 422 });
 
     // 2. Valida limites: antes de 07:30 no dia 1 falha; >= 18:00 no dia 3 falha
     await expect(
@@ -190,9 +182,7 @@ describe("agenda multi-dia e subescalas dinâmicas", () => {
     const sub2 = await service.createSubSchedule(mgr, parent.id, {
       scheduleAt: slotInstant(day2, "15:00"),
     });
-    expect(store.get(sub1.id).endsAt.getTime()).toBe(
-      slotInstant(day2, "15:00").getTime(),
-    );
+    expect(store.get(sub1.id).endsAt.getTime()).toBe(slotInstant(day2, "15:00").getTime());
     expect(sub2.endsAt.getTime()).toBe(endOfLocalDayExclusive(day2).getTime());
 
     // 5. No último dia (day3), única subescala termina no endsAt do evento pai (18:00)
@@ -203,9 +193,7 @@ describe("agenda multi-dia e subescalas dinâmicas", () => {
 
     // 6. Excluir a 2ª subescala do dia 2 faz a 1ª voltar a ir até o fim do dia 2
     await service.delete(mgr, sub2.id);
-    expect(store.get(sub1.id).endsAt.getTime()).toBe(
-      endOfLocalDayExclusive(day2).getTime(),
-    );
+    expect(store.get(sub1.id).endsAt.getTime()).toBe(endOfLocalDayExclusive(day2).getTime());
 
     // 7. Publicar o evento pai publica o pai e todas as subescalas
     const publishedParent = await service.update(mgr, parent.id, {
@@ -274,10 +262,7 @@ describe("agenda multi-dia e subescalas dinâmicas", () => {
       status: STAFFING.EMPTY,
     });
 
-    const emptyMultiDay = staffingOf(
-      { ...event, schedules: [event.schedules[0]] },
-      "dept-1",
-    );
+    const emptyMultiDay = staffingOf({ ...event, schedules: [event.schedules[0]] }, "dept-1");
     expect(emptyMultiDay).toEqual({ status: STAFFING.EMPTY, slots: [] });
 
     const draftMultiDay = staffingOf(

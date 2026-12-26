@@ -1,5 +1,6 @@
 import { apiRequest } from "@/lib/apiClient";
 import { hasEnded } from "@/lib/eventTiming";
+import { publishOutcomesFor } from "@/lib/publishOutcomes";
 import {
   buildIsoDateTimeInZone,
   extractDateAndTimeInZone,
@@ -59,6 +60,14 @@ export function updateAgendaEvent(id, patch) {
     method: "PATCH",
     body: patch,
   });
+}
+
+export async function publishAgendaEvents(eventIds) {
+  const result = await apiRequest("/agenda/publish", {
+    method: "POST",
+    body: { eventIds },
+  });
+  return publishOutcomesFor(eventIds, result);
 }
 
 export function deleteAgendaEvent(id) {

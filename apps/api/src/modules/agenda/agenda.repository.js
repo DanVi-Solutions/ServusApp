@@ -1,10 +1,7 @@
 import { prisma } from "../../config/database.js";
-import { localDateOf } from "../../shared/time/zonedTime.js";
 import { overlaps } from "../schedules/schedules.overlap.js";
-import {
-  computeAllSubScheduleEndUpdates,
-  fitsParentPeriod,
-} from "../schedules/schedules.subschedules.js";
+import { computeAllSubScheduleEndUpdates } from "../schedules/schedules.subschedules.js";
+import { canMergeConflict, mergesIntoMultiDay, stillOverlaps } from "./agenda.conflicts.js";
 import { songSetSelect } from "../songs/songs.summary.js";
 
 const conflictScheduleSelect = {
@@ -32,10 +29,39 @@ const conflictScheduleSelect = {
   },
 };
 
+const conflictPeriodSelect = {
+  id: true,
+  name: true,
+  scheduleAt: true,
+  endsAt: true,
+  isMultiDay: true,
+  subSchedules: {
+    select: { id: true, scheduleAt: true, endsAt: true },
+    orderBy: { scheduleAt: "asc" },
+  },
+};
+
+async function discardSettledConflictNotifications(tx, agendaScheduleIds) {
+  const periodSelect = { select: { scheduleAt: true, endsAt: true } };
+  const pending = await tx.agendaScheduleConflict.findMany({
+    where: { status: "PENDING", agendaScheduleId: { in: agendaScheduleIds } },
+    select: {
+      agendaScheduleId: true,
+      agendaSchedule: periodSelect,
+      manualSchedule: periodSelect,
+    },
+  });
+  const disputedIds = new Set(pending.filter(stillOverlaps).map((conflict) => conflict.agendaScheduleId));
+  await tx.notification.deleteMany({
+    where: {
+      scheduleId: { in: agendaScheduleIds.filter((id) => !disputedIds.has(id)) },
+      type: "AGENDA_SCHEDULE_CONFLICT",
+    },
+  });
+}
+
 async function transferScheduleContent(tx, source, target, state) {
-  const existingByCredential =
-    state?.byCredential ??
-    new Map(target.credentials.map((row) => [row.credentialId, row]));
+  const existingByCredential = state?.byCredential ?? new Map(target.credentials.map((row) => [row.credentialId, row]));
   const existingIds = [...existingByCredential.keys()];
 
   await tx.credentialSchedule.updateMany({
@@ -71,10 +97,7 @@ async function transferScheduleContent(tx, source, target, state) {
     if (!targetRow.checkInReminderSentAt && sourceRow.checkInReminderSentAt) {
       patch.checkInReminderSentAt = sourceRow.checkInReminderSentAt;
     }
-    if (
-      targetRow.changeStatus === "NONE" &&
-      sourceRow.changeStatus !== "NONE"
-    ) {
+    if (targetRow.changeStatus === "NONE" && sourceRow.changeStatus !== "NONE") {
       patch.changeStatus = sourceRow.changeStatus;
       patch.credentialChangeId = sourceRow.credentialChangeId;
     }
@@ -89,9 +112,7 @@ async function transferScheduleContent(tx, source, target, state) {
   }
 
   if (source.songs.length > 0) {
-    const hasTargetSongs = state
-      ? state.songCount > 0
-      : target.songs.length > 0;
+    const hasTargetSongs = state ? state.songCount > 0 : target.songs.length > 0;
     if (!hasTargetSongs) {
       await tx.scheduleSong.updateMany({
         where: { scheduleId: source.id },
@@ -99,15 +120,10 @@ async function transferScheduleContent(tx, source, target, state) {
       });
       if (state) {
         state.songCount = source.songs.length;
-        state.maxSongPosition = Math.max(
-          ...source.songs.map((song) => song.position),
-        );
+        state.maxSongPosition = Math.max(...source.songs.map((song) => song.position));
       }
     } else {
-      const offset =
-        (state
-          ? state.maxSongPosition
-          : Math.max(...target.songs.map((song) => song.position))) + 1;
+      const offset = (state ? state.maxSongPosition : Math.max(...target.songs.map((song) => song.position))) + 1;
       for (const song of source.songs) {
         await tx.scheduleSong.update({
           where: { id: song.id },
@@ -119,11 +135,16 @@ async function transferScheduleContent(tx, source, target, state) {
       }
       if (state) {
         state.songCount += source.songs.length;
-        state.maxSongPosition =
-          offset + Math.max(...source.songs.map((song) => song.position));
+        state.maxSongPosition = offset + Math.max(...source.songs.map((song) => song.position));
       }
     }
   }
+
+  const groupedNotices = await tx.notificationSchedule.findMany({ where: { scheduleId: source.id } });
+  await tx.notificationSchedule.createMany({
+    data: groupedNotices.map(({ notificationId }) => ({ notificationId, scheduleId: target.id })),
+    skipDuplicates: true,
+  });
 
   await tx.notification.updateMany({
     where: {
@@ -268,6 +289,20 @@ export const agendaRepository = {
     );
   },
 
+  async findManyByIds(ids) {
+    const rows = await prisma.agendaEvent.findMany({ where: { id: { in: ids } }, select: eventSelect });
+    return rows.map(toAgendaEvent);
+  },
+
+  async publishMany(ids) {
+    const rows = await prisma.agendaEvent.updateManyAndReturn({
+      where: { id: { in: ids }, published: false },
+      data: { published: true },
+      select: { id: true },
+    });
+    return rows.map(({ id }) => id);
+  },
+
   async findDetailById(id) {
     return toAgendaEvent(
       await prisma.agendaEvent.findUnique({
@@ -331,6 +366,7 @@ export const agendaRepository = {
           where: { scheduleId: move.id },
         });
         await tx.notification.deleteMany({ where: { scheduleId: move.id } });
+        await tx.notificationSchedule.deleteMany({ where: { scheduleId: move.id } });
         await tx.schedule.update({
           where: { id: move.id },
           data: {
@@ -371,9 +407,7 @@ export const agendaRepository = {
           },
         });
       }
-      for (const [departmentId, syncedSlots] of Object.entries(
-        syncedSlotsByDepartment,
-      )) {
+      for (const [departmentId, syncedSlots] of Object.entries(syncedSlotsByDepartment)) {
         await tx.agendaEventDepartment.update({
           where: {
             agendaEventId_departmentId: { agendaEventId: id, departmentId },
@@ -381,9 +415,7 @@ export const agendaRepository = {
           data: { syncedSlots },
         });
       }
-      for (const [departmentId, leadMinutes] of Object.entries(
-        leadMinutesByDepartment,
-      )) {
+      for (const [departmentId, leadMinutes] of Object.entries(leadMinutesByDepartment)) {
         if (addDepartmentIds.includes(departmentId)) continue;
         await tx.agendaEventDepartment.update({
           where: {
@@ -417,10 +449,11 @@ export const agendaRepository = {
     return prisma.department.count({ where: { id: { in: ids } } });
   },
 
-  listSchedulingCandidates({ from, until, agendaEventId }) {
+  listSchedulingCandidates({ from, until, agendaEventId, agendaEventIds }) {
     return prisma.agendaEventDepartment.findMany({
       where: {
         ...(agendaEventId && { agendaEventId }),
+        ...(agendaEventIds && { agendaEventId: { in: agendaEventIds } }),
         syncedSlots: { isEmpty: true },
         agendaEvent: {
           published: true,
@@ -465,15 +498,14 @@ export const agendaRepository = {
       }
     }
 
-    const updateOps = [...groupedUpdates.values()].map(
-      ({ agendaEventId, syncedSlots, departmentIds }) =>
-        prisma.agendaEventDepartment.updateMany({
-          where: {
-            agendaEventId,
-            departmentId: { in: departmentIds },
-          },
-          data: { syncedSlots },
-        }),
+    const updateOps = [...groupedUpdates.values()].map(({ agendaEventId, syncedSlots, departmentIds }) =>
+      prisma.agendaEventDepartment.updateMany({
+        where: {
+          agendaEventId,
+          departmentId: { in: departmentIds },
+        },
+        data: { syncedSlots },
+      }),
     );
 
     const [created] = await prisma.$transaction([
@@ -493,14 +525,13 @@ export const agendaRepository = {
     return count;
   },
 
-  async registerScheduleConflicts({ agendaEventIds, now = new Date() } = {}) {
+  async registerScheduleConflicts({ agendaEventIds, departmentIds: onlyDepartmentIds, now = new Date() } = {}) {
     if (Array.isArray(agendaEventIds) && agendaEventIds.length === 0) return [];
 
     const agendaSchedules = await prisma.schedule.findMany({
       where: {
-        agendaEventId: Array.isArray(agendaEventIds)
-          ? { in: agendaEventIds }
-          : { not: null },
+        agendaEventId: Array.isArray(agendaEventIds) ? { in: agendaEventIds } : { not: null },
+        ...(onlyDepartmentIds && { departmentId: { in: onlyDepartmentIds } }),
         parentScheduleId: null,
         endsAt: { gt: now },
       },
@@ -514,15 +545,9 @@ export const agendaRepository = {
     });
     if (agendaSchedules.length === 0) return [];
 
-    const departmentIds = [
-      ...new Set(agendaSchedules.map((schedule) => schedule.departmentId)),
-    ];
-    const minStart = Math.min(
-      ...agendaSchedules.map((schedule) => schedule.scheduleAt.getTime()),
-    );
-    const maxEnd = Math.max(
-      ...agendaSchedules.map((schedule) => schedule.endsAt.getTime()),
-    );
+    const departmentIds = [...new Set(agendaSchedules.map((schedule) => schedule.departmentId))];
+    const minStart = Math.min(...agendaSchedules.map((schedule) => schedule.scheduleAt.getTime()));
+    const maxEnd = Math.max(...agendaSchedules.map((schedule) => schedule.endsAt.getTime()));
 
     const manualSchedules = await prisma.schedule.findMany({
       where: {
@@ -544,10 +569,7 @@ export const agendaRepository = {
     const pairs = [];
     for (const agenda of agendaSchedules) {
       for (const manual of manualSchedules) {
-        if (
-          manual.departmentId === agenda.departmentId &&
-          overlaps(agenda, manual)
-        ) {
+        if (manual.departmentId === agenda.departmentId && overlaps(agenda, manual)) {
           pairs.push({
             departmentId: agenda.departmentId,
             agendaScheduleId: agenda.id,
@@ -585,9 +607,9 @@ export const agendaRepository = {
     });
   },
 
-  listPendingScheduleConflicts({ departmentIds, now = new Date() } = {}) {
+  async listPendingScheduleConflicts({ departmentIds, now = new Date() } = {}) {
     if (Array.isArray(departmentIds) && departmentIds.length === 0) return [];
-    return prisma.agendaScheduleConflict.findMany({
+    const pending = await prisma.agendaScheduleConflict.findMany({
       where: {
         status: "PENDING",
         ...(Array.isArray(departmentIds) && {
@@ -606,6 +628,7 @@ export const agendaRepository = {
       },
       orderBy: [{ agendaSchedule: { scheduleAt: "asc" } }, { createdAt: "asc" }],
     });
+    return pending.filter(stillOverlaps);
   },
 
   findScheduleConflictById(id) {
@@ -617,30 +640,23 @@ export const agendaRepository = {
         status: true,
         agendaScheduleId: true,
         manualScheduleId: true,
+        agendaSchedule: { select: conflictPeriodSelect },
+        manualSchedule: { select: conflictPeriodSelect },
       },
     });
   },
 
   async keepBothScheduleConflict(id, resolvedById, resolvedAt = new Date()) {
-    const conflict = await prisma.agendaScheduleConflict.findUnique({
-      where: { id },
-      select: { agendaScheduleId: true, status: true },
-    });
-    if (!conflict || conflict.status !== "PENDING") return false;
-
-    await prisma.$transaction([
-      prisma.agendaScheduleConflict.update({
-        where: { id },
+    return prisma.$transaction(async (tx) => {
+      const [resolved] = await tx.agendaScheduleConflict.updateManyAndReturn({
+        where: { id, status: "PENDING" },
         data: { status: "KEPT_BOTH", resolvedAt, resolvedById },
-      }),
-      prisma.notification.deleteMany({
-        where: {
-          scheduleId: conflict.agendaScheduleId,
-          type: "AGENDA_SCHEDULE_CONFLICT",
-        },
-      }),
-    ]);
-    return true;
+        select: { agendaScheduleId: true },
+      });
+      if (!resolved) return false;
+      await discardSettledConflictNotifications(tx, [resolved.agendaScheduleId]);
+      return true;
+    });
   },
 
   async mergeScheduleConflict(conflict) {
@@ -667,47 +683,25 @@ export const agendaRepository = {
         }),
       ]);
       if (!agendaSchedule || !manualSchedule) return false;
+      if (!canMergeConflict({ agendaSchedule, manualSchedule })) return false;
 
       const agendaState = {
-        byCredential: new Map(
-          agendaSchedule.credentials.map((row) => [row.credentialId, row]),
-        ),
+        byCredential: new Map(agendaSchedule.credentials.map((row) => [row.credentialId, row])),
         songCount: agendaSchedule.songs.length,
         maxSongPosition:
-          agendaSchedule.songs.length > 0
-            ? Math.max(...agendaSchedule.songs.map((song) => song.position))
-            : -1,
+          agendaSchedule.songs.length > 0 ? Math.max(...agendaSchedule.songs.map((song) => song.position)) : -1,
       };
 
-      await transferScheduleContent(
-        tx,
-        manualSchedule,
-        agendaSchedule,
-        agendaState,
-      );
+      await transferScheduleContent(tx, manualSchedule, agendaSchedule, agendaState);
 
-      const agendaSpansSeveralDays =
-        localDateOf(agendaSchedule.endsAt) >
-        localDateOf(agendaSchedule.scheduleAt);
       const manualHasSubSchedules = manualSchedule.subSchedules.length > 0;
-      const shouldBeMultiDay =
-        agendaSpansSeveralDays &&
-        (agendaSchedule.isMultiDay ||
-          manualSchedule.isMultiDay ||
-          manualHasSubSchedules);
+      const shouldBeMultiDay = mergesIntoMultiDay(agendaSchedule, manualSchedule);
 
       if (manualHasSubSchedules && shouldBeMultiDay) {
-        const agendaSubsByStart = new Map(
-          agendaSchedule.subSchedules.map((sub) => [
-            sub.scheduleAt.getTime(),
-            sub,
-          ]),
-        );
+        const agendaSubsByStart = new Map(agendaSchedule.subSchedules.map((sub) => [sub.scheduleAt.getTime(), sub]));
 
         for (const manualSub of manualSchedule.subSchedules) {
-          const matchingAgendaSub = agendaSubsByStart.get(
-            manualSub.scheduleAt.getTime(),
-          );
+          const matchingAgendaSub = agendaSubsByStart.get(manualSub.scheduleAt.getTime());
           if (matchingAgendaSub) {
             await transferScheduleContent(tx, manualSub, matchingAgendaSub);
             if (!matchingAgendaSub.published && manualSub.published) {
@@ -733,13 +727,7 @@ export const agendaRepository = {
           where: { parentScheduleId: agendaSchedule.id },
           select: { id: true, scheduleAt: true, endsAt: true },
         });
-        const fittingSubs = updatedSubs.filter((sub) =>
-          fitsParentPeriod(agendaSchedule, sub.scheduleAt),
-        );
-        const endUpdates = computeAllSubScheduleEndUpdates(
-          agendaSchedule,
-          fittingSubs,
-        );
+        const endUpdates = computeAllSubScheduleEndUpdates(agendaSchedule, updatedSubs);
         for (const { id: subId, endsAt } of endUpdates) {
           await tx.schedule.update({
             where: { id: subId },
@@ -748,54 +736,39 @@ export const agendaRepository = {
         }
       } else if (manualHasSubSchedules) {
         for (const manualSub of manualSchedule.subSchedules) {
-          await transferScheduleContent(
-            tx,
-            manualSub,
-            agendaSchedule,
-            agendaState,
-          );
+          await transferScheduleContent(tx, manualSub, agendaSchedule, agendaState);
         }
       }
 
-      await tx.notification.deleteMany({
-        where: {
-          scheduleId: { in: [agendaSchedule.id, manualSchedule.id] },
-          type: "AGENDA_SCHEDULE_CONFLICT",
-        },
+      const conflictsOfManual = await tx.agendaScheduleConflict.findMany({
+        where: { manualScheduleId: manualSchedule.id },
+        select: { agendaScheduleId: true },
       });
-
       await tx.schedule.delete({ where: { id: manualSchedule.id } });
+      await discardSettledConflictNotifications(tx, [
+        ...new Set([agendaSchedule.id, ...conflictsOfManual.map((each) => each.agendaScheduleId)]),
+      ]);
 
-      const anySubPublished = manualSchedule.subSchedules.some(
-        (sub) => sub.published,
-      );
+      const anySubPublished = manualSchedule.subSchedules.some((sub) => sub.published);
       const keepRecurringLink =
         !shouldBeMultiDay &&
         manualSchedule.recurringEventId &&
         !agendaSchedule.recurringEventId &&
-        manualSchedule.scheduleAt.getTime() ===
-          agendaSchedule.scheduleAt.getTime();
+        manualSchedule.scheduleAt.getTime() === agendaSchedule.scheduleAt.getTime();
 
       await tx.schedule.update({
         where: { id: agendaSchedule.id },
         data: {
-          published:
-            agendaSchedule.published ||
-            manualSchedule.published ||
-            anySubPublished,
+          published: agendaSchedule.published || manualSchedule.published || anySubPublished,
           isMultiDay: shouldBeMultiDay,
           ...(shouldBeMultiDay
             ? { selfSignup: false, volunteersNeeded: null }
             : {
                 selfSignup: manualSchedule.selfSignup,
-                volunteersNeeded:
-                  manualSchedule.volunteersNeeded ??
-                  agendaSchedule.volunteersNeeded,
+                volunteersNeeded: manualSchedule.volunteersNeeded ?? agendaSchedule.volunteersNeeded,
               }),
           requireCheckInQr: manualSchedule.requireCheckInQr,
-          attendanceNoticeSentAt:
-            agendaSchedule.attendanceNoticeSentAt ??
-            manualSchedule.attendanceNoticeSentAt,
+          attendanceNoticeSentAt: agendaSchedule.attendanceNoticeSentAt ?? manualSchedule.attendanceNoticeSentAt,
           ...(keepRecurringLink && {
             recurringEventId: manualSchedule.recurringEventId,
           }),

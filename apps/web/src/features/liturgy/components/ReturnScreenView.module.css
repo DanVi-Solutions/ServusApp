@@ -252,31 +252,9 @@
   text-shadow: var(--text-shadow);
 }
 
-.upcomingEyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.9em;
-  color: var(--accent-soft);
-  font-size: clamp(0.8rem, min(1.5vw, 2.6vh), 1.4rem);
-  font-weight: 750;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-}
-
-.upcomingEyebrow::before,
-.upcomingEyebrow::after {
-  content: "";
-  width: 2.4em;
-  height: 2px;
-  border-radius: 999px;
-  background-color: currentColor;
-  opacity: 0.6;
-}
-
 .upcomingName {
   display: -webkit-box;
   max-width: 100%;
-  margin-block-start: clamp(8px, 2vh, 24px);
   overflow: hidden;
   font-size: clamp(2.2rem, min(8vw, 14vh), 8.5rem);
   font-weight: 800;
@@ -287,6 +265,13 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+
+.upcomingStatus {
+  margin-block-start: clamp(8px, 2vh, 24px);
+  color: var(--accent-soft);
+  font-size: clamp(1rem, min(2.4vw, 4vh), 2.4rem);
+  font-weight: 600;
 }
 
 .upcomingFacts {

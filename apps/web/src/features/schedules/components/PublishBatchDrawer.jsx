@@ -20,25 +20,6 @@ import formStyles from "@/components/ui/FormDrawer.module.css";
 import drawerStyles from "./MonthlyScheduleView.module.css";
 import styles from "./PublishBatchDrawer.module.css";
 
-const PUBLISH_CONCURRENCY = 2;
-
-async function runWithConcurrency(items, limit, worker) {
-  const results = new Array(items.length);
-  let nextIndex = 0;
-
-  async function consume() {
-    while (nextIndex < items.length) {
-      const currentIndex = nextIndex++;
-      results[currentIndex] = await worker(items[currentIndex], currentIndex);
-    }
-  }
-
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, () => consume()),
-  );
-  return results;
-}
-
 const COPY = {
   schedule: {
     countOf: (count) => (count === 1 ? "1 escala" : `${count} escalas`),
@@ -86,7 +67,7 @@ function groupItems(items) {
 export function PublishBatchDrawer({
   kind = "schedule",
   items = [],
-  publishItem,
+  publishItems,
   onPublished,
   onClose,
 }) {
@@ -179,14 +160,11 @@ export function PublishBatchDrawer({
 
     setIsBusy(true);
     setFormError("");
-    const outcomes = await runWithConcurrency(
-      chosen,
-      PUBLISH_CONCURRENCY,
-      async (item) => ({
-        item,
-        result: await publishItem(item.id),
-      }),
-    );
+    const results = await publishItems(chosen.map((item) => item.id));
+    const outcomes = chosen.map((item, index) => ({
+      item,
+      result: results[index],
+    }));
 
     const succeeded = outcomes.filter((entry) => entry.result.ok);
     const failed = outcomes.filter((entry) => !entry.result.ok);

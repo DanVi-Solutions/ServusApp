@@ -229,6 +229,7 @@ model Schedule {
 
   credentials   CredentialSchedule[]
   notifications Notification[]
+  notificationLinks NotificationSchedule[]
   songs         ScheduleSong[]
   agendaConflictsAsAgenda AgendaScheduleConflict[] @relation("AgendaConflictAgendaSchedule")
   agendaConflictsAsManual AgendaScheduleConflict[] @relation("AgendaConflictManualSchedule")
@@ -340,11 +341,24 @@ model Notification {
 
   credential Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
   schedule   Schedule?  @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  schedules  NotificationSchedule[]
 
   @@index([credentialId, createdAt(sort: Desc)])
   @@index([scheduleId])
   @@index([createdAt])
   @@map("notification")
+}
+
+model NotificationSchedule {
+  notificationId String @map("notification_id") @db.Uuid
+  scheduleId     String @map("schedule_id") @db.Uuid
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  schedule     Schedule     @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@id([notificationId, scheduleId])
+  @@index([scheduleId])
+  @@map("notification_schedule")
 }
 
 model PushSubscription {

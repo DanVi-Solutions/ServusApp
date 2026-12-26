@@ -1,11 +1,9 @@
 import { describe, expect, jest, test } from "@jest/globals";
 
 process.env.NODE_ENV ??= "test";
-process.env.DATABASE_URL ??=
-  "postgresql://postgres:postgres@localhost:5432/midiasbn_test";
+process.env.DATABASE_URL ??= "postgresql://postgres:postgres@localhost:5432/midiasbn_test";
 process.env.JWT_SECRET ??= "test-jwt-secret-with-more-than-32-characters";
-process.env.CREDENTIAL_NUMBER_SECRET ??=
-  "test-credential-secret-with-more-than-32-characters";
+process.env.CREDENTIAL_NUMBER_SECRET ??= "test-credential-secret-with-more-than-32-characters";
 
 jest.mock("jose", () => ({
   SignJWT: class MockSignJWT {
@@ -30,13 +28,8 @@ jest.mock("jose", () => ({
 
 const { ROLES } = require("../../../shared/auth/roles.js");
 const { slotInstant } = require("../../../shared/time/agendaSlots.js");
-const {
-  toZoned,
-  weekdayAndPeriodOf,
-} = require("../../../shared/time/zonedTime.js");
-const {
-  createUnavailabilitiesService,
-} = require("../../unavailabilities/unavailabilities.service.js");
+const { toZoned, weekdayAndPeriodOf } = require("../../../shared/time/zonedTime.js");
+const { createUnavailabilitiesService } = require("../../unavailabilities/unavailabilities.service.js");
 const { createSchedulesService } = require("../schedules.service.js");
 const { overlaps } = require("../schedules.overlap.js");
 const { autoAssignBody, listQuery } = require("../schedules.validation.js");
@@ -53,36 +46,24 @@ const makeActor = (role, id, departmentIds = ["dept-1"], extra = {}) => ({
   unavailabilities: extra.unavailabilities ?? [],
 });
 
-const allAvailableWeek = (
-  availabilities = [
-    { weekday: "SUNDAY", morning: true, afternoon: true, night: true },
-  ],
-) => availabilities;
+const allAvailableWeek = (availabilities = [{ weekday: "SUNDAY", morning: true, afternoon: true, night: true }]) =>
+  availabilities;
 
 function nextWeekdayIso(targetDayOfWeek = 7) {
-  const tomorrow = toZoned(
-    new Date(Date.now() + 24 * 60 * 60 * 1000),
-  ).toPlainDate();
+  const tomorrow = toZoned(new Date(Date.now() + 24 * 60 * 60 * 1000)).toPlainDate();
   const offset = (targetDayOfWeek - tomorrow.dayOfWeek + 7) % 7;
   return tomorrow.add({ days: offset }).toString();
 }
 
 function setupSchedulesFixture({ membersList, schedulesList }) {
   const members = new Map(membersList.map((m) => [m.id, m]));
-  const schedules = new Map(
-    schedulesList.map((s) => [
-      s.id,
-      { ...s, assignments: [...(s.assignments || [])] },
-    ]),
-  );
+  const schedules = new Map(schedulesList.map((s) => [s.id, { ...s, assignments: [...(s.assignments || [])] }]));
 
   const filterAvailabilityAt = (excludeRoles = [], at, weekday, statuses) =>
     [...members.values()]
       .filter(
         (member) =>
-          (statuses
-            ? statuses.includes(member.status)
-            : member.status !== "INACTIVE") &&
+          (statuses ? statuses.includes(member.status) : member.status !== "INACTIVE") &&
           !excludeRoles.includes(member.role),
       )
       .map((member) => ({
@@ -91,9 +72,7 @@ function setupSchedulesFixture({ membersList, schedulesList }) {
         username: member.username,
         role: member.role,
         worshipService: member.worshipService ?? null,
-        availabilities: member.availabilities.filter(
-          (day) => day.weekday === weekday,
-        ),
+        availabilities: member.availabilities.filter((day) => day.weekday === weekday),
         unavailabilities: member.unavailabilities
           .filter((item) => item.startAt <= at && item.endAt > at)
           .map((item) => ({ id: item.id })),
@@ -148,10 +127,7 @@ function setupSchedulesFixture({ membersList, schedulesList }) {
       }
       return assignments.length;
     },
-    async membersWithAvailabilityAt(
-      _departmentId,
-      { at, weekday, excludeRoles = [], statuses },
-    ) {
+    async membersWithAvailabilityAt(_departmentId, { at, weekday, excludeRoles = [], statuses }) {
       return filterAvailabilityAt(excludeRoles, at, weekday, statuses);
     },
     async update(id, changes) {
@@ -167,16 +143,12 @@ function setupSchedulesFixture({ membersList, schedulesList }) {
     async removeAssignment(scheduleId, credentialId) {
       const s = schedules.get(scheduleId);
       const before = s.assignments.length;
-      s.assignments = s.assignments.filter(
-        (a) => a.credential.id !== credentialId,
-      );
+      s.assignments = s.assignments.filter((a) => a.credential.id !== credentialId);
       return s.assignments.length < before;
     },
     async findOwnAssignment(id, credentialId) {
       for (const s of schedules.values()) {
-        const found = s.assignments.find(
-          (a) => a.id === id && a.credential.id === credentialId,
-        );
+        const found = s.assignments.find((a) => a.id === id && a.credential.id === credentialId);
         if (found && s.published)
           return {
             ...found,
@@ -189,10 +161,7 @@ function setupSchedulesFixture({ membersList, schedulesList }) {
       }
       return null;
     },
-    async schedulableMembersAt(
-      _departmentId,
-      { at, weekday, excludeRoles = [] },
-    ) {
+    async schedulableMembersAt(_departmentId, { at, weekday, excludeRoles = [] }) {
       return filterAvailabilityAt(excludeRoles, at, weekday).filter((m) =>
         ["ACTIVE", "RECOVERING"].includes(members.get(m.id)?.status),
       );
@@ -202,10 +171,7 @@ function setupSchedulesFixture({ membersList, schedulesList }) {
       for (const s of schedules.values()) {
         if (s.scheduleAt < from || s.scheduleAt >= to) continue;
         for (const a of s.assignments) {
-          if (
-            credentialIds.includes(a.credential.id) &&
-            a.changeStatus !== "DECLINED"
-          ) {
+          if (credentialIds.includes(a.credential.id) && a.changeStatus !== "DECLINED") {
             out.push({
               credentialId: a.credential.id,
               schedule: { scheduleAt: s.scheduleAt },
@@ -215,20 +181,13 @@ function setupSchedulesFixture({ membersList, schedulesList }) {
       }
       return out;
     },
-    async findOverlappingAssignments(
-      credentialIds,
-      target,
-      { exceptScheduleId } = {},
-    ) {
+    async findOverlappingAssignments(credentialIds, target, { exceptScheduleId } = {}) {
       const out = [];
       for (const s of schedules.values()) {
         if (s.id === exceptScheduleId || s.isMultiDay) continue;
         if (!overlaps(s, target)) continue;
         for (const a of s.assignments) {
-          if (
-            credentialIds.includes(a.credential.id) &&
-            a.changeStatus !== "DECLINED"
-          ) {
+          if (credentialIds.includes(a.credential.id) && a.changeStatus !== "DECLINED") {
             out.push({
               credentialId: a.credential.id,
               schedule: {
@@ -322,9 +281,7 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
 
     const gm = makeActor(ROLES.GENERAL_MANAGER, "gm-1", ["dept-1"], {
       worshipService: "SUNDAY_1030",
-      availabilities: [
-        { weekday: "SUNDAY", morning: true, afternoon: true, night: false },
-      ],
+      availabilities: [{ weekday: "SUNDAY", morning: true, afternoon: true, night: false }],
       unavailabilities: [
         {
           id: "unav-afternoon",
@@ -377,18 +334,14 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
     expect(gmMorning.worshipConflict).toBe(true);
     expect(gmMorning.worshipService).toBe("SUNDAY_1030");
     // Other GENERAL_MANAGER is not selectable
-    expect(morningCandidates.some((c) => c.credential.id === "gm-2")).toBe(
-      false,
-    );
+    expect(morningCandidates.some((c) => c.credential.id === "gm-2")).toBe(false);
 
     // Afternoon timed unavailability marks GM as unavailable
     const afternoonCandidates = await service.candidatesAt(gm, {
       departmentId: "dept-1",
       scheduleAt: scheduleAtAfternoon,
     });
-    const gmAfternoon = afternoonCandidates.find(
-      (c) => c.credential.id === "gm-1",
-    );
+    const gmAfternoon = afternoonCandidates.find((c) => c.credential.id === "gm-1");
     expect(gmAfternoon.hasWeeklyAvailability).toBe(true);
     expect(gmAfternoon.isUnavailable).toBe(true);
     expect(gmAfternoon.available).toBe(false);
@@ -406,12 +359,8 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
       departmentId: "dept-1",
       scheduleAt: scheduleAtMorning,
     });
-    expect(
-      mgrCandidates.some((c) => c.credential.role === ROLES.GENERAL_MANAGER),
-    ).toBe(false);
-    await expect(service.assign(mgr, "sched-morning", "gm-2")).rejects.toThrow(
-      /líder geral/i,
-    );
+    expect(mgrCandidates.some((c) => c.credential.role === ROLES.GENERAL_MANAGER)).toBe(false);
+    await expect(service.assign(mgr, "sched-morning", "gm-2")).rejects.toThrow(/líder geral/i);
 
     for (const role of [ROLES.ADMINISTRATOR, ROLES.DEVELOPER]) {
       const admin = makeActor(role, `${role}-1`, []);
@@ -419,15 +368,11 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
         departmentId: "dept-1",
         scheduleAt: scheduleAtNight,
       });
-      expect(adminCandidates.map((c) => c.credential.id)).toEqual(
-        expect.arrayContaining(["gm-1", "gm-2"]),
-      );
+      expect(adminCandidates.map((c) => c.credential.id)).toEqual(expect.arrayContaining(["gm-1", "gm-2"]));
     }
 
     const admin = makeActor(ROLES.ADMINISTRATOR, "adm-1", []);
-    await expect(
-      service.assign(admin, "sched-night", "gm-2"),
-    ).resolves.toMatchObject({ warnings: [] });
+    await expect(service.assign(admin, "sched-night", "gm-2")).resolves.toMatchObject({ warnings: [] });
   });
 
   function setupLeadershipFixture() {
@@ -439,12 +384,7 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
       gm2: makeActor(ROLES.GENERAL_MANAGER, "gm-2", ["dept-1"], available),
       mgr1: makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-1", ["dept-1"], available),
       mgr2: makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-2", ["dept-1"], available),
-      sched: makeActor(
-        ROLES.SCHEDULER_MANAGER,
-        "sched-1",
-        ["dept-1"],
-        available,
-      ),
+      sched: makeActor(ROLES.SCHEDULER_MANAGER, "sched-1", ["dept-1"], available),
       vol: makeActor(ROLES.VOLUNTEER, "vol-1", ["dept-1"], available),
     };
     const { service } = setupSchedulesFixture({
@@ -486,12 +426,8 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
   test("autoAssign adds department managers and scheduler managers only when asked", async () => {
     const { people, pickedBy } = setupLeadershipFixture();
 
-    expect(
-      await pickedBy(people.mgr1, { includeDepartmentManagers: true }),
-    ).toEqual(["mgr-1", "mgr-2", "vol-1"]);
-    expect(
-      await pickedBy(people.sched, { includeSchedulerManagers: true }),
-    ).toEqual(["sched-1", "vol-1"]);
+    expect(await pickedBy(people.mgr1, { includeDepartmentManagers: true })).toEqual(["mgr-1", "mgr-2", "vol-1"]);
+    expect(await pickedBy(people.sched, { includeSchedulerManagers: true })).toEqual(["sched-1", "vol-1"]);
     expect(
       await pickedBy(people.gm1, {
         includeDepartmentManagers: true,
@@ -500,12 +436,95 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
     ).toEqual(["mgr-1", "mgr-2", "sched-1", "vol-1"]);
   });
 
+  function setupTiedVolunteers(volunteerCount) {
+    const manager = makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-1", ["dept-1"]);
+    const volunteers = Array.from({ length: volunteerCount }, (_, index) =>
+      makeActor(ROLES.VOLUNTEER, `vol-${index + 1}`, ["dept-1"], {
+        availabilities: allAvailableWeek(),
+      }),
+    );
+    const { service } = setupSchedulesFixture({
+      membersList: [manager, ...volunteers],
+      schedulesList: [
+        {
+          id: "s-1",
+          name: "Culto Noite",
+          scheduleAt: slotInstant(nextWeekdayIso(7), "19:30"),
+          published: false,
+          selfSignup: false,
+          volunteersNeeded: null,
+          department: { id: "dept-1", name: "Mídia" },
+        },
+      ],
+    });
+    const run = (options) =>
+      service.autoAssign(manager, {
+        schedules: [{ scheduleId: "s-1", volunteers: 1 }],
+        dryRun: true,
+        ...options,
+      });
+    const pickOf = (result) => result.schedules[0].assigned[0].credential.id;
+    return { run, pickOf };
+  }
+
+  test("confirming the distribution sends one notice per person, listing only published schedules", async () => {
+    const manager = makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-1", ["dept-1"]);
+    const volunteer = makeActor(ROLES.VOLUNTEER, "vol-1", ["dept-1"], { availabilities: allAvailableWeek() });
+    const sundayIso = nextWeekdayIso(7);
+    const scheduleOf = (id, time, published) => ({
+      id,
+      name: id,
+      scheduleAt: slotInstant(sundayIso, time),
+      published,
+      selfSignup: false,
+      volunteersNeeded: null,
+      department: { id: "dept-1", name: "Mídia" },
+    });
+    const { service, notifier } = setupSchedulesFixture({
+      membersList: [manager, volunteer],
+      schedulesList: [
+        scheduleOf("manha", "08:00", true),
+        scheduleOf("tarde", "14:00", false),
+        scheduleOf("noite", "19:30", true),
+      ],
+    });
+
+    await service.autoAssign(manager, {
+      schedules: ["manha", "tarde", "noite"].map((scheduleId) => ({ scheduleId, volunteers: 1 })),
+      dryRun: false,
+    });
+
+    const entries = notifier.send.mock.calls.flatMap(([sent]) => sent);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ credentialId: "vol-1", message: { scheduleIds: ["manha", "noite"] } });
+  });
+
+  test("redistributing always brings different people when another combination exists", async () => {
+    const { run, pickOf } = setupTiedVolunteers(2);
+
+    for (let seed = 0; seed < 20; seed += 1) {
+      const previous = await run({ seed });
+      const next = await run({ differentFromSeed: seed });
+      const confirmed = await run({ seed: next.seed });
+
+      expect(pickOf(next)).not.toBe(pickOf(previous));
+      expect(pickOf(confirmed)).toBe(pickOf(next));
+    }
+  });
+
+  test("redistributing repeats the seed when there is no other combination", async () => {
+    const { run, pickOf } = setupTiedVolunteers(1);
+
+    const next = await run({ differentFromSeed: 42 });
+
+    expect(next.seed).toBe(42);
+    expect(pickOf(next)).toBe("vol-1");
+  });
+
   test("includeGeneralManager adds only the general manager running it and is ignored for anyone else", async () => {
     const { people, pickedBy } = setupLeadershipFixture();
 
-    expect(await pickedBy(people.gm1, { includeGeneralManager: true })).toEqual(
-      ["gm-1", "vol-1"],
-    );
+    expect(await pickedBy(people.gm1, { includeGeneralManager: true })).toEqual(["gm-1", "vol-1"]);
     expect(
       await pickedBy(people.mgr1, {
         includeGeneralManager: true,
@@ -524,9 +543,7 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
 
     const { weekday } = weekdayAndPeriodOf(at10);
     const vol = makeActor(ROLES.VOLUNTEER, "vol-1", ["dept-1"], {
-      availabilities: [
-        { weekday, morning: true, afternoon: true, night: true },
-      ],
+      availabilities: [{ weekday, morning: true, afternoon: true, night: true }],
       unavailabilities: [
         {
           id: "u-timed",
@@ -590,17 +607,11 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
       seed: 1,
     });
 
-    const byId = Object.fromEntries(
-      autoResult.schedules.map((s) => [s.schedule.id, s]),
-    );
-    expect(byId["s-10"].assigned.map((a) => a.credential.id)).toEqual([
-      "vol-1",
-    ]);
+    const byId = Object.fromEntries(autoResult.schedules.map((s) => [s.schedule.id, s]));
+    expect(byId["s-10"].assigned.map((a) => a.credential.id)).toEqual(["vol-1"]);
     expect(byId["s-14"].assigned).toEqual([]);
     expect(byId["s-16"].assigned).toEqual([]);
-    expect(byId["s-18"].assigned.map((a) => a.credential.id)).toEqual([
-      "vol-1",
-    ]);
+    expect(byId["s-18"].assigned.map((a) => a.credential.id)).toEqual(["vol-1"]);
   });
 
   test("unavailabilitiesService.create reports conflicting assignments only inside [startAt, endAt)", async () => {
@@ -643,11 +654,7 @@ describe("GENERAL_MANAGER availability, auto-assign opt-in, and timed unavailabi
       repository: {
         create: async (_credentialId, data) => ({ id: "u-1", ...data }),
         findAssignmentsDuring: async (_credentialId, range) =>
-          assignments.filter(
-            (a) =>
-              a.schedule.scheduleAt >= range.startAt &&
-              a.schedule.scheduleAt < range.endAt,
-          ),
+          assignments.filter((a) => a.schedule.scheduleAt >= range.startAt && a.schedule.scheduleAt < range.endAt),
       },
       credentials: { findById: async (id) => ({ id, name: "Voluntário" }) },
       departments: { findById: async () => null },
@@ -694,12 +701,7 @@ describe("schedules that start less than 1h40 apart", () => {
     const manager = makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-1", ["dept-1"], {
       availabilities: [],
     });
-    const people = new Map(
-      [busy, free, manager, ...extraMembers].map((person) => [
-        person.id,
-        person,
-      ]),
-    );
+    const people = new Map([busy, free, manager, ...extraMembers].map((person) => [person.id, person]));
     const schedule = (id, time, assignments = []) => ({
       id,
       name: `Culto ${time}`,
@@ -728,17 +730,13 @@ describe("schedules that start less than 1h40 apart", () => {
         schedule(
           "s-1400",
           "14:00",
-          (assignmentsAt["s-1400"] ?? []).map((id) =>
-            assignmentOf(people.get(id)),
-          ),
+          (assignmentsAt["s-1400"] ?? []).map((id) => assignmentOf(people.get(id))),
         ),
         schedule("s-1430", "14:30"),
         schedule(
           "s-1440",
           "14:40",
-          (assignmentsAt["s-1440"] ?? []).map((id) =>
-            assignmentOf(people.get(id)),
-          ),
+          (assignmentsAt["s-1440"] ?? []).map((id) => assignmentOf(people.get(id))),
         ),
       ],
     });
@@ -753,9 +751,7 @@ describe("schedules that start less than 1h40 apart", () => {
       dryRun: true,
       seed: 7,
     });
-    expect(
-      blocked.schedules[0].assigned.map((pick) => pick.credential.id),
-    ).toEqual(["vol-free"]);
+    expect(blocked.schedules[0].assigned.map((pick) => pick.credential.id)).toEqual(["vol-free"]);
     expect(blocked.schedules[0].missing).toBe(1);
 
     const allowed = await service.autoAssign(manager, {
@@ -763,9 +759,7 @@ describe("schedules that start less than 1h40 apart", () => {
       dryRun: true,
       seed: 7,
     });
-    expect(
-      allowed.schedules[0].assigned.map((pick) => pick.credential.id).sort(),
-    ).toEqual(["vol-busy", "vol-free"]);
+    expect(allowed.schedules[0].assigned.map((pick) => pick.credential.id).sort()).toEqual(["vol-busy", "vol-free"]);
   });
 
   test("auto-assign does not put the same person in two overlapping schedules of the same run", async () => {
@@ -779,27 +773,19 @@ describe("schedules that start less than 1h40 apart", () => {
       dryRun: true,
       seed: 3,
     });
-    const picked = result.schedules.flatMap((each) =>
-      each.assigned.map((pick) => pick.credential.id),
-    );
+    const picked = result.schedules.flatMap((each) => each.assigned.map((pick) => pick.credential.id));
     expect(new Set(picked).size).toBe(picked.length);
   });
 
   test("manual assignment is refused inside the 1h40 block and accepted from 1h40 on", async () => {
     const { service, manager } = setupAfternoon();
 
-    await expect(
-      service.assign(manager, "s-1400", "vol-busy"),
-    ).rejects.toMatchObject({
+    await expect(service.assign(manager, "s-1400", "vol-busy")).rejects.toMatchObject({
       statusCode: 409,
       message: expect.stringMatching(/já tem a escala "Culto 13:00"/),
     });
-    await expect(
-      service.assign(manager, "s-1430", "vol-busy"),
-    ).rejects.toMatchObject({ statusCode: 409 });
-    await expect(
-      service.assign(manager, "s-1440", "vol-busy"),
-    ).resolves.toBeDefined();
+    await expect(service.assign(manager, "s-1430", "vol-busy")).rejects.toMatchObject({ statusCode: 409 });
+    await expect(service.assign(manager, "s-1440", "vol-busy")).resolves.toBeDefined();
   });
 
   test("candidates list the overlapping schedule and come last", async () => {
@@ -810,9 +796,7 @@ describe("schedules that start less than 1h40 apart", () => {
       departmentId: "dept-1",
       scheduleAt,
     });
-    const busy = candidates.find(
-      (candidate) => candidate.credential.id === "vol-busy",
-    );
+    const busy = candidates.find((candidate) => candidate.credential.id === "vol-busy");
     expect(busy.scheduleConflict).toMatchObject({
       id: "s-1300",
       name: "Culto 13:00",
@@ -825,11 +809,7 @@ describe("schedules that start less than 1h40 apart", () => {
       scheduleAt: ownScheduleAt,
       scheduleId: "s-1300",
     });
-    expect(
-      editingOwnSchedule.every(
-        (candidate) => candidate.scheduleConflict === null,
-      ),
-    ).toBe(true);
+    expect(editingOwnSchedule.every((candidate) => candidate.scheduleConflict === null)).toBe(true);
   });
 
   test("people who declined the other schedule are free again", async () => {
@@ -837,9 +817,7 @@ describe("schedules that start less than 1h40 apart", () => {
       firstAssigneeStatus: "DECLINED",
     });
 
-    await expect(
-      service.assign(manager, "s-1400", "vol-busy"),
-    ).resolves.toBeDefined();
+    await expect(service.assign(manager, "s-1400", "vol-busy")).resolves.toBeDefined();
   });
 
   test("moving a schedule takes out only the people now less than 1h40 from another schedule of theirs", async () => {
@@ -861,9 +839,7 @@ describe("schedules that start less than 1h40 apart", () => {
         }),
       },
     ]);
-    expect(
-      updated.assignments.map((assignment) => assignment.credential.id),
-    ).toEqual(["vol-free"]);
+    expect(updated.assignments.map((assignment) => assignment.credential.id)).toEqual(["vol-free"]);
     expect(notifier.send).toHaveBeenCalledWith(
       [
         {
@@ -876,11 +852,9 @@ describe("schedules that start less than 1h40 apart", () => {
       ],
       { except: "mgr-1" },
     );
-    expect(notifier.to).toHaveBeenCalledWith(
-      ["vol-free"],
-      expect.objectContaining({ type: "SCHEDULE_CHANGED" }),
-      { except: "mgr-1" },
-    );
+    expect(notifier.to).toHaveBeenCalledWith(["vol-free"], expect.objectContaining({ type: "SCHEDULE_CHANGED" }), {
+      except: "mgr-1",
+    });
   });
 
   test("keeping the time or moving far enough takes nobody out", async () => {
@@ -888,17 +862,12 @@ describe("schedules that start less than 1h40 apart", () => {
       assignmentsAt: { "s-1440": ["vol-busy"] },
     });
 
-    expect(
-      (await service.update(manager, "s-1440", { name: "Ensaio" }))
-        .removedAssignees,
-    ).toEqual([]);
+    expect((await service.update(manager, "s-1440", { name: "Ensaio" })).removedAssignees).toEqual([]);
     const moved = await service.update(manager, "s-1440", {
       scheduleAt: slotInstant(sundayIso, "15:00"),
     });
     expect(moved.removedAssignees).toEqual([]);
-    expect(
-      moved.assignments.map((assignment) => assignment.credential.id),
-    ).toEqual(["vol-busy"]);
+    expect(moved.assignments.map((assignment) => assignment.credential.id)).toEqual(["vol-busy"]);
   });
 
   test("substitute candidates only list active people outside the schedule, with conflicts last", async () => {
@@ -920,20 +889,11 @@ describe("schedules that start less than 1h40 apart", () => {
       assignmentsAt: { "s-1400": ["vol-req"] },
     });
 
-    const candidates = await service.substituteCandidates(
-      requester,
-      "asg-vol-req",
-    );
+    const candidates = await service.substituteCandidates(requester, "asg-vol-req");
 
-    expect(candidates.map((candidate) => candidate.credential.id)).toEqual([
-      "vol-free",
-      "mgr-1",
-      "vol-busy",
-    ]);
+    expect(candidates.map((candidate) => candidate.credential.id)).toEqual(["vol-free", "mgr-1", "vol-busy"]);
     expect(candidates.at(-1).scheduleConflict).toMatchObject({ id: "s-1300" });
-    await expect(
-      service.substituteCandidates(pending, "asg-vol-req"),
-    ).rejects.toMatchObject({ statusCode: 404 });
+    await expect(service.substituteCandidates(pending, "asg-vol-req")).rejects.toMatchObject({ statusCode: 404 });
   });
 
   test("candidatesAt and availableCredentials order members across all 7 availability buckets with conflicts sorted alphabetically last", async () => {
@@ -1082,20 +1042,13 @@ describe("schedules that start less than 1h40 apart", () => {
     });
     expect(fromCandidatesAt.map((c) => c.credential.id)).toEqual(expectedOrder);
 
-    const fromAvailable = await service.availableCredentials(
-      manager,
-      "s-target",
-    );
+    const fromAvailable = await service.availableCredentials(manager, "s-target");
     expect(fromAvailable.map((c) => c.credential.id)).toEqual(expectedOrder);
   });
 
   test("listQuery parses includeDetails and schedulesService.list forwards it to repository", async () => {
-    expect(listQuery.parse({ includeDetails: "true" }).includeDetails).toBe(
-      true,
-    );
-    expect(listQuery.parse({ includeDetails: "false" }).includeDetails).toBe(
-      false,
-    );
+    expect(listQuery.parse({ includeDetails: "true" }).includeDetails).toBe(true);
+    expect(listQuery.parse({ includeDetails: "false" }).includeDetails).toBe(false);
     expect(listQuery.parse({}).includeDetails).toBeUndefined();
 
     const listMock = jest.fn(async () => []);
@@ -1105,13 +1058,9 @@ describe("schedules that start less than 1h40 apart", () => {
     const admin = makeActor(ROLES.ADMINISTRATOR, "admin-1", []);
 
     await service.list(admin, { includeDetails: true });
-    expect(listMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ includeDetails: true }),
-    );
+    expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ includeDetails: true }));
 
     await service.list(admin, {});
-    expect(listMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ includeDetails: false }),
-    );
+    expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ includeDetails: false }));
   });
 });

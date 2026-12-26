@@ -12,6 +12,7 @@ import {
   ChurchIcon,
   MinusIcon,
   PlusIcon,
+  ShuffleIcon,
 } from "@/components/ui/icons";
 import { autoAssignSchedules } from "@/features/schedules/services/schedulesService";
 import { resolveRoleCode, ROLES } from "@/lib/roles";
@@ -41,8 +42,8 @@ function parseVolunteers(value) {
 const uniquePeopleIn = (distribution) =>
   new Set(
     distribution.schedules.flatMap((item) =>
-      item.assigned.map((pick) => pick.credential.id)
-    )
+      item.assigned.map((pick) => pick.credential.id),
+    ),
   ).size;
 
 const LEADERSHIP_OPTIONS = [
@@ -82,7 +83,7 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
   const isGeneralManager =
     resolveRoleCode(currentUser) === ROLES.GENERAL_MANAGER;
   const leadershipOptions = LEADERSHIP_OPTIONS.filter(
-    (option) => isGeneralManager || !option.onlyForGeneralManager
+    (option) => isGeneralManager || !option.onlyForGeneralManager,
   );
 
   const titleId = useId();
@@ -95,13 +96,16 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
   const [inclusion, setInclusion] = useState(NO_LEADERSHIP);
   const [preview, setPreview] = useState(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [isRedistributing, setIsRedistributing] = useState(false);
+  const [redistributionNotice, setRedistributionNotice] = useState("");
   const [formError, setFormError] = useState("");
+  const isWorking = isBusy || isRedistributing;
 
   const groups = useMemo(() => groupByMinistry(schedules), [schedules]);
   const showMinistryHeadings = groups.length > 1;
   const scheduleById = useMemo(
     () => new Map(schedules.map((schedule) => [schedule.id, schedule])),
-    [schedules]
+    [schedules],
   );
 
   useEffect(() => {
@@ -125,9 +129,9 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
 
   useEffect(() => {
     return setupRightDrawerOutsideCollapse(dialogRef.current, {
-      canCollapse: () => !isBusy,
+      canCollapse: () => !isWorking,
     });
-  }, [isBusy]);
+  }, [isWorking]);
 
   const handleDialogClose = () => {
     const dialog = dialogRef.current;
@@ -153,7 +157,7 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
       } else {
         next.set(
           schedule.id,
-          String(Math.max(schedule.assignedCount, DEFAULT_VOLUNTEERS))
+          String(Math.max(schedule.assignedCount, DEFAULT_VOLUNTEERS)),
         );
       }
       return next;
@@ -166,13 +170,13 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
   };
 
   const stepCount = (scheduleId, delta) => {
-    const current = parseVolunteers(counts.get(scheduleId)) ?? DEFAULT_VOLUNTEERS;
+    const current =
+      parseVolunteers(counts.get(scheduleId)) ?? DEFAULT_VOLUNTEERS;
     const next = Math.min(MAX_VOLUNTEERS, Math.max(1, current + delta));
     setCount(scheduleId, String(next));
   };
 
-  const allSelected =
-    schedules.length > 0 && counts.size === schedules.length;
+  const allSelected = schedules.length > 0 && counts.size === schedules.length;
 
   const toggleAll = () => {
     setFormError("");
@@ -184,8 +188,8 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
               schedule.id,
               counts.get(schedule.id) ??
                 String(Math.max(schedule.assignedCount, DEFAULT_VOLUNTEERS)),
-            ])
-          )
+            ]),
+          ),
     );
   };
 
@@ -207,14 +211,15 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
     const requests = buildRequest();
     if (!requests) {
       setFormError(
-        `Informe um número de voluntários entre 1 e ${MAX_VOLUNTEERS} em cada escala selecionada.`
+        `Informe um número de voluntários entre 1 e ${MAX_VOLUNTEERS} em cada escala selecionada.`,
       );
       return;
     }
 
     const effectiveInclusion = {
       ...inclusion,
-      includeGeneralManager: isGeneralManager && inclusion.includeGeneralManager,
+      includeGeneralManager:
+        isGeneralManager && inclusion.includeGeneralManager,
     };
     setIsBusy(true);
     const res = await autoAssignSchedules({
@@ -234,6 +239,31 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
       inclusion: effectiveInclusion,
       result: res.data,
     });
+  };
+
+  const handleRedistribute = async () => {
+    if (!preview) return;
+    setFormError("");
+    setRedistributionNotice("");
+    setIsRedistributing(true);
+    const res = await autoAssignSchedules({
+      schedules: preview.requests,
+      dryRun: true,
+      differentFromSeed: preview.result.seed,
+      ...preview.inclusion,
+    });
+    setIsRedistributing(false);
+
+    if (!res.ok || !res.data) {
+      setFormError(res.error || "Não foi possível refazer a distribuição.");
+      return;
+    }
+    setRedistributionNotice(
+      res.data.seed === preview.result.seed
+        ? "Não encontramos outra combinação com as regras e a disponibilidade atuais."
+        : "Nova distribuição pronta.",
+    );
+    setPreview({ ...preview, result: res.data });
   };
 
   const handleConfirm = async () => {
@@ -259,7 +289,7 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
     toast.success(
       people === 1
         ? "1 pessoa escalada pela distribuição automática."
-        : `${people} pessoas escaladas pela distribuição automática.`
+        : `${people} pessoas escaladas pela distribuição automática.`,
     );
   };
 
@@ -274,7 +304,7 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
       onCancel={(event) => {
         if (event.cancelable) {
           event.preventDefault();
-          if (!isBusy) closeDrawer();
+          if (!isWorking) closeDrawer();
         }
       }}
       onClose={handleDialogClose}
@@ -284,7 +314,7 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
           ref={closeBtnRef}
           type="button"
           aria-label="Fechar distribuição automática"
-          disabled={isBusy}
+          disabled={isWorking}
           className={actionStyles.closeButton}
           onClick={closeDrawer}
         >
@@ -337,7 +367,7 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
                             type="checkbox"
                             name={option.key}
                             checked={isChecked}
-                            disabled={isBusy}
+                            disabled={isWorking}
                             className={styles.chipInput}
                             onChange={(event) => {
                               const { checked } = event.currentTarget;
@@ -459,7 +489,7 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
                                   <button
                                     type="button"
                                     aria-label="Uma pessoa a menos"
-                                    disabled={isBusy || (parsed ?? 1) <= 1}
+                                    disabled={isWorking || (parsed ?? 1) <= 1}
                                     className={styles.stepperButton}
                                     onClick={() => stepCount(schedule.id, -1)}
                                   >
@@ -480,7 +510,7 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
                                     onChange={(event) =>
                                       setCount(
                                         schedule.id,
-                                        event.currentTarget.value
+                                        event.currentTarget.value,
                                       )
                                     }
                                   />
@@ -488,7 +518,8 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
                                     type="button"
                                     aria-label="Uma pessoa a mais"
                                     disabled={
-                                      isBusy || (parsed ?? 0) >= MAX_VOLUNTEERS
+                                      isWorking ||
+                                      (parsed ?? 0) >= MAX_VOLUNTEERS
                                     }
                                     className={styles.stepperButton}
                                     onClick={() => stepCount(schedule.id, 1)}
@@ -509,7 +540,8 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
           ) : (
             <>
               <p className={styles.intro}>
-                Nada é salvo até você confirmar. Volte para ajustar se precisar.
+                Nada é salvo até você confirmar. Redistribua para ver outra
+                combinação de pessoas.
               </p>
 
               <dl className={styles.stats}>
@@ -528,6 +560,21 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
                   </div>
                 )}
               </dl>
+
+              <div className={styles.redistribute}>
+                <button
+                  type="button"
+                  disabled={isWorking || result.assignedTotal === 0}
+                  className={styles.redistributeButton}
+                  onClick={handleRedistribute}
+                >
+                  <ShuffleIcon className={styles.redistributeIcon} />
+                  {isRedistributing ? "Redistribuindo…" : "Redistribuir"}
+                </button>
+                <p role="status" className={styles.redistributeNotice}>
+                  {redistributionNotice}
+                </p>
+              </div>
 
               <ul className={styles.resultList}>
                 {result.schedules.map((item) => {
@@ -619,20 +666,21 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
             <>
               <button
                 type="button"
-                disabled={isBusy}
+                disabled={isWorking}
                 className={actionStyles.cancelButton}
                 onClick={() => {
                   setPreview(null);
+                  setRedistributionNotice("");
                   setFormError("");
                 }}
               >
-                Voltar e ajustar
+                Voltar
               </button>
               <SaveButton
                 key="confirm"
                 type="button"
                 isSaving={isBusy}
-                disabled={isBusy || result.assignedTotal === 0}
+                disabled={isWorking || result.assignedTotal === 0}
                 className={actionStyles.confirmButton}
                 onClick={handleConfirm}
               >
@@ -643,7 +691,7 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
             <>
               <button
                 type="button"
-                disabled={isBusy}
+                disabled={isWorking}
                 className={actionStyles.cancelButton}
                 onClick={closeDrawer}
               >
@@ -653,7 +701,7 @@ export function AutoAssignDrawer({ schedules = [], onClose }) {
                 key="preview"
                 type="button"
                 isSaving={isBusy}
-                disabled={isBusy || schedules.length === 0}
+                disabled={isWorking || schedules.length === 0}
                 className={actionStyles.confirmButton}
                 onClick={handlePreview}
               >

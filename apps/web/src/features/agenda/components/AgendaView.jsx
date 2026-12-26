@@ -37,6 +37,7 @@ import {
   formatAgendaEventForUi,
   getAgendaWindow,
   listAgendaEvents,
+  publishAgendaEvents,
   listLiveStandalonePrograms,
   updateAgendaEvent,
 } from "@/features/agenda/services/agendaService";
@@ -458,8 +459,7 @@ export function AgendaView() {
     const agendaLive = events.filter((event) => {
       const status = statusById.get(event.id);
       return (
-        status === EVENT_STATUS.CONTROLLED_LIVE ||
-        status === EVENT_STATUS.LIVE
+        status === EVENT_STATUS.CONTROLLED_LIVE || status === EVENT_STATUS.LIVE
       );
     });
     return [...agendaLive, ...liveStandalonePrograms].sort(
@@ -586,12 +586,15 @@ export function AgendaView() {
         details: [
           `${event.fullDateLabel} • ${event.timesLabel}`,
           ...(event.departments.length > 0
-            ? [event.departments.map((department) => department.name).join(", ")]
+            ? [
+                event.departments
+                  .map((department) => department.name)
+                  .join(", "),
+              ]
             : []),
         ],
       })),
-      publishItem: (eventId) =>
-        updateAgendaEvent(eventId, { published: true }),
+      publishItems: publishAgendaEvents,
       onPublished: refreshAfterChange,
     });
   };

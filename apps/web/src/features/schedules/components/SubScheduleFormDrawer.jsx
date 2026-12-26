@@ -793,14 +793,13 @@ export function SubScheduleFormDrawer({
 
       <div className={styles.scheduleDrawerHeader}>
         <div>
-          <p className={styles.scheduleDrawerEyebrow}>{parentSchedule.title}</p>
           <h2 id={drawerTitleId} className={styles.scheduleDrawerTitle}>
             {isEditing ? "Editar subescala" : "Nova subescala"}
           </h2>
-          <p className={styles.scheduleDrawerWindowNote}>
-            Evento de {formatIsoDatePtBr(parentSchedule.dateIso)} (
-            {parentSchedule.time}) a{" "}
-            {formatIsoDatePtBr(parentSchedule.endDateIso)} (
+          <p className={styles.scheduleDrawerSubtitle}>
+            {parentSchedule.title}, de{" "}
+            {formatIsoDatePtBr(parentSchedule.dateIso)} ({parentSchedule.time})
+            a {formatIsoDatePtBr(parentSchedule.endDateIso)} (
             {parentSchedule.endTime}).
           </p>
         </div>

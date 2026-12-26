@@ -11,6 +11,11 @@ import {
   CloseIcon,
   SwapIcon,
 } from "@/components/ui/icons";
+import {
+  APP_TIME_ZONE,
+  extractDateAndTimeInZone,
+  formatScheduleDateDisplay,
+} from "@/features/schedules/utils/scheduleDates";
 import styles from "./NotificationBell.module.css";
 
 const relativeTime = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
@@ -26,12 +31,21 @@ function formatWhen(isoDate) {
   const elapsedSeconds = (Date.now() - new Date(isoDate).getTime()) / 1000;
   if (elapsedSeconds < 60) return "agora";
   const step = TIME_STEPS.find(
-    ({ seconds, limit }) => elapsedSeconds / seconds < limit
+    ({ seconds, limit }) => elapsedSeconds / seconds < limit,
   );
   return relativeTime.format(
     -Math.floor(elapsedSeconds / step.seconds),
-    step.unit
+    step.unit,
   );
+}
+
+function describeSchedule({ name, scheduleAt, department }) {
+  const { dateIso, time } = extractDateAndTimeInZone(scheduleAt, APP_TIME_ZONE);
+  const { day, monthShort, weekdayFull } = formatScheduleDateDisplay(dateIso);
+  return {
+    when: `${weekdayFull}, ${day} ${monthShort} às ${time}`,
+    label: `${name} (${department.name})`,
+  };
 }
 
 const plural = (count, singular, pluralForm) =>
@@ -87,12 +101,12 @@ const URGENT_COPY = {
 function bellLabel(unreadCount, urgentCount) {
   const parts = [];
   if (urgentCount > 0) {
-    parts.push(`${urgentCount} ${plural(urgentCount, "urgência", "urgências")}`);
+    parts.push(
+      `${urgentCount} ${plural(urgentCount, "urgência", "urgências")}`,
+    );
   }
   if (unreadCount > 0) {
-    parts.push(
-      `${unreadCount} não ${plural(unreadCount, "lida", "lidas")}`
-    );
+    parts.push(`${unreadCount} não ${plural(unreadCount, "lida", "lidas")}`);
   }
   return parts.length ? `Notificações (${parts.join(", ")})` : "Notificações";
 }
@@ -115,7 +129,9 @@ export function NotificationBell({ center }) {
   const handleOpenUrgent = (item) => {
     popoverRef.current?.hidePopover?.();
     if (item.link) router.push(item.link);
-    window.dispatchEvent(new CustomEvent("servus:urgent-action", { detail: item }));
+    window.dispatchEvent(
+      new CustomEvent("servus:urgent-action", { detail: item }),
+    );
   };
 
   const handleOpen = (notification) => {
@@ -188,7 +204,9 @@ export function NotificationBell({ center }) {
                         <Icon />
                       </span>
                       <span className={styles.urgentText}>
-                        <span className={styles.urgentTitle}>{title(item)}</span>
+                        <span className={styles.urgentTitle}>
+                          {title(item)}
+                        </span>
                         <span className={styles.urgentDesc}>{description}</span>
                       </span>
                       <ChevronRightIcon className={styles.urgentChevron} />
@@ -240,6 +258,24 @@ export function NotificationBell({ center }) {
                       <span className="visually-hidden"> (não lida)</span>
                     )}
                   </span>
+                  {notification.schedules?.length > 1 && (
+                    <span className={styles.scheduleGroup}>
+                      {notification.schedules.map((schedule) => {
+                        const { when, label } = describeSchedule(schedule);
+                        return (
+                          <span
+                            key={schedule.id}
+                            className={styles.scheduleGroupItem}
+                          >
+                            <span className={styles.scheduleGroupName}>
+                              {label}
+                            </span>
+                            <span>{when}</span>
+                          </span>
+                        );
+                      })}
+                    </span>
+                  )}
                   <span className={styles.notificationDesc}>
                     {notification.body}
                   </span>

@@ -70,6 +70,7 @@ import {
   listSchedules,
   requestScheduleChange,
   signUpForSchedule,
+  publishSchedules,
   updateSchedule,
 } from "@/features/schedules/services/schedulesService";
 import {
@@ -598,7 +599,10 @@ function EventSongsSection({
                     </div>
                   </div>
 
-                  <div className={styles.eventSongControls} data-sortable-ignore>
+                  <div
+                    className={styles.eventSongControls}
+                    data-sortable-ignore
+                  >
                     <button
                       type="button"
                       className={`${styles.eventSongMiniBtn} ${styles.eventSongLyricsBtn}`}
@@ -1002,8 +1006,7 @@ export function MonthlyScheduleView() {
         ],
         warning: event.assignedCount === 0 ? "Ninguém escalado ainda" : null,
       })),
-      publishItem: (scheduleId) =>
-        updateSchedule(scheduleId, { published: true }),
+      publishItems: publishSchedules,
       onPublished: async () => {
         await refreshSchedules();
         broadcastWorkspaceSync();
@@ -1370,7 +1373,10 @@ export function MonthlyScheduleView() {
 
   const triggerUrgentAction = useCallback(
     async (actionType) => {
-      if (actionType === "AGENDA_SCHEDULE_CONFLICTS" || actionType === "conflicts") {
+      if (
+        actionType === "AGENDA_SCHEDULE_CONFLICTS" ||
+        actionType === "conflicts"
+      ) {
         const conflicts = await loadAgendaConflicts();
         if (conflicts.length > 0) openAgendaConflictsDrawer(conflicts);
         return true;
@@ -2874,10 +2880,10 @@ export function MonthlyScheduleView() {
           <div className={styles.heroBody}>
             <div className={styles.heroTopRow}>
               <div>
-                <p className={styles.ministryKicker}>
+                <h2 className={styles.heroTitle}>{nextUserSchedule.title}</h2>
+                <p className={styles.heroMinistry}>
                   {nextUserSchedule.ministryName}
                 </p>
-                <h2 className={styles.heroTitle}>{nextUserSchedule.title}</h2>
               </div>
 
               <span

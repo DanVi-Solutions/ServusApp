@@ -2,46 +2,28 @@ import { z } from "zod";
 import { uuidParam } from "../../shared/http/schemas.js";
 import { MAX_LEAD_MINUTES } from "../../shared/time/agendaSlots.js";
 
-const name = z
-  .string()
-  .trim()
-  .min(2, "Nome muito curto")
-  .max(80, "Nome muito longo")
-  .meta({
-    description:
-      "Nome do evento na agenda. As escalas geradas começam com este nome.",
-    example: "Profetizando",
-  });
+const name = z.string().trim().min(2, "Nome muito curto").max(80, "Nome muito longo").meta({
+  description: "Nome do evento na agenda. As escalas geradas começam com este nome.",
+  example: "Profetizando",
+});
 
-const description = z
-  .string()
-  .trim()
-  .max(255, "Descrição muito longa")
-  .meta({ description: "Descrição livre." });
+const description = z.string().trim().max(255, "Descrição muito longa").meta({ description: "Descrição livre." });
 
-const location = z
-  .string()
-  .trim()
-  .max(120, "Local muito longo")
-  .meta({
-    description: "Onde o evento acontece.",
-    example: "Templo principal",
-  });
+const location = z.string().trim().max(120, "Local muito longo").meta({
+  description: "Onde o evento acontece.",
+  example: "Templo principal",
+});
 
 const date = z.iso
   .date("Use a data no formato AAAA-MM-DD")
   .meta({ description: "Data de início do evento.", example: "2026-12-12" });
 
-const endDate = z.iso
-  .date("Use a data no formato AAAA-MM-DD")
-  .meta({
-    description: "Data de término do evento (padrão: mesma data de início).",
-    example: "2026-12-14",
-  });
+const endDate = z.iso.date("Use a data no formato AAAA-MM-DD").meta({
+  description: "Data de término do evento (padrão: mesma data de início).",
+  example: "2026-12-14",
+});
 
-const wallTime = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use o formato HH:mm");
+const wallTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use o formato HH:mm");
 
 const startTime = wallTime.meta({
   description: "Horário de início do evento na data inicial (HH:mm).",
@@ -79,16 +61,9 @@ const leadMinutesByDepartment = z
 export const idParams = z.object({ id: uuidParam("ID do evento da agenda") });
 
 export const listQuery = z.object({
-  year: z.coerce
-    .number()
-    .int()
-    .min(2000)
-    .max(2100)
-    .optional()
-    .meta({
-      description:
-        "Ciclo anual: de 1º de janeiro até o primeiro domingo de janeiro do ano seguinte.",
-    }),
+  year: z.coerce.number().int().min(2000).max(2100).optional().meta({
+    description: "Ciclo anual: de 1º de janeiro até o primeiro domingo de janeiro do ano seguinte.",
+  }),
 });
 
 export const createBody = z
@@ -122,17 +97,20 @@ export const createBody = z
     }
   });
 
+export const publishBody = z.object({
+  eventIds: z
+    .array(uuidParam("ID do evento da agenda"))
+    .min(1, "Selecione ao menos um evento")
+    .max(500)
+    .transform((ids) => [...new Set(ids)])
+    .meta({ description: "Eventos em rascunho que serão publicados." }),
+});
+
 export const updateBody = z
   .object({
     name: name.optional(),
-    description: description
-      .nullable()
-      .optional()
-      .meta({ description: "Envie `null` para apagar." }),
-    location: location
-      .nullable()
-      .optional()
-      .meta({ description: "Envie `null` para apagar." }),
+    description: description.nullable().optional().meta({ description: "Envie `null` para apagar." }),
+    location: location.nullable().optional().meta({ description: "Envie `null` para apagar." }),
     date: date.optional(),
     endDate: endDate.optional(),
     startTime: startTime.optional(),
@@ -142,18 +120,14 @@ export const updateBody = z
         "`true` publica o evento: ele aparece para todos e os ministérios passam a receber as escalas. Um evento publicado não volta para rascunho.",
     }),
     leadMinutesByDepartment: leadMinutesByDepartment.optional().meta({
-      description:
-        "Antecedência por ministério. Envie só os ministérios que mudaram; os demais mantêm o valor atual.",
+      description: "Antecedência por ministério. Envie só os ministérios que mudaram; os demais mantêm o valor atual.",
     }),
     departmentIds: departmentIds.optional().meta({
       description:
         "Lista completa dos ministérios do evento. Quem não é administrador só pode incluir ou retirar os ministérios que gerencia.",
     }),
   })
-  .refine(
-    (data) => Object.values(data).some((value) => value !== undefined),
-    "Informe ao menos um campo",
-  );
+  .refine((data) => Object.values(data).some((value) => value !== undefined), "Informe ao menos um campo");
 
 export const resolveScheduleConflictsBody = z.object({
   resolutions: z

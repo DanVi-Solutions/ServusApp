@@ -45,11 +45,6 @@
   gap: 0.35rem;
 }
 
-.dangerEyebrow {
-  composes: dangerEyebrow from "../../profile/components/ProfileView.module.css";
-  margin-block-end: 0;
-}
-
 .dangerButton {
   composes: dangerButton from "../../profile/components/ProfileView.module.css";
 }

@@ -82,7 +82,6 @@ export function buildAgendaExportPayload({
 function toDocument(payload) {
   return {
     header: {
-      eyebrow: "EVENTOS DA IGREJA",
       title: "Agenda Anual",
       period: payload.periodLabel,
       note: "",
@@ -108,7 +107,6 @@ function toDocument(payload) {
     })),
     footer: {
       url: PUBLIC_AGENDA_URL,
-      eyebrow: "AGENDA ANUAL",
       heading: "Acompanhe a agenda da igreja",
       description:
         "Escaneie o QR Code ao lado ou acesse o link abaixo para ver todos os eventos do ano.",

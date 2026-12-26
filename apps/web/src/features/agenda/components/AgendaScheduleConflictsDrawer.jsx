@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
 import { SaveButton, saveFooterClassName } from "@/components/ui/SaveButton";
+import { useToast } from "@/components/ui/ToastProvider";
 import {
   AlertCircleIcon,
   CalendarConflictIcon,
@@ -92,17 +93,23 @@ function buildMergeFeedback({ showSongs, hasSubSchedules }) {
   return `Mantém os dados da Agenda e transfere ${listFormatter.format(items)}.`;
 }
 
+function describeDropped({ name, scheduleName }) {
+  return `${name} saiu de "${scheduleName}" por já ter outra escala no mesmo horário. Escolha outra pessoa.`;
+}
+
 export function AgendaScheduleConflictsDrawer({
   conflicts: initialConflicts = [],
   onResolved,
   onClose,
 }) {
   const { currentUser } = usePrivateWorkspace();
+  const toast = useToast();
   const showDepartmentHeader = isAdmin(currentUser);
 
   const titleId = useId();
   const dialogRef = useRef(null);
   const closeBtnRef = useRef(null);
+  const errorRef = useRef(null);
   const isCleaningUpRef = useRef(false);
 
   const [resolvedIds, setResolvedIds] = useState(() => new Set());
@@ -152,6 +159,10 @@ export function AgendaScheduleConflictsDrawer({
       canCollapse: () => !isBusy,
     });
   }, [isBusy]);
+
+  useEffect(() => {
+    if (formError) errorRef.current?.scrollIntoView({ block: "nearest" });
+  }, [formError]);
 
   const handleDialogClose = () => {
     const dialog = dialogRef.current;
@@ -206,6 +217,10 @@ export function AgendaScheduleConflictsDrawer({
     }
 
     await onResolved?.();
+    const dropped = result.data?.droppedAssignees ?? [];
+    if (dropped.length > 0) {
+      toast.error(dropped.map(describeDropped).join(" "));
+    }
 
     const doneSet = new Set(decidedEntries.map((entry) => entry.conflictId));
     const leftCount = pending.filter((item) => !doneSet.has(item.id)).length;
@@ -497,7 +512,11 @@ export function AgendaScheduleConflictsDrawer({
           )}
 
           {formError && (
-            <div className={drawerStyles.formBannerError} role="alert">
+            <div
+              ref={errorRef}
+              className={drawerStyles.formBannerError}
+              role="alert"
+            >
               <AlertCircleIcon className={drawerStyles.fieldErrorIcon} />
               <span>{formError}</span>
             </div>

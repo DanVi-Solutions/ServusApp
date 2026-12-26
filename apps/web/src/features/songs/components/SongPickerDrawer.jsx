@@ -26,10 +26,7 @@ import {
   setupRightDrawerOutsideCollapse,
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
-import {
-  SongCoverArt,
-  formatSongDuration,
-} from "./SongCoverArt";
+import { SongCoverArt, formatSongDuration } from "./SongCoverArt";
 import styles from "./SongsView.module.css";
 
 export function SongPickerDrawer({
@@ -42,7 +39,7 @@ export function SongPickerDrawer({
   const { notifySchedulesChanged, notifySongsChanged } = usePrivateWorkspace();
   const toast = useToast();
   const scheduleId = schedule?.id || "";
-  const scheduleTitle = schedule?.title || schedule?.name || "ESCALA DO CULTO";
+  const scheduleTitle = schedule?.title || schedule?.name || "Escala do culto";
 
   const isEditing = mode === "edit" && Boolean(song);
 
@@ -72,33 +69,37 @@ export function SongPickerDrawer({
 
   const [showFormFields, setShowFormFields] = useState(isEditing);
   const [selectedDeezerId, setSelectedDeezerId] = useState(() =>
-    isEditing ? song?.deezerTrackId || "" : ""
+    isEditing ? song?.deezerTrackId || "" : "",
   );
-  const [title, setTitle] = useState(() => (isEditing ? song?.title || "" : ""));
+  const [title, setTitle] = useState(() =>
+    isEditing ? song?.title || "" : "",
+  );
   const [artist, setArtist] = useState(() =>
-    isEditing ? song?.artist || "" : ""
+    isEditing ? song?.artist || "" : "",
   );
-  const [album, setAlbum] = useState(() => (isEditing ? song?.album || "" : ""));
+  const [album, setAlbum] = useState(() =>
+    isEditing ? song?.album || "" : "",
+  );
   const [coverUrl, setCoverUrl] = useState(() =>
-    isEditing ? song?.coverUrl || "" : ""
+    isEditing ? song?.coverUrl || "" : "",
   );
   const [deezerLink, setDeezerLink] = useState(() =>
-    isEditing ? song?.deezerLink || "" : ""
+    isEditing ? song?.deezerLink || "" : "",
   );
   const [durationSeconds, setDurationSeconds] = useState(() =>
-    isEditing ? song?.durationSeconds || null : null
+    isEditing ? song?.durationSeconds || null : null,
   );
   const [musicalKey, setMusicalKey] = useState(() =>
-    isEditing ? song?.musicalKey || "" : ""
+    isEditing ? song?.musicalKey || "" : "",
   );
   const [bpm, setBpm] = useState(() =>
-    isEditing && song?.bpm != null ? String(song.bpm) : ""
+    isEditing && song?.bpm != null ? String(song.bpm) : "",
   );
   const [lyrics, setLyrics] = useState(() =>
-    isEditing ? song?.lyrics || "" : ""
+    isEditing ? song?.lyrics || "" : "",
   );
   const [lyricsSource, setLyricsSource] = useState(() =>
-    isEditing ? song?.lyricsSource || "" : ""
+    isEditing ? song?.lyricsSource || "" : "",
   );
   const [isLoadingTrackDetails, setIsLoadingTrackDetails] = useState(false);
   const [isLoadingLyrics, setIsLoadingLyrics] = useState(false);
@@ -180,11 +181,11 @@ export function SongPickerDrawer({
         setCatalogError("");
       } else {
         setCatalogError(
-          res.error || "Não foi possível consultar o catálogo do Deezer."
+          res.error || "Não foi possível consultar o catálogo do Deezer.",
         );
       }
     },
-    [scheduleId]
+    [scheduleId],
   );
 
   useEffect(() => {
@@ -204,7 +205,12 @@ export function SongPickerDrawer({
   }, [catalogQuery, isEditing, runCatalogSearch]);
 
   const fetchLyricsForTrack = useCallback(
-    async ({ title: trackTitle, artist: trackArtist, album: trackAlbum, duration }) => {
+    async ({
+      title: trackTitle,
+      artist: trackArtist,
+      album: trackAlbum,
+      duration,
+    }) => {
       if (!trackTitle?.trim() || !trackArtist?.trim() || !scheduleId) return;
       const reqId = ++lyricsSeqRef.current;
       setIsLoadingLyrics(true);
@@ -226,11 +232,11 @@ export function SongPickerDrawer({
         setLyricsStatusNote("");
       } else {
         setLyricsStatusNote(
-          "Letra não encontrada automaticamente. Você pode colar ou digitar abaixo."
+          "Letra não encontrada automaticamente. Você pode colar ou digitar abaixo.",
         );
       }
     },
-    [scheduleId]
+    [scheduleId],
   );
 
   const fetchTrackDetailsForTrack = useCallback(
@@ -251,7 +257,7 @@ export function SongPickerDrawer({
         }
       }
     },
-    [scheduleId]
+    [scheduleId],
   );
 
   const handleSelectTrack = (track) => {
@@ -293,7 +299,7 @@ export function SongPickerDrawer({
     audio.volume = 0.7;
     audio.addEventListener("ended", () => {
       setPlayingTrackId((current) =>
-        current === track.deezerTrackId ? "" : current
+        current === track.deezerTrackId ? "" : current,
       );
     });
     audio.play().catch(() => {
@@ -333,9 +339,7 @@ export function SongPickerDrawer({
     }
 
     const cleanLyrics = lyrics.trim();
-    const resolvedSource = cleanLyrics
-      ? lyricsSource || "MANUAL"
-      : null;
+    const resolvedSource = cleanLyrics ? lyricsSource || "MANUAL" : null;
 
     const payload = {
       title: cleanTitle,
@@ -371,7 +375,7 @@ export function SongPickerDrawer({
     toast.success(
       isEditing
         ? `"${cleanTitle}" atualizada.`
-        : `"${cleanTitle}" adicionada a "${scheduleTitle}".`
+        : `"${cleanTitle}" adicionada a "${scheduleTitle}".`,
     );
   };
 
@@ -394,12 +398,10 @@ export function SongPickerDrawer({
     >
       <div className={styles.drawerHeader}>
         <div>
-          <p className={styles.drawerEyebrow}>
-            {scheduleTitle}
-          </p>
           <h2 id={drawerTitleId} className={styles.drawerTitle}>
             {isEditing ? "Editar música" : "Adicionar música"}
           </h2>
+          <p className={styles.drawerSubtitle}>{scheduleTitle}</p>
         </div>
 
         <button
@@ -488,12 +490,10 @@ export function SongPickerDrawer({
                   aria-label="Resultados da busca"
                 >
                   {catalogResults.map((track) => {
-                    const isSelected =
-                      selectedDeezerId === track.deezerTrackId;
-                    const isPlaying =
-                      playingTrackId === track.deezerTrackId;
+                    const isSelected = selectedDeezerId === track.deezerTrackId;
+                    const isPlaying = playingTrackId === track.deezerTrackId;
                     const durationText = formatSongDuration(
-                      track.durationSeconds
+                      track.durationSeconds,
                     );
 
                     return (
@@ -541,7 +541,9 @@ export function SongPickerDrawer({
                                 ? `Parar prévia de ${track.title}`
                                 : `Ouvir prévia de ${track.title}`
                             }
-                            title={isPlaying ? "Parar prévia" : "Ouvir prévia (30s)"}
+                            title={
+                              isPlaying ? "Parar prévia" : "Ouvir prévia (30s)"
+                            }
                             className={`${styles.previewBtn} ${
                               isPlaying ? styles.previewBtnPlaying : ""
                             }`}
@@ -603,7 +605,10 @@ export function SongPickerDrawer({
 
                 <div className={styles.fieldGroup}>
                   <div className={styles.fieldLabelRow}>
-                    <label htmlFor={artistInputId} className={styles.fieldLabel}>
+                    <label
+                      htmlFor={artistInputId}
+                      className={styles.fieldLabel}
+                    >
                       Artista / Ministério
                     </label>
                     <span className={styles.requiredTag}>Obrigatório</span>
@@ -663,7 +668,9 @@ export function SongPickerDrawer({
                     max={300}
                     step={1}
                     value={bpm}
-                    placeholder={isLoadingTrackDetails ? "Buscando..." : "Ex.: 72"}
+                    placeholder={
+                      isLoadingTrackDetails ? "Buscando..." : "Ex.: 72"
+                    }
                     className={styles.input}
                     onChange={(event) => {
                       bpmEditedRef.current = true;
