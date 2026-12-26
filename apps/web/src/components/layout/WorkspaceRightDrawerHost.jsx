@@ -3,6 +3,7 @@
 import { AgendaEventDetailDrawer } from "@/features/agenda/components/AgendaEventDetailDrawer";
 import { AgendaEventFormDrawer } from "@/features/agenda/components/AgendaEventFormDrawer";
 import { AgendaExportDrawer } from "@/features/agenda/components/AgendaExportDrawer";
+import { AgendaScheduleConflictsDrawer } from "@/features/agenda/components/AgendaScheduleConflictsDrawer";
 import { UnavailabilityFormDrawer } from "@/features/availability/components/UnavailabilityFormDrawer";
 import { DemandDetailDrawer } from "@/features/demands/components/DemandDetailDrawer";
 import { DemandFormDrawer } from "@/features/demands/components/DemandFormDrawer";
@@ -18,6 +19,7 @@ import { MinistryFormDrawer } from "@/features/ministries/components/MinistryFor
 import { ParticipantFormDrawer } from "@/features/participants/components/ParticipantFormDrawer";
 import { RecurringEventFormDrawer } from "@/features/recurring-events/components/RecurringEventFormDrawer";
 import { AutoAssignDrawer } from "@/features/schedules/components/AutoAssignDrawer";
+import { PublishBatchDrawer } from "@/features/schedules/components/PublishBatchDrawer";
 import { ReplaceDeclinedDrawer } from "@/features/schedules/components/ReplaceDeclinedDrawer";
 import { ScheduleFormDrawer } from "@/features/schedules/components/ScheduleFormDrawer";
 import { SubScheduleFormDrawer } from "@/features/schedules/components/SubScheduleFormDrawer";
@@ -61,6 +63,15 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
           event={payload.event}
           window={payload.window}
           onSaved={payload.onSaved}
+          onClose={handleClose}
+        />
+      );
+    case "agenda-schedule-conflicts":
+      return (
+        <AgendaScheduleConflictsDrawer
+          key={key}
+          conflicts={payload.conflicts}
+          onResolved={payload.onResolved}
           onClose={handleClose}
         />
       );
@@ -174,6 +185,17 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
         <AutoAssignDrawer
           key={key}
           schedules={payload.schedules}
+          onClose={handleClose}
+        />
+      );
+    case "publish-batch":
+      return (
+        <PublishBatchDrawer
+          key={key}
+          kind={payload.kind}
+          items={payload.items}
+          publishItems={payload.publishItems}
+          onPublished={payload.onPublished}
           onClose={handleClose}
         />
       );

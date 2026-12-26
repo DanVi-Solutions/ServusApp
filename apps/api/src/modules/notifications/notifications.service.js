@@ -1,19 +1,32 @@
-import { isAdmin } from "../../shared/auth/roles.js";
+import { managedScheduleDepartmentIds } from "../../shared/auth/departmentAccess.js";
+import { hasScheduleManagementRole, isAdmin, isDeveloper } from "../../shared/auth/roles.js";
 import { AppError } from "../../shared/errors/AppError.js";
+import { agendaCycleRange, agendaWindow } from "../../shared/time/agendaWindow.js";
+import { canEditAgenda } from "../agenda/agenda.policy.js";
 import { pushTestMessage } from "./notifications.messages.js";
 import { notifier as defaultNotifier } from "./notifications.notifier.js";
 import { pushConfig } from "./notifications.push.js";
 import { notificationsRepository } from "./notifications.repository.js";
 import { pushSubscriptionsRepository } from "./push-subscriptions.repository.js";
+import { presentNotification } from "./notifications.scheduleGroups.js";
 
 const NOT_FOUND = "Notificação não encontrada";
 
 export const URGENT = Object.freeze({
+  AGENDA_SCHEDULE_CONFLICTS: "AGENDA_SCHEDULE_CONFLICTS",
+  DECLINED_ASSIGNMENTS: "DECLINED_ASSIGNMENTS",
   CHANGE_REQUESTS: "CHANGE_REQUESTS_RECEIVED",
+  CHANGE_REQUESTS_REJECTED: "CHANGE_REQUESTS_REJECTED",
   PENDING_CONFIRMATIONS: "PENDING_CONFIRMATIONS",
+  AGENDA_NEXT_YEAR_PLANNING: "AGENDA_NEXT_YEAR_PLANNING",
 });
 
 const URGENT_LINK = "/schedule?scope=my-scales";
+const AGENDA_CONFLICTS_LINK = "/schedule?urgent=conflicts";
+const DECLINED_ASSIGNMENTS_LINK = "/schedule?urgent=declined";
+const RECEIVED_SUB_LINK = "/schedule?scope=my-scales&urgent=received-substitution";
+const REJECTED_SUB_LINK = "/schedule?scope=my-scales&urgent=rejected-substitution";
+const AGENDA_PLANNING_LINK = "/agenda";
 
 function assertCanReceivePush(auth) {
   if (isAdmin(auth)) {
@@ -42,19 +55,94 @@ export function createNotificationsService({
       ]);
       const hasMore = items.length > limit;
       const page = hasMore ? items.slice(0, limit) : items;
-      return { items: page, nextCursor: hasMore ? page.at(-1).id : null, unreadCount };
+      return { items: page.map(presentNotification), nextCursor: hasMore ? page.at(-1).id : null, unreadCount };
     },
 
-    async urgent(auth) {
-      const now = new Date();
-      const [changeRequests, pendingConfirmations] = await Promise.all([
+    async urgent(auth, { now = new Date() } = {}) {
+      const canReviewScheduleIssues = isAdmin(auth) || hasScheduleManagementRole(auth.role);
+      const managedDeptIds = isAdmin(auth) ? null : managedScheduleDepartmentIds(auth);
+
+      const window = agendaWindow(now);
+      const nextCycle = window.cycles.find((cycle) => cycle.year > window.cycleYear) ?? null;
+      const shouldCheckNextYear =
+        Boolean(nextCycle) &&
+        !isDeveloper(auth) &&
+        canEditAgenda(auth) &&
+        (isAdmin(auth) || (auth.departmentIds?.length ?? 0) > 0) &&
+        typeof repository.countAgendaEventsInRange === "function";
+
+      const countConflicts =
+        canReviewScheduleIssues && typeof repository.countPendingAgendaScheduleConflicts === "function"
+          ? repository.countPendingAgendaScheduleConflicts(managedDeptIds, now)
+          : 0;
+      const countDeclined =
+        canReviewScheduleIssues && typeof repository.countDeclinedAssignmentsToResolve === "function"
+          ? repository.countDeclinedAssignmentsToResolve(managedDeptIds, now)
+          : 0;
+      const countRejected =
+        typeof repository.countChangeRequestsRejected === "function"
+          ? repository.countChangeRequestsRejected(auth.id, now)
+          : 0;
+      const countNextYearEvents = shouldCheckNextYear
+        ? repository.countAgendaEventsInRange({
+            ...agendaCycleRange(nextCycle.year),
+            departmentIds: isAdmin(auth) ? null : auth.departmentIds,
+          })
+        : null;
+
+      const [
+        changeRequests,
+        pendingConfirmations,
+        agendaConflicts,
+        declinedAssignments,
+        changeRequestsRejected,
+        nextYearEventsCount,
+      ] = await Promise.all([
         repository.countChangeRequestsReceived(auth.id, now),
         repository.countPendingConfirmations(auth.id, now),
+        countConflicts,
+        countDeclined,
+        countRejected,
+        countNextYearEvents,
       ]);
+
       return {
         items: [
-          { type: URGENT.CHANGE_REQUESTS, count: changeRequests, link: URGENT_LINK },
-          { type: URGENT.PENDING_CONFIRMATIONS, count: pendingConfirmations, link: URGENT_LINK },
+          {
+            type: URGENT.AGENDA_SCHEDULE_CONFLICTS,
+            count: agendaConflicts,
+            link: AGENDA_CONFLICTS_LINK,
+          },
+          {
+            type: URGENT.DECLINED_ASSIGNMENTS,
+            count: declinedAssignments,
+            link: DECLINED_ASSIGNMENTS_LINK,
+          },
+          {
+            type: URGENT.CHANGE_REQUESTS,
+            count: changeRequests,
+            link: RECEIVED_SUB_LINK,
+          },
+          {
+            type: URGENT.CHANGE_REQUESTS_REJECTED,
+            count: changeRequestsRejected,
+            link: REJECTED_SUB_LINK,
+          },
+          {
+            type: URGENT.PENDING_CONFIRMATIONS,
+            count: pendingConfirmations,
+            link: URGENT_LINK,
+          },
+          ...(nextCycle && nextYearEventsCount === 0
+            ? [
+                {
+                  type: URGENT.AGENDA_NEXT_YEAR_PLANNING,
+                  count: 1,
+                  link: AGENDA_PLANNING_LINK,
+                  year: nextCycle.year,
+                },
+              ]
+            : []),
         ].filter((item) => item.count > 0),
       };
     },
@@ -66,7 +154,7 @@ export function createNotificationsService({
     async markRead(auth, id) {
       const notification = await repository.markRead(id, auth.id);
       if (!notification) throw AppError.notFound(NOT_FOUND);
-      return notification;
+      return presentNotification(notification);
     },
 
     async markAllRead(auth) {

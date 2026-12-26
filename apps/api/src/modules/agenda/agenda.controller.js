@@ -19,12 +19,24 @@ export function createAgendaController(service = agendaService) {
       res.json(await service.listLiveStandalonePrograms());
     },
 
+    async listScheduleConflicts(req, res) {
+      res.json(await service.listScheduleConflicts(req.auth));
+    },
+
+    async resolveScheduleConflicts(req, res) {
+      res.json(await service.resolveScheduleConflicts(req.auth, req.validated.body));
+    },
+
     async getById(req, res) {
       res.json(await service.getById(req.auth, req.validated.params.id));
     },
 
     async create(req, res) {
       res.status(201).json(await service.create(req.auth, req.validated.body));
+    },
+
+    async publishMany(req, res) {
+      res.json(await service.publishMany(req.auth, req.validated.body));
     },
 
     async update(req, res) {

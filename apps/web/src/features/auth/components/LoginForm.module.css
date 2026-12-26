@@ -66,15 +66,6 @@
   color: var(--status-amber-ink-deep);
 }
 
-.eyebrow {
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-  margin-block-end: 0.7rem;
-}
-
 .title {
   font-size: clamp(1.75rem, 2.3vw, 2.15rem);
   font-weight: 650;
@@ -446,10 +437,6 @@
 
   .header {
     margin-block-end: 0.9rem;
-  }
-
-  .eyebrow {
-    margin-block-end: 0.35rem;
   }
 
   .title {

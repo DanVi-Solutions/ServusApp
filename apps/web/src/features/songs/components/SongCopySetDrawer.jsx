@@ -81,17 +81,20 @@ export function SongCopySetDrawer({
 
   const sourceSongs = useMemo(
     () => (Array.isArray(sourceSchedule?.songs) ? sourceSchedule.songs : []),
-    [sourceSchedule]
+    [sourceSchedule],
   );
 
   const availableTargets = useMemo(() => {
     const sourceId = sourceSchedule?.id;
     const seen = new Set();
-    return (Array.isArray(targetSchedules) ? targetSchedules : []).filter((item) => {
-      if (!item?.id || item.id === sourceId || seen.has(item.id)) return false;
-      seen.add(item.id);
-      return true;
-    });
+    return (Array.isArray(targetSchedules) ? targetSchedules : []).filter(
+      (item) => {
+        if (!item?.id || item.id === sourceId || seen.has(item.id))
+          return false;
+        seen.add(item.id);
+        return true;
+      },
+    );
   }, [sourceSchedule?.id, targetSchedules]);
 
   const selectedHasExistingSongs = useMemo(
@@ -99,14 +102,14 @@ export function SongCopySetDrawer({
       availableTargets.some(
         (item) =>
           selectedTargetIds.includes(item.id) &&
-          (item.songsCount ?? item.songs?.length ?? 0) > 0
+          (item.songsCount ?? item.songs?.length ?? 0) > 0,
       ),
-    [availableTargets, selectedTargetIds]
+    [availableTargets, selectedTargetIds],
   );
 
   const toggleTarget = (id) => {
     setSelectedTargetIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
     if (formError) setFormError("");
   };
@@ -116,11 +119,13 @@ export function SongCopySetDrawer({
     if (isSaving || !sourceSchedule) return;
 
     const validTargetIds = selectedTargetIds.filter(
-      (id) => id && id !== sourceSchedule.id
+      (id) => id && id !== sourceSchedule.id,
     );
 
     if (validTargetIds.length === 0) {
-      setFormError("Selecione ao menos uma escala de destino para colar o set.");
+      setFormError(
+        "Selecione ao menos uma escala de destino para colar o set.",
+      );
       return;
     }
 
@@ -154,7 +159,7 @@ export function SongCopySetDrawer({
 
     if (firstError) {
       toast.error(
-        `Set colado em ${successCount} escala(s), mas houve falha em outra: ${firstError}`
+        `Set colado em ${successCount} escala(s), mas houve falha em outra: ${firstError}`,
       );
       return;
     }
@@ -162,7 +167,7 @@ export function SongCopySetDrawer({
     toast.success(
       `Set de ${sourceSongs.length} ${
         sourceSongs.length === 1 ? "música colado" : "músicas colado"
-      } em ${successCount} ${successCount === 1 ? "escala" : "escalas"}.`
+      } em ${successCount} ${successCount === 1 ? "escala" : "escalas"}.`,
     );
   };
 
@@ -186,7 +191,6 @@ export function SongCopySetDrawer({
     >
       <div className={styles.drawerHeader}>
         <div>
-          <p className={styles.drawerEyebrow}>COPIAR REPERTÓRIO</p>
           <h2 id={drawerTitleId} className={styles.drawerTitle}>
             Colar set de músicas
           </h2>

@@ -6,7 +6,7 @@
     "build": "turbo run build",
     "clean": "turbo run clean",
     "dev": "turbo run dev",
-    "format": "prettier --write \"**/*.{js,jsx,mjs,cjs,md}\"",
+    "format": "prettier --write \"**/*.{js,jsx,mjs,cjs,css,md}\"",
     "lint": "turbo run lint",
     "test": "turbo run test",
     "db:generate": "turbo run db:generate",
@@ -21,6 +21,7 @@
     "commitizen": "^4.3.2",
     "cz-conventional-changelog": "^3.3.0",
     "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
     "prettier": "3.9.6",
     "turbo": "^2.11.13"
   },

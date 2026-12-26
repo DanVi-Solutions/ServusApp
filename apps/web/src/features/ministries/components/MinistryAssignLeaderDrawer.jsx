@@ -679,7 +679,11 @@ export function MinistryAssignLeaderDrawer({ ministryId, onClose }) {
           )}
         </div>
 
-        <div className={`${formStyles.footer} ${saveFooterClassName}`}>
+        <div
+          className={`${formStyles.footer} ${
+            hasSelectableCandidates ? saveFooterClassName : ""
+          }`}
+        >
           {hasSelectableCandidates ? (
             <>
               <button

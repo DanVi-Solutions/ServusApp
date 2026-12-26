@@ -137,7 +137,17 @@ const departmentBreakdownItem = z.object({
   overdueDemandsCount: z.number().int(),
 });
 
+const demandAlertItem = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  dueAt: z.iso.datetime(),
+  departmentId: z.uuid(),
+  departmentName: z.string(),
+  assigneesCount: z.number().int(),
+});
+
 const alerts = z.object({
+  demandsEnabled: z.boolean(),
   declinedAssignments: z.array(
     z.object({
       scheduleId: z.uuid(),
@@ -178,22 +188,15 @@ const alerts = z.object({
       departments: z.array(departmentRef),
     }),
   ),
-  overdueDemands: z.array(
-    z.object({
-      id: z.uuid(),
-      title: z.string(),
-      dueAt: z.iso.datetime(),
-      departmentId: z.uuid(),
-      departmentName: z.string(),
-      assigneesCount: z.number().int(),
-    }),
-  ),
+  overdueDemands: z.array(demandAlertItem),
+  dueSoonDemands: z.array(demandAlertItem),
   totals: z.object({
     declined: z.number().int(),
     unfilled: z.number().int(),
     unconfirmedSoon: z.number().int(),
     withoutAvailability: z.number().int(),
     overdueDemands: z.number().int(),
+    dueSoonDemands: z.number().int(),
     total: z.number().int(),
   }),
 });

@@ -631,9 +631,7 @@ export function formatMultiDayRangeDisplay(dateIso, endDateIso) {
 
   return {
     isMultiDay: true,
-    dayLabel: sameMonth
-      ? `${start.day}–${end.day}`
-      : `${start.day}/${String(parseIsoDateParts(dateIso)?.month ?? "").padStart(2, "0")}–${end.day}/${String(parseIsoDateParts(endDateIso)?.month ?? "").padStart(2, "0")}`,
+    dayLabel: `${start.day}–${end.day}`,
     monthShort: sameMonth
       ? start.monthShort
       : `${start.monthShort}–${end.monthShort}`,

@@ -37,6 +37,7 @@ import {
   formatAgendaEventForUi,
   getAgendaWindow,
   listAgendaEvents,
+  publishAgendaEvents,
   listLiveStandalonePrograms,
   updateAgendaEvent,
 } from "@/features/agenda/services/agendaService";
@@ -352,8 +353,13 @@ export function AgendaView() {
     notifySchedulesChanged,
     broadcastWorkspaceSync,
     syncVersion,
+    urgentNotifications = [],
   } = usePrivateWorkspace();
   const toast = useToast();
+  const nextYearPlanningUrgent =
+    urgentNotifications.find(
+      (item) => item.type === "AGENDA_NEXT_YEAR_PLANNING",
+    ) ?? null;
 
   const searchInputId = useId();
   const timeScopeId = useId();
@@ -453,8 +459,7 @@ export function AgendaView() {
     const agendaLive = events.filter((event) => {
       const status = statusById.get(event.id);
       return (
-        status === EVENT_STATUS.CONTROLLED_LIVE ||
-        status === EVENT_STATUS.LIVE
+        status === EVENT_STATUS.CONTROLLED_LIVE || status === EVENT_STATUS.LIVE
       );
     });
     return [...agendaLive, ...liveStandalonePrograms].sort(
@@ -554,7 +559,7 @@ export function AgendaView() {
     openWorkspaceDrawer("agenda-event-form", {
       mode: "create",
       window: agendaWindow,
-      onSaved: loadAgenda,
+      onSaved: refreshAfterChange,
     });
   };
 
@@ -567,13 +572,40 @@ export function AgendaView() {
     });
   };
 
+  const draftEvents = canEdit
+    ? events.filter((event) => !event.published && !event.isPast)
+    : [];
+
+  const openPublishBatch = () => {
+    if (!canEdit) return;
+    openWorkspaceDrawer("publish-batch", {
+      kind: "event",
+      items: draftEvents.map((event) => ({
+        id: event.id,
+        title: event.name,
+        details: [
+          `${event.fullDateLabel} • ${event.timesLabel}`,
+          ...(event.departments.length > 0
+            ? [
+                event.departments
+                  .map((department) => department.name)
+                  .join(", "),
+              ]
+            : []),
+        ],
+      })),
+      publishItems: publishAgendaEvents,
+      onPublished: refreshAfterChange,
+    });
+  };
+
   const openEdit = (event) => {
     if (!canEdit || event.isPast) return;
     openWorkspaceDrawer("agenda-event-form", {
       mode: "edit",
       event,
       window: agendaWindow,
-      onSaved: loadAgenda,
+      onSaved: refreshAfterChange,
     });
   };
 
@@ -728,6 +760,19 @@ export function AgendaView() {
               <PlusIcon />
               <span>Novo evento</span>
             </button>
+            {draftEvents.length > 0 && (
+              <button
+                type="button"
+                className={styles.publishBatchButton}
+                onClick={openPublishBatch}
+              >
+                <SendIcon />
+                <span>Publicar em lote</span>
+                <span data-badge="" className={styles.publishBatchCount}>
+                  {draftEvents.length}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               className={styles.exportButton}
@@ -739,6 +784,30 @@ export function AgendaView() {
           </QuickActions>
         )}
       </header>
+
+      {nextYearPlanningUrgent && canEdit && (
+        <section
+          className={styles.planningBanner}
+          aria-label="Planejamento da Agenda Anual liberado"
+        >
+          <div className={styles.planningBannerMain}>
+            <span className={styles.planningBannerIconWrap} aria-hidden="true">
+              <CalendarDaysIcon />
+            </span>
+
+            <div className={styles.planningBannerBody}>
+              <h2 className={styles.planningBannerTitle}>
+                {nextYearPlanningUrgent.year
+                  ? `Agenda Anual de ${nextYearPlanningUrgent.year} liberada`
+                  : "Próximo ciclo da Agenda Anual liberado"}
+              </h2>
+              <p className={styles.planningBannerNote}>
+                Os novos meses já estão liberados para planejar o ano.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
 
       {isLoading && !agendaWindow ? (
         <AgendaSkeleton />

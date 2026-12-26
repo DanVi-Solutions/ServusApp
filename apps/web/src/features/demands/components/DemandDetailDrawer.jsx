@@ -49,7 +49,11 @@ function formatDateTimePtBr(isoString) {
   }).format(date);
 }
 
-export function DemandDetailDrawer({ demand = null, onRequestDelete, onClose }) {
+export function DemandDetailDrawer({
+  demand = null,
+  onRequestDelete,
+  onClose,
+}) {
   const { currentUser, notifyDemandsChanged, openWorkspaceDrawer } =
     usePrivateWorkspace();
   const toast = useToast();
@@ -150,7 +154,9 @@ export function DemandDetailDrawer({ demand = null, onRequestDelete, onClose }) 
     const isCompleting = !isCompleted;
 
     if (isCompleting && !hasAssignees) {
-      toast.error("Associe ao menos um responsável para finalizar esta demanda.");
+      toast.error(
+        "Associe ao menos um responsável para finalizar esta demanda.",
+      );
       openWorkspaceDrawer("demand-form", {
         mode: "edit",
         demand: currentDemand,
@@ -165,7 +171,7 @@ export function DemandDetailDrawer({ demand = null, onRequestDelete, onClose }) 
 
     if (!result.ok || !result.data) {
       toast.error(
-        result.error || "Não foi possível atualizar o status da demanda."
+        result.error || "Não foi possível atualizar o status da demanda.",
       );
       return;
     }
@@ -175,7 +181,7 @@ export function DemandDetailDrawer({ demand = null, onRequestDelete, onClose }) 
     toast.success(
       nextStatus === "COMPLETED"
         ? `Demanda "${result.data.title}" finalizada.`
-        : `Demanda "${result.data.title}" reaberta.`
+        : `Demanda "${result.data.title}" reaberta.`,
     );
   };
 
@@ -204,7 +210,6 @@ export function DemandDetailDrawer({ demand = null, onRequestDelete, onClose }) 
     >
       <div className={styles.drawerHeader}>
         <div>
-          <p className={styles.drawerEyebrow}>DETALHES DA DEMANDA</p>
           <h2 id={drawerTitleId} className={styles.drawerTitle}>
             {currentDemand.title}
           </h2>

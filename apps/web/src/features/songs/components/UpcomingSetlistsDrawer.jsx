@@ -88,7 +88,6 @@ export function UpcomingSetlistsDrawer({
     >
       <div className={styles.drawerHeader}>
         <div>
-          <p className={styles.drawerEyebrow}>REPERTÓRIO DOS CULTOS</p>
           <h2 id={drawerTitleId} className={styles.drawerTitle}>
             Próximos setlists
           </h2>

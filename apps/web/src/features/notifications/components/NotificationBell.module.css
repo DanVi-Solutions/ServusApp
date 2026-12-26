@@ -207,6 +207,30 @@
   color: var(--ink-secondary);
 }
 
+.scheduleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-block: 0.15rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  background-color: var(--surface-muted);
+}
+
+.scheduleGroupItem {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
+.scheduleGroupName {
+  font-weight: 600;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
 .notificationTime {
   font-size: 0.7rem;
   color: var(--ink-muted);

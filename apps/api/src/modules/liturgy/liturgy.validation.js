@@ -12,6 +12,7 @@ export const TIMER_ACTIONS = [
   "SELECT",
   "ADJUST",
   "RESTART_BLOCK",
+  "AUTO_ADVANCE",
   "FINISH",
 ];
 
@@ -175,6 +176,7 @@ export const timerActionBody = z
       .max(3600)
       .optional()
       .meta({ description: "Ajuste em segundos para ADJUST (ex.: 60 ou -60)" }),
+    enabled: z.boolean().optional().meta({ description: "Obrigatório para AUTO_ADVANCE: liga ou desliga" }),
     expectedRevision: z
       .number()
       .int()
@@ -189,4 +191,8 @@ export const timerActionBody = z
   .refine((data) => data.action !== "ADJUST" || (typeof data.deltaSeconds === "number" && data.deltaSeconds !== 0), {
     message: "Informe deltaSeconds diferente de zero para ajustar o tempo",
     path: ["deltaSeconds"],
+  })
+  .refine((data) => data.action !== "AUTO_ADVANCE" || typeof data.enabled === "boolean", {
+    message: "Informe enabled para ligar ou desligar o avanço automático",
+    path: ["enabled"],
   });

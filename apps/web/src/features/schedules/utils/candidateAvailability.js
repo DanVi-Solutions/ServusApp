@@ -32,6 +32,7 @@ export const needsAttention = (availability) =>
   isUnavailableMember(availability) || missesWorship(availability);
 
 export const availabilityRank = (availability) => {
+  if (availability?.scheduleConflict) return 6;
   const unavailableRank = !isUnavailableMember(availability)
     ? 0
     : availability?.isUnavailable

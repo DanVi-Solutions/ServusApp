@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/apiClient";
+import { publishOutcomesFor } from "@/lib/publishOutcomes";
 import { computeInitials } from "@/lib/roles";
 import {
   extractDateAndTimeInZone,
@@ -119,11 +120,17 @@ export function getScheduleWindow() {
   return apiRequest("/schedules/window");
 }
 
-export function listSchedules({ departmentId, from, to } = {}) {
+export function listSchedules({
+  departmentId,
+  from,
+  to,
+  includeDetails = false,
+} = {}) {
   const params = new URLSearchParams();
   if (departmentId) params.set("departmentId", departmentId);
   if (from) params.set("from", from);
   if (to) params.set("to", to);
+  if (includeDetails) params.set("includeDetails", "true");
 
   const query = params.toString();
   return apiRequest(`/schedules${query ? `?${query}` : ""}`);
@@ -229,6 +236,14 @@ export function updateSchedule(id, patch) {
     method: "PATCH",
     body: patch,
   });
+}
+
+export async function publishSchedules(scheduleIds) {
+  const result = await apiRequest("/schedules/publish", {
+    method: "POST",
+    body: { scheduleIds },
+  });
+  return publishOutcomesFor(scheduleIds, result);
 }
 
 export function deleteSchedule(id) {
@@ -337,15 +352,21 @@ export function autoAssignSchedules({
   schedules,
   dryRun = false,
   seed,
-  includeSelf = false,
+  differentFromSeed,
+  includeGeneralManager = false,
+  includeDepartmentManagers = false,
+  includeSchedulerManagers = false,
 }) {
   return apiRequest("/schedules/auto-assign", {
     method: "POST",
     body: {
       schedules,
       dryRun,
-      includeSelf: Boolean(includeSelf),
+      includeGeneralManager: Boolean(includeGeneralManager),
+      includeDepartmentManagers: Boolean(includeDepartmentManagers),
+      includeSchedulerManagers: Boolean(includeSchedulerManagers),
       ...(typeof seed === "number" ? { seed } : {}),
+      ...(typeof differentFromSeed === "number" ? { differentFromSeed } : {}),
     },
   });
 }

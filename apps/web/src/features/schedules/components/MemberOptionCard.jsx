@@ -2,7 +2,7 @@ import { CalendarXIcon, CheckIcon, ChurchIcon } from "@/components/ui/icons";
 import { describeScheduleConflict } from "@/features/schedules/utils/scheduleConflict";
 import styles from "./MonthlyScheduleView.module.css";
 
-const BOOKED_NEARBY_TAG = "Já foi escalado no horário";
+const BOOKED_NEARBY_TAG = "Já escalado";
 
 function availabilityTagOf(availability) {
   if (availability.available) {
@@ -10,7 +10,7 @@ function availabilityTagOf(availability) {
   }
   if (availability.isUnavailable) {
     return {
-      label: "Ausência no horário",
+      label: "Dia bloqueado",
       className: styles.memberAvailabilityDanger,
     };
   }
@@ -33,10 +33,13 @@ export function MemberOptionCard({
   onChange,
 }) {
   const conflict = availability?.scheduleConflict ?? null;
-  const isBlocked = Boolean(conflict) && !checked;
-  const isUnavailable = Boolean(availability) && !availability.available;
-  const missesWorship = Boolean(availability?.worshipConflict);
-  const availabilityTag = availability ? availabilityTagOf(availability) : null;
+  const hasConflict = Boolean(conflict);
+  const isBlocked = hasConflict && !checked;
+  const isUnavailable =
+    !hasConflict && Boolean(availability) && !availability.available;
+  const missesWorship = !hasConflict && Boolean(availability?.worshipConflict);
+  const availabilityTag =
+    !hasConflict && availability ? availabilityTagOf(availability) : null;
 
   return (
     <label

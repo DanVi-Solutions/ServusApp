@@ -5,10 +5,17 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangleIcon,
   BellIcon,
+  CalendarConflictIcon,
+  CalendarDaysIcon,
   ChevronRightIcon,
   CloseIcon,
   SwapIcon,
 } from "@/components/ui/icons";
+import {
+  APP_TIME_ZONE,
+  extractDateAndTimeInZone,
+  formatScheduleDateDisplay,
+} from "@/features/schedules/utils/scheduleDates";
 import styles from "./NotificationBell.module.css";
 
 const relativeTime = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
@@ -24,41 +31,82 @@ function formatWhen(isoDate) {
   const elapsedSeconds = (Date.now() - new Date(isoDate).getTime()) / 1000;
   if (elapsedSeconds < 60) return "agora";
   const step = TIME_STEPS.find(
-    ({ seconds, limit }) => elapsedSeconds / seconds < limit
+    ({ seconds, limit }) => elapsedSeconds / seconds < limit,
   );
   return relativeTime.format(
     -Math.floor(elapsedSeconds / step.seconds),
-    step.unit
+    step.unit,
   );
+}
+
+function describeSchedule({ name, scheduleAt, department }) {
+  const { dateIso, time } = extractDateAndTimeInZone(scheduleAt, APP_TIME_ZONE);
+  const { day, monthShort, weekdayFull } = formatScheduleDateDisplay(dateIso);
+  return {
+    when: `${weekdayFull}, ${day} ${monthShort} às ${time}`,
+    label: `${name} (${department.name})`,
+  };
 }
 
 const plural = (count, singular, pluralForm) =>
   count === 1 ? singular : pluralForm;
 
 const URGENT_COPY = {
+  AGENDA_SCHEDULE_CONFLICTS: {
+    Icon: CalendarConflictIcon,
+    title: (item) =>
+      item.count === 1
+        ? "Há 1 conflito entre escalas"
+        : `Há ${item.count} conflitos entre escalas`,
+    description: "Ação necessária: revise na aba Escalas.",
+  },
+  DECLINED_ASSIGNMENTS: {
+    Icon: SwapIcon,
+    title: (item) =>
+      item.count === 1
+        ? "1 pessoa aguarda substituição"
+        : `${item.count} pessoas aguardam substituição`,
+    description: "Escolha outro voluntário em Escalas.",
+  },
   CHANGE_REQUESTS_RECEIVED: {
     Icon: SwapIcon,
-    title: (count) =>
-      `Você foi indicado para ${count} ${plural(count, "substituição", "substituições")}`,
+    title: (item) =>
+      `Você foi indicado para ${item.count} ${plural(item.count, "substituição", "substituições")}`,
     description: "Responda se pode assumir o lugar.",
+  },
+  CHANGE_REQUESTS_REJECTED: {
+    Icon: AlertTriangleIcon,
+    title: (item) =>
+      item.count === 1
+        ? "1 pedido de substituição foi recusado"
+        : `${item.count} pedidos de substituição foram recusados`,
+    description: "Indique outra pessoa ou confirme presença em Escalas.",
   },
   PENDING_CONFIRMATIONS: {
     Icon: AlertTriangleIcon,
-    title: (count) =>
-      `${count} ${plural(count, "escala aguardando", "escalas aguardando")} sua confirmação`,
+    title: (item) =>
+      `${item.count} ${plural(item.count, "escala aguardando", "escalas aguardando")} sua confirmação`,
     description: "Confirme presença ou avise que não pode.",
+  },
+  AGENDA_NEXT_YEAR_PLANNING: {
+    Icon: CalendarDaysIcon,
+    title: (item) =>
+      item.year
+        ? `Agenda Anual de ${item.year} liberada`
+        : "Próximo ciclo da Agenda Anual liberado",
+    description: "Os novos meses já estão liberados para planejar o ano.",
   },
 };
 
 function bellLabel(unreadCount, urgentCount) {
   const parts = [];
   if (urgentCount > 0) {
-    parts.push(`${urgentCount} ${plural(urgentCount, "urgência", "urgências")}`);
+    parts.push(
+      `${urgentCount} ${plural(urgentCount, "urgência", "urgências")}`,
+    );
   }
   if (unreadCount > 0) {
-    parts.push(
-      `${unreadCount} não ${plural(unreadCount, "lida", "lidas")}`
-    );
+    parts.push(`${unreadCount} não ${plural(unreadCount, "lida", "lidas")}`);
   }
   return parts.length ? `Notificações (${parts.join(", ")})` : "Notificações";
 }
@@ -72,19 +120,31 @@ export function NotificationBell({ center }) {
   const popoverId = useId();
   const popoverRef = useRef(null);
   const { items, unreadCount, hasMore, status } = center;
-  const urgent = (center.urgent ?? []).filter((item) => URGENT_COPY[item.type]);
+  const urgent = (center.urgent ?? []).filter(
+    (item) => URGENT_COPY[item.type] && item.count > 0,
+  );
   const urgentCount = urgent.reduce((total, item) => total + item.count, 0);
   const badgeCount = unreadCount + urgentCount;
 
   const handleOpenUrgent = (item) => {
     popoverRef.current?.hidePopover?.();
-    router.push(item.link);
+    if (item.link) router.push(item.link);
+    window.dispatchEvent(
+      new CustomEvent("servus:urgent-action", { detail: item }),
+    );
   };
 
   const handleOpen = (notification) => {
     center.markRead(notification.id);
     popoverRef.current?.hidePopover?.();
     if (notification.link) router.push(notification.link);
+    if (notification.type === "AGENDA_SCHEDULE_CONFLICT") {
+      window.dispatchEvent(
+        new CustomEvent("servus:urgent-action", {
+          detail: { type: "AGENDA_SCHEDULE_CONFLICTS" },
+        }),
+      );
+    }
   };
 
   return (
@@ -145,7 +205,7 @@ export function NotificationBell({ center }) {
                       </span>
                       <span className={styles.urgentText}>
                         <span className={styles.urgentTitle}>
-                          {title(item.count)}
+                          {title(item)}
                         </span>
                         <span className={styles.urgentDesc}>{description}</span>
                       </span>
@@ -198,6 +258,24 @@ export function NotificationBell({ center }) {
                       <span className="visually-hidden"> (não lida)</span>
                     )}
                   </span>
+                  {notification.schedules?.length > 1 && (
+                    <span className={styles.scheduleGroup}>
+                      {notification.schedules.map((schedule) => {
+                        const { when, label } = describeSchedule(schedule);
+                        return (
+                          <span
+                            key={schedule.id}
+                            className={styles.scheduleGroupItem}
+                          >
+                            <span className={styles.scheduleGroupName}>
+                              {label}
+                            </span>
+                            <span>{when}</span>
+                          </span>
+                        );
+                      })}
+                    </span>
+                  )}
                   <span className={styles.notificationDesc}>
                     {notification.body}
                   </span>

@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronLeftIcon } from "@/components/ui/icons";
+import { isFocusRoute } from "@/lib/focusRoutes";
 import {
   canHoverExpandRightDrawer,
   expandRightDrawer,
@@ -26,6 +27,8 @@ function findCollapsedDrawerLabel(dialog) {
 
 export function RightDrawerEdgeHandle() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const isHiddenOnRoute = isFocusRoute(pathname, searchParams);
   const collapsedDialogRef = useRef(null);
   const [hasCollapsedDrawer, setHasCollapsedDrawer] = useState(false);
   const [drawerLabel, setDrawerLabel] = useState("Continuar painel");
@@ -74,6 +77,7 @@ export function RightDrawerEdgeHandle() {
   }
 
   const handlePointerEnter = (event) => {
+    if (isHiddenOnRoute) return;
     if (event.pointerType && event.pointerType !== "mouse") return;
     const dialog = collapsedDialogRef.current;
     if (!dialog) return;
@@ -86,6 +90,7 @@ export function RightDrawerEdgeHandle() {
   };
 
   const handleExpandClick = () => {
+    if (isHiddenOnRoute) return;
     const dialog = collapsedDialogRef.current;
     if (!dialog) return;
     if (isDialogInHiddenSubtree(dialog)) {
@@ -96,7 +101,12 @@ export function RightDrawerEdgeHandle() {
   };
 
   return (
-    <div className={styles.edgeDock} data-right-drawer-handle="true">
+    <div
+      className={styles.edgeDock}
+      data-right-drawer-handle="true"
+      data-hidden={isHiddenOnRoute ? "true" : undefined}
+      aria-hidden={isHiddenOnRoute ? "true" : undefined}
+    >
       <div
         className={styles.edgeHotZone}
         aria-hidden="true"
@@ -105,6 +115,7 @@ export function RightDrawerEdgeHandle() {
 
       <button
         type="button"
+        tabIndex={isHiddenOnRoute ? -1 : 0}
         className={styles.edgeHandle}
         title={`Expandir painel: ${drawerLabel}`}
         aria-label={`Expandir painel ${drawerLabel}`}

@@ -1,5 +1,6 @@
 import { Geist_Mono, Outfit } from "next/font/google";
 import { BrandSplash } from "@/components/splash/BrandSplash";
+import { AutoHideScrollbar } from "@/components/ui/AutoHideScrollbar";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { SPLASH_INIT_SCRIPT } from "@/lib/brandSplash";
 import { SITE_URL } from "@/lib/siteUrl";
@@ -56,6 +57,7 @@ export const metadata = {
 };
 
 export const viewport = {
+  viewportFit: "cover",
   colorScheme: "light dark",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#eef2f8" },
@@ -81,6 +83,7 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <BrandSplash />
+        <AutoHideScrollbar />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

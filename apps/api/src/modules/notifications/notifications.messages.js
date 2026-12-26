@@ -10,16 +10,48 @@ const ROLE_LABELS = {
 };
 
 const SCHEDULE_PAGE = "/schedule";
+const CONFLICTS_PAGE = `${SCHEDULE_PAGE}?conflicts=1`;
 const CONFIRM_PRESENCE = "Confirme sua presença no app.";
 const PARTICIPANTS_PAGE = "/participants";
 const PROFILE_PAGE = "/profile";
 const DEMANDS_PAGE = "/demands";
 const AVAILABILITY_PAGE = "/availability";
+const AGENDA_PAGE = "/agenda";
+const programPage = (id) => `/liturgy?programacao=${encodeURIComponent(id)}`;
 
 const scheduleLabel = (schedule) => `${schedule.name} (${schedule.department.name})`;
 const when = (schedule) => formatMoment(schedule.scheduleAt);
+const countOf = (count, singular, plural) => `${count} ${count === 1 ? singular : plural}`;
 const listNames = (names) =>
   names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} e ${names.at(-1)}`;
+
+const BODY_LIMIT = 255;
+
+function listSchedules(schedules, closing) {
+  const lines = schedules.map((schedule) => `• ${when(schedule)}: ${scheduleLabel(schedule)}`);
+  const compose = (shown) =>
+    [
+      ...lines.slice(0, shown),
+      ...(shown < lines.length ? [`e mais ${countOf(lines.length - shown, "escala", "escalas")}`] : []),
+      closing,
+    ].join("\n");
+
+  let shown = lines.length;
+  while (shown > 1 && compose(shown).length > BODY_LIMIT) shown -= 1;
+  return compose(shown);
+}
+
+function aboutSchedules(type, schedules, title, closing) {
+  return {
+    type,
+    title,
+    body: listSchedules(schedules, closing),
+    summary: closing,
+    link: SCHEDULE_PAGE,
+    scheduleId: null,
+    scheduleIds: schedules.map((schedule) => schedule.id),
+  };
+}
 
 function aboutSchedule(type, schedule, title, body) {
   return { type, title, body, link: SCHEDULE_PAGE, scheduleId: schedule.id };
@@ -37,6 +69,9 @@ export const messages = {
       "Você está em uma nova escala",
       `${scheduleLabel(schedule)} — ${when(schedule)}. ${CONFIRM_PRESENCE}`,
     ),
+
+  schedulesAssigned: (schedules) =>
+    aboutSchedules("SCHEDULE_ASSIGNED", schedules, `Você está em ${schedules.length} novas escalas`, CONFIRM_PRESENCE),
 
   scheduleUnassigned: (schedule) =>
     aboutSchedule(
@@ -126,6 +161,14 @@ export const messages = {
       schedule,
       "Vagas abertas para inscrição",
       `${scheduleLabel(schedule)} — ${when(schedule)} aceita inscrições. Garanta sua vaga!`,
+    ),
+
+  selfSignupsOpened: (schedules) =>
+    aboutSchedules(
+      "SELF_SIGNUP_OPENED",
+      schedules,
+      `Vagas abertas em ${schedules.length} escalas`,
+      "Inscreva-se no app e garanta sua vaga!",
     ),
 
   changeRequestReceived: (requesterName, schedule) =>
@@ -251,6 +294,75 @@ export const messages = {
     body: `O mês de ${formatMonthName(nextMonth)} está chegando. Revise seus dias, períodos, culto e ausências para as próximas escalas.`,
     link: AVAILABILITY_PAGE,
     scheduleId: null,
+  }),
+
+  programViewGranted: (program) => ({
+    type: "PROGRAM_VIEW_GRANTED",
+    title: "Você pode acompanhar uma programação",
+    body: `Agora você pode acompanhar ao vivo a programação de ${program.name} — ${formatMoment(program.startsAt)}.`,
+    link: programPage(program.id),
+    scheduleId: null,
+  }),
+
+  programViewRevoked: (program) => ({
+    type: "PROGRAM_VIEW_REVOKED",
+    title: "Acesso à programação retirado",
+    body: `Você não acompanha mais a programação de ${program.name} — ${formatMoment(program.startsAt)}.`,
+    link: SCHEDULE_PAGE,
+    scheduleId: null,
+  }),
+
+  agendaEventPublished: (event, departmentNames) => ({
+    type: "AGENDA_EVENT_PUBLISHED",
+    title: "Novo evento na agenda",
+    body: `${event.name} — ${formatMoment(event.startsAt)}. Organize os voluntários de ${listNames(departmentNames)}.`,
+    link: event.schedules.length > 0 ? SCHEDULE_PAGE : AGENDA_PAGE,
+    scheduleId: null,
+  }),
+
+  agendaBatchPublished: ({ departmentNames, scheduleCount, eventCount, conflictCount }) => {
+    const ministries = listNames(departmentNames);
+    if (scheduleCount === 0) {
+      return {
+        type: "AGENDA_EVENT_PUBLISHED",
+        title: "Novos eventos na agenda",
+        body:
+          `${countOf(eventCount, "evento foi publicado", "eventos foram publicados")} para ${ministries}. ` +
+          "As escalas aparecem quando as datas entrarem no período liberado.",
+        link: AGENDA_PAGE,
+        scheduleId: null,
+      };
+    }
+    const sentences = [
+      `${countOf(scheduleCount, "escala foi adicionada", "escalas foram adicionadas")} por alterações na agenda.`,
+      conflictCount > 0 && `Há ${countOf(conflictCount, "conflito", "conflitos")} com escalas já criadas.`,
+      `Organize os voluntários de ${ministries}.`,
+    ];
+    return {
+      type: "AGENDA_EVENT_PUBLISHED",
+      title: "Novas escalas da agenda",
+      body: sentences.filter(Boolean).join(" "),
+      link: conflictCount > 0 ? CONFLICTS_PAGE : SCHEDULE_PAGE,
+      scheduleId: null,
+    };
+  },
+
+  agendaScheduleConflicts: (count) => ({
+    type: "AGENDA_SCHEDULE_CONFLICT",
+    title: "Conflito entre escalas",
+    body: `${countOf(count, "conflito", "conflitos")} entre escalas da agenda e escalas já criadas. Revise na aba Escalas.`,
+    link: CONFLICTS_PAGE,
+    scheduleId: null,
+  }),
+
+  agendaScheduleConflict: (agendaSchedule, manualSchedule) => ({
+    type: "AGENDA_SCHEDULE_CONFLICT",
+    title: "Conflito entre escalas",
+    body:
+      `A escala "${agendaSchedule.name}" (${agendaSchedule.department.name}) — ${formatMoment(agendaSchedule.scheduleAt)} ` +
+      `conflita com "${manualSchedule.name}" — ${formatMoment(manualSchedule.scheduleAt)}. Revise na aba Escalas.`,
+    link: CONFLICTS_PAGE,
+    scheduleId: agendaSchedule.id,
   }),
 
   demandAssigned: (demand) =>

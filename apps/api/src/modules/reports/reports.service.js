@@ -5,6 +5,7 @@ import {
 } from "../../shared/auth/departmentAccess.js";
 import {
   ROLES,
+  hasDemandManagementRole,
   hasScheduleManagementRole,
   isAdmin,
   isAtLeast,
@@ -454,6 +455,8 @@ export function createReportsService({
 
       const activeDeptIds = departments.map((d) => d.id);
       const anyHasDemands = departments.some((d) => d.hasDemands);
+      const demandAlertsEnabled =
+        hasDemandManagementRole(auth.role) && anyHasDemands;
 
       const potentialSnapshotMonths = [
         ...new Set([
@@ -891,14 +894,22 @@ export function createReportsService({
           departments: m.departments,
         }));
 
-      const overdueDemandsMapped = overdueDemandsAll.map((d) => ({
+      const mapDemandAlert = (d) => ({
         id: d.id,
         title: d.title,
         dueAt: toDate(d.dueAt).toISOString(),
         departmentId: d.department.id,
         departmentName: d.department.name,
         assigneesCount: d._count?.assignees ?? 0,
-      }));
+      });
+      const byDueAtAsc = (a, b) => toDate(a.dueAt) - toDate(b.dueAt);
+
+      const overdueDemandsMapped = demandAlertsEnabled
+        ? [...overdueDemandsAll].sort(byDueAtAsc).map(mapDemandAlert)
+        : [];
+      const dueSoonDemandsMapped = demandAlertsEnabled
+        ? [...dueSoonDemands].sort(byDueAtAsc).map(mapDemandAlert)
+        : [];
 
       const alertTotals = {
         declined: declinedAssignmentsAll.length,
@@ -906,12 +917,13 @@ export function createReportsService({
         unconfirmedSoon: unconfirmedSoonAll.length,
         withoutAvailability: membersWithoutAvailabilityAll.length,
         overdueDemands: overdueDemandsMapped.length,
+        dueSoonDemands: dueSoonDemandsMapped.length,
         total:
           declinedAssignmentsAll.length +
           unfilledSchedulesAll.length +
           unconfirmedSoonAll.length +
-          membersWithoutAvailabilityAll.length +
-          overdueDemandsMapped.length,
+          overdueDemandsMapped.length +
+          dueSoonDemandsMapped.length,
       };
 
       const scopeDepartmentName = effectiveDepartmentId
@@ -996,6 +1008,7 @@ export function createReportsService({
         memberLoad,
         departmentBreakdown,
         alerts: {
+          demandsEnabled: demandAlertsEnabled,
           declinedAssignments: declinedAssignmentsAll.slice(0, ALERTS_LIMIT),
           unfilledSchedules: unfilledSchedulesAll.slice(0, ALERTS_LIMIT),
           unconfirmedSoon: unconfirmedSoonAll.slice(0, ALERTS_LIMIT),
@@ -1004,6 +1017,7 @@ export function createReportsService({
             ALERTS_LIMIT,
           ),
           overdueDemands: overdueDemandsMapped.slice(0, ALERTS_LIMIT),
+          dueSoonDemands: dueSoonDemandsMapped.slice(0, ALERTS_LIMIT),
           totals: alertTotals,
         },
       };

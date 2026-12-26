@@ -906,9 +906,19 @@
   grid-row: 1;
 }
 
-.page[data-live] .sideButtonEnd {
+.page[data-live] .sideStack {
+  display: grid;
   grid-column: 3;
   grid-row: 1;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.5rem, 2.2vw, 0.8rem);
+  min-height: 0;
+}
+
+.page[data-live] .sideStack .sideButton {
+  min-height: 0;
+  padding: 0.25rem;
+  overflow: hidden;
 }
 
 .page[data-live] .pad {
@@ -1363,8 +1373,9 @@
   inset-inline-start: 0;
 }
 
-.sideButtonEnd {
-  inset-inline-end: 0;
+.autoAdvanceButton {
+  line-height: 1.15;
+  text-align: center;
 }
 
 .sideButton[aria-pressed="true"] {
@@ -2240,7 +2251,9 @@ div.finishCard {
     z-index: 30;
     gap: 0.75rem;
     height: var(--sheet-collapsed-height);
-    padding: 0 1rem max(0.85rem, env(safe-area-inset-bottom));
+    padding: 0 max(1rem, env(safe-area-inset-right))
+      max(0.85rem, env(safe-area-inset-bottom))
+      max(1rem, env(safe-area-inset-left));
     border-start-start-radius: var(--radius-sheet, 28px);
     border-start-end-radius: var(--radius-sheet, 28px);
     background-color: var(--surface-sheet, var(--surface-card));
@@ -2516,11 +2529,6 @@ div.finishCard {
 
   .page[data-live] .sideButtonStart {
     grid-column: 1;
-    grid-row: 1;
-  }
-
-  .page[data-live] .sideButtonEnd {
-    grid-column: 3;
     grid-row: 1;
   }
 

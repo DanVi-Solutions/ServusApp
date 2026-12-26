@@ -1,4 +1,6 @@
 import { prisma } from "../../config/database.js";
+import { GROUPED_TYPES } from "./notifications.scheduleGroups.js";
+import { stillOverlaps } from "../agenda/agenda.conflicts.js";
 
 const notificationSelect = {
   id: true,
@@ -11,12 +13,33 @@ const notificationSelect = {
   createdAt: true,
 };
 
+const notificationWithSchedulesSelect = {
+  ...notificationSelect,
+  schedules: {
+    select: {
+      schedule: {
+        select: { id: true, name: true, scheduleAt: true, department: { select: { id: true, name: true } } },
+      },
+    },
+  },
+};
+
+const createdSelect = { ...notificationSelect, credentialId: true };
+
+const EMPTY_GROUP = { type: { in: GROUPED_TYPES }, scheduleId: null, schedules: { none: {} } };
+
+const visibleTo = (credentialId) => ({ credentialId, NOT: EMPTY_GROUP });
+
+async function discardNotices(where, scheduleId) {
+  await prisma.$transaction([
+    prisma.notification.deleteMany({ where: { ...where, scheduleId } }),
+    prisma.notificationSchedule.deleteMany({ where: { scheduleId, notification: where } }),
+    prisma.notification.deleteMany({ where: { AND: [where, EMPTY_GROUP] } }),
+  ]);
+}
+
 const RECIPIENT_STATUSES = ["ACTIVE", "RECOVERING"];
-const SCHEDULE_MANAGER_ROLES = [
-  "SCHEDULER_MANAGER",
-  "DEPARTMENT_MANAGER",
-  "GENERAL_MANAGER",
-];
+const SCHEDULE_MANAGER_ROLES = ["SCHEDULER_MANAGER", "DEPARTMENT_MANAGER", "GENERAL_MANAGER"];
 const DEPARTMENT_LEADER_ROLES = ["DEPARTMENT_MANAGER", "GENERAL_MANAGER"];
 
 const activeMemberOf = (departmentId) => ({
@@ -40,20 +63,91 @@ export const notificationsRepository = {
       where: {
         credentialId,
         confirmedAt: null,
-        changeStatus: { in: ["NONE", "REJECTED"] },
+        changeStatus: "NONE",
         schedule: upcomingPublished(now),
       },
     });
   },
 
-  createMany(rows) {
-    return prisma.notification.createManyAndReturn({ data: rows, select: { ...notificationSelect, credentialId: true } });
+  countChangeRequestsRejected(credentialId, now) {
+    return prisma.credentialSchedule.count({
+      where: {
+        credentialId,
+        changeStatus: "REJECTED",
+        schedule: upcomingPublished(now),
+      },
+    });
+  },
+
+  countDeclinedAssignmentsToResolve(departmentIds, now) {
+    if (Array.isArray(departmentIds) && departmentIds.length === 0) return 0;
+    return prisma.credentialSchedule.count({
+      where: {
+        changeStatus: "DECLINED",
+        schedule: {
+          ...upcomingPublished(now),
+          isMultiDay: false,
+          ...(Array.isArray(departmentIds) && {
+            departmentId: { in: departmentIds },
+          }),
+        },
+      },
+    });
+  },
+
+  countAgendaEventsInRange({ from, until, departmentIds }) {
+    if (Array.isArray(departmentIds) && departmentIds.length === 0) return 0;
+    return prisma.agendaEvent.count({
+      where: {
+        startsAt: { gte: from, lt: until },
+        ...(Array.isArray(departmentIds) && {
+          departments: { some: { departmentId: { in: departmentIds } } },
+        }),
+      },
+    });
+  },
+
+  async countPendingAgendaScheduleConflicts(departmentIds, now) {
+    if (Array.isArray(departmentIds) && departmentIds.length === 0) return 0;
+    const pending = await prisma.agendaScheduleConflict.findMany({
+      where: {
+        status: "PENDING",
+        ...(Array.isArray(departmentIds) && {
+          departmentId: { in: departmentIds },
+        }),
+        agendaSchedule: { endsAt: { gt: now } },
+        manualSchedule: { endsAt: { gt: now } },
+      },
+      select: {
+        agendaSchedule: { select: { scheduleAt: true, endsAt: true } },
+        manualSchedule: { select: { scheduleAt: true, endsAt: true } },
+      },
+    });
+    return pending.filter(stillOverlaps).length;
+  },
+
+  async createMany(rows) {
+    const [created, ...grouped] = await prisma.$transaction([
+      prisma.notification.createManyAndReturn({
+        data: rows.filter((row) => !row.scheduleIds),
+        select: createdSelect,
+      }),
+      ...rows
+        .filter((row) => row.scheduleIds)
+        .map(({ scheduleIds, ...data }) =>
+          prisma.notification.create({
+            data: { ...data, schedules: { create: scheduleIds.map((scheduleId) => ({ scheduleId })) } },
+            select: createdSelect,
+          }),
+        ),
+    ]);
+    return [...created, ...grouped];
   },
 
   list(credentialId, { cursor, limit }) {
     return prisma.notification.findMany({
-      where: { credentialId },
-      select: notificationSelect,
+      where: visibleTo(credentialId),
+      select: notificationWithSchedulesSelect,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit,
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
@@ -65,12 +159,12 @@ export const notificationsRepository = {
   },
 
   countUnread(credentialId) {
-    return prisma.notification.count({ where: { credentialId, readAt: null } });
+    return prisma.notification.count({ where: { ...visibleTo(credentialId), readAt: null } });
   },
 
   async markRead(id, credentialId) {
     await prisma.notification.updateMany({ where: { id, credentialId, readAt: null }, data: { readAt: new Date() } });
-    return prisma.notification.findFirst({ where: { id, credentialId }, select: notificationSelect });
+    return prisma.notification.findFirst({ where: { id, credentialId }, select: notificationWithSchedulesSelect });
   },
 
   async markAllRead(credentialId) {
@@ -92,11 +186,11 @@ export const notificationsRepository = {
   },
 
   async discardForEveryone(scheduleId, types) {
-    await prisma.notification.deleteMany({ where: { scheduleId, type: { in: types } } });
+    await discardNotices({ type: { in: types } }, scheduleId);
   },
 
   async discardAboutSchedule(credentialId, scheduleId, types) {
-    await prisma.notification.deleteMany({ where: { credentialId, scheduleId, type: { in: types } } });
+    await discardNotices({ credentialId, type: { in: types } }, scheduleId);
   },
 
   async deleteStale({ readBefore, createdBefore, scheduleStartedBefore }) {
@@ -106,6 +200,11 @@ export const notificationsRepository = {
           { readAt: { lt: readBefore } },
           { createdAt: { lt: createdBefore } },
           { schedule: { scheduleAt: { lt: scheduleStartedBefore } } },
+          {
+            type: { in: GROUPED_TYPES },
+            scheduleId: null,
+            schedules: { every: { schedule: { scheduleAt: { lt: scheduleStartedBefore } } } },
+          },
         ],
       },
     });
@@ -116,6 +215,24 @@ export const notificationsRepository = {
     return ids(
       prisma.credential.findMany({
         where: { ...activeMemberOf(departmentId), role: { in: SCHEDULE_MANAGER_ROLES } },
+        select: { id: true },
+      }),
+    );
+  },
+
+  scheduleConflictReviewersOf(departmentId) {
+    return ids(
+      prisma.credential.findMany({
+        where: {
+          status: { in: RECIPIENT_STATUSES },
+          OR: [
+            { role: { in: ["ADMINISTRATOR", "DEVELOPER"] } },
+            {
+              role: { in: SCHEDULE_MANAGER_ROLES },
+              departments: { some: { departmentId, pending: false } },
+            },
+          ],
+        },
         select: { id: true },
       }),
     );
@@ -215,7 +332,9 @@ export const notificationsRepository = {
         id: true,
         credentialId: true,
         confirmedAt: true,
-        schedule: { select: { id: true, name: true, scheduleAt: true, department: { select: { id: true, name: true } } } },
+        schedule: {
+          select: { id: true, name: true, scheduleAt: true, department: { select: { id: true, name: true } } },
+        },
       },
     });
   },
@@ -233,7 +352,9 @@ export const notificationsRepository = {
         id: true,
         credentialId: true,
         confirmedAt: true,
-        schedule: { select: { id: true, name: true, scheduleAt: true, department: { select: { id: true, name: true } } } },
+        schedule: {
+          select: { id: true, name: true, scheduleAt: true, department: { select: { id: true, name: true } } },
+        },
       },
     });
   },
@@ -246,6 +367,9 @@ export const notificationsRepository = {
   },
 
   async markRemindersSent(assignmentIds, sentAt) {
-    await prisma.credentialSchedule.updateMany({ where: { id: { in: assignmentIds } }, data: { reminderSentAt: sentAt } });
+    await prisma.credentialSchedule.updateMany({
+      where: { id: { in: assignmentIds } },
+      data: { reminderSentAt: sentAt },
+    });
   },
 };

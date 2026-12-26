@@ -8,6 +8,7 @@ import {
   PauseIcon,
   PlayIcon,
   RefreshCwIcon,
+  SkipForwardIcon,
   SquareIcon,
 } from "@/components/ui/icons";
 import styles from "./ProgramView.module.css";
@@ -19,6 +20,13 @@ const MIN_REPEAT_MS = 80;
 const REPEAT_ACCEL_FACTOR = 0.82;
 const MAX_ADJUST_MINUTES = 60;
 
+function describeAutoAdvance({ isOn, isLastBlock, isTimeOver }) {
+  if (isOn) return "Ligado: avança sozinho quando o timer chegar a zero";
+  if (isLastBlock) return "Indisponível no último bloco";
+  if (isTimeOver) return "O tempo deste bloco já acabou";
+  return "Avançar sozinho quando o timer chegar a zero";
+}
+
 export function ControllerPad({
   isRunning,
   focus,
@@ -26,7 +34,10 @@ export function ControllerPad({
   hasPrevious,
   hasActive,
   isLastBlock,
+  isTimeOver,
+  isAutoAdvanceOn,
   onToggleFocus,
+  onToggleAutoAdvance,
   onRestartBlock,
   onPlayPause,
   onPrevious,
@@ -39,6 +50,8 @@ export function ControllerPad({
   const holdRef = useRef(null);
   const isPrevArmed = prevArmed && hasPrevious && !disabled;
   const showsClock = focus === "CLOCK";
+  const canToggleAutoAdvance =
+    isAutoAdvanceOn || (hasActive && !isLastBlock && !isTimeOver);
 
   const stopHoldSession = useCallback(() => {
     const session = holdRef.current;
@@ -172,17 +185,35 @@ export function ControllerPad({
         <span>{showsClock ? "Relógio" : "Timer"}</span>
       </button>
 
-      <button
-        type="button"
-        className={`${styles.sideButton} ${styles.sideButtonEnd}`}
-        aria-label="Zerar o tempo do bloco atual"
-        title="Zerar o tempo do bloco"
-        disabled={disabled || !hasActive}
-        onClick={disarmAnd(onRestartBlock)}
-      >
-        <RefreshCwIcon />
-        <span>Zerar</span>
-      </button>
+      <div className={styles.sideStack}>
+        <button
+          type="button"
+          className={`${styles.sideButton} ${styles.autoAdvanceButton}`}
+          aria-pressed={isAutoAdvanceOn}
+          title={describeAutoAdvance({
+            isOn: isAutoAdvanceOn,
+            isLastBlock,
+            isTimeOver,
+          })}
+          disabled={disabled || !canToggleAutoAdvance}
+          onClick={disarmAnd(onToggleAutoAdvance)}
+        >
+          <SkipForwardIcon />
+          <span>Auto Avanço</span>
+        </button>
+
+        <button
+          type="button"
+          className={styles.sideButton}
+          aria-label="Zerar o tempo do bloco atual"
+          title="Zerar o tempo do bloco"
+          disabled={disabled || !hasActive}
+          onClick={disarmAnd(onRestartBlock)}
+        >
+          <RefreshCwIcon />
+          <span>Zerar</span>
+        </button>
+      </div>
 
       <div className={styles.pad} role="group" aria-label="Controle do timer">
         <button

@@ -1,5 +1,7 @@
 import { AppError } from "../../shared/errors/AppError.js";
 import { isPrismaError } from "../../shared/errors/prismaErrors.js";
+import { messages } from "../notifications/notifications.messages.js";
+import { notifier as defaultNotifier } from "../notifications/notifications.notifier.js";
 import {
   WATCH_CHANNEL,
   programChannel,
@@ -18,15 +20,18 @@ import { liturgyRepository } from "./liturgy.repository.js";
 import {
   PROGRAM_EXPIRY_AFTER_END_MS,
   PROGRAM_STATUS,
+  autoAdvanceDueAtOf,
   claimedWindowOf,
   computeRunningElapsed,
   currentProgramOf,
+  hasNextBlock,
   isBeforePlannedEnd,
   isHoldingScreen,
   isProgramEnded,
   programEndOf,
   programExpiresAtOf,
   programNameOf,
+  programStartOf,
   programStatusOf,
   reservationOf,
   reservationsOverlap,
@@ -72,6 +77,12 @@ const plannedBlockOf = ({ title, durationSeconds, responsible, notes }, position
   notes,
 });
 
+function scheduleTimeout(work, delayMs) {
+  const timeout = setTimeout(work, delayMs);
+  timeout.unref();
+  return () => clearTimeout(timeout);
+}
+
 const describeReservation = ({ from, until }) => `${timeFormatter.format(from)} até ${timeFormatter.format(until)}`;
 
 export function createLiturgyService({
@@ -79,8 +90,11 @@ export function createLiturgyService({
   now = () => new Date(),
   publish = publishEvent,
   countDisplays = subscriberCount,
+  notifier = defaultNotifier,
+  scheduleOnce = scheduleTimeout,
 } = {}) {
   const lastProgramByScreen = new Map();
+  const cancelAutoAdvance = new Map();
 
   const relevantSince = (nowDate) => new Date(nowDate.getTime() - ONE_DAY_MS);
 
@@ -168,11 +182,14 @@ export function createLiturgyService({
     const serverNow = nowDate.toISOString();
 
     if (updated) {
+      scheduleAutoAdvance(updated);
       const program = present(updated, nowDate);
       const viewerIds = viewerIdsOf(updated);
       publish(programChannel(updated.id), "update", { program, viewerIds, serverNow });
       publish(WATCH_CHANNEL, "update", { program, viewerIds, serverNow });
     } else if (previous) {
+      cancelAutoAdvance.get(previous.id)?.();
+      cancelAutoAdvance.delete(previous.id);
       publish(programChannel(previous.id), "removed", { id: previous.id, serverNow });
       publish(WATCH_CHANNEL, "removed", { id: previous.id, serverNow });
     }
@@ -183,6 +200,12 @@ export function createLiturgyService({
     }
 
     return nowDate;
+  }
+
+  function notifyViewerAccess(program, credentialId, { canView, changedBy }) {
+    const buildMessage = canView ? messages.programViewGranted : messages.programViewRevoked;
+    const about = { id: program.id, name: programNameOf(program), startsAt: programStartOf(program) };
+    return notifier.to([credentialId], buildMessage(about), { except: changedBy });
   }
 
   async function commit(previous, updated) {
@@ -196,7 +219,7 @@ export function createLiturgyService({
 
   function controlledByOtherConflict() {
     return AppError.conflict(
-      "Outra pessoa acabou de controlar esta programação. A tela foi atualizada; confira e tente de novo.",
+      "A programação acabou de mudar, por outra pessoa ou pelo avanço automático. A tela foi atualizada; confira e tente de novo.",
       { reason: "CONTROL_REVISION_CHANGED" },
     );
   }
@@ -262,10 +285,279 @@ export function createLiturgyService({
     }
   }
 
+  function assertCanEnableAutoAdvance(program) {
+    if (!hasNextBlock(program)) {
+      throw AppError.conflict("Este é o último bloco: não há próximo bloco para avançar.");
+    }
+    const activeBlock = program.blocks.find((block) => block.id === program.activeBlockId);
+    if (computeRunningElapsed(program, now()) >= activeBlock.durationSeconds) {
+      throw AppError.conflict("O tempo deste bloco já acabou. Adicione tempo ou avance para o próximo bloco.");
+    }
+  }
+
   function assertProgramEditable(program) {
     if (isProgramEnded(program, now())) {
       throw AppError.conflict("Esta programação já foi encerrada e não pode mais ser editada");
     }
+  }
+
+  async function runTimerCommand(program, { action, blockId, deltaSeconds, enabled, expectedRevision }) {
+    const currentRevision = program.controlRevision ?? 0;
+    if (expectedRevision !== undefined && expectedRevision !== currentRevision) {
+      throw controlledByOtherConflict();
+    }
+    const isLive = programStatusOf(program) === PROGRAM_STATUS.LIVE;
+    if (action !== "START" && !isLive) {
+      throw AppError.conflict("A programação não está ao vivo");
+    }
+    if (action === "START" && !isLive && isProgramEnded(program, now())) {
+      throw AppError.conflict("Esta programação já foi encerrada");
+    }
+    const blocks = program.blocks;
+    if (blocks.length === 0) {
+      throw AppError.badRequest("Adicione ao menos um bloco antes de iniciar a programação");
+    }
+    if (action === "START" && !isLive) {
+      await assertScreenReleasedByOthers(program);
+      assertReservationStarted(program);
+    }
+
+    const nowDate = now();
+    const currentIndex = blocks.findIndex((b) => b.id === program.activeBlockId);
+    const currentBlock = blocks[currentIndex] ?? null;
+    const keepRunning = program.timerStatus === "RUNNING";
+    const currentTiming = () => {
+      const elapsedSeconds = computeRunningElapsed(program, nowDate);
+      const remainderMs =
+        keepRunning && program.blockStartedAt
+          ? Math.max(0, nowDate.getTime() - new Date(program.blockStartedAt).getTime()) % 1000
+          : 0;
+      return { elapsedSeconds, remainderMs };
+    };
+    const elapsedOfRecordedBlock = (block) => {
+      if (Number.isFinite(block.elapsedSeconds)) return block.elapsedSeconds;
+      return Number.isFinite(block.varianceSeconds) ? block.durationSeconds + block.varianceSeconds : 0;
+    };
+    const elapsedReturningTo = (targetIndex) =>
+      blocks.slice(targetIndex, currentIndex).reduce((sum, block) => sum + elapsedOfRecordedBlock(block), 0) +
+      currentTiming().elapsedSeconds;
+    const recordCurrent = () => {
+      if (!currentBlock) return [];
+      const { elapsedSeconds } = currentTiming();
+      return [
+        {
+          blockId: currentBlock.id,
+          elapsedSeconds,
+          varianceSeconds: elapsedSeconds - currentBlock.durationSeconds,
+        },
+      ];
+    };
+    const clearBlockProgress = (fromIndex = 0, toIndex = blocks.length - 1) =>
+      blocks
+        .slice(Math.max(0, fromIndex), toIndex + 1)
+        .filter(
+          (block) =>
+            (block.varianceSeconds !== null && block.varianceSeconds !== undefined) ||
+            (block.elapsedSeconds !== null && block.elapsedSeconds !== undefined),
+        )
+        .map((block) => ({ blockId: block.id, elapsedSeconds: null, varianceSeconds: null }));
+    const isMissclickReversal = (snapshot, fromId, toId) => {
+      if (!snapshot || snapshot.toBlockId !== fromId || snapshot.fromBlockId !== toId) return false;
+      const atMs = Date.parse(snapshot.at);
+      return Number.isFinite(atMs) && nowDate.getTime() - atMs <= MISSCLICK_WINDOW_MS;
+    };
+    const transitionTo = (targetIndex) => {
+      const target = blocks[targetIndex];
+      const snapshot = program.lastTransition;
+      if (currentBlock && isMissclickReversal(snapshot, currentBlock.id, target.id)) {
+        const extraMs =
+          keepRunning && snapshot.wasRunning
+            ? Math.max(0, nowDate.getTime() - Date.parse(snapshot.at))
+            : 0;
+        const totalMs =
+          (snapshot.fromElapsedSeconds ?? 0) * 1000 + (snapshot.fromRemainderMs ?? 0) + extraMs;
+        const validIds = new Set(blocks.map((block) => block.id));
+        return {
+          patch: {
+            timerStatus: keepRunning ? "RUNNING" : "PAUSED",
+            activeBlockId: target.id,
+            blockStartedAt: keepRunning ? new Date(nowDate.getTime() - (totalMs % 1000)) : null,
+            blockElapsedSeconds: Math.floor(totalMs / 1000),
+            autoAdvance: false,
+            lastTransition: null,
+          },
+          changes: (snapshot.previousBlocks ?? []).filter((entry) => validIds.has(entry.blockId)),
+        };
+      }
+
+      const changes =
+        targetIndex > currentIndex ? recordCurrent() : clearBlockProgress(targetIndex, currentIndex);
+      const byId = new Map(blocks.map((block) => [block.id, block]));
+      const previousBlocks = changes.map(({ blockId: changedId }) => {
+        const prev = byId.get(changedId);
+        return {
+          blockId: changedId,
+          elapsedSeconds: prev?.elapsedSeconds ?? null,
+          varianceSeconds: prev?.varianceSeconds ?? null,
+        };
+      });
+      const { elapsedSeconds: currentElapsed, remainderMs } = currentTiming();
+      const nextElapsed = targetIndex < currentIndex ? elapsedReturningTo(targetIndex) : 0;
+      const nextSnapshot = currentBlock
+        ? {
+            fromBlockId: currentBlock.id,
+            toBlockId: target.id,
+            at: nowDate.toISOString(),
+            wasRunning: keepRunning,
+            fromElapsedSeconds: currentElapsed,
+            fromRemainderMs: remainderMs,
+            previousBlocks,
+          }
+        : null;
+
+      return {
+        patch: {
+          timerStatus: keepRunning ? "RUNNING" : "PAUSED",
+          activeBlockId: target.id,
+          blockStartedAt: keepRunning ? new Date(nowDate.getTime() - remainderMs) : null,
+          blockElapsedSeconds: nextElapsed,
+          autoAdvance: false,
+          lastTransition: nextSnapshot,
+        },
+        changes,
+      };
+    };
+    const isFinishing = action === "FINISH" || (action === "NEXT" && currentIndex === blocks.length - 1);
+
+    if (isFinishing) {
+      const recorded = new Map(recordCurrent().map((change) => [change.blockId, change.varianceSeconds]));
+      const finished = await repository.finishProgram(program.id, {
+        data: {
+          timerStatus: "FINISHED",
+          activeBlockId: null,
+          blockStartedAt: null,
+          blockElapsedSeconds: 0,
+          autoAdvance: false,
+          lastTransition: null,
+          controlStartedAt: null,
+          finishedAt: nowDate,
+        },
+        run: {
+          startedAt: program.controlStartedAt ?? nowDate,
+          finishedAt: nowDate,
+          blocks: blocks.map((block, position) => ({
+            ...plannedBlockOf(block, position),
+            varianceSeconds: recorded.get(block.id) ?? block.varianceSeconds ?? null,
+          })),
+        },
+        expectedRevision: currentRevision,
+      });
+      if (!finished) throw controlledByOtherConflict();
+      return commit(program, finished);
+    }
+
+    let patch = null;
+    let blockChanges = [];
+
+    if (action === "START") {
+      const target = blockId ? blocks.find((b) => b.id === blockId) : blocks[0];
+      if (!target) throw AppError.notFound("Bloco não encontrado nesta programação");
+      patch = {
+        timerStatus: "PAUSED",
+        activeBlockId: target.id,
+        blockStartedAt: null,
+        blockElapsedSeconds: 0,
+        autoAdvance: false,
+        lastTransition: null,
+        controlStartedAt: isLive ? program.controlStartedAt : nowDate,
+        finishedAt: null,
+      };
+      blockChanges = clearBlockProgress();
+    } else if (action === "PAUSE") {
+      if (keepRunning) {
+        patch = {
+          timerStatus: "PAUSED",
+          blockStartedAt: null,
+          blockElapsedSeconds: currentTiming().elapsedSeconds,
+          lastTransition: null,
+        };
+      }
+    } else if (action === "RESUME") {
+      if (!keepRunning) {
+        patch = {
+          timerStatus: "RUNNING",
+          activeBlockId: program.activeBlockId ?? blocks[0].id,
+          blockStartedAt: nowDate,
+          lastTransition: null,
+        };
+      }
+    } else if (action === "SELECT") {
+      const target = blocks.find((b) => b.id === blockId);
+      if (!target) throw AppError.notFound("Bloco não encontrado nesta programação");
+      const targetIndex = blocks.indexOf(target);
+      if (targetIndex !== currentIndex) {
+        ({ patch, changes: blockChanges } = transitionTo(targetIndex));
+      }
+    } else if (action === "NEXT") {
+      ({ patch, changes: blockChanges } = transitionTo(currentIndex + 1));
+    } else if (action === "PREVIOUS") {
+      const targetIndex = Math.max(0, currentIndex - 1);
+      if (targetIndex !== currentIndex) {
+        ({ patch, changes: blockChanges } = transitionTo(targetIndex));
+      }
+    } else if (action === "ADJUST") {
+      if (currentIndex < 0) throw AppError.badRequest("Nenhum bloco ativo para ajustar o tempo");
+      patch = {
+        blockElapsedSeconds: (program.blockElapsedSeconds ?? 0) - deltaSeconds,
+        lastTransition: null,
+      };
+    } else if (action === "AUTO_ADVANCE") {
+      if (enabled !== program.autoAdvance) {
+        if (enabled) assertCanEnableAutoAdvance(program);
+        patch = { autoAdvance: enabled, lastTransition: null };
+      }
+    } else if (action === "RESTART_BLOCK") {
+      if (currentIndex < 0) throw AppError.badRequest("Nenhum bloco ativo para reiniciar o tempo");
+      patch = {
+        blockStartedAt: keepRunning ? nowDate : null,
+        blockElapsedSeconds: 0,
+        lastTransition: null,
+      };
+    }
+
+    if (!patch) return commit(program, program);
+    const updated = await repository.updateProgramTimer(program.id, patch, {
+      blockChanges,
+      expectedRevision: currentRevision,
+    });
+    if (!updated) throw controlledByOtherConflict();
+    return commit(program, updated);
+  }
+
+  async function advanceWhenDue(id) {
+    cancelAutoAdvance.delete(id);
+    const program = await repository.findProgram(id);
+    const dueAt = program && autoAdvanceDueAtOf(program);
+    if (!dueAt) return;
+    if (dueAt > now()) {
+      scheduleAutoAdvance(program);
+      return;
+    }
+    const command = hasNextBlock(program) ? { action: "NEXT" } : { action: "AUTO_ADVANCE", enabled: false };
+    await runTimerCommand(program, command);
+  }
+
+  function scheduleAutoAdvance(program) {
+    cancelAutoAdvance.get(program.id)?.();
+    cancelAutoAdvance.delete(program.id);
+    const dueAt = autoAdvanceDueAtOf(program);
+    if (!dueAt) return;
+    const advance = () =>
+      advanceWhenDue(program.id).catch((error) => {
+        if (error instanceof AppError) return;
+        console.error("Falha no avanço automático da programação", error);
+      });
+    cancelAutoAdvance.set(program.id, scheduleOnce(advance, Math.max(0, dueAt.getTime() - now().getTime())));
   }
 
   return {
@@ -452,6 +744,9 @@ export function createLiturgyService({
         await repository.removeViewer(program.id, credentialId);
       }
       await broadcast(program, await findProgramOrThrow(program.id));
+      if (viewerIdsOf(program).includes(credentialId) !== Boolean(canView)) {
+        await notifyViewerAccess(program, credentialId, { canView, changedBy: auth.id });
+      }
       return { ...target, isViewer: Boolean(canView) };
     },
 
@@ -513,6 +808,7 @@ export function createLiturgyService({
           activeBlockId: fallback ? fallback.id : null,
           blockStartedAt: null,
           blockElapsedSeconds: 0,
+          autoAdvance: false,
           lastTransition: null,
           controlRevision: { increment: 1 },
         });
@@ -541,230 +837,15 @@ export function createLiturgyService({
       return commit(program, updated);
     },
 
-    async controlTimer(auth, id, { action, blockId, deltaSeconds, expectedRevision }) {
+    async controlTimer(auth, id, command) {
       await assertManage(auth);
-      const program = await findProgramOrThrow(id);
-      const currentRevision = program.controlRevision ?? 0;
-      if (expectedRevision !== undefined && expectedRevision !== currentRevision) {
-        throw controlledByOtherConflict();
-      }
-      const isLive = programStatusOf(program) === PROGRAM_STATUS.LIVE;
-      if (action !== "START" && !isLive) {
-        throw AppError.conflict("A programação não está ao vivo");
-      }
-      if (action === "START" && !isLive && isProgramEnded(program, now())) {
-        throw AppError.conflict("Esta programação já foi encerrada");
-      }
-      const blocks = program.blocks;
-      if (blocks.length === 0) {
-        throw AppError.badRequest("Adicione ao menos um bloco antes de iniciar a programação");
-      }
-      if (action === "START" && !isLive) {
-        await assertScreenReleasedByOthers(program);
-        assertReservationStarted(program);
-      }
+      return runTimerCommand(await findProgramOrThrow(id), command);
+    },
 
-      const nowDate = now();
-      const currentIndex = blocks.findIndex((b) => b.id === program.activeBlockId);
-      const currentBlock = blocks[currentIndex] ?? null;
-      const keepRunning = program.timerStatus === "RUNNING";
-      const currentTiming = () => {
-        const elapsedSeconds = computeRunningElapsed(program, nowDate);
-        const remainderMs =
-          keepRunning && program.blockStartedAt
-            ? Math.max(0, nowDate.getTime() - new Date(program.blockStartedAt).getTime()) % 1000
-            : 0;
-        return { elapsedSeconds, remainderMs };
-      };
-      const elapsedOfRecordedBlock = (block) => {
-        if (Number.isFinite(block.elapsedSeconds)) return block.elapsedSeconds;
-        return Number.isFinite(block.varianceSeconds) ? block.durationSeconds + block.varianceSeconds : 0;
-      };
-      const elapsedReturningTo = (targetIndex) =>
-        blocks.slice(targetIndex, currentIndex).reduce((sum, block) => sum + elapsedOfRecordedBlock(block), 0) +
-        currentTiming().elapsedSeconds;
-      const recordCurrent = () => {
-        if (!currentBlock) return [];
-        const { elapsedSeconds } = currentTiming();
-        return [
-          {
-            blockId: currentBlock.id,
-            elapsedSeconds,
-            varianceSeconds: elapsedSeconds - currentBlock.durationSeconds,
-          },
-        ];
-      };
-      const clearBlockProgress = (fromIndex = 0, toIndex = blocks.length - 1) =>
-        blocks
-          .slice(Math.max(0, fromIndex), toIndex + 1)
-          .filter(
-            (block) =>
-              (block.varianceSeconds !== null && block.varianceSeconds !== undefined) ||
-              (block.elapsedSeconds !== null && block.elapsedSeconds !== undefined),
-          )
-          .map((block) => ({ blockId: block.id, elapsedSeconds: null, varianceSeconds: null }));
-      const isMissclickReversal = (snapshot, fromId, toId) => {
-        if (!snapshot || snapshot.toBlockId !== fromId || snapshot.fromBlockId !== toId) return false;
-        const atMs = Date.parse(snapshot.at);
-        return Number.isFinite(atMs) && nowDate.getTime() - atMs <= MISSCLICK_WINDOW_MS;
-      };
-      const transitionTo = (targetIndex) => {
-        const target = blocks[targetIndex];
-        const snapshot = program.lastTransition;
-        if (currentBlock && isMissclickReversal(snapshot, currentBlock.id, target.id)) {
-          const extraMs =
-            keepRunning && snapshot.wasRunning
-              ? Math.max(0, nowDate.getTime() - Date.parse(snapshot.at))
-              : 0;
-          const totalMs =
-            (snapshot.fromElapsedSeconds ?? 0) * 1000 + (snapshot.fromRemainderMs ?? 0) + extraMs;
-          const validIds = new Set(blocks.map((block) => block.id));
-          return {
-            patch: {
-              timerStatus: keepRunning ? "RUNNING" : "PAUSED",
-              activeBlockId: target.id,
-              blockStartedAt: keepRunning ? new Date(nowDate.getTime() - (totalMs % 1000)) : null,
-              blockElapsedSeconds: Math.floor(totalMs / 1000),
-              lastTransition: null,
-            },
-            changes: (snapshot.previousBlocks ?? []).filter((entry) => validIds.has(entry.blockId)),
-          };
-        }
-
-        const changes =
-          targetIndex > currentIndex ? recordCurrent() : clearBlockProgress(targetIndex, currentIndex);
-        const byId = new Map(blocks.map((block) => [block.id, block]));
-        const previousBlocks = changes.map(({ blockId: changedId }) => {
-          const prev = byId.get(changedId);
-          return {
-            blockId: changedId,
-            elapsedSeconds: prev?.elapsedSeconds ?? null,
-            varianceSeconds: prev?.varianceSeconds ?? null,
-          };
-        });
-        const { elapsedSeconds: currentElapsed, remainderMs } = currentTiming();
-        const nextElapsed = targetIndex < currentIndex ? elapsedReturningTo(targetIndex) : 0;
-        const nextSnapshot = currentBlock
-          ? {
-              fromBlockId: currentBlock.id,
-              toBlockId: target.id,
-              at: nowDate.toISOString(),
-              wasRunning: keepRunning,
-              fromElapsedSeconds: currentElapsed,
-              fromRemainderMs: remainderMs,
-              previousBlocks,
-            }
-          : null;
-
-        return {
-          patch: {
-            timerStatus: keepRunning ? "RUNNING" : "PAUSED",
-            activeBlockId: target.id,
-            blockStartedAt: keepRunning ? new Date(nowDate.getTime() - remainderMs) : null,
-            blockElapsedSeconds: nextElapsed,
-            lastTransition: nextSnapshot,
-          },
-          changes,
-        };
-      };
-      const isFinishing = action === "FINISH" || (action === "NEXT" && currentIndex === blocks.length - 1);
-
-      if (isFinishing) {
-        const recorded = new Map(recordCurrent().map((change) => [change.blockId, change.varianceSeconds]));
-        const finished = await repository.finishProgram(program.id, {
-          data: {
-            timerStatus: "FINISHED",
-            activeBlockId: null,
-            blockStartedAt: null,
-            blockElapsedSeconds: 0,
-            lastTransition: null,
-            controlStartedAt: null,
-            finishedAt: nowDate,
-          },
-          run: {
-            startedAt: program.controlStartedAt ?? nowDate,
-            finishedAt: nowDate,
-            blocks: blocks.map((block, position) => ({
-              ...plannedBlockOf(block, position),
-              varianceSeconds: recorded.get(block.id) ?? block.varianceSeconds ?? null,
-            })),
-          },
-          expectedRevision: currentRevision,
-        });
-        if (!finished) throw controlledByOtherConflict();
-        return commit(program, finished);
-      }
-
-      let patch = null;
-      let blockChanges = [];
-
-      if (action === "START") {
-        const target = blockId ? blocks.find((b) => b.id === blockId) : blocks[0];
-        if (!target) throw AppError.notFound("Bloco não encontrado nesta programação");
-        patch = {
-          timerStatus: "PAUSED",
-          activeBlockId: target.id,
-          blockStartedAt: null,
-          blockElapsedSeconds: 0,
-          lastTransition: null,
-          controlStartedAt: isLive ? program.controlStartedAt : nowDate,
-          finishedAt: null,
-        };
-        blockChanges = clearBlockProgress();
-      } else if (action === "PAUSE") {
-        if (keepRunning) {
-          patch = {
-            timerStatus: "PAUSED",
-            blockStartedAt: null,
-            blockElapsedSeconds: currentTiming().elapsedSeconds,
-            lastTransition: null,
-          };
-        }
-      } else if (action === "RESUME") {
-        if (!keepRunning) {
-          patch = {
-            timerStatus: "RUNNING",
-            activeBlockId: program.activeBlockId ?? blocks[0].id,
-            blockStartedAt: nowDate,
-            lastTransition: null,
-          };
-        }
-      } else if (action === "SELECT") {
-        const target = blocks.find((b) => b.id === blockId);
-        if (!target) throw AppError.notFound("Bloco não encontrado nesta programação");
-        const targetIndex = blocks.indexOf(target);
-        if (targetIndex !== currentIndex) {
-          ({ patch, changes: blockChanges } = transitionTo(targetIndex));
-        }
-      } else if (action === "NEXT") {
-        ({ patch, changes: blockChanges } = transitionTo(currentIndex + 1));
-      } else if (action === "PREVIOUS") {
-        const targetIndex = Math.max(0, currentIndex - 1);
-        if (targetIndex !== currentIndex) {
-          ({ patch, changes: blockChanges } = transitionTo(targetIndex));
-        }
-      } else if (action === "ADJUST") {
-        if (currentIndex < 0) throw AppError.badRequest("Nenhum bloco ativo para ajustar o tempo");
-        patch = {
-          blockElapsedSeconds: (program.blockElapsedSeconds ?? 0) - deltaSeconds,
-          lastTransition: null,
-        };
-      } else if (action === "RESTART_BLOCK") {
-        if (currentIndex < 0) throw AppError.badRequest("Nenhum bloco ativo para reiniciar o tempo");
-        patch = {
-          blockStartedAt: keepRunning ? nowDate : null,
-          blockElapsedSeconds: 0,
-          lastTransition: null,
-        };
-      }
-
-      if (!patch) return commit(program, program);
-      const updated = await repository.updateProgramTimer(program.id, patch, {
-        blockChanges,
-        expectedRevision: currentRevision,
-      });
-      if (!updated) throw controlledByOtherConflict();
-      return commit(program, updated);
+    async resumeAutoAdvances() {
+      const programs = await repository.listAutoAdvancing();
+      programs.forEach(scheduleAutoAdvance);
+      return programs.length;
     },
 
     async listHistory(auth, id) {

@@ -47,7 +47,6 @@ import {
   attentionReasons,
   availabilityRank,
   describeRemovedAssignees,
-  isBookedNearby,
   isUnavailableMember,
   needsAttention,
 } from "@/features/schedules/utils/candidateAvailability";
@@ -438,7 +437,6 @@ export function SubScheduleFormDrawer({
     }
     return [...byId.values()].sort(
       (a, b) =>
-        Number(isBookedNearby(a)) - Number(isBookedNearby(b)) ||
         availabilityRank(a.availability) - availabilityRank(b.availability) ||
         a.name.localeCompare(b.name, "pt-BR"),
     );
@@ -795,14 +793,13 @@ export function SubScheduleFormDrawer({
 
       <div className={styles.scheduleDrawerHeader}>
         <div>
-          <p className={styles.scheduleDrawerEyebrow}>{parentSchedule.title}</p>
           <h2 id={drawerTitleId} className={styles.scheduleDrawerTitle}>
             {isEditing ? "Editar subescala" : "Nova subescala"}
           </h2>
-          <p className={styles.scheduleDrawerWindowNote}>
-            Evento de {formatIsoDatePtBr(parentSchedule.dateIso)} (
-            {parentSchedule.time}) a{" "}
-            {formatIsoDatePtBr(parentSchedule.endDateIso)} (
+          <p className={styles.scheduleDrawerSubtitle}>
+            {parentSchedule.title}, de{" "}
+            {formatIsoDatePtBr(parentSchedule.dateIso)} ({parentSchedule.time})
+            a {formatIsoDatePtBr(parentSchedule.endDateIso)} (
             {parentSchedule.endTime}).
           </p>
         </div>
