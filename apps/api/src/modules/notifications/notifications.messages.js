@@ -279,6 +279,16 @@ export const messages = {
     scheduleId: null,
   }),
 
+  agendaScheduleConflict: (agendaSchedule, manualSchedule) => ({
+    type: "AGENDA_SCHEDULE_CONFLICT",
+    title: "Conflito entre escalas",
+    body:
+      `A escala "${agendaSchedule.name}" (${agendaSchedule.department.name}) — ${formatMoment(agendaSchedule.scheduleAt)} ` +
+      `conflita com "${manualSchedule.name}" — ${formatMoment(manualSchedule.scheduleAt)}. Revise na aba Escalas.`,
+    link: `${SCHEDULE_PAGE}?conflicts=1`,
+    scheduleId: agendaSchedule.id,
+  }),
+
   demandAssigned: (demand) =>
     aboutDemand(
       "DEMAND_ASSIGNED",

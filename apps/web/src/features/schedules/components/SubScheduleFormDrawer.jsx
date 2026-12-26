@@ -47,7 +47,6 @@ import {
   attentionReasons,
   availabilityRank,
   describeRemovedAssignees,
-  isBookedNearby,
   isUnavailableMember,
   needsAttention,
 } from "@/features/schedules/utils/candidateAvailability";
@@ -438,7 +437,6 @@ export function SubScheduleFormDrawer({
     }
     return [...byId.values()].sort(
       (a, b) =>
-        Number(isBookedNearby(a)) - Number(isBookedNearby(b)) ||
         availabilityRank(a.availability) - availabilityRank(b.availability) ||
         a.name.localeCompare(b.name, "pt-BR"),
     );

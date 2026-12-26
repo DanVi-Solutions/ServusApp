@@ -96,6 +96,14 @@ export const listQuery = z.object({
     .meta({ description: "Filtra por um ministério (department)." }),
   from: dateTime("Início do intervalo. Padrão: agora.").optional(),
   to: dateTime("Fim do intervalo.").optional(),
+  includeDetails: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional()
+    .meta({
+      description:
+        "`true` já retorna `assignments` e `songs` em cada escala, evitando chamadas extras por ID.",
+    }),
 });
 
 export const mineQuery = z.object({

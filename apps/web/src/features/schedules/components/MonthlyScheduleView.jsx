@@ -15,6 +15,7 @@ import {
   ArrowRightIcon,
   BellIcon,
   CalendarCheckIcon,
+  CalendarConflictIcon,
   CalendarDaysIcon,
   CalendarIcon,
   CalendarPlusIcon,
@@ -44,6 +45,7 @@ import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
 import { ActionDialog } from "@/components/ui/ActionDialog";
 import { QuickActions } from "@/components/ui/QuickActions";
 import { useToast } from "@/components/ui/ToastProvider";
+import { listAgendaScheduleConflicts } from "@/features/agenda/services/agendaService";
 import { CheckInScannerModal } from "@/features/schedules/components/CheckInScannerModal";
 import { ScheduleTeam } from "@/features/schedules/components/ScheduleTeam";
 import { closeDialogWithSuccess } from "@/lib/successCelebration";
@@ -60,7 +62,6 @@ import {
   declineAssignment,
   deleteSchedule,
   formatScheduleForUi,
-  getScheduleById,
   getScheduleWindow,
   getSubstituteCandidates,
   listMyAssignments,
@@ -650,9 +651,13 @@ export function MonthlyScheduleView() {
     openWorkspaceDrawer,
     schedulesVersion,
     songsVersion,
+    syncVersion,
+    notifySchedulesChanged,
     notifySongsChanged,
     broadcastWorkspaceSync,
   } = usePrivateWorkspace();
+  const canManageAgendaConflicts =
+    isAdmin(currentUser) || hasScheduleManagementRole(currentUser);
   const toast = useToast();
 
   const roleCode = resolveRoleCode(currentUser);
@@ -688,10 +693,12 @@ export function MonthlyScheduleView() {
   const fetchSeqRef = useRef(0);
   const linkedAbsenceIdRef = useRef("");
   const lastScheduleSnapshotRef = useRef("");
+  const handledUrgentLinkRef = useRef("");
 
   const [scheduleWindow, setScheduleWindow] = useState(null);
   const [referenceNowMs, setReferenceNowMs] = useState(0);
   const [events, setEvents] = useState([]);
+  const [pendingAgendaConflicts, setPendingAgendaConflicts] = useState([]);
   const [myAssignments, setMyAssignments] = useState([]);
   const [changeRequests, setChangeRequests] = useState({
     received: [],
@@ -737,12 +744,53 @@ export function MonthlyScheduleView() {
   const [reorderingSongScheduleId, setReorderingSongScheduleId] = useState("");
   const [expandedSongsScheduleId, setExpandedSongsScheduleId] = useState("");
 
+  const loadAgendaConflicts = useCallback(async () => {
+    if (!canManageAgendaConflicts) {
+      setPendingAgendaConflicts([]);
+      return [];
+    }
+    const res = await listAgendaScheduleConflicts();
+    if (!res.ok || !Array.isArray(res.data)) return [];
+    setPendingAgendaConflicts(res.data);
+    return res.data;
+  }, [canManageAgendaConflicts]);
+
+  const openAgendaConflictsDrawer = useCallback(
+    (conflictsToOpen) => {
+      if (!conflictsToOpen || conflictsToOpen.length === 0) return;
+      openWorkspaceDrawer("agenda-schedule-conflicts", {
+        conflicts: conflictsToOpen,
+        onResolved: async () => {
+          await loadAgendaConflicts();
+          notifySchedulesChanged();
+          broadcastWorkspaceSync();
+        },
+      });
+    },
+    [
+      broadcastWorkspaceSync,
+      loadAgendaConflicts,
+      notifySchedulesChanged,
+      openWorkspaceDrawer,
+    ],
+  );
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      loadAgendaConflicts();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadAgendaConflicts, schedulesVersion, syncVersion]);
+
   const fetchAllScheduleState = useCallback(async () => {
     const startOfMonthIso = getStartOfCurrentMonthIsoInZone(APP_TIME_ZONE);
 
     const [windowRes, listRes, mineRes, openRes, crRes] = await Promise.all([
       getScheduleWindow(),
-      listSchedules(startOfMonthIso ? { from: startOfMonthIso } : {}),
+      listSchedules({
+        ...(startOfMonthIso ? { from: startOfMonthIso } : {}),
+        includeDetails: true,
+      }),
       listMyAssignments(),
       userIsAdmin
         ? Promise.resolve({ ok: true, data: [] })
@@ -763,29 +811,21 @@ export function MonthlyScheduleView() {
       ),
     );
 
-    const hydratedRaw = await Promise.all(
-      listRes.data.map(async (summary) => {
-        if (
-          (summary.assignedCount ?? 0) === 0 &&
-          (summary.songsCount ?? 0) === 0
-        ) {
-          return { ...summary, assignments: [], songs: [] };
-        }
-        const detailRes = await getScheduleById(summary.id);
-        return detailRes.ok && detailRes.data ? detailRes.data : summary;
-      }),
-    );
-
-    const formattedEvents = hydratedRaw
+    const formattedEvents = listRes.data
       .map((raw) => {
         const openMeta = openMap.get(raw.id);
+        const withDefaults = {
+          ...raw,
+          assignments: raw.assignments ?? [],
+          songs: raw.songs ?? [],
+        };
         const merged = openMeta
           ? {
-              ...raw,
+              ...withDefaults,
               signedUp: openMeta.signedUp,
               freeSlots: openMeta.freeSlots,
             }
-          : raw;
+          : withDefaults;
         return formatScheduleForUi(merged);
       })
       .filter(Boolean)
@@ -1315,7 +1355,7 @@ export function MonthlyScheduleView() {
     };
   }, [absenceAssignmentId]);
 
-  const handleOpenAbsenceModal = (targetSchedule) => {
+  const handleOpenAbsenceModal = useCallback((targetSchedule) => {
     const dialog = absenceDialogRef.current;
     if (!dialog || dialog.open || !targetSchedule?.assignmentId) return;
 
@@ -1326,14 +1366,91 @@ export function MonthlyScheduleView() {
     dialog.returnValue = "";
     setSubstituteCandidates(null);
     dialog.showModal();
-  };
+  }, []);
+
+  const triggerUrgentAction = useCallback(
+    async (actionType) => {
+      if (actionType === "AGENDA_SCHEDULE_CONFLICTS" || actionType === "conflicts") {
+        const conflicts = await loadAgendaConflicts();
+        if (conflicts.length > 0) openAgendaConflictsDrawer(conflicts);
+        return true;
+      }
+      if (actionType === "DECLINED_ASSIGNMENTS" || actionType === "declined") {
+        if (!nextDeclineToResolve) return false;
+        openWorkspaceDrawer("replace-declined", nextDeclineToResolve);
+        return true;
+      }
+      if (
+        actionType === "CHANGE_REQUESTS_RECEIVED" ||
+        actionType === "received-substitution"
+      ) {
+        if (!pendingReceivedRequest) return false;
+        openWorkspaceDrawer("substitution", {
+          request: pendingReceivedRequest,
+        });
+        return true;
+      }
+      if (
+        actionType === "CHANGE_REQUESTS_REJECTED" ||
+        actionType === "rejected-substitution"
+      ) {
+        if (!rejectedRequest?.target) return false;
+        handleOpenAbsenceModal(rejectedRequest.target);
+        return true;
+      }
+      if (actionType === "PENDING_CONFIRMATIONS") {
+        if (!userIsAdmin) setScopeFilter("my-scales");
+        return true;
+      }
+      return false;
+    },
+    [
+      handleOpenAbsenceModal,
+      loadAgendaConflicts,
+      nextDeclineToResolve,
+      openAgendaConflictsDrawer,
+      openWorkspaceDrawer,
+      pendingReceivedRequest,
+      rejectedRequest,
+      userIsAdmin,
+    ],
+  );
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     linkedAbsenceIdRef.current = params.get("absence") ?? "";
-    if (params.has("scope") || params.has("absence")) {
+    const linkedUrgent =
+      params.get("urgent") ?? (params.has("conflicts") ? "conflicts" : "");
+    handledUrgentLinkRef.current = linkedUrgent;
+    if (
+      params.has("scope") ||
+      params.has("absence") ||
+      params.has("urgent") ||
+      params.has("conflicts")
+    ) {
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);
+
+  useEffect(() => {
+    const pendingUrgent = handledUrgentLinkRef.current;
+    if (!pendingUrgent || isLoadingSchedules) return;
+    handledUrgentLinkRef.current = "";
+    const timer = window.setTimeout(() => {
+      triggerUrgentAction(pendingUrgent);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [isLoadingSchedules, triggerUrgentAction]);
+
+  useEffect(() => {
+    const handleUrgentEvent = (event) => {
+      const actionType = event?.detail?.type;
+      if (actionType) triggerUrgentAction(actionType);
+    };
+    window.addEventListener("servus:urgent-action", handleUrgentEvent);
+    return () =>
+      window.removeEventListener("servus:urgent-action", handleUrgentEvent);
+  }, [triggerUrgentAction]);
 
   useEffect(() => {
     const assignmentId = linkedAbsenceIdRef.current;
@@ -1357,7 +1474,7 @@ export function MonthlyScheduleView() {
       changeStatus: assignment.changeStatus || "NONE",
       checkIn: assignment.checkIn ?? null,
     });
-  }, [myAssignments]);
+  }, [handleOpenAbsenceModal, myAssignments]);
 
   const handleAbsenceDialogClose = () => {
     const dialog = absenceDialogRef.current;
@@ -2588,6 +2705,42 @@ export function MonthlyScheduleView() {
           </QuickActions>
         )}
       </header>
+
+      {pendingAgendaConflicts.length > 0 && (
+        <section
+          className={`${styles.substitutionBanner} ${styles.conflictBanner}`}
+          aria-label="Conflito entre escalas"
+        >
+          <div className={styles.substitutionMain}>
+            <span
+              className={`${styles.substitutionIconWrap} ${styles.conflictIconWrap}`}
+              aria-hidden="true"
+            >
+              <CalendarConflictIcon />
+            </span>
+
+            <div className={styles.substitutionBody}>
+              <h2 className={styles.substitutionTitle}>
+                {pendingAgendaConflicts.length === 1
+                  ? "Há 1 conflito entre escalas"
+                  : `Há ${pendingAgendaConflicts.length} conflitos entre escalas`}
+              </h2>
+              <p className={styles.bannerNote}>
+                Defina se são o mesmo evento ou eventos diferentes.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className={styles.detailsButton}
+            onClick={() => openAgendaConflictsDrawer(pendingAgendaConflicts)}
+          >
+            <span>Resolver conflitos</span>
+            <ArrowRightIcon />
+          </button>
+        </section>
+      )}
 
       {pendingReceivedRequest && (
         <section

@@ -154,3 +154,15 @@ export const updateBody = z
     (data) => Object.values(data).some((value) => value !== undefined),
     "Informe ao menos um campo",
   );
+
+export const resolveScheduleConflictsBody = z.object({
+  resolutions: z
+    .array(
+      z.object({
+        conflictId: uuidParam("ID do conflito"),
+        action: z.enum(["MERGE", "KEEP_BOTH"]),
+      }),
+    )
+    .min(1, "Informe ao menos uma resolução")
+    .max(100),
+});

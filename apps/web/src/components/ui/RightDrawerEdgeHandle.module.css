@@ -37,9 +37,21 @@
   pointer-events: auto;
   animation: edgeTabEnter 220ms cubic-bezier(0.22, 1, 0.36, 1);
   transition:
+    transform 280ms var(--ease-out-expo),
+    opacity 220ms ease,
     background-color 0.16s ease,
     padding-inline 0.16s ease,
     box-shadow 0.16s ease;
+}
+
+.edgeDock[data-hidden="true"] .edgeHandle {
+  transform: translateY(-50%) translateX(115%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.edgeDock[data-hidden="true"] .edgeHotZone {
+  pointer-events: none;
 }
 
 @media (hover: hover) and (pointer: fine) {

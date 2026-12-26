@@ -3,7 +3,13 @@ import { markdown } from "../../shared/docs/markdown.js";
 import { publicReadRateLimit, tooManyAttemptsResponse } from "../../shared/middlewares/rateLimit.js";
 import { createAgendaController } from "./agenda.controller.js";
 import * as res from "./agenda.responses.js";
-import { createBody, idParams, listQuery, updateBody } from "./agenda.validation.js";
+import {
+  createBody,
+  idParams,
+  listQuery,
+  resolveScheduleConflictsBody,
+  updateBody,
+} from "./agenda.validation.js";
 
 const controller = createAgendaController();
 
@@ -81,6 +87,35 @@ r.get(
     responses: { 200: res.liveStandaloneProgramList },
   },
   controller.listLiveStandalonePrograms,
+);
+
+r.get(
+  "/schedule-conflicts",
+  {
+    summary: "Listar conflitos entre agenda e escalas",
+    description: markdown(
+      "Conflitos pendentes entre escalas geradas pela Agenda Anual e escalas criadas fora dela no mesmo ministério e horário.",
+      "",
+      "**Quem pode:** responsáveis pelas escalas, líderes e administradores.",
+    ),
+    responses: { 200: res.agendaScheduleConflictList },
+  },
+  controller.listScheduleConflicts,
+);
+
+r.post(
+  "/schedule-conflicts/resolve",
+  {
+    summary: "Resolver conflitos entre agenda e escalas",
+    description: markdown(
+      "Resolve um ou mais conflitos em lote escolhendo `MERGE` (transfere todos os dados da escala manual para a escala da agenda sem notificar os membros) ou `KEEP_BOTH` (mantém as duas escalas).",
+      "",
+      "**Quem pode:** responsáveis pelas escalas do ministério, líderes e administradores.",
+    ),
+    body: resolveScheduleConflictsBody,
+    responses: { 200: res.resolveScheduleConflictsResult },
+  },
+  controller.resolveScheduleConflicts,
 );
 
 r.get(
