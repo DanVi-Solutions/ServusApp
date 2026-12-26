@@ -70,6 +70,7 @@ import {
   listSchedules,
   requestScheduleChange,
   signUpForSchedule,
+  publishSchedules,
   updateSchedule,
 } from "@/features/schedules/services/schedulesService";
 import {
@@ -1005,8 +1006,7 @@ export function MonthlyScheduleView() {
         ],
         warning: event.assignedCount === 0 ? "Ninguém escalado ainda" : null,
       })),
-      publishItem: (scheduleId) =>
-        updateSchedule(scheduleId, { published: true }),
+      publishItems: publishSchedules,
       onPublished: async () => {
         await refreshSchedules();
         broadcastWorkspaceSync();
@@ -1373,7 +1373,10 @@ export function MonthlyScheduleView() {
 
   const triggerUrgentAction = useCallback(
     async (actionType) => {
-      if (actionType === "AGENDA_SCHEDULE_CONFLICTS" || actionType === "conflicts") {
+      if (
+        actionType === "AGENDA_SCHEDULE_CONFLICTS" ||
+        actionType === "conflicts"
+      ) {
         const conflicts = await loadAgendaConflicts();
         if (conflicts.length > 0) openAgendaConflictsDrawer(conflicts);
         return true;

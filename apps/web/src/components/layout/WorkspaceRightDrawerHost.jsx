@@ -194,7 +194,7 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
           key={key}
           kind={payload.kind}
           items={payload.items}
-          publishItem={payload.publishItem}
+          publishItems={payload.publishItems}
           onPublished={payload.onPublished}
           onClose={handleClose}
         />

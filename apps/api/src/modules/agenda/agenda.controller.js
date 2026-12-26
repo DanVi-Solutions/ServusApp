@@ -24,9 +24,7 @@ export function createAgendaController(service = agendaService) {
     },
 
     async resolveScheduleConflicts(req, res) {
-      res.json(
-        await service.resolveScheduleConflicts(req.auth, req.validated.body),
-      );
+      res.json(await service.resolveScheduleConflicts(req.auth, req.validated.body));
     },
 
     async getById(req, res) {
@@ -35,6 +33,10 @@ export function createAgendaController(service = agendaService) {
 
     async create(req, res) {
       res.status(201).json(await service.create(req.auth, req.validated.body));
+    },
+
+    async publishMany(req, res) {
+      res.json(await service.publishMany(req.auth, req.validated.body));
     },
 
     async update(req, res) {

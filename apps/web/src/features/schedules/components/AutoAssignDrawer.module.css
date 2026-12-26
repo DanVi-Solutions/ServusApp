@@ -345,6 +345,63 @@
   color: var(--status-amber-ink);
 }
 
+.redistribute {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.redistributeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding-inline: 1rem;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    transform 0.18s var(--ease-spring);
+}
+
+.redistributeButton:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.redistributeButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.redistributeButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.redistributeIcon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.redistributeNotice {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--ink-secondary);
+}
+
+.redistributeNotice:empty {
+  display: none;
+}
+
 .resultCard {
   display: flex;
   flex-direction: column;

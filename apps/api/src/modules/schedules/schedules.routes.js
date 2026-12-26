@@ -1,14 +1,12 @@
 import { createDocumentedRouter } from "../../shared/docs/documentedRouter.js";
 import { markdown } from "../../shared/docs/markdown.js";
-import {
-  checkInRateLimit,
-  tooManyAttemptsResponse,
-} from "../../shared/middlewares/rateLimit.js";
+import { checkInRateLimit, tooManyAttemptsResponse } from "../../shared/middlewares/rateLimit.js";
 import { createSchedulesController } from "./schedules.controller.js";
 import * as res from "./schedules.responses.js";
 import {
   assignBody,
   autoAssignBody,
+  publishBody,
   assignmentParams,
   checkInBody,
   createBody,
@@ -143,8 +141,7 @@ r.post(
     responses: {
       200: res.myAssignment,
       409: {
-        description:
-          "O prazo para confirmar terminou ou há um pedido de substituição aguardando resposta",
+        description: "O prazo para confirmar terminou ou há um pedido de substituição aguardando resposta",
       },
     },
   },
@@ -171,8 +168,7 @@ r.post(
     responses: {
       204: null,
       409: {
-        description:
-          "A escala já começou ou há um pedido de substituição aguardando resposta",
+        description: "A escala já começou ou há um pedido de substituição aguardando resposta",
       },
     },
   },
@@ -227,8 +223,7 @@ r.post(
     responses: {
       200: res.myAssignment,
       409: {
-        description:
-          "Presença não confirmada, check-in fora do horário ou já realizado",
+        description: "Presença não confirmada, check-in fora do horário ou já realizado",
       },
       422: { description: "QR Code de check-in inválido ou desatualizado" },
       429: tooManyAttemptsResponse,
@@ -352,6 +347,24 @@ r.post(
 );
 
 r.post(
+  "/publish",
+  {
+    summary: "Publicar escalas em lote",
+    description: markdown(
+      "Publica vários rascunhos de uma vez. Eventos de vários dias publicam também as subescalas.",
+      "",
+      "Cada pessoa escalada recebe **um único aviso**, com a lista das suas escalas, e quem pode se inscrever recebe " +
+        "um só aviso com as vagas abertas. Uma escala que não pode ser publicada vem em `failed` e não impede as demais.",
+      "",
+      "**Quem pode:** o administrador, ou scheduler manager ou acima, em escalas dos ministérios dos quais participa.",
+    ),
+    body: publishBody,
+    responses: { 200: res.publishResult },
+  },
+  controller.publishMany,
+);
+
+r.post(
   "/auto-assign",
   {
     summary: "Distribuição automática de pessoas nas escalas",
@@ -377,7 +390,8 @@ r.post(
         "acontecer se não houver alternativa, e vem marcado em `sameDayConflict`;",
       "3. distribuir a carga: quem tem menos escalas pela frente tem prioridade;",
       "4. empates são sorteados. A resposta traz o `seed` do sorteio: reenvie-o ao confirmar uma prévia para " +
-        "salvar exatamente as mesmas pessoas.",
+        "salvar exatamente as mesmas pessoas, ou envie-o em `differentFromSeed` com `dryRun: true` para ver outra " +
+        "combinação.",
       "",
       "As escalas com menos pessoas disponíveis são preenchidas primeiro. Vagas sem candidatos aparecem em `missing`.",
       "",
@@ -393,8 +407,7 @@ r.post(
       },
       201: { description: "Distribuição salva", schema: res.distribution },
       422: {
-        description:
-          "Escala de inscrição voluntária, fora do período liberado ou dados inválidos",
+        description: "Escala de inscrição voluntária, fora do período liberado ou dados inválidos",
       },
     },
   },
@@ -447,12 +460,10 @@ r.post(
     responses: {
       201: res.assigned,
       409: {
-        description:
-          "A pessoa já está nesta escala ou tem outra escala a menos de 1h40",
+        description: "A pessoa já está nesta escala ou tem outra escala a menos de 1h40",
       },
       422: {
-        description:
-          "A pessoa não participa do ministério ou está com a conta desativada",
+        description: "A pessoa não participa do ministério ou está com a conta desativada",
       },
     },
   },
@@ -481,8 +492,7 @@ r.post(
           "outra escala a menos de 1h40",
       },
       422: {
-        description:
-          "O substituto não participa do ministério ou está com a conta desativada",
+        description: "O substituto não participa do ministério ou está com a conta desativada",
       },
     },
   },

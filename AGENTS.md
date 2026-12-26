@@ -140,7 +140,7 @@ Módulo novo: exporte o router e registre-o em `src/routes.js`.
 - **Rotas exigem autenticação e status `ACTIVE` por padrão.** Para abrir uma rota, declare `auth: false` e aplique um rate limit em `before`.
 - **Erros:** lance `AppError.<tipo>("mensagem em português")`. O corpo é `{ error, details? }`. Use `details.code` quando o frontend precisar distinguir o caso.
 - **Conflitos no banco:** traduza `P2002` com `isUniqueViolationOn`, em vez de confiar só em uma consulta prévia.
-- **Notificações:** passe pelo `notifier`, com textos em `notifications.messages.js`. Uma falha de envio nunca derruba a operação principal.
+- **Notificações:** passe pelo `notifier`, com textos em `notifications.messages.js`. Uma falha de envio nunca derruba a operação principal. Quando uma ação envolve várias escalas, envie **um aviso por pessoa** com `onePerPerson` (`notifications.scheduleGroups.js`): as escalas ficam em `NotificationSchedule`, o push mostra as que cabem e o sininho lista todas com os dados atuais.
 - **Auditoria:** eventos sensíveis usam `auditLog.record`. Nunca registre códigos, tokens ou segredos.
 - **Variável de ambiente nova:** valide em `config/env.js` e inclua em `.env.example`.
 
@@ -190,12 +190,14 @@ Módulo novo: exporte o router e registre-o em `src/routes.js`.
 - Confirmação e check-in vão até `23:59` do último dia. O check-in abre 10 minutos antes do início.
 - A subescala precisa caber no período da escala principal.
 - A data de uma escala vinda da agenda só muda pela agenda.
-- A distribuição automática começa pelas escalas com menos candidatos e evita conflito com o culto preferido e repetição no mesmo dia.
+- A distribuição automática começa pelas escalas com menos candidatos e evita conflito com o culto preferido e repetição no mesmo dia. Os empates são sorteados por um `seed`: a confirmação reenvia o da prévia, e "Redistribuir" usa `differentFromSeed` para trazer outra combinação.
 
 **Agenda anual**
 
 - O ciclo vai de 1º de janeiro ao primeiro domingo de janeiro seguinte. O próximo ano é liberado nos últimos 14 dias de novembro.
 - Um job a cada 5 minutos cria as escalas dos ministérios indicados, aplicando a antecedência (`leadMinutes`) de cada um.
+- Quando a escala criada pela agenda se sobrepõe a uma escala manual do mesmo ministério, nasce um `AgendaScheduleConflict`. A liderança decide: **unir** passa pessoas, músicas e subescalas para a escala da agenda, que mantém nome, descrição e horário, e apaga a manual; **manter as duas** só encerra o aviso daquele par, e os outros conflitos da mesma escala continuam. Criar uma escala manual por cima de uma da agenda não gera aviso, nem editar só nome, descrição ou local do evento: os conflitos só são procurados de novo quando mudam data, horário, antecedência ou ministérios. O conflito só vale enquanto as escalas se sobrepõem; a união é recusada se uma subescala ficar fora do período da agenda, e quem já tem outra escala no mesmo horário sai da escala unida.
+- Publicar em lote usa `POST /agenda/publish`: cada responsável recebe um único aviso, com o total de escalas. Não publique em laço com `PATCH`, que avisa a cada evento.
 
 **Programação e telas de retorno**
 

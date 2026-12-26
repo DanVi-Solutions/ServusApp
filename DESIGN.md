@@ -283,7 +283,7 @@ Traço de 1,75, área de 24×24, `currentColor`, com 14 a 18px na interface. Íc
 - Cor e fundo: cerca de `0.15s`. Toque: `0.18s`, com `scale(0.96)`. Gaveta: 520ms para abrir, 320ms para fechar.
 - Anime `transform` e `opacity`; evite animar tamanho e posição.
 - Toda animação respeita `prefers-reduced-motion`.
-- Nada fica pulsando ou girando para chamar atenção, exceto durante um carregamento e no contorno de `SubstitutionTag`.
+- Pulsação é permitida em avisos que pedem uma ação da liderança (substituições, conflitos de escala e planejamento da agenda) e no contorno de `SubstitutionTag`. Fora disso, reserve a animação contínua para carregamentos.
 
 ## 9. Acessibilidade
 

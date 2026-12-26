@@ -16,6 +16,26 @@ export function seededRandom(seed) {
   };
 }
 
+const REDISTRIBUTION_ATTEMPTS = 50;
+
+const picksSignature = (picksBySlot) =>
+  JSON.stringify(
+    [...picksBySlot]
+      .map(([scheduleId, picks]) => [scheduleId, picks.map((pick) => pick.credential.id).sort()])
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+
+export function seedOfAnotherDistribution(slots, commitments, previousSeed, nextSeed = randomSeed) {
+  const signatureOf = (seed) => picksSignature(distribute(slots, { ...commitments, random: seededRandom(seed) }));
+  const previousSignature = signatureOf(previousSeed);
+
+  for (let attempt = 0; attempt < REDISTRIBUTION_ATTEMPTS; attempt += 1) {
+    const seed = nextSeed();
+    if (signatureOf(seed) !== previousSignature) return seed;
+  }
+  return previousSeed;
+}
+
 function shuffle(items, random) {
   const shuffled = [...items];
   for (let i = shuffled.length - 1; i > 0; i--) {
@@ -27,13 +47,9 @@ function shuffle(items, random) {
 
 const scarcity = (slot) => slot.candidates.length - slot.needed;
 
-const mostConstrainedFirst = (a, b) =>
-  scarcity(a) - scarcity(b) || a.scheduleAt - b.scheduleAt;
+const mostConstrainedFirst = (a, b) => scarcity(a) - scarcity(b) || a.scheduleAt - b.scheduleAt;
 
-export function distribute(
-  slots,
-  { existingAssignments, upcomingLoad, random = Math.random },
-) {
+export function distribute(slots, { existingAssignments, upcomingLoad, random = Math.random }) {
   const commitmentsPerDay = new Map();
   const commitmentIntervals = new Map();
   const load = new Map(upcomingLoad);
@@ -47,15 +63,10 @@ export function distribute(
     ]);
   };
   const isBusyAt = (credentialId, target) =>
-    (commitmentIntervals.get(credentialId) ?? []).some((committed) =>
-      overlaps(committed, target),
-    );
-  existingAssignments.forEach((a) =>
-    addCommitment(a.credentialId, a.scheduleAt, a.endsAt),
-  );
+    (commitmentIntervals.get(credentialId) ?? []).some((committed) => overlaps(committed, target));
+  existingAssignments.forEach((a) => addCommitment(a.credentialId, a.scheduleAt, a.endsAt));
 
-  const sameDayCount = (credentialId, day) =>
-    commitmentsPerDay.get(dayKey(credentialId, day)) ?? 0;
+  const sameDayCount = (credentialId, day) => commitmentsPerDay.get(dayKey(credentialId, day)) ?? 0;
 
   const picksBySlot = new Map();
 
@@ -75,8 +86,7 @@ export function distribute(
       );
       if (options.length === 0) break;
 
-      const missesWorship = (candidate) =>
-        Number(conflictsWithWorship(slot.scheduleAt, candidate.worshipService));
+      const missesWorship = (candidate) => Number(conflictsWithWorship(slot.scheduleAt, candidate.worshipService));
       options.sort(
         (a, b) =>
           missesWorship(a) - missesWorship(b) ||

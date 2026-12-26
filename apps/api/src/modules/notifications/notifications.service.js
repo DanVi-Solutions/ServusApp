@@ -1,16 +1,14 @@
 import { managedScheduleDepartmentIds } from "../../shared/auth/departmentAccess.js";
 import { hasScheduleManagementRole, isAdmin, isDeveloper } from "../../shared/auth/roles.js";
 import { AppError } from "../../shared/errors/AppError.js";
-import {
-  agendaCycleRange,
-  agendaWindow,
-} from "../../shared/time/agendaWindow.js";
+import { agendaCycleRange, agendaWindow } from "../../shared/time/agendaWindow.js";
 import { canEditAgenda } from "../agenda/agenda.policy.js";
 import { pushTestMessage } from "./notifications.messages.js";
 import { notifier as defaultNotifier } from "./notifications.notifier.js";
 import { pushConfig } from "./notifications.push.js";
 import { notificationsRepository } from "./notifications.repository.js";
 import { pushSubscriptionsRepository } from "./push-subscriptions.repository.js";
+import { presentNotification } from "./notifications.scheduleGroups.js";
 
 const NOT_FOUND = "Notificação não encontrada";
 
@@ -57,19 +55,15 @@ export function createNotificationsService({
       ]);
       const hasMore = items.length > limit;
       const page = hasMore ? items.slice(0, limit) : items;
-      return { items: page, nextCursor: hasMore ? page.at(-1).id : null, unreadCount };
+      return { items: page.map(presentNotification), nextCursor: hasMore ? page.at(-1).id : null, unreadCount };
     },
 
     async urgent(auth, { now = new Date() } = {}) {
-      const canReviewScheduleIssues =
-        isAdmin(auth) || hasScheduleManagementRole(auth.role);
-      const managedDeptIds = isAdmin(auth)
-        ? null
-        : managedScheduleDepartmentIds(auth);
+      const canReviewScheduleIssues = isAdmin(auth) || hasScheduleManagementRole(auth.role);
+      const managedDeptIds = isAdmin(auth) ? null : managedScheduleDepartmentIds(auth);
 
       const window = agendaWindow(now);
-      const nextCycle =
-        window.cycles.find((cycle) => cycle.year > window.cycleYear) ?? null;
+      const nextCycle = window.cycles.find((cycle) => cycle.year > window.cycleYear) ?? null;
       const shouldCheckNextYear =
         Boolean(nextCycle) &&
         !isDeveloper(auth) &&
@@ -78,13 +72,11 @@ export function createNotificationsService({
         typeof repository.countAgendaEventsInRange === "function";
 
       const countConflicts =
-        canReviewScheduleIssues &&
-        typeof repository.countPendingAgendaScheduleConflicts === "function"
+        canReviewScheduleIssues && typeof repository.countPendingAgendaScheduleConflicts === "function"
           ? repository.countPendingAgendaScheduleConflicts(managedDeptIds, now)
           : 0;
       const countDeclined =
-        canReviewScheduleIssues &&
-        typeof repository.countDeclinedAssignmentsToResolve === "function"
+        canReviewScheduleIssues && typeof repository.countDeclinedAssignmentsToResolve === "function"
           ? repository.countDeclinedAssignmentsToResolve(managedDeptIds, now)
           : 0;
       const countRejected =
@@ -162,7 +154,7 @@ export function createNotificationsService({
     async markRead(auth, id) {
       const notification = await repository.markRead(id, auth.id);
       if (!notification) throw AppError.notFound(NOT_FOUND);
-      return notification;
+      return presentNotification(notification);
     },
 
     async markAllRead(auth) {

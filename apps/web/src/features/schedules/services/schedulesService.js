@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/apiClient";
+import { publishOutcomesFor } from "@/lib/publishOutcomes";
 import { computeInitials } from "@/lib/roles";
 import {
   extractDateAndTimeInZone,
@@ -237,6 +238,14 @@ export function updateSchedule(id, patch) {
   });
 }
 
+export async function publishSchedules(scheduleIds) {
+  const result = await apiRequest("/schedules/publish", {
+    method: "POST",
+    body: { scheduleIds },
+  });
+  return publishOutcomesFor(scheduleIds, result);
+}
+
 export function deleteSchedule(id) {
   return apiRequest(`/schedules/${encodeURIComponent(id)}`, {
     method: "DELETE",
@@ -343,6 +352,7 @@ export function autoAssignSchedules({
   schedules,
   dryRun = false,
   seed,
+  differentFromSeed,
   includeGeneralManager = false,
   includeDepartmentManagers = false,
   includeSchedulerManagers = false,
@@ -356,6 +366,7 @@ export function autoAssignSchedules({
       includeDepartmentManagers: Boolean(includeDepartmentManagers),
       includeSchedulerManagers: Boolean(includeSchedulerManagers),
       ...(typeof seed === "number" ? { seed } : {}),
+      ...(typeof differentFromSeed === "number" ? { differentFromSeed } : {}),
     },
   });
 }
