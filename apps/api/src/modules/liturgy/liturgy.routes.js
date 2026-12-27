@@ -236,6 +236,10 @@ r.post(
       "`FINISH`, ou `NEXT` no último bloco, encerra o controle: os blocos vão para o histórico e a programação volta " +
         "vazia para o planejamento.",
       "",
+      "`AUTO_ADVANCE` com `enabled: true` arma o avanço automático: quando o timer chegar a zero, o servidor passa " +
+        "para o próximo bloco e desliga o avanço. Qualquer troca de bloco também desliga. Responde 409 no último " +
+        "bloco ou se o tempo do bloco já acabou.",
+      "",
       manageRule,
     ),
     params: programIdParams,
@@ -249,7 +253,11 @@ r.get(
   "/:id/history",
   {
     summary: "Histórico das programações feitas neste culto",
-    description: markdown("Da mais recente para a mais antiga, com o atraso ou adiantamento de cada bloco.", "", manageRule),
+    description: markdown(
+      "Da mais recente para a mais antiga, com o atraso ou adiantamento de cada bloco.",
+      "",
+      manageRule,
+    ),
     params: programIdParams,
     responses: { 200: res.programHistoryResponse },
   },

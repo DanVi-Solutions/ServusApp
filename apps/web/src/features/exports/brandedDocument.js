@@ -141,8 +141,7 @@ function renderHeader(ctx, header, top, draw) {
     ? wrapLines(ctx, header.note, CONTENT_WIDTH)
     : [];
 
-  const eyebrowTop = top + logoHeight + 34;
-  const titleTop = eyebrowTop + 24;
+  const titleTop = top + logoHeight + 34;
   const periodTop = titleTop + titleLines.length * 48 + 6;
   const noteTop = periodTop + 28;
   const chipsTop = noteTop + noteLines.length * 19 + 10;
@@ -151,9 +150,6 @@ function renderHeader(ctx, header, top, draw) {
 
   ctx.textBaseline = "top";
   drawServusLogo(ctx, PAD_X, top, logoWidth);
-  ctx.font = fontSpec(700, 12.5);
-  ctx.fillStyle = COLOR.sky;
-  ctx.fillText(header.eyebrow, PAD_X, eyebrowTop);
   ctx.font = fontSpec(800, 42);
   ctx.fillStyle = COLOR.white;
   drawTextLines(ctx, titleLines, PAD_X, titleTop, 48);
@@ -459,7 +455,7 @@ function renderQrFooter(ctx, footer, top, draw) {
   ctx.font = fontSpec(500, 14);
   const descriptionLines = wrapLines(ctx, footer.description, textWidth);
   const textHeight =
-    22 + headingLines.length * 27 + 8 + descriptionLines.length * 20 + 14 + 20;
+    headingLines.length * 27 + 8 + descriptionLines.length * 20 + 14 + 20;
   const height = Math.max(qrSize, textHeight) + pad * 2;
   if (!draw) return top + height;
 
@@ -478,12 +474,9 @@ function renderQrFooter(ctx, footer, top, draw) {
   const textX = PAD_X + pad;
   let y = top + (height - textHeight) / 2;
   ctx.textBaseline = "top";
-  ctx.font = fontSpec(700, 12.5);
-  ctx.fillStyle = "#a9cfff";
-  ctx.fillText(footer.eyebrow, textX, y);
   ctx.font = fontSpec(700, 21);
   ctx.fillStyle = COLOR.white;
-  y = drawTextLines(ctx, headingLines, textX, y + 22, 27);
+  y = drawTextLines(ctx, headingLines, textX, y, 27);
   ctx.font = fontSpec(500, 14);
   ctx.fillStyle = "#cfdcf3";
   y = drawTextLines(ctx, descriptionLines, textX, y + 8, 20);

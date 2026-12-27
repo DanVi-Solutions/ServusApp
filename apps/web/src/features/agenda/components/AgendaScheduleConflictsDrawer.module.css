@@ -1,0 +1,290 @@
+.body {
+  padding-block-start: 1rem;
+}
+
+.headerBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background-color: var(--status-danger-bg-soft);
+  color: var(--status-danger-ink);
+}
+
+.headerBadgeIcon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.toolbar {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1.5rem 0.7rem;
+  border-block-end: 1px solid var(--border-subtle);
+  background-color: var(--surface-card);
+}
+
+.selectionCount {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.bulkActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.textButton {
+  flex-shrink: 0;
+  padding: 0.32rem 0.65rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.textButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.intro {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.conflictList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.conflictCard {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background-color: var(--surface-card);
+  overflow: hidden;
+  transition: border-color 0.16s ease;
+}
+
+.conflictCardMerge {
+  border-color: var(--accent-border-strong);
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  padding: 0.7rem 0.95rem;
+  border-block-end: 1px solid var(--border-row);
+}
+
+.deptName {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.scheduleRows {
+  display: flex;
+  flex-direction: column;
+}
+
+.scheduleRow {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.72rem 0.88rem;
+  transition: opacity 0.16s ease;
+}
+
+.scheduleRow + .scheduleRow {
+  border-block-start: 1px solid var(--border-row);
+}
+
+.scheduleRowMerging {
+  opacity: 0.68;
+}
+
+.dateBadge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  min-height: 52px;
+  border-radius: 10px;
+  background-color: var(--card-date-bg);
+  flex-shrink: 0;
+  line-height: 1.05;
+}
+
+.dateWeekday,
+.dateMonth {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.dateDay {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.dateDayRange {
+  font-size: 0.9rem;
+  letter-spacing: -0.03em;
+}
+
+.optionText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.rowTitleLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.optionTitle {
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--ink-primary);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.originPill {
+  flex-shrink: 0;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background-color: var(--surface-chip);
+  color: var(--ink-secondary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.originPillAgenda {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.optionMeta {
+  font-size: 0.76rem;
+  line-height: 1.38;
+  color: var(--ink-secondary);
+}
+
+.cardFooter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.65rem 0.8rem 0.75rem;
+  border-block-start: 1px solid var(--border-row);
+  background-color: var(--surface-subtle);
+}
+
+.segmentTrack {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.28rem;
+  padding: 0.25rem;
+  border-radius: 11px;
+  background-color: var(--surface-hover-warm);
+}
+
+.segmentButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 38px;
+  padding: 0.42rem 0.6rem;
+  border: 0;
+  border-radius: 8.5px;
+  background: transparent;
+  color: var(--ink-subtle);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.segmentButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.segmentButtonActive,
+.segmentButtonActiveMerge {
+  background-color: var(--surface-card);
+  color: var(--ink-primary);
+  font-weight: 650;
+  box-shadow: var(--shadow-segment);
+}
+
+.segmentButtonActiveMerge .segmentIcon {
+  color: var(--accent-ink);
+}
+
+.segmentIcon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.decisionFeedback {
+  padding-inline: 0.2rem;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+
+.textButton:focus-visible,
+.segmentButton:focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .textButton:hover:not(:disabled) {
+    background-color: var(--surface-hover-alpha);
+  }
+
+  .segmentButton:hover:not(:disabled):not(.segmentButtonActive):not(
+      .segmentButtonActiveMerge
+    ) {
+    color: var(--ink-primary);
+  }
+}

@@ -382,16 +382,16 @@ function summaryChips(payload) {
 }
 
 function periodWithStatus(payload) {
-  if (payload.statusFilter === "ALL") return payload.periodLabel;
-  const status = `Status: ${payload.statusLabel}`;
-  return payload.periodLabel ? `${payload.periodLabel}  ·  ${status}` : status;
+  const subject = /demandas/i.test(payload.scopeTitle) ? "" : "Demandas";
+  const status =
+    payload.statusFilter === "ALL" ? "" : `Status: ${payload.statusLabel}`;
+  return [subject, payload.periodLabel, status].filter(Boolean).join("  ·  ");
 }
 
 function toDocument(payload) {
   return {
     leadWidth: DEADLINE_COLUMN_WIDTH,
     header: {
-      eyebrow: "DEMANDAS",
       title: payload.scopeTitle,
       period: periodWithStatus(payload),
       note: payload.filterHint ? `Busca aplicada: "${payload.filterHint}"` : "",
@@ -417,7 +417,6 @@ function toDocument(payload) {
     })),
     footer: {
       url: SITE_URL,
-      eyebrow: "PAINEL DE DEMANDAS",
       heading: "Acesse a plataforma para acompanhar as demandas",
       description:
         "Escaneie o QR Code ao lado ou acesse o link abaixo para ver detalhes, atualizar prazos ou finalizar suas entregas.",

@@ -1,0 +1,10 @@
+CURRENT_BRANCH=$(git branch --show-current)
+
+if [ "$CURRENT_BRANCH" = "main" ]; then
+  echo "\n🚫 Commits direto na 'main' não são permitidos neste projeto."
+  echo "   Crie uma branch e tente de novo; suas alterações vão junto:"
+  echo "   git switch -c hotfix/nome-da-correcao\n"
+  exit 1
+fi
+
+npx --no -- lint-staged

@@ -2,9 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 
 const normalizeLiturgyPatch = (data) =>
-  "lastTransition" in data && data.lastTransition === null
-    ? { ...data, lastTransition: Prisma.DbNull }
-    : data;
+  "lastTransition" in data && data.lastTransition === null ? { ...data, lastTransition: Prisma.DbNull } : data;
 
 const blockSelect = {
   id: true,
@@ -64,7 +62,8 @@ const findScreenWithPrograms = (id, since, client = prisma) =>
 const scopedRepository = (client) => ({
   findScreenWithPrograms: (id, since) => findScreenWithPrograms(id, since, client),
   createProgram: (data) => client.liturgy.create({ data, include: programInclude }),
-  updateProgram: (id, data) => client.liturgy.update({ where: { id }, data: normalizeLiturgyPatch(data), include: programInclude }),
+  updateProgram: (id, data) =>
+    client.liturgy.update({ where: { id }, data: normalizeLiturgyPatch(data), include: programInclude }),
 });
 
 export const liturgyRepository = {
@@ -89,6 +88,10 @@ export const liturgyRepository = {
   },
 
   findProgram: (id) => findProgram(id),
+
+  async listAutoAdvancing() {
+    return prisma.liturgy.findMany({ where: { autoAdvance: true, timerStatus: "RUNNING" }, include: programInclude });
+  },
 
   async listAgendaOptions({ from, endsAfter, limit }) {
     return prisma.agendaEvent.findMany({

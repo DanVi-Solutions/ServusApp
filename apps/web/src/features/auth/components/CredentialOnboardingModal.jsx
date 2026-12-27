@@ -125,7 +125,7 @@ function CredentialOnboardingContent({
 
   const [generatedCode, setGeneratedCode] = useState(recoveryCode);
   const [activationToken, setActivationToken] = useState(
-    onboardingState.activationToken || ""
+    onboardingState.activationToken || "",
   );
   const [copied, setCopied] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -177,7 +177,10 @@ function CredentialOnboardingContent({
     setName(nextValue);
     setFormError("");
 
-    if (nameError && !validateDisplayName(nextValue, { unchangedFrom: credential?.name })) {
+    if (
+      nameError &&
+      !validateDisplayName(nextValue, { unchangedFrom: credential?.name })
+    ) {
       setNameError("");
     }
   };
@@ -211,7 +214,9 @@ function CredentialOnboardingContent({
     nameTouchedRef.current = true;
     usernameTouchedRef.current = true;
 
-    const nextNameError = validateDisplayName(name, { unchangedFrom: credential?.name });
+    const nextNameError = validateDisplayName(name, {
+      unchangedFrom: credential?.name,
+    });
     const nextUsernameError = validateUsername(username);
     const nextPhoneError = asksForPhone(credential) ? validatePhone(phone) : "";
 
@@ -258,7 +263,7 @@ function CredentialOnboardingContent({
     ) {
       setFormError(
         prepResult.error ||
-          "Não foi possível gerar seu novo código de acesso. Tente novamente."
+          "Não foi possível gerar seu novo código de acesso. Tente novamente.",
       );
       return;
     }
@@ -294,7 +299,7 @@ function CredentialOnboardingContent({
       }, 2200);
     } else {
       toast.error(
-        `Não foi possível copiar automaticamente. Código: ${activeCode}`
+        `Não foi possível copiar automaticamente. Código: ${activeCode}`,
       );
     }
   };
@@ -330,7 +335,7 @@ function CredentialOnboardingContent({
     if (!confirmed || isActivating || isRefreshingCode) {
       if (!confirmed) {
         setConfirmError(
-          "Confirme que você copiou ou anotou seu novo código antes de entrar."
+          "Confirme que você copiou ou anotou seu novo código antes de entrar.",
         );
         confirmCheckboxRef.current?.focus();
       }
@@ -368,9 +373,11 @@ function CredentialOnboardingContent({
 
     if (!result.ok || !result.data) {
       const errorText = String(result.error || "");
-      if (result.status === 409 && /username|usuário|apelido/i.test(errorText)) {
-        const takenMsg =
-          result.error || "Este apelido já está em uso.";
+      if (
+        result.status === 409 &&
+        /username|usuário|apelido/i.test(errorText)
+      ) {
+        const takenMsg = result.error || "Este apelido já está em uso.";
         setUsernameAvailabilityState("taken");
         setUsernameError(takenMsg);
         onStepChange("confirm-info");
@@ -435,7 +442,6 @@ function CredentialOnboardingContent({
           onSubmit={handleFirstAccessSubmit}
         >
           <DialogHero icon={<UsersIcon />} />
-          <p className={styles.eyebrow}>Primeiro acesso</p>
           <h2 id={headingId} className={actionStyles.title}>
             {getMinistryWelcomeTitle(credential)}
           </h2>
@@ -458,7 +464,9 @@ function CredentialOnboardingContent({
             ) : (
               <li className={styles.ministryChip}>
                 <ShieldCheckIcon />
-                {isDeveloper(credential) ? "Acesso Global" : "Administração Geral"}
+                {isDeveloper(credential)
+                  ? "Acesso Global"
+                  : "Administração Geral"}
               </li>
             )}
           </ul>
@@ -482,7 +490,10 @@ function CredentialOnboardingContent({
                 enterKeyHint="next"
                 aria-invalid={nameError ? "true" : "false"}
                 aria-describedby={
-                  [nameError ? nameErrorId : "", cancelGuardNotice ? guardNoticeId : ""]
+                  [
+                    nameError ? nameErrorId : "",
+                    cancelGuardNotice ? guardNoticeId : "",
+                  ]
                     .filter(Boolean)
                     .join(" ") || undefined
                 }
@@ -492,7 +503,11 @@ function CredentialOnboardingContent({
                 onChange={handleNameChange}
                 onBlur={() => {
                   if (nameTouchedRef.current) {
-                    setNameError(validateDisplayName(name, { unchangedFrom: credential?.name }));
+                    setNameError(
+                      validateDisplayName(name, {
+                        unchangedFrom: credential?.name,
+                      }),
+                    );
                   }
                 }}
               />
@@ -610,7 +625,11 @@ function CredentialOnboardingContent({
             )}
           </div>
 
-          <p id={guardNoticeId} className={styles.guardNotice} aria-live="polite">
+          <p
+            id={guardNoticeId}
+            className={styles.guardNotice}
+            aria-live="polite"
+          >
             {cancelGuardNotice}
           </p>
 
@@ -641,7 +660,6 @@ function CredentialOnboardingContent({
       {mode === "recovery" && recoveryError && !activeCode && (
         <div className={styles.stage}>
           <DialogHero icon={<AlertTriangleIcon />} />
-          <p className={styles.eyebrow}>Recuperação de acesso</p>
           <h2
             ref={recoveryHeadingRef}
             tabIndex={-1}
@@ -677,9 +695,6 @@ function CredentialOnboardingContent({
       {isRevealingCode && (
         <div className={styles.stage}>
           <DialogHero icon={<KeyIcon />} />
-          {mode === "recovery" && (
-            <p className={styles.eyebrow}>Recuperação concluída</p>
-          )}
           <h2
             ref={mode === "recovery" ? recoveryHeadingRef : stepTwoHeadingRef}
             tabIndex={-1}
@@ -716,8 +731,9 @@ function CredentialOnboardingContent({
             <AlertTriangleIcon />
             <p>
               Ao clicar em <strong>Acessar o sistema</strong>, o código anterior
-              deixa de valer e <strong>somente você saberá este novo código</strong>.
-              Anote-o em um lugar seguro.
+              deixa de valer e{" "}
+              <strong>somente você saberá este novo código</strong>. Anote-o em
+              um lugar seguro.
             </p>
           </div>
 
@@ -747,7 +763,9 @@ function CredentialOnboardingContent({
                   }
                 }}
               />
-              <span>Confirmo que copiei ou anotei meu novo código de acesso.</span>
+              <span>
+                Confirmo que copiei ou anotei meu novo código de acesso.
+              </span>
             </label>
 
             {confirmError && (
@@ -772,7 +790,11 @@ function CredentialOnboardingContent({
               </div>
             )}
 
-            <p id={guardNoticeId} className={styles.guardNotice} aria-live="polite">
+            <p
+              id={guardNoticeId}
+              className={styles.guardNotice}
+              aria-live="polite"
+            >
               {cancelGuardNotice}
             </p>
           </div>
@@ -785,7 +807,9 @@ function CredentialOnboardingContent({
               aria-busy={isActivating}
               onClick={handleEnterSystem}
             >
-              <span>{isActivating ? "Ativando acesso..." : "Acessar o sistema"}</span>
+              <span>
+                {isActivating ? "Ativando acesso..." : "Acessar o sistema"}
+              </span>
               {!isActivating && <ArrowRightIcon />}
             </button>
           </div>
@@ -851,7 +875,7 @@ export function CredentialOnboardingModal({
     setCancelGuardNotice(
       mode === "first-access" && step === "confirm-info"
         ? "Confirme seus dados de primeiro acesso ou clique em Sair para trocar de conta."
-        : "Copie seu novo código de credencial e marque a confirmação antes de prosseguir."
+        : "Copie seu novo código de credencial e marque a confirmação antes de prosseguir.",
     );
 
     if (mode === "first-access" && step === "confirm-info") {
@@ -892,7 +916,11 @@ export function CredentialOnboardingModal({
       ref={dialogRef}
       closedby="none"
       aria-labelledby={activeTitleId}
-      data-tone={mode === "recovery" && recoveryError && !recoveryCode ? "warning" : undefined}
+      data-tone={
+        mode === "recovery" && recoveryError && !recoveryCode
+          ? "warning"
+          : undefined
+      }
       className={`${actionStyles.dialog} ${styles.dialog}`}
       onCancel={handleCancel}
     >

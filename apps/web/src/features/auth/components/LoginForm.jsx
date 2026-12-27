@@ -83,7 +83,7 @@ export function LoginForm() {
   const isMobile = useSyncExternalStore(
     subscribeNoop,
     isMobileDevice,
-    getServerMobileSnapshot
+    getServerMobileSnapshot,
   );
 
   useEffect(() => {
@@ -164,7 +164,7 @@ export function LoginForm() {
         setIsSubmitting(false);
       }
     },
-    [openRecoveryFlow, router, toast]
+    [openRecoveryFlow, router, toast],
   );
 
   useEffect(() => {
@@ -236,7 +236,9 @@ export function LoginForm() {
     }
 
     const valid = input.validity.valid && !customMsg;
-    const msg = valid ? "" : customMsg || "Informe um código de credencial válido.";
+    const msg = valid
+      ? ""
+      : customMsg || "Informe um código de credencial válido.";
 
     setErrorMessage(msg);
     setHasFallbackError(!valid && !CSS.supports("selector(:user-invalid)"));
@@ -315,16 +317,13 @@ export function LoginForm() {
     }
 
     setIsSubmitting(false);
-    if (
-      result.status === 503 ||
-      result.details?.code === "MAINTENANCE_MODE"
-    ) {
+    if (result.status === 503 || result.details?.code === "MAINTENANCE_MODE") {
       setIsMaintenanceMode(true);
     }
     setErrorMessage(result.error);
     setHasFallbackError(true);
     toast.error(
-      result.error || "Não foi possível entrar. Verifique sua credencial."
+      result.error || "Não foi possível entrar. Verifique sua credencial.",
     );
     input.focus();
   };
@@ -373,7 +372,6 @@ export function LoginForm() {
         <div className={styles.formCard}>
           {loginMode === LOGIN_MODE.CODE && (
             <header className={styles.header}>
-              <p className={styles.eyebrow}>ACESSO RESTRITO</p>
               <h1 id={headingId} className={styles.title}>
                 Bem-vindo à equipe.
               </h1>
@@ -405,79 +403,81 @@ export function LoginForm() {
             />
           ) : (
             <>
-            <form
-              className={styles.form}
-              method="POST"
-              aria-labelledby={headingId}
-              onSubmit={handleSubmit}
-            >
-              <div className={styles.fieldGroup}>
-                <label htmlFor={credentialId} className={styles.label}>
-                  Código de credencial
-                </label>
+              <form
+                className={styles.form}
+                method="POST"
+                aria-labelledby={headingId}
+                onSubmit={handleSubmit}
+              >
+                <div className={styles.fieldGroup}>
+                  <label htmlFor={credentialId} className={styles.label}>
+                    Código de credencial
+                  </label>
 
-                <div
-                  className={`${styles.inputShell} ${
-                    hasError ? styles.inputShellError : ""
-                  }`}
-                >
-                  <span className={styles.leadingIcon} aria-hidden="true">
-                    <KeyIcon />
-                  </span>
-                  <input
-                    ref={inputRef}
-                    id={credentialId}
-                    name="credential"
-                    type={isCodeVisible ? "text" : "password"}
-                    value={credential}
-                    placeholder="EX: SVS-7KQ4M2XPRA"
-                    required
-                    minLength={4}
-                    maxLength={30}
-                    autoComplete="current-password"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    enterKeyHint="done"
-                    aria-invalid={hasError ? "true" : "false"}
-                    aria-describedby={hasError ? errorId : undefined}
-                    data-error={errorId}
-                    className={`${styles.input} ${
-                      hasFallbackError ? "user-invalid-fallback" : ""
+                  <div
+                    className={`${styles.inputShell} ${
+                      hasError ? styles.inputShellError : ""
                     }`}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    onInvalid={handleInvalid}
-                  />
-                  <button
-                    type="button"
-                    className={styles.revealButton}
-                    aria-label={isCodeVisible ? "Ocultar código" : "Mostrar código"}
-                    aria-pressed={isCodeVisible}
-                    aria-controls={credentialId}
-                    onClick={() => setIsCodeVisible((visible) => !visible)}
                   >
-                    {isCodeVisible ? <EyeOffIcon /> : <EyeIcon />}
-                  </button>
+                    <span className={styles.leadingIcon} aria-hidden="true">
+                      <KeyIcon />
+                    </span>
+                    <input
+                      ref={inputRef}
+                      id={credentialId}
+                      name="credential"
+                      type={isCodeVisible ? "text" : "password"}
+                      value={credential}
+                      placeholder="EX: SVS-7KQ4M2XPRA"
+                      required
+                      minLength={4}
+                      maxLength={30}
+                      autoComplete="current-password"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      enterKeyHint="done"
+                      aria-invalid={hasError ? "true" : "false"}
+                      aria-describedby={hasError ? errorId : undefined}
+                      data-error={errorId}
+                      className={`${styles.input} ${
+                        hasFallbackError ? "user-invalid-fallback" : ""
+                      }`}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      onInvalid={handleInvalid}
+                    />
+                    <button
+                      type="button"
+                      className={styles.revealButton}
+                      aria-label={
+                        isCodeVisible ? "Ocultar código" : "Mostrar código"
+                      }
+                      aria-pressed={isCodeVisible}
+                      aria-controls={credentialId}
+                      onClick={() => setIsCodeVisible((visible) => !visible)}
+                    >
+                      {isCodeVisible ? <EyeOffIcon /> : <EyeIcon />}
+                    </button>
+                  </div>
+
+                  <span id={errorId} className="visually-hidden">
+                    {hasError ? errorMessage : ""}
+                  </span>
                 </div>
 
-                <span id={errorId} className="visually-hidden">
-                  {hasError ? errorMessage : ""}
-                </span>
-              </div>
-
-              <button
-                type="submit"
-                className={styles.submitButton}
-                disabled={isSubmitting}
-                aria-busy={isSubmitting}
-              >
-                <span>
-                  {isSubmitting ? "Validando acesso..." : "Entrar no sistema"}
-                </span>
-                <ArrowRightIcon className={styles.submitArrow} />
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  className={styles.submitButton}
+                  disabled={isSubmitting}
+                  aria-busy={isSubmitting}
+                >
+                  <span>
+                    {isSubmitting ? "Validando acesso..." : "Entrar no sistema"}
+                  </span>
+                  <ArrowRightIcon className={styles.submitArrow} />
+                </button>
+              </form>
 
               {isMobile === false && (
                 <>

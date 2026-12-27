@@ -23,10 +23,7 @@ import {
   shouldIgnoreRightDrawerClose,
 } from "@/lib/rightDrawer";
 import { copyTextToClipboard } from "@/lib/roles";
-import {
-  SongCoverArt,
-  formatSongDuration,
-} from "./SongCoverArt";
+import { SongCoverArt, formatSongDuration } from "./SongCoverArt";
 import styles from "./SongsView.module.css";
 
 export function SongLyricsDrawer({
@@ -98,12 +95,12 @@ export function SongLyricsDrawer({
 
   const hasLyrics = Boolean(song.lyrics?.trim());
   const durationText = formatSongDuration(song.durationSeconds);
-  const scheduleTitle = schedule?.title || schedule?.name || "LETRA DA MÚSICA";
+  const scheduleTitle = schedule?.title || schedule?.name || "";
   const dateLabel = schedule?.scheduleAt
     ? (() => {
         const { dateIso, time } = extractDateAndTimeInZone(
           schedule.scheduleAt,
-          APP_TIME_ZONE
+          APP_TIME_ZONE,
         );
         const info = formatScheduleDateDisplay(dateIso);
         return `${info.fullDateLabel}${time ? ` · ${time}` : ""}`;
@@ -156,10 +153,12 @@ export function SongLyricsDrawer({
     >
       <div className={styles.drawerHeader}>
         <div>
-          <p className={styles.drawerEyebrow}>{scheduleTitle}</p>
           <h2 id={drawerTitleId} className={styles.drawerTitle}>
             {song.title}
           </h2>
+          {scheduleTitle && (
+            <p className={styles.drawerSubtitle}>{scheduleTitle}</p>
+          )}
         </div>
 
         <button

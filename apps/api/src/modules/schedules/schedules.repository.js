@@ -92,10 +92,7 @@ function formatScheduleSong(song) {
   const { addedBy, ...rest } = song;
   return {
     ...rest,
-    addedBy:
-      addedBy && addedBy.role !== "DEVELOPER"
-        ? { id: addedBy.id, name: addedBy.name }
-        : null,
+    addedBy: addedBy && addedBy.role !== "DEVELOPER" ? { id: addedBy.id, name: addedBy.name } : null,
   };
 }
 
@@ -144,7 +141,7 @@ const availabilityAtSelect = (at, weekday) => ({
 const SCHEDULABLE_STATUSES = ["ACTIVE", "RECOVERING"];
 
 export const schedulesRepository = {
-  async list({ visibility, departmentId, from, to }) {
+  async list({ visibility, departmentId, from, to, includeDetails = false }) {
     const rows = await prisma.schedule.findMany({
       where: {
         ...visibilityFilter(visibility),
@@ -152,7 +149,7 @@ export const schedulesRepository = {
         endsAt: { gte: from },
         ...(to && { scheduleAt: { lt: to } }),
       },
-      select: scheduleSummarySelect,
+      select: includeDetails ? scheduleDetailSelect : scheduleSummarySelect,
       orderBy: [{ scheduleAt: "asc" }, { department: { name: "asc" } }],
     });
     return rows.map(toSchedule);
@@ -246,8 +243,7 @@ export const schedulesRepository = {
           _count: { select: { credentials: true } },
         },
       });
-      if (schedule._count.credentials >= schedule.volunteersNeeded)
-        return false;
+      if (schedule._count.credentials >= schedule.volunteersNeeded) return false;
       await tx.credentialSchedule.create({
         data: { scheduleId, credentialId, confirmedAt: new Date() },
       });
@@ -256,9 +252,7 @@ export const schedulesRepository = {
   },
 
   async create(data) {
-    return toSchedule(
-      await prisma.schedule.create({ data, select: scheduleDetailSelect }),
-    );
+    return toSchedule(await prisma.schedule.create({ data, select: scheduleDetailSelect }));
   },
 
   async update(id, data) {
@@ -458,9 +452,7 @@ export const schedulesRepository = {
       },
       _count: { _all: true },
     });
-    return new Map(
-      groups.map((group) => [group.credentialId, group._count._all]),
-    );
+    return new Map(groups.map((group) => [group.credentialId, group._count._all]));
   },
 
   async addAssignments(assignments) {
@@ -471,10 +463,7 @@ export const schedulesRepository = {
     return count;
   },
 
-  membersWithAvailabilityAt(
-    departmentId,
-    { at, weekday, excludeRoles = [], statuses },
-  ) {
+  membersWithAvailabilityAt(departmentId, { at, weekday, excludeRoles = [], statuses }) {
     return prisma.credential.findMany({
       where: {
         status: statuses ? { in: statuses } : { not: "INACTIVE" },

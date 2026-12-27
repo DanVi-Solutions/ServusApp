@@ -3,7 +3,14 @@ import { markdown } from "../../shared/docs/markdown.js";
 import { publicReadRateLimit, tooManyAttemptsResponse } from "../../shared/middlewares/rateLimit.js";
 import { createAgendaController } from "./agenda.controller.js";
 import * as res from "./agenda.responses.js";
-import { createBody, idParams, listQuery, updateBody } from "./agenda.validation.js";
+import {
+  createBody,
+  idParams,
+  listQuery,
+  publishBody,
+  resolveScheduleConflictsBody,
+  updateBody,
+} from "./agenda.validation.js";
 
 const controller = createAgendaController();
 
@@ -51,7 +58,11 @@ r.get(
   "/window",
   {
     summary: "Ciclos da agenda",
-    description: markdown("Ciclos visíveis, limite para marcar eventos e se a pessoa pode editar.", "", "**Quem pode:** qualquer pessoa com a conta ativa."),
+    description: markdown(
+      "Ciclos visíveis, limite para marcar eventos e se a pessoa pode editar.",
+      "",
+      "**Quem pode:** qualquer pessoa com a conta ativa.",
+    ),
     responses: { 200: res.window },
   },
   controller.window,
@@ -76,11 +87,43 @@ r.get(
   "/live-programs",
   {
     summary: "Listar programações avulsas ao vivo",
-    description:
-      "Programações criadas fora da agenda que estão atualmente ao vivo no controle da liturgia.",
+    description: "Programações criadas fora da agenda que estão atualmente ao vivo no controle da liturgia.",
     responses: { 200: res.liveStandaloneProgramList },
   },
   controller.listLiveStandalonePrograms,
+);
+
+r.get(
+  "/schedule-conflicts",
+  {
+    summary: "Listar conflitos entre agenda e escalas",
+    description: markdown(
+      "Conflitos pendentes entre escalas geradas pela Agenda Anual e escalas criadas fora dela no mesmo ministério e horário.",
+      "",
+      "**Quem pode:** responsáveis pelas escalas, líderes e administradores.",
+    ),
+    responses: { 200: res.agendaScheduleConflictList },
+  },
+  controller.listScheduleConflicts,
+);
+
+r.post(
+  "/schedule-conflicts/resolve",
+  {
+    summary: "Resolver conflitos entre agenda e escalas",
+    description: markdown(
+      "Resolve um ou mais conflitos em lote escolhendo `MERGE` (transfere todos os dados da escala manual para a escala da agenda sem notificar os membros) ou `KEEP_BOTH` (mantém as duas escalas).",
+      "",
+      "Conflitos cujas escalas já não se sobrepõem são ignorados. `MERGE` é recusado com 409, sem aplicar nada do lote, se uma subescala ficar fora do período da escala da agenda.",
+      "",
+      "Depois da união, quem já tem outra escala no mesmo horário sai da escala unida, recebe um aviso se ela estiver publicada e aparece em `droppedAssignees`.",
+      "",
+      "**Quem pode:** responsáveis pelas escalas do ministério, líderes e administradores.",
+    ),
+    body: resolveScheduleConflictsBody,
+    responses: { 200: res.resolveScheduleConflictsResult },
+  },
+  controller.resolveScheduleConflicts,
 );
 
 r.get(
@@ -107,6 +150,24 @@ r.post(
     responses: { 201: res.agendaEvent },
   },
   controller.create,
+);
+
+r.post(
+  "/publish",
+  {
+    summary: "Publicar eventos da agenda em lote",
+    description: markdown(
+      "Publica vários eventos de uma vez e cria as escalas dos que já estão no período liberado.",
+      "",
+      "Cada responsável recebe **um único aviso**, com o total de escalas adicionadas nos seus ministérios e os " +
+        "conflitos encontrados. Um evento que não pode ser publicado vem em `failed` e não impede os demais.",
+      "",
+      editRule,
+    ),
+    body: publishBody,
+    responses: { 200: res.publishResult },
+  },
+  controller.publishMany,
 );
 
 r.patch(

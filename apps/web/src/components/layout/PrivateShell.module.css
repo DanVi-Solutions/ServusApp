@@ -1,7 +1,7 @@
 .workspace {
   --sidebar-collapsed-width: 72px;
   --sidebar-expanded-width: 236px;
-  --topbar-height: 64px;
+  --topbar-height: calc(64px + env(safe-area-inset-top, 0px));
   min-height: 100dvh;
   display: flex;
   color: var(--ink-primary);
@@ -39,7 +39,8 @@
   flex-direction: column;
   justify-content: space-between;
   height: 100%;
-  padding: 1.25rem 0.9rem 1rem;
+  padding: max(1.25rem, calc(env(safe-area-inset-top, 0px) + 0.5rem)) 0.9rem
+    max(1rem, env(safe-area-inset-bottom, 0px));
   gap: 1.5rem;
 }
 
@@ -318,7 +319,11 @@
 
 /* Native <dialog> mobile navigation drawer */
 .drawerDialog {
-  --drawer-width: min(260px, 82dvw, 100dvw - 24px);
+  --drawer-width: min(
+    260px + env(safe-area-inset-left, 0px),
+    82dvw,
+    100dvw - 24px
+  );
   --drawer-backdrop: 0;
   inset: 0;
   width: auto;
@@ -449,7 +454,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: clamp(0.5rem, 2.5vw, 1rem);
+  padding-block-start: env(safe-area-inset-top, 0px);
   padding-inline: clamp(1rem, 2.8vw, 2.25rem);
   background-color: color-mix(
     in srgb,
@@ -491,7 +497,7 @@
 .topbarLeft {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: clamp(0.5rem, 2.5vw, 0.75rem);
 }
 
 .mobileMenuButton {
@@ -1075,7 +1081,7 @@
 
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
   .workspace {
-    --topbar-height: 52px;
+    --topbar-height: calc(52px + env(safe-area-inset-top, 0px));
   }
 
   .topbar {

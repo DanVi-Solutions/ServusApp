@@ -494,15 +494,6 @@
   border-block-end: 1px solid var(--border-divider);
 }
 
-.drawerEyebrow {
-  font-size: 0.67rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-  margin-block-end: 0.2rem;
-}
-
 .drawerTitle {
   font-size: 1.25rem;
   font-weight: 700;
@@ -556,7 +547,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 0.75rem;
-  padding: 1rem 1.5rem 1.25rem;
+  padding: 1rem 1.5rem max(1.25rem, env(safe-area-inset-bottom, 0px));
   border-block-start: 1px solid var(--border-divider);
   background-color: var(--surface-card);
 }
@@ -678,7 +669,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.92rem;
+  font-size: max(var(--field-font-min), 0.92rem);
   font-weight: 600;
   cursor: pointer;
 }
@@ -1151,8 +1142,7 @@
   }
 
   .drawerHeader {
-    padding: 0.75rem max(1.15rem, env(safe-area-inset-right, 0px)) 0.68rem
-      1.15rem;
+    padding: 0.75rem 1.15rem 0.68rem 1.15rem;
   }
 
   .drawerTitle {
@@ -1160,14 +1150,13 @@
   }
 
   .drawerBody {
-    padding: 0.85rem max(1.15rem, env(safe-area-inset-right, 0px)) 0.85rem
-      1.15rem;
+    padding: 0.85rem 1.15rem 0.85rem 1.15rem;
     gap: 0.85rem;
   }
 
   .drawerFooter {
-    padding: 0.68rem max(1.15rem, env(safe-area-inset-right, 0px))
-      max(0.68rem, env(safe-area-inset-bottom, 0px)) 1.15rem;
+    padding: 0.68rem 1.15rem max(0.68rem, env(safe-area-inset-bottom, 0px))
+      1.15rem;
   }
 
   .departmentCheckboxList {

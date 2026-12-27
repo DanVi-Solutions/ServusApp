@@ -1473,6 +1473,7 @@ export function PrivateShell({ children }) {
     <PrivateWorkspaceContext.Provider
       value={{
         unreadCount: notificationCenter.unreadCount,
+        urgentNotifications: notificationCenter.urgent,
         markNotificationRead: notificationCenter.markRead,
         markAllNotificationsRead: notificationCenter.markAllRead,
         activeMinistry: resolvedActiveMinistry,
@@ -1756,7 +1757,9 @@ export function PrivateShell({ children }) {
         activeDrawer={activeRightDrawer}
         onCloseDrawer={closeWorkspaceDrawer}
       />
-      <RightDrawerEdgeHandle />
+      <Suspense fallback={null}>
+        <RightDrawerEdgeHandle />
+      </Suspense>
       <CredentialCodeModal
         modalState={workspaceCodeModal}
         onClose={closeWorkspaceCodeModal}

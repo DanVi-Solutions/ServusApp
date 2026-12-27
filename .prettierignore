@@ -1,0 +1,8 @@
+.next
+.turbo
+coverage
+dist
+CHANGELOG.md
+LICENSE.md
+package-lock.json
+apps/web/AGENTS.md

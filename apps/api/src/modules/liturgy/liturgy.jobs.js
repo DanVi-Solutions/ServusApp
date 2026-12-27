@@ -1,5 +1,6 @@
 import { liturgyService } from "./liturgy.service.js";
 
+const TEN_SECONDS = 10 * 1000;
 const THIRTY_SECONDS = 30 * 1000;
 const ONE_MINUTE = 60 * 1000;
 
@@ -14,6 +15,19 @@ export function startReturnScreenFeedJob(service = liturgyService) {
 
   run();
   return setInterval(run, THIRTY_SECONDS).unref();
+}
+
+export function startAutoAdvanceJob(service = liturgyService) {
+  const run = async () => {
+    try {
+      await service.resumeAutoAdvances();
+    } catch (error) {
+      console.error("Falha ao retomar os avanços automáticos", error);
+    }
+  };
+
+  run();
+  return setInterval(run, TEN_SECONDS).unref();
 }
 
 export function startProgramCleanupJob(service = liturgyService) {

@@ -57,14 +57,15 @@ export function LiveProgramDock() {
   const isOnWatchedProgram = programs.some(
     (candidate) => candidate.id === openProgramId,
   );
-  const isVisible = Boolean(program) && !isOnWatchedProgram;
+  const isHidden = isOnWatchedProgram;
+  const isVisible = Boolean(program) && !isHidden;
 
   useEffect(() => {
     const dialog = drawerRef.current;
     if (!isVisible && dialog?.open) closeAnimatedRightDrawer(dialog);
   }, [isVisible]);
 
-  if (!isVisible) return null;
+  if (!program) return null;
 
   const { blocks, activeBlock, activeIndex, nextBlock, remainingSeconds } =
     timer;
@@ -83,6 +84,7 @@ export function LiveProgramDock() {
   const detailsHref = programHref(program.id);
 
   const openDrawer = () => {
+    if (isHidden) return;
     const dialog = drawerRef.current;
     if (!dialog) return;
     if (dialog.open && isRightDrawerCollapsed(dialog)) {
@@ -96,11 +98,18 @@ export function LiveProgramDock() {
 
   return (
     <>
-      <div className={styles.spacer} aria-hidden="true" />
+      <div
+        className={styles.spacer}
+        data-hidden={isHidden ? "true" : undefined}
+        aria-hidden="true"
+      />
 
       <aside
         className={styles.bar}
-        data-live-dock-bar=""
+        data-live-dock-bar={isHidden ? undefined : ""}
+        data-hidden={isHidden ? "true" : undefined}
+        aria-hidden={isHidden ? "true" : undefined}
+        inert={isHidden || undefined}
         aria-label="Programação ao vivo"
       >
         <div className={styles.barInner}>
@@ -171,6 +180,9 @@ export function LiveProgramDock() {
       <button
         type="button"
         className={styles.edgeTab}
+        tabIndex={isHidden ? -1 : 0}
+        aria-hidden={isHidden ? "true" : undefined}
+        data-hidden={isHidden ? "true" : undefined}
         aria-haspopup="dialog"
         aria-label={`Ao vivo: ${program.name}. Abrir a programação`}
         onClick={openDrawer}

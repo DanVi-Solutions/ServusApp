@@ -4,16 +4,14 @@ Esta lista é mantida conforme o [GOVERNANCE.md](GOVERNANCE.md). Alterações aq
 
 ## Titulares
 
-| Nome | GitHub |
-| --- | --- |
-| Daniel Rodrigues da Rocha | @DaviRogs |
-| Davi Rodrigues da Rocha | @DanielRogs |
+| Nome                      | GitHub      |
+| ------------------------- | ----------- |
+| Daniel Rodrigues da Rocha | @DanielRogs |
+| Davi Rodrigues da Rocha   | @DaviRogs   |
 
 ## Mantenedores
 
-| Nome | GitHub | Desde |
-| --- | --- | --- |
-| Mariano Júnior | @Mrn-Jr | dezembro de 2026 |
+_Nenhum._
 
 ## Mantenedores eméritos
 

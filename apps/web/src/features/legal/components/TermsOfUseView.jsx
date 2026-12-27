@@ -32,8 +32,9 @@ export function TermsOfUseView() {
           O Servus é uma ferramenta gratuita, sem fins lucrativos, usada pela
           igreja para organizar os seus ministérios: escalas de serviço,
           disponibilidade dos voluntários, substituições, demandas, repertório
-          de músicas e a agenda anual de eventos. O uso é restrito aos membros
-          cadastrados pela liderança.
+          de músicas, programação dos cultos, telas de retorno, relatórios e a
+          agenda anual de eventos. O uso é restrito aos membros cadastrados pela
+          liderança.
         </LegalParagraph>
       </LegalSection>
 
@@ -51,7 +52,7 @@ export function TermsOfUseView() {
           </li>
           <li>
             Informe um número de telefone seu e mantenha-o atualizado em{" "}
-            <strong>Meu perfil</strong>.
+            <strong>Meu perfil</strong>. Administradores não informam telefone.
           </li>
           <li>
             Você pode ficar conectado em até 4 dispositivos ao mesmo tempo
@@ -80,7 +81,9 @@ export function TermsOfUseView() {
           Cada pessoa tem uma função — Membro Voluntário, Responsável das
           Escalas, Gerente do Ministério, Líder Geral ou Administrador — e só vê
           e altera o que essa função permite. As funções são definidas pela
-          liderança, e ninguém pode alterar a própria função.
+          liderança, e ninguém pode alterar a própria função. Os responsáveis
+          pelo aplicativo têm um acesso técnico, usado só para manter o Servus
+          funcionando.
         </LegalParagraph>
       </LegalSection>
 
@@ -111,8 +114,21 @@ export function TermsOfUseView() {
             Usar os dados dos voluntários apenas para organizar os ministérios.
           </li>
           <li>
-            Compartilhar escalas e agendas exportadas somente com quem precisa
-            delas para servir.
+            Compartilhar escalas, demandas e agendas exportadas somente com quem
+            precisa delas para servir.
+          </li>
+          <li>
+            Conferir a distribuição automática antes de confirmar. Ela é uma
+            sugestão: a decisão sobre quem serve é da liderança.
+          </li>
+          <li>
+            Usar os relatórios para cuidar da equipe, sem expor a participação
+            de ninguém.
+          </li>
+          <li>
+            Compartilhar o link das telas de retorno só com quem cuida delas e
+            não escrever dados pessoais nos títulos e avisos, porque quem tem o
+            link vê a tela sem entrar na conta.
           </li>
           <li>
             Manter os cadastros atualizados e desativar o acesso de quem deixar
@@ -238,7 +254,8 @@ export function TermsOfUseView() {
           A liderança pode desativar o acesso de quem deixar o ministério ou
           descumprir estes Termos. Você pode excluir a sua conta a qualquer
           momento em <strong>Meu perfil</strong>: a exclusão é imediata e tira
-          você de todas as escalas. Os detalhes estão na{" "}
+          você de todas as escalas. Administradores precisam pedir a outro
+          administrador. Os detalhes estão na{" "}
           <InternalLink href="/privacidade">
             Política de Privacidade
           </InternalLink>

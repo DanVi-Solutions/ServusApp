@@ -29,6 +29,7 @@ jest.mock("jose", () => ({
 const { slotInstant } = require("../../../shared/time/agendaSlots.js");
 const { remindAvailabilityUpdate } = require("../notifications.jobs.js");
 const { createNotifier } = require("../notifications.notifier.js");
+const { presentNotification } = require("../notifications.scheduleGroups.js");
 const { notification } = require("../notifications.responses.js");
 
 function createInMemoryMarkers(initial = {}) {
@@ -121,7 +122,7 @@ describe("monthly availability update reminder (1 week before month-end)", () =>
     expect(createdNotifications[0].body).toMatch(/janeiro/i);
     expect(() =>
       notification.parse({
-        ...createdNotifications[0],
+        ...presentNotification(createdNotifications[0]),
         createdAt: createdNotifications[0].createdAt.toISOString(),
       }),
     ).not.toThrow();

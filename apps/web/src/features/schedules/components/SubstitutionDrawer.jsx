@@ -87,7 +87,7 @@ export function SubstitutionDrawer({ request, onClose }) {
     if (!res.ok) {
       setIsDeciding(false);
       toast.error(
-        res.error || "Não foi possível processar a resposta da troca."
+        res.error || "Não foi possível processar a resposta da troca.",
       );
       return;
     }
@@ -112,7 +112,7 @@ export function SubstitutionDrawer({ request, onClose }) {
     setIsDeciding(false);
     await closeAnimatedRightDrawer(dialogRef.current);
     toast.success(
-      `Solicitação recusada. A liderança seguirá com "${schedTitle}".`
+      `Solicitação recusada. A liderança seguirá com "${schedTitle}".`,
     );
   };
 
@@ -138,7 +138,6 @@ export function SubstitutionDrawer({ request, onClose }) {
             <SwapIcon />
           </span>
           <div>
-            <p className={styles.drawerEyebrow}>AÇÃO NECESSÁRIA</p>
             <h2 id={titleId} className={styles.drawerTitle}>
               Pedido de substituição
             </h2>
@@ -191,7 +190,7 @@ export function SubstitutionDrawer({ request, onClose }) {
                   {(() => {
                     const { dateIso, time } = extractDateAndTimeInZone(
                       request.schedule?.scheduleAt,
-                      APP_TIME_ZONE
+                      APP_TIME_ZONE,
                     );
                     const info = formatScheduleDateDisplay(dateIso);
                     return `${info.fullDateLabel} • ${time}`;

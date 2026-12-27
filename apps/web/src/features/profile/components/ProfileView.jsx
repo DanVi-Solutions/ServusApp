@@ -835,7 +835,6 @@ export function ProfileView() {
           aria-labelledby={dangerHeadingId}
         >
           <div className={styles.dangerText}>
-            <p className={styles.dangerEyebrow}>Zona de perigo</p>
             <h2 id={dangerHeadingId} className={styles.cardTitle}>
               Excluir conta
             </h2>

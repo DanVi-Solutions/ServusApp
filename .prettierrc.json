@@ -1,0 +1,9 @@
+{
+  "printWidth": 80,
+  "overrides": [
+    {
+      "files": "apps/api/**/*.js",
+      "options": { "printWidth": 120 }
+    }
+  ]
+}

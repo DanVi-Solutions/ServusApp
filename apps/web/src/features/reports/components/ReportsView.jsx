@@ -34,7 +34,12 @@ import {
   formatShortMonthPt,
   formatWeekdayPt,
 } from "@/features/reports/services/reportsService";
-import { canAccessReports, getDepartmentIds, isAdmin } from "@/lib/roles";
+import {
+  canAccessReports,
+  getDepartmentIds,
+  hasDemandManagementRole,
+  isAdmin,
+} from "@/lib/roles";
 import { ReportsSkeleton } from "./ReportsSkeleton";
 import styles from "./ReportsView.module.css";
 
@@ -349,6 +354,14 @@ export function ReportsView() {
   const summary = report?.summary;
   const demands = report?.demands;
   const alerts = report?.alerts;
+  const showDemandsAlertGroup = Boolean(
+    alerts?.demandsEnabled && hasDemandManagementRole(currentUser),
+  );
+  const demandAlertsCount =
+    (alerts?.totals?.overdueDemands ?? 0) +
+    (alerts?.totals?.dueSoonDemands ?? 0);
+  const overdueDemandAlerts = alerts?.overdueDemands ?? [];
+  const dueSoonDemandAlerts = alerts?.dueSoonDemands ?? [];
 
   return (
     <div className={styles.page}>
@@ -658,12 +671,16 @@ export function ReportsView() {
 
             {alerts.totals.total === 0 ? (
               <p className={styles.allClearText}>
-                Nenhuma pendência crítica neste filtro: sem recusas em aberto,
-                escalas publicadas futuras cobertas e disponibilidade preenchida
-                pela equipe.
+                {showDemandsAlertGroup
+                  ? "Nenhuma pendência crítica neste filtro: sem recusas em aberto, escalas publicadas futuras cobertas e demandas em dia."
+                  : "Nenhuma pendência crítica neste filtro: sem recusas em aberto e escalas publicadas futuras cobertas."}
               </p>
             ) : (
-              <div className={styles.alertsGrid}>
+              <div
+                className={`${styles.alertsGrid} ${
+                  showDemandsAlertGroup ? "" : styles.alertsGridTwoCols
+                }`}
+              >
                 <div className={styles.alertGroup}>
                   <div className={styles.alertGroupHeader}>
                     <span className={styles.alertGroupTitle}>
@@ -749,59 +766,55 @@ export function ReportsView() {
                   )}
                 </div>
 
-                <div className={styles.alertGroup}>
-                  <div className={styles.alertGroupHeader}>
-                    <span className={styles.alertGroupTitle}>
-                      Sem grade semanal ({alerts.totals.withoutAvailability})
-                      {demands?.enabled && alerts.totals.overdueDemands > 0
-                        ? ` · Demandas vencidas (${alerts.totals.overdueDemands})`
-                        : ""}
-                    </span>
-                    <Link
-                      href="/participants"
-                      className={styles.alertGroupLink}
-                    >
-                      Participantes
-                    </Link>
-                  </div>
-                  {alerts.membersWithoutAvailability.length === 0 &&
-                  alerts.overdueDemands.length === 0 ? (
-                    <p className={styles.alertEmpty}>
-                      Toda a equipe preencheu disponibilidade semanal.
-                    </p>
-                  ) : (
-                    <ul className={styles.alertList}>
-                      {alerts.overdueDemands.slice(0, 3).map((d) => (
-                        <li
-                          key={d.id}
-                          className={`${styles.alertItem} ${styles.alertItemDanger}`}
-                        >
-                          <span className={styles.alertItemTitle}>
-                            Demanda vencida: {d.title}
-                          </span>
-                          <span className={styles.alertItemMeta}>
-                            {d.departmentName} · Prazo{" "}
-                            {formatScheduleSlotPt(d.dueAt)}
-                          </span>
-                        </li>
-                      ))}
-                      {alerts.membersWithoutAvailability
-                        .slice(0, 4)
-                        .map((m) => (
-                          <li key={m.id} className={styles.alertItem}>
+                {showDemandsAlertGroup && (
+                  <div className={styles.alertGroup}>
+                    <div className={styles.alertGroupHeader}>
+                      <span className={styles.alertGroupTitle}>
+                        Demandas ({demandAlertsCount})
+                      </span>
+                      <Link href="/demands" className={styles.alertGroupLink}>
+                        Ver demandas
+                      </Link>
+                    </div>
+                    {overdueDemandAlerts.length === 0 &&
+                    dueSoonDemandAlerts.length === 0 ? (
+                      <p className={styles.alertEmpty}>
+                        Nenhuma demanda vencida ou vencendo nos próximos 7 dias.
+                      </p>
+                    ) : (
+                      <ul className={styles.alertList}>
+                        {overdueDemandAlerts.slice(0, 4).map((d) => (
+                          <li
+                            key={d.id}
+                            className={`${styles.alertItem} ${styles.alertItemDanger}`}
+                          >
                             <span className={styles.alertItemTitle}>
-                              {m.name} {m.username ? `(@${m.username})` : ""}
+                              Vencida · {d.title}
                             </span>
                             <span className={styles.alertItemMeta}>
-                              {m.departments.map((d) => d.name).join(", ") ||
-                                "Sem ministério"}{" "}
-                              · Grade semanal vazia
+                              {d.departmentName} · Prazo{" "}
+                              {formatScheduleSlotPt(d.dueAt)}
                             </span>
                           </li>
                         ))}
-                    </ul>
-                  )}
-                </div>
+                        {dueSoonDemandAlerts.slice(0, 4).map((d) => (
+                          <li
+                            key={d.id}
+                            className={`${styles.alertItem} ${styles.alertItemWarning}`}
+                          >
+                            <span className={styles.alertItemTitle}>
+                              Vence em breve · {d.title}
+                            </span>
+                            <span className={styles.alertItemMeta}>
+                              {d.departmentName} · Prazo{" "}
+                              {formatScheduleSlotPt(d.dueAt)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </section>

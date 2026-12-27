@@ -192,6 +192,13 @@ function pillsForSchedule(item) {
   return pills;
 }
 
+function periodWithSubject(payload) {
+  const titleNamesSubject = /escala/i.test(payload.scopeTitle);
+  return titleNamesSubject
+    ? payload.periodLabel
+    : `Escala  ·  ${payload.periodLabel}`;
+}
+
 function toDocument(payload) {
   const hasOpenSchedules = payload.openSchedulesCount > 0;
   const chips = [
@@ -210,9 +217,8 @@ function toDocument(payload) {
 
   return {
     header: {
-      eyebrow: "ESCALA",
       title: payload.scopeTitle,
-      period: payload.periodLabel,
+      period: periodWithSubject(payload),
       note: payload.filterHint
         ? `Filtro aplicado: "${payload.filterHint}"`
         : "",
@@ -240,7 +246,6 @@ function toDocument(payload) {
     })),
     footer: {
       url: SITE_URL,
-      eyebrow: "CONFIRMAÇÃO DE ESCALA",
       heading: "Acesse a plataforma para confirmar sua escala",
       description:
         "Escaneie o QR Code ao lado ou acesse o link abaixo para confirmar sua presença ou se voluntariar nas vagas abertas.",

@@ -121,7 +121,6 @@
 
   --status-info-bg: #e4f2fb;
   --status-info-ink: #1c6591;
-  --status-info-kicker: #2f8ec7;
   --status-info-badge-bg: #eef4f9;
   --status-info-badge-ink: #216792;
 
@@ -205,6 +204,7 @@
   --shadow-card:
     0 1px 2px rgba(15, 27, 61, 0.04), 0 8px 24px rgba(15, 27, 61, 0.05);
   --shadow-segment: 0 1px 3px rgba(15, 27, 61, 0.1);
+  --scrollbar-thumb: rgba(15, 27, 61, 0.5);
   --backdrop-modal: rgba(9, 16, 36, 0.5);
   --backdrop-drawer: rgba(9, 16, 36, 0.42);
 
@@ -222,6 +222,13 @@
 
   --font-sans: var(--font-outfit), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --field-font-min: 0px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --field-font-min: 16px;
+  }
 }
 
 :root[data-theme="dark"] {
@@ -344,7 +351,6 @@
 
   --status-info-bg: rgba(56, 152, 226, 0.16);
   --status-info-ink: #7cc7f8;
-  --status-info-kicker: #6cc0f5;
   --status-info-badge-bg: rgba(56, 152, 226, 0.15);
   --status-info-badge-ink: #7cc7f8;
 
@@ -427,6 +433,7 @@
   --shadow-drawer: -16px 0 48px rgba(0, 0, 0, 0.55);
   --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.28);
   --shadow-segment: 0 1px 4px rgba(0, 0, 0, 0.35);
+  --scrollbar-thumb: rgba(141, 188, 255, 0.5);
   --backdrop-modal: rgba(0, 0, 0, 0.74);
   --backdrop-drawer: rgba(0, 0, 0, 0.68);
   --surface-sheet: #16161c;
@@ -440,6 +447,62 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+
+@property --scrollbar-current {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+* {
+  --scrollbar-current: transparent;
+}
+
+body {
+  --scrollbar-current: inherit;
+}
+
+[data-scroll-activity="scrolling"] {
+  --scrollbar-current: var(--scrollbar-thumb);
+}
+
+:where([data-scroll-activity]) {
+  transition: --scrollbar-current 0.32s ease-out;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background-color: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: var(--scrollbar-current);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-current) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where([data-scroll-activity]) {
+    transition: none;
+  }
 }
 
 html {
@@ -473,6 +536,22 @@ input {
   font: inherit;
 }
 
+fieldset {
+  min-inline-size: 0;
+}
+
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="time"]) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    appearance: none;
+  }
+
+  input::-webkit-date-and-time-value {
+    text-align: start;
+  }
+}
+
 /* Hides content visually while keeping it accessible to screen readers */
 .visually-hidden {
   position: absolute !important;
@@ -499,6 +578,8 @@ dialog[data-side-drawer="right"][open][data-collapsed="true"]::backdrop {
 }
 
 dialog[data-side-drawer="right"] {
+  padding-block-start: env(safe-area-inset-top, 0px);
+  padding-inline-end: env(safe-area-inset-right, 0px);
   transition-duration: 320ms;
   transition-timing-function: cubic-bezier(0.4, 0, 0.9, 0.6);
 }
@@ -524,6 +605,7 @@ dialog[data-side-drawer="right"][open]:where(:not([data-closing]))::backdrop {
     width: 100vw;
     height: 88dvh;
     max-height: 88dvh;
+    padding-block-start: 0;
     border: 0;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     box-shadow: var(--shadow-sheet);

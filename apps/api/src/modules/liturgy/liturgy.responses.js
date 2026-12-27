@@ -50,6 +50,9 @@ export const program = z.object({
   isStandalone: z.boolean().meta({ description: "Culto avulso (fora da agenda)" }),
   status: programStatus,
   ...timerState,
+  autoAdvance: z.boolean().meta({
+    description: "Avanço automático armado: ao chegar a zero, passa para o próximo bloco e se desliga",
+  }),
   controlRevision: z
     .number()
     .int()
@@ -100,11 +103,7 @@ const programRun = z.object({
     liturgyBlock
       .pick({ id: true, position: true, title: true, durationSeconds: true, responsible: true, notes: true })
       .extend({
-        varianceSeconds: z
-          .number()
-          .int()
-          .nullable()
-          .meta({ description: "`null` quando o bloco não foi realizado" }),
+        varianceSeconds: z.number().int().nullable().meta({ description: "`null` quando o bloco não foi realizado" }),
       }),
   ),
 });
@@ -148,7 +147,6 @@ export const liturgyViewerUpdatedResponse = z.object({
   role: z.string(),
   isViewer: z.boolean(),
 });
-
 
 export const screenFeed = z.object({
   screen: z.object({ name: z.string() }),

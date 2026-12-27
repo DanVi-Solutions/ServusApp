@@ -51,6 +51,7 @@ export function createNotifier({
           body: fitBody(message.body),
           link: message.link ?? null,
           scheduleId: message.scheduleId ?? null,
+          ...(message.scheduleIds && { scheduleIds: message.scheduleIds }),
         }));
       if (rows.length === 0) return [];
 

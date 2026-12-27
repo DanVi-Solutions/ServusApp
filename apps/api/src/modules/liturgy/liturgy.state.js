@@ -100,6 +100,19 @@ export function computeRunningElapsed(liturgy, nowDate) {
   return base + diffSeconds;
 }
 
+export function hasNextBlock(liturgy) {
+  const activeIndex = liturgy.blocks.findIndex((block) => block.id === liturgy.activeBlockId);
+  return activeIndex >= 0 && activeIndex < liturgy.blocks.length - 1;
+}
+
+export function autoAdvanceDueAtOf(liturgy) {
+  if (!liturgy.autoAdvance || liturgy.timerStatus !== "RUNNING" || !liturgy.blockStartedAt) return null;
+  const activeBlock = liturgy.blocks.find((block) => block.id === liturgy.activeBlockId);
+  if (!activeBlock) return null;
+  const secondsLeftAtStart = activeBlock.durationSeconds - (liturgy.blockElapsedSeconds ?? 0);
+  return new Date(new Date(liturgy.blockStartedAt).getTime() + secondsLeftAtStart * 1000);
+}
+
 function noticeOf(liturgy) {
   if (!liturgy.noticeText) return null;
   return { text: liturgy.noticeText, sentAt: liturgy.noticeSentAt };
@@ -128,6 +141,7 @@ export function toProgram(liturgy, nowDate, { connectedDisplays = 0 } = {}) {
     isStandalone: !liturgy.agendaEventId,
     status: programStatusOf(liturgy),
     ...timerStateOf(liturgy),
+    autoAdvance: Boolean(liturgy.autoAdvance),
     controlRevision: liturgy.controlRevision ?? 0,
     hasTransitionSnapshot: Boolean(liturgy.lastTransition),
     notice: noticeOf(liturgy),
@@ -154,6 +168,7 @@ export function toViewerProgram(program) {
   return {
     ...program,
     notice: null,
+    autoAdvance: false,
     displayFocus: "TIMER",
     blocks: program.blocks.map((block) => ({ ...block, varianceSeconds: null })),
   };

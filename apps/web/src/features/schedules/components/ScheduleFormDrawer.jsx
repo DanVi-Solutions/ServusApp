@@ -55,8 +55,15 @@ import {
   getDepartmentIds,
   isAdmin,
 } from "@/lib/roles";
+import {
+  ASSIGNMENT_WARNING_LABELS,
+  attentionReasons,
+  availabilityRank,
+  describeRemovedAssignees,
+  isUnavailableMember,
+  needsAttention,
+} from "@/features/schedules/utils/candidateAvailability";
 import { closeDrawerAfterSave } from "@/lib/successCelebration";
-import { worshipServiceLabel } from "@/lib/worshipServices";
 import { MemberOptionCard } from "./MemberOptionCard";
 import actionStyles from "@/components/ui/ActionDialog.module.css";
 import formStyles from "@/components/ui/FormDrawer.module.css";
@@ -160,64 +167,6 @@ function findNearestDateForModel(
 
   return "";
 }
-
-const isUnavailableMember = (availability) =>
-  Boolean(availability) && !availability.available;
-
-const missesWorship = (availability) => Boolean(availability?.worshipConflict);
-
-const isBookedNearby = (member) =>
-  Boolean(member.availability?.scheduleConflict);
-
-const listFormatter = new Intl.ListFormat("pt-BR", {
-  style: "long",
-  type: "conjunction",
-});
-
-const describeRemovedAssignees = (removedAssignees) => {
-  const names = listFormatter.format(
-    removedAssignees.map((removed) => removed.credential.name),
-  );
-  const reason =
-    removedAssignees.length === 1
-      ? `${names} saiu da escala porque tem outra escala perto do novo horário.`
-      : `${names} saíram da escala porque têm outra escala perto do novo horário.`;
-  return `${reason} Escale outra pessoa se precisar.`;
-};
-
-const needsAttention = (availability) =>
-  isUnavailableMember(availability) || missesWorship(availability);
-
-const availabilityRank = (availability) => {
-  const unavailableRank = !isUnavailableMember(availability)
-    ? 0
-    : availability.isUnavailable
-      ? 2
-      : 1;
-  return unavailableRank * 2 + (missesWorship(availability) ? 1 : 0);
-};
-
-const attentionReasons = (availability) => [
-  ...(isUnavailableMember(availability)
-    ? [
-        availability.isUnavailable
-          ? "registrou ausência neste horário"
-          : "não marcou disponibilidade neste dia e período",
-      ]
-    : []),
-  ...(missesWorship(availability)
-    ? [
-        `vai deixar de ir ao próprio culto (domingo, ${worshipServiceLabel(availability.worshipService)})`,
-      ]
-    : []),
-];
-
-const ASSIGNMENT_WARNING_LABELS = {
-  NO_WEEKLY_AVAILABILITY: "sem disponibilidade semanal marcada",
-  UNAVAILABLE: "com ausência registrada no horário",
-  WORSHIP_SERVICE: "no horário do culto da pessoa",
-  OVER_CAPACITY: "acima da capacidade informada",
-};
 
 export function ScheduleFormDrawer({
   mode = "create",
@@ -834,7 +783,6 @@ export function ScheduleFormDrawer({
 
     return [...byId.values()].sort(
       (a, b) =>
-        Number(isBookedNearby(a)) - Number(isBookedNearby(b)) ||
         availabilityRank(a.availability) - availabilityRank(b.availability) ||
         a.name.localeCompare(b.name, "pt-BR"),
     );

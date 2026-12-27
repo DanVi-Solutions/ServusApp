@@ -693,9 +693,9 @@ export function SettingsView() {
           className={`${styles.card} ${styles.dangerCard}`}
           aria-labelledby={dangerHeadingId}
         >
-          <p id={dangerHeadingId} className={styles.dangerEyebrow}>
+          <h2 id={dangerHeadingId} className={styles.cardTitle}>
             Zona de perigo
-          </p>
+          </h2>
 
           <div className={styles.dangerList}>
             {userCanRotateQr && (

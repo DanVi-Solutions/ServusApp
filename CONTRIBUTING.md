@@ -73,7 +73,7 @@ Cada módulo de domínio fica em `apps/api/src/modules/<modulo>/`:
 
 ### Estilo de código
 
-- O Prettier define a formatação e o ESLint verifica o código. Rode `npm run format` antes de commitar.
+- O Prettier define a formatação e o ESLint verifica o código. Um hook de pre-commit corrige os arquivos preparados e inclui as correções no mesmo commit; erros sem correção automática o cancelam.
 - Prefira nomes claros a comentários que explicam o que o código faz.
 
 ## Branches e commits
@@ -85,6 +85,8 @@ git checkout -b feat/filtro-escalas-por-turno
 ```
 
 Prefixos: `feat/`, `fix/`, `hotfix/`, `docs/`, `refactor/`, `test/`, `chore/`.
+
+O hook de pre-commit recusa commits feitos direto na `main`.
 
 Os commits seguem o padrão **[Conventional Commits](https://www.conventionalcommits.org/pt-br/)** e são validados pelo Commitlint, por meio de hooks do Husky.
 
@@ -109,13 +111,12 @@ Os commits seguem o padrão **[Conventional Commits](https://www.conventionalcom
 Antes de abrir o PR, rode na raiz do repositório:
 
 ```sh
-npm run format
 npm run lint
 npm run test
 npm run build
 ```
 
-Todo PR para `main` ou `develop` passa automaticamente pelas verificações de **lint** e **build** da API e do frontend no GitHub Actions. Além disso, o workflow `Guard Main Branch` aceita PRs na `main` apenas a partir de `develop`, de branches `hotfix/*` ou do PR automático do `release-please`. O PR só é integrado com todas as verificações aprovadas.
+Todo PR para `main` ou `develop` passa automaticamente pelas verificações de **lint** e **build** da API e do frontend no GitHub Actions, além da **formatação** dos arquivos alterados. Além disso, o workflow `Guard Main Branch` aceita PRs na `main` apenas a partir de `develop`, de branches `hotfix/*` ou do PR automático do `release-please`. O PR só é integrado com todas as verificações aprovadas.
 
 **Checklist:**
 

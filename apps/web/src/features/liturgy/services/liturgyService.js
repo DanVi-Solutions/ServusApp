@@ -54,7 +54,10 @@ export function deleteProgram(id) {
   return apiRequest(programPath(id), { method: "DELETE" });
 }
 
-export function createProgramBlock(id, { title, durationSeconds, responsible, notes }) {
+export function createProgramBlock(
+  id,
+  { title, durationSeconds, responsible, notes },
+) {
   return apiRequest(programPath(id, "/blocks"), {
     method: "POST",
     body: {
@@ -90,7 +93,7 @@ export const CONTROL_REVISION_CHANGED = "CONTROL_REVISION_CHANGED";
 
 export function controlProgramTimer(
   id,
-  { action, blockId, deltaSeconds, expectedRevision },
+  { action, blockId, deltaSeconds, enabled, expectedRevision },
 ) {
   return apiRequest(programPath(id, "/timer"), {
     method: "POST",
@@ -98,6 +101,7 @@ export function controlProgramTimer(
       action,
       ...(blockId ? { blockId } : {}),
       ...(deltaSeconds !== undefined ? { deltaSeconds } : {}),
+      ...(enabled !== undefined ? { enabled } : {}),
       ...(Number.isInteger(expectedRevision) ? { expectedRevision } : {}),
     },
   });

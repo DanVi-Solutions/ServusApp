@@ -1,5 +1,6 @@
 import { apiRequest } from "@/lib/apiClient";
 import { hasEnded } from "@/lib/eventTiming";
+import { publishOutcomesFor } from "@/lib/publishOutcomes";
 import {
   buildIsoDateTimeInZone,
   extractDateAndTimeInZone,
@@ -35,6 +36,17 @@ export function listLiveStandalonePrograms() {
   return apiRequest("/agenda/live-programs");
 }
 
+export function listAgendaScheduleConflicts() {
+  return apiRequest("/agenda/schedule-conflicts");
+}
+
+export function resolveAgendaScheduleConflicts(resolutions) {
+  return apiRequest("/agenda/schedule-conflicts/resolve", {
+    method: "POST",
+    body: { resolutions },
+  });
+}
+
 export function getAgendaEvent(id) {
   return apiRequest(`/agenda/${encodeURIComponent(id)}`);
 }
@@ -48,6 +60,14 @@ export function updateAgendaEvent(id, patch) {
     method: "PATCH",
     body: patch,
   });
+}
+
+export async function publishAgendaEvents(eventIds) {
+  const result = await apiRequest("/agenda/publish", {
+    method: "POST",
+    body: { eventIds },
+  });
+  return publishOutcomesFor(eventIds, result);
 }
 
 export function deleteAgendaEvent(id) {

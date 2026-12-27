@@ -6,7 +6,7 @@
   <img alt="Servus" src="./apps/web/public/brand/servusLogo-dark.svg" width="300">
 </picture>
 
-<h3>Schedules, annual calendar, and church ministries in one place.</h3>
+<h3>Schedules, annual calendar, service programming, and church ministries in one place.</h3>
 
 <p><a href="./README.md">🇧🇷 Português</a> · 🇺🇸 <strong>English</strong></p>
 
@@ -44,20 +44,23 @@
 - **Passwordless login & QR Code sign-in:** each person signs in with their individual credential code or approves desktop login from their primary phone, with connected device management.
 - **Respects each volunteer's routine:** weekly availability, absences, preferred Sunday service, and automatic schedule overlap prevention (`1h40` minimum gap).
 - **Installable on mobile:** runs in the browser and can be added to the home screen (PWA), with Web Push notifications and on-site QR Code check-in.
+- **Live service programming & return screens:** run the order of service in real time with a countdown timer, stage alerts, a live dock for authorized spectators, and passwordless stage return screens via fixed links.
 
 ## Features
 
-| Feature              | What it offers                                                                                                                                                                                                            |
-| :------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Schedules**        | Draft and publish, start/end times, multi-day events with daily sub-schedules, manual/auto/self-signup filling, overlap blocking (`1h40`), attendance confirmation & QR Code check-in open until `23:59`, and PNG export. |
-| **Swaps**            | Volunteers nominate a substitute from the same ministry (respecting the schedule end time), and the schedule updates automatically once accepted.                                                                         |
-| **Annual Calendar**  | Public church calendar with no login required, multi-day events, creation from recurring service templates, configurable per-ministry lead time, and automatic schedule generation.                                       |
-| **Availability**     | Weekly routine by shift (morning, afternoon, evening), preferred Sunday service, and absence periods.                                                                                                                     |
-| **Songs**            | Service repertoire grouped by day, with track search, audio preview, musical key, BPM, and lyrics.                                                                                                                        |
-| **Demands**          | Internal ministry tasks with deadlines, multiple assignees, and progress filters.                                                                                                                                         |
-| **Reports**          | Real operational metrics for leadership (coverage, confirmation, check-in, declines, swaps, no-shows, and team health) with 12-month historical snapshots, plus individual volunteer views.                               |
-| **Access & Devices** | Credential code login or desktop QR Code login, 4-device limit, and management via the primary phone.                                                                                                                     |
-| **Notifications**    | In-app alerts, urgent notices, and Web Push device notifications.                                                                                                                                                         |
+| Feature                 | What it offers                                                                                                                                                                                                                                               |
+| :---------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Schedules**           | Draft and publish, start/end times, multi-day events with daily sub-schedules, manual/auto/self-signup filling, overlap blocking (`1h40`), attendance confirmation & QR Code check-in open until `23:59`, and PNG export.                                    |
+| **Swaps**               | Volunteers nominate a substitute from the same ministry (respecting the schedule end time), and the schedule updates automatically once accepted.                                                                                                            |
+| **Annual Calendar**     | Public church calendar with no login required, multi-day events, creation from recurring service templates, configurable per-ministry lead time, live event indicators, publication alerts, and automatic schedule generation.                               |
+| **Availability**        | Weekly routine by shift (morning, afternoon, evening), preferred Sunday service, and absence periods.                                                                                                                                                        |
+| **Songs**               | Service repertoire grouped by day, with track search, audio preview, musical key, BPM, and lyrics.                                                                                                                                                           |
+| **Service Programming** | Order of service in draggable time blocks, real-time live control (SSE) with quick time adjustments, auto-advance, full-screen alerts, run history with timing variance, and a dedicated live dock for authorized spectators.                                |
+| **Return Screens**      | Public stage displays via fixed links with no login required, reservations with configurable lead time (including multi-day events), conflict prevention, connected displays counter, idle clock & next-reservation mode, highlighted alerts, and Wake Lock. |
+| **Demands**             | Internal ministry tasks with deadlines, multiple assignees, and progress filters.                                                                                                                                                                            |
+| **Reports**             | Real operational metrics for leadership (coverage, confirmation, check-in, declines, swaps, no-shows, and team health) with 12-month historical snapshots, plus individual volunteer views.                                                                  |
+| **Access & Devices**    | Credential code login or desktop QR Code login, 4-device limit, and management via the primary phone.                                                                                                                                                        |
+| **Notifications**       | In-app alerts, urgent notices, and Web Push device notifications.                                                                                                                                                                                            |
 
 Access adapts to each person's role: administrator, general manager, department manager, scheduler manager, and volunteer.
 
@@ -77,6 +80,8 @@ Access adapts to each person's role: administrator, general manager, department 
 | <img src="./docs/images/preview-availability.png" alt="My Availability"> |   <img src="./docs/images/preview-songs.png" alt="Worship Repertoire">    |
 |                           **Ministry Demands**                           |                         **Participation Reports**                         |
 |   <img src="./docs/images/preview-demands.png" alt="Ministry Demands">   | <img src="./docs/images/preview-reports.png" alt="Participation Reports"> |
+|                         **Service Programming**                          |                            **Return Screens**                             |
+| <img src="./docs/images/preview-liturgy.png" alt="Service Programming">  | <img src="./docs/images/preview-return-screens.png" alt="Return Screens"> |
 
 </details>
 
@@ -99,14 +104,15 @@ make db-seed      # creates initial credentials
 make dev          # starts API and frontend in development mode
 ```
 
-| Service                | URL                                |
-| :--------------------- | :--------------------------------- |
-| Web Application        | http://localhost:3000              |
-| Public Annual Calendar | http://localhost:3000/agenda-anual |
-| API                    | http://localhost:3333              |
-| API Docs (Swagger)     | http://localhost:3333/docs         |
+| Service                | URL                                   |
+| :--------------------- | :------------------------------------ |
+| Web Application        | http://localhost:3000                 |
+| Public Annual Calendar | http://localhost:3000/agenda-anual    |
+| Public Return Screen   | http://localhost:3000/retorno/<token> |
+| API                    | http://localhost:3333                 |
+| API Docs (Swagger)     | http://localhost:3333/docs            |
 
-To run everything in containers like production, use `make up`. Run `make help` to see all available shortcuts.
+To run everything in containers like production, use `make up`. To test on another device (phone or TV), use `make tunnel` (HTTPS via SSH) or `make tunnel PROVIDER=lan` (same Wi-Fi network). Run `make help` to see all available shortcuts.
 
 ## Project Structure
 

@@ -73,7 +73,7 @@ Each domain module lives in `apps/api/src/modules/<module>/`:
 
 ### Code style
 
-- Prettier defines formatting and ESLint checks code quality. Run `npm run format` before committing.
+- Prettier defines formatting and ESLint checks code quality. A pre-commit hook fixes staged files and includes the fixes in the same commit; errors that cannot be fixed automatically abort it.
 - Prefer clear naming over comments explaining what code does.
 
 ## Branches & commits
@@ -85,6 +85,8 @@ git checkout -b feat/schedule-shift-filter
 ```
 
 Prefixes: `feat/`, `fix/`, `hotfix/`, `docs/`, `refactor/`, `test/`, `chore/`.
+
+The pre-commit hook rejects commits made directly on `main`.
 
 Commits follow **[Conventional Commits](https://www.conventionalcommits.org/)** and are validated by Commitlint via Husky hooks.
 
@@ -109,13 +111,12 @@ Commits follow **[Conventional Commits](https://www.conventionalcommits.org/)** 
 Before opening a PR, run in the repository root:
 
 ```sh
-npm run format
 npm run lint
 npm run test
 npm run build
 ```
 
-Every PR targeting `main` or `develop` automatically runs **lint** and **build** checks for both API and frontend on GitHub Actions. Additionally, the `Guard Main Branch` workflow restricts merges into `main` exclusively to PRs coming from `develop`, `hotfix/*` branches, or automated `release-please` PRs. A PR is only merged once all checks pass.
+Every PR targeting `main` or `develop` automatically runs **lint** and **build** checks for both API and frontend on GitHub Actions, plus a **formatting** check on the changed files. Additionally, the `Guard Main Branch` workflow restricts merges into `main` exclusively to PRs coming from `develop`, `hotfix/*` branches, or automated `release-please` PRs. A PR is only merged once all checks pass.
 
 **Checklist:**
 
