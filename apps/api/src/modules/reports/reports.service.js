@@ -1,8 +1,5 @@
 import { env } from "../../config/env.js";
-import {
-  assertCanManageSchedulesOf,
-  managedScheduleDepartmentIds,
-} from "../../shared/auth/departmentAccess.js";
+import { assertCanManageSchedulesOf, managedScheduleDepartmentIds } from "../../shared/auth/departmentAccess.js";
 import {
   ROLES,
   hasDemandManagementRole,
@@ -11,15 +8,8 @@ import {
   isAtLeast,
 } from "../../shared/auth/roles.js";
 import { AppError } from "../../shared/errors/AppError.js";
-import {
-  monthsOfWindow,
-  scheduleWindow,
-} from "../../shared/time/scheduleWindow.js";
-import {
-  localDateOf,
-  toZoned,
-  weekdayAndPeriodOf,
-} from "../../shared/time/zonedTime.js";
+import { monthsOfWindow, scheduleWindow } from "../../shared/time/scheduleWindow.js";
+import { localDateOf, toZoned, weekdayAndPeriodOf } from "../../shared/time/zonedTime.js";
 import { checkInWindowOf } from "../schedules/schedules.attendance.js";
 import { reportsRepository } from "./reports.repository.js";
 
@@ -42,15 +32,11 @@ const SEVERITY_ORDER = Object.freeze({
 });
 
 const startOfLocalDay = (plainDate) =>
-  new Date(
-    plainDate.toZonedDateTime({ timeZone: env.APP_TIME_ZONE })
-      .epochMilliseconds,
-  );
+  new Date(plainDate.toZonedDateTime({ timeZone: env.APP_TIME_ZONE }).epochMilliseconds);
 
 const toDate = (value) => (value instanceof Date ? value : new Date(value));
 
-const roundPercent = (numerator, denominator) =>
-  denominator > 0 ? Math.round((numerator / denominator) * 100) : null;
+const roundPercent = (numerator, denominator) => (denominator > 0 ? Math.round((numerator / denominator) * 100) : null);
 
 function resolvePeriodRange(period, currentNow, win) {
   const today = toZoned(currentNow).toPlainDate();
@@ -58,10 +44,7 @@ function resolvePeriodRange(period, currentNow, win) {
 
   if (period === "current_month") {
     const firstOfMonth = today.toPlainYearMonth().toPlainDate({ day: 1 });
-    const firstOfNextMonth = today
-      .toPlainYearMonth()
-      .add({ months: 1 })
-      .toPlainDate({ day: 1 });
+    const firstOfNextMonth = today.toPlainYearMonth().add({ months: 1 }).toPlainDate({ day: 1 });
     return {
       id: period,
       label: PERIOD_LABELS[period],
@@ -89,10 +72,7 @@ function resolvePeriodRange(period, currentNow, win) {
   }
 
   if (period === "last_6_months") {
-    const startMonth = today
-      .toPlainYearMonth()
-      .subtract({ months: 5 })
-      .toPlainDate({ day: 1 });
+    const startMonth = today.toPlainYearMonth().subtract({ months: 5 }).toPlainDate({ day: 1 });
     return {
       id: period,
       label: PERIOD_LABELS[period],
@@ -109,13 +89,7 @@ function resolvePeriodRange(period, currentNow, win) {
   };
 }
 
-function buildHistoryYearMonths(
-  currentNow,
-  historyMonths,
-  period,
-  win,
-  liveSchedules,
-) {
+function buildHistoryYearMonths(currentNow, historyMonths, period, win, liveSchedules) {
   const currentYm = toZoned(currentNow).toPlainDate().toPlainYearMonth();
   const monthsSet = new Set();
 
@@ -125,9 +99,7 @@ function buildHistoryYearMonths(
 
   if (period === "cycle") {
     for (const ym of monthsOfWindow(win)) {
-      const hasFutureSchedules = liveSchedules.some((s) =>
-        localDateOf(toDate(s.scheduleAt)).startsWith(ym),
-      );
+      const hasFutureSchedules = liveSchedules.some((s) => localDateOf(toDate(s.scheduleAt)).startsWith(ym));
       if (ym === currentYm.toString() || hasFutureSchedules) {
         monthsSet.add(ym);
       }
@@ -146,8 +118,7 @@ function monthsFullyBeforeCutoff(from, to, purgeBefore) {
 
   for (
     let ym = startYm;
-    Temporal.PlainYearMonth.compare(ym, endYm) <= 0 &&
-    Temporal.PlainYearMonth.compare(ym, purgeYm) < 0;
+    Temporal.PlainYearMonth.compare(ym, endYm) <= 0 && Temporal.PlainYearMonth.compare(ym, purgeYm) < 0;
     ym = ym.add({ months: 1 })
   ) {
     months.push(ym.toString());
@@ -205,11 +176,7 @@ function computeLiveScheduleAggregate(schedules, currentNow) {
     const scheduleAt = toDate(schedule.scheduleAt);
     const hasStarted = scheduleAt <= currentNow;
     const checkInClosed =
-      currentNow >
-      checkInWindowOf(
-        scheduleAt,
-        schedule.endsAt ? toDate(schedule.endsAt) : null,
-      ).closesAt;
+      currentNow > checkInWindowOf(scheduleAt, schedule.endsAt ? toDate(schedule.endsAt) : null).closesAt;
 
     for (const a of active) {
       publishedActiveAssignments += 1;
@@ -257,24 +224,15 @@ function mergeSnapshotsIntoAggregate(aggregate, snapshots, liveYearMonthsSet) {
 
     aggregate.totalSchedules += snap.schedulesCount;
     aggregate.publishedSchedules += snap.publishedSchedules;
-    aggregate.draftSchedules += Math.max(
-      0,
-      snap.schedulesCount - snap.publishedSchedules,
-    );
+    aggregate.draftSchedules += Math.max(0, snap.schedulesCount - snap.publishedSchedules);
     aggregate.filledSchedules += snap.filledSchedules;
-    aggregate.unfilledSchedules += Math.max(
-      0,
-      snap.publishedSchedules - snap.filledSchedules,
-    );
+    aggregate.unfilledSchedules += Math.max(0, snap.publishedSchedules - snap.filledSchedules);
     aggregate.fillRatioSum += snap.filledSchedules;
 
     aggregate.totalActiveAssignments += snap.totalAssignments;
     aggregate.publishedActiveAssignments += snap.totalAssignments;
     aggregate.confirmedAssignments += snap.confirmedAssignments;
-    aggregate.pendingConfirmations += Math.max(
-      0,
-      snap.totalAssignments - snap.confirmedAssignments,
-    );
+    aggregate.pendingConfirmations += Math.max(0, snap.totalAssignments - snap.confirmedAssignments);
     aggregate.declinedAssignments += snap.declinedAssignments;
     aggregate.pendingChanges += snap.pendingChanges;
 
@@ -317,11 +275,8 @@ function resolveMemberLoadStatus(assignmentsCount, averageAssignments) {
 }
 
 function computeBottlenecks(schedules, members, currentNow) {
-  const futureSchedules = schedules.filter(
-    (s) => toDate(s.scheduleAt) >= currentNow,
-  );
-  const targetSchedules =
-    futureSchedules.length > 0 ? futureSchedules : schedules;
+  const futureSchedules = schedules.filter((s) => toDate(s.scheduleAt) >= currentNow);
+  const targetSchedules = futureSchedules.length > 0 ? futureSchedules : schedules;
   if (targetSchedules.length === 0) return [];
 
   const totalMembers = members.length;
@@ -340,17 +295,12 @@ function computeBottlenecks(schedules, members, currentNow) {
   for (const slot of slotsMap.values()) {
     let availableMembers = 0;
     for (const member of members) {
-      const dayEntry = (member.availabilities ?? []).find(
-        (a) => a.weekday === slot.weekday,
-      );
+      const dayEntry = (member.availabilities ?? []).find((a) => a.weekday === slot.weekday);
       if (dayEntry?.[slot.period]) {
         availableMembers += 1;
       }
     }
-    const availabilityRate =
-      totalMembers > 0
-        ? Math.round((availableMembers / totalMembers) * 100)
-        : 0;
+    const availabilityRate = totalMembers > 0 ? Math.round((availableMembers / totalMembers) * 100) : 0;
     let severity = "ok";
     if (totalMembers === 0 || availableMembers === 0 || availabilityRate < 20) {
       severity = "critical";
@@ -382,21 +332,14 @@ export function createReportsService({
   getWindow = scheduleWindow,
 } = {}) {
   return {
-    async overview(
-      auth,
-      { departmentId, period = "cycle", historyMonths = 6 } = {},
-    ) {
+    async overview(auth, { departmentId, period = "cycle", historyMonths = 6 } = {}) {
       const actorIsAdmin = isAdmin(auth);
 
       if (!actorIsAdmin && !hasScheduleManagementRole(auth.role)) {
-        throw AppError.forbidden(
-          "Apenas a liderança e responsáveis pelas escalas podem acessar os relatórios",
-        );
+        throw AppError.forbidden("Apenas a liderança e responsáveis pelas escalas podem acessar os relatórios");
       }
 
-      const allowedDeptIds = actorIsAdmin
-        ? null
-        : managedScheduleDepartmentIds(auth);
+      const allowedDeptIds = actorIsAdmin ? null : managedScheduleDepartmentIds(auth);
 
       if (!actorIsAdmin && !departmentId && allowedDeptIds.length > 1) {
         throw AppError.forbidden(
@@ -405,10 +348,7 @@ export function createReportsService({
       }
 
       const effectiveDepartmentId =
-        departmentId ??
-        (!actorIsAdmin && allowedDeptIds.length === 1
-          ? allowedDeptIds[0]
-          : null);
+        departmentId ?? (!actorIsAdmin && allowedDeptIds.length === 1 ? allowedDeptIds[0] : null);
 
       if (effectiveDepartmentId) {
         assertCanManageSchedulesOf(auth, effectiveDepartmentId);
@@ -419,19 +359,13 @@ export function createReportsService({
       const periodRange = resolvePeriodRange(period, currentNow, win);
       const currentYm = toZoned(currentNow).toPlainDate().toPlainYearMonth();
       const historyStartDate = startOfLocalDay(
-        currentYm
-          .subtract({ months: historyMonths - 1 })
-          .toPlainDate({ day: 1 }),
+        currentYm.subtract({ months: historyMonths - 1 }).toPlainDate({ day: 1 }),
       );
-      const earliestQueryFrom = new Date(
-        Math.min(periodRange.from.getTime(), historyStartDate.getTime()),
-      );
+      const earliestQueryFrom = new Date(Math.min(periodRange.from.getTime(), historyStartDate.getTime()));
       const latestQueryTo = new Date(
         Math.max(
           periodRange.to.getTime(),
-          startOfLocalDay(
-            currentYm.add({ months: 1 }).toPlainDate({ day: 1 }),
-          ).getTime(),
+          startOfLocalDay(currentYm.add({ months: 1 }).toPlainDate({ day: 1 })).getTime(),
         ),
       );
 
@@ -445,9 +379,7 @@ export function createReportsService({
       ]);
 
       const departments = scopedDepartments ?? availableDepartments;
-      const visibleAvailableDepartments = actorIsAdmin
-        ? availableDepartments
-        : departments;
+      const visibleAvailableDepartments = actorIsAdmin ? availableDepartments : departments;
 
       if (effectiveDepartmentId && departments.length === 0) {
         throw AppError.notFound("Ministério não encontrado");
@@ -455,42 +387,32 @@ export function createReportsService({
 
       const activeDeptIds = departments.map((d) => d.id);
       const anyHasDemands = departments.some((d) => d.hasDemands);
-      const demandAlertsEnabled =
-        hasDemandManagementRole(auth.role) && anyHasDemands;
+      const demandAlertsEnabled = hasDemandManagementRole(auth.role) && anyHasDemands;
 
       const potentialSnapshotMonths = [
         ...new Set([
-          ...Array.from({ length: historyMonths }, (_, idx) =>
-            currentYm.subtract({ months: idx }).toString(),
-          ),
-          ...monthsFullyBeforeCutoff(
-            periodRange.from,
-            periodRange.to,
-            toDate(win.purgeBefore),
-          ),
+          ...Array.from({ length: historyMonths }, (_, idx) => currentYm.subtract({ months: idx }).toString()),
+          ...monthsFullyBeforeCutoff(periodRange.from, periodRange.to, toDate(win.purgeBefore)),
         ]),
       ].sort();
 
-      const [allSchedules, rawMembers, rawDemands, snapshots] =
-        await Promise.all([
-          repository.listSchedulesWithAssignments({
-            departmentIds: activeDeptIds,
-            from: earliestQueryFrom,
-            to: latestQueryTo,
-          }),
-          repository.listActiveMembers({
-            departmentIds: activeDeptIds,
-            from: periodRange.from,
-            to: periodRange.to,
-          }),
-          anyHasDemands
-            ? repository.listDemands({ departmentIds: activeDeptIds })
-            : Promise.resolve([]),
-          repository.listMonthlySnapshots({
-            departmentIds: activeDeptIds,
-            yearMonths: potentialSnapshotMonths,
-          }),
-        ]);
+      const [allSchedules, rawMembers, rawDemands, snapshots] = await Promise.all([
+        repository.listSchedulesWithAssignments({
+          departmentIds: activeDeptIds,
+          from: earliestQueryFrom,
+          to: latestQueryTo,
+        }),
+        repository.listActiveMembers({
+          departmentIds: activeDeptIds,
+          from: periodRange.from,
+          to: periodRange.to,
+        }),
+        anyHasDemands ? repository.listDemands({ departmentIds: activeDeptIds }) : Promise.resolve([]),
+        repository.listMonthlySnapshots({
+          departmentIds: activeDeptIds,
+          yearMonths: potentialSnapshotMonths,
+        }),
+      ]);
 
       const periodSchedules = allSchedules.filter((s) => {
         const at = toDate(s.scheduleAt);
@@ -505,34 +427,15 @@ export function createReportsService({
       }
 
       const members = rawMembers.filter(
-        (m) =>
-          !isAtLeast(m.role, ROLES.GENERAL_MANAGER) ||
-          assignedMemberIdsInPeriod.has(m.id),
+        (m) => !isAtLeast(m.role, ROLES.GENERAL_MANAGER) || assignedMemberIdsInPeriod.has(m.id),
       );
 
       // Summary KPIs
-      const aggregate = computeLiveScheduleAggregate(
-        periodSchedules,
-        currentNow,
-      );
-      const purgablePeriodMonths = monthsFullyBeforeCutoff(
-        periodRange.from,
-        periodRange.to,
-        toDate(win.purgeBefore),
-      );
-      const liveMonthsInPeriod = new Set(
-        periodSchedules.map((s) =>
-          localDateOf(toDate(s.scheduleAt)).slice(0, 7),
-        ),
-      );
-      const periodSnapshots = snapshots.filter((snap) =>
-        purgablePeriodMonths.includes(snap.yearMonth),
-      );
-      const includesHistoricalSnapshots = mergeSnapshotsIntoAggregate(
-        aggregate,
-        periodSnapshots,
-        liveMonthsInPeriod,
-      );
+      const aggregate = computeLiveScheduleAggregate(periodSchedules, currentNow);
+      const purgablePeriodMonths = monthsFullyBeforeCutoff(periodRange.from, periodRange.to, toDate(win.purgeBefore));
+      const liveMonthsInPeriod = new Set(periodSchedules.map((s) => localDateOf(toDate(s.scheduleAt)).slice(0, 7)));
+      const periodSnapshots = snapshots.filter((snap) => purgablePeriodMonths.includes(snap.yearMonth));
+      const includesHistoricalSnapshots = mergeSnapshotsIntoAggregate(aggregate, periodSnapshots, liveMonthsInPeriod);
 
       // Member Load
       const memberStats = new Map();
@@ -576,27 +479,17 @@ export function createReportsService({
         }
       }
 
-      const totalMemberAssignments = [...memberStats.values()].reduce(
-        (sum, s) => sum + s.assignmentsCount,
-        0,
-      );
-      const averageAssignments =
-        members.length > 0
-          ? Number((totalMemberAssignments / members.length).toFixed(1))
-          : 0;
+      const totalMemberAssignments = [...memberStats.values()].reduce((sum, s) => sum + s.assignmentsCount, 0);
+      const averageAssignments = members.length > 0 ? Number((totalMemberAssignments / members.length).toFixed(1)) : 0;
 
       const memberLoad = members
         .map((m) => {
           const stats = memberStats.get(m.id);
-          const { hasWeeklyAvailability, availableDaysCount } =
-            computeWeekAvailabilitySummary(m.availabilities);
+          const { hasWeeklyAvailability, availableDaysCount } = computeWeekAvailabilitySummary(m.availabilities);
           const memberDepts = (m.departments ?? [])
             .map((d) => d.department)
             .filter((d) => d && activeDeptIds.includes(d.id));
-          const loadStatus = resolveMemberLoadStatus(
-            stats.assignmentsCount,
-            averageAssignments,
-          );
+          const loadStatus = resolveMemberLoadStatus(stats.assignmentsCount, averageAssignments);
 
           return {
             id: m.id,
@@ -611,14 +504,8 @@ export function createReportsService({
             pastEligibleCount: stats.pastEligibleCount,
             declinedCount: stats.declinedCount,
             pendingChangesCount: stats.pendingChangesCount,
-            confirmationRate: roundPercent(
-              stats.confirmedCount,
-              stats.publishedActiveCount,
-            ),
-            attendanceRate: roundPercent(
-              stats.checkedInCount,
-              stats.pastEligibleCount,
-            ),
+            confirmationRate: roundPercent(stats.confirmedCount, stats.publishedActiveCount),
+            attendanceRate: roundPercent(stats.checkedInCount, stats.pastEligibleCount),
             hasWeeklyAvailability,
             availableDaysCount,
             activeUnavailabilitiesCount: (m.unavailabilities ?? []).length,
@@ -632,56 +519,28 @@ export function createReportsService({
             a.name.localeCompare(b.name, "pt-BR"),
         );
 
-      const withAvailability = memberLoad.filter(
-        (m) => m.hasWeeklyAvailability,
-      ).length;
+      const withAvailability = memberLoad.filter((m) => m.hasWeeklyAvailability).length;
       const withoutAvailability = memberLoad.length - withAvailability;
-      const idleMembers = memberLoad.filter(
-        (m) => m.loadStatus === "idle",
-      ).length;
-      const overloadedMembers = memberLoad.filter(
-        (m) => m.loadStatus === "overloaded",
-      ).length;
-      const activeUnavailabilities = members.reduce(
-        (sum, m) => sum + (m.unavailabilities ?? []).length,
-        0,
-      );
+      const idleMembers = memberLoad.filter((m) => m.loadStatus === "idle").length;
+      const overloadedMembers = memberLoad.filter((m) => m.loadStatus === "overloaded").length;
+      const activeUnavailabilities = members.reduce((sum, m) => sum + (m.unavailabilities ?? []).length, 0);
 
       // Demands summary
       const sevenDaysAhead = new Date(currentNow.getTime() + SEVEN_DAYS_MS);
-      const inProgressDemands = rawDemands.filter(
-        (d) => d.status === "IN_PROGRESS",
-      );
-      const overdueDemandsAll = inProgressDemands.filter(
-        (d) => d.dueAt && toDate(d.dueAt) < currentNow,
-      );
+      const inProgressDemands = rawDemands.filter((d) => d.status === "IN_PROGRESS");
+      const overdueDemandsAll = inProgressDemands.filter((d) => d.dueAt && toDate(d.dueAt) < currentNow);
       const dueSoonDemands = inProgressDemands.filter(
-        (d) =>
-          d.dueAt &&
-          toDate(d.dueAt) >= currentNow &&
-          toDate(d.dueAt) <= sevenDaysAhead,
+        (d) => d.dueAt && toDate(d.dueAt) >= currentNow && toDate(d.dueAt) <= sevenDaysAhead,
       );
-      const unassignedDemands = inProgressDemands.filter(
-        (d) => (d._count?.assignees ?? 0) === 0,
-      );
-      const completedDemands = rawDemands.filter(
-        (d) => d.status === "COMPLETED",
-      );
+      const unassignedDemands = inProgressDemands.filter((d) => (d._count?.assignees ?? 0) === 0);
+      const completedDemands = rawDemands.filter((d) => d.status === "COMPLETED");
 
       // Monthly history
-      const historyMonthsList = buildHistoryYearMonths(
-        currentNow,
-        historyMonths,
-        period,
-        win,
-        allSchedules,
-      );
+      const historyMonthsList = buildHistoryYearMonths(currentNow, historyMonths, period, win, allSchedules);
       const currentMonthStr = currentYm.toString();
 
       const monthlyHistory = historyMonthsList.map((ym) => {
-        const monthSchedules = allSchedules.filter((s) =>
-          localDateOf(toDate(s.scheduleAt)).startsWith(ym),
-        );
+        const monthSchedules = allSchedules.filter((s) => localDateOf(toDate(s.scheduleAt)).startsWith(ym));
         if (monthSchedules.length > 0) {
           const agg = computeLiveScheduleAggregate(monthSchedules, currentNow);
           return {
@@ -690,14 +549,8 @@ export function createReportsService({
             isCurrent: ym === currentMonthStr,
             schedulesCount: agg.totalSchedules,
             totalAssignments: agg.totalActiveAssignments,
-            coverageRate: roundPercent(
-              agg.fillRatioSum,
-              agg.publishedSchedules,
-            ),
-            confirmationRate: roundPercent(
-              agg.confirmedAssignments,
-              agg.publishedActiveAssignments,
-            ),
+            coverageRate: roundPercent(agg.fillRatioSum, agg.publishedSchedules),
+            confirmationRate: roundPercent(agg.confirmedAssignments, agg.publishedActiveAssignments),
             attendanceRate: roundPercent(agg.checkedIn, agg.attendanceEligible),
             declinedCount: agg.declinedAssignments,
           };
@@ -708,16 +561,12 @@ export function createReportsService({
           const totals = monthSnaps.reduce(
             (acc, snap) => ({
               schedulesCount: acc.schedulesCount + snap.schedulesCount,
-              publishedSchedules:
-                acc.publishedSchedules + snap.publishedSchedules,
+              publishedSchedules: acc.publishedSchedules + snap.publishedSchedules,
               filledSchedules: acc.filledSchedules + snap.filledSchedules,
               totalAssignments: acc.totalAssignments + snap.totalAssignments,
-              confirmedAssignments:
-                acc.confirmedAssignments + snap.confirmedAssignments,
-              checkedInAssignments:
-                acc.checkedInAssignments + snap.checkedInAssignments,
-              declinedAssignments:
-                acc.declinedAssignments + snap.declinedAssignments,
+              confirmedAssignments: acc.confirmedAssignments + snap.confirmedAssignments,
+              checkedInAssignments: acc.checkedInAssignments + snap.checkedInAssignments,
+              declinedAssignments: acc.declinedAssignments + snap.declinedAssignments,
             }),
             {
               schedulesCount: 0,
@@ -735,18 +584,9 @@ export function createReportsService({
             isCurrent: ym === currentMonthStr,
             schedulesCount: totals.schedulesCount,
             totalAssignments: totals.totalAssignments,
-            coverageRate: roundPercent(
-              totals.filledSchedules,
-              totals.publishedSchedules,
-            ),
-            confirmationRate: roundPercent(
-              totals.confirmedAssignments,
-              totals.totalAssignments,
-            ),
-            attendanceRate: roundPercent(
-              totals.checkedInAssignments,
-              totals.totalAssignments,
-            ),
+            coverageRate: roundPercent(totals.filledSchedules, totals.publishedSchedules),
+            confirmationRate: roundPercent(totals.confirmedAssignments, totals.totalAssignments),
+            attendanceRate: roundPercent(totals.checkedInAssignments, totals.totalAssignments),
             declinedCount: totals.declinedAssignments,
           };
         }
@@ -765,58 +605,29 @@ export function createReportsService({
       });
 
       // Bottlenecks
-      const availabilityBottlenecks = computeBottlenecks(
-        periodSchedules,
-        members,
-        currentNow,
-      );
+      const availabilityBottlenecks = computeBottlenecks(periodSchedules, members, currentNow);
 
       // Department breakdown
       const departmentBreakdown = departments.map((dept) => {
-        const deptSchedules = periodSchedules.filter(
-          (s) => s.departmentId === dept.id,
-        );
+        const deptSchedules = periodSchedules.filter((s) => s.departmentId === dept.id);
         const deptAgg = computeLiveScheduleAggregate(deptSchedules, currentNow);
-        const deptLiveMonths = new Set(
-          deptSchedules.map((s) =>
-            localDateOf(toDate(s.scheduleAt)).slice(0, 7),
-          ),
-        );
-        const deptSnapshots = periodSnapshots.filter(
-          (snap) => snap.departmentId === dept.id,
-        );
+        const deptLiveMonths = new Set(deptSchedules.map((s) => localDateOf(toDate(s.scheduleAt)).slice(0, 7)));
+        const deptSnapshots = periodSnapshots.filter((snap) => snap.departmentId === dept.id);
         mergeSnapshotsIntoAggregate(deptAgg, deptSnapshots, deptLiveMonths);
 
-        const deptMembers = memberLoad.filter((m) =>
-          m.departmentIds.includes(dept.id),
-        );
-        const deptWithoutAvail = deptMembers.filter(
-          (m) => !m.hasWeeklyAvailability,
-        ).length;
-        const deptOpenDemands = inProgressDemands.filter(
-          (d) => d.departmentId === dept.id,
-        );
-        const deptOverdueDemands = overdueDemandsAll.filter(
-          (d) => d.departmentId === dept.id,
-        );
+        const deptMembers = memberLoad.filter((m) => m.departmentIds.includes(dept.id));
+        const deptWithoutAvail = deptMembers.filter((m) => !m.hasWeeklyAvailability).length;
+        const deptOpenDemands = inProgressDemands.filter((d) => d.departmentId === dept.id);
+        const deptOverdueDemands = overdueDemandsAll.filter((d) => d.departmentId === dept.id);
 
         return {
           id: dept.id,
           name: dept.name,
           hasDemands: Boolean(dept.hasDemands),
           schedulesCount: deptAgg.totalSchedules,
-          coverageRate: roundPercent(
-            deptAgg.fillRatioSum,
-            deptAgg.publishedSchedules,
-          ),
-          confirmationRate: roundPercent(
-            deptAgg.confirmedAssignments,
-            deptAgg.publishedActiveAssignments,
-          ),
-          attendanceRate: roundPercent(
-            deptAgg.checkedIn,
-            deptAgg.attendanceEligible,
-          ),
+          coverageRate: roundPercent(deptAgg.fillRatioSum, deptAgg.publishedSchedules),
+          confirmationRate: roundPercent(deptAgg.confirmedAssignments, deptAgg.publishedActiveAssignments),
+          attendanceRate: roundPercent(deptAgg.checkedIn, deptAgg.attendanceEligible),
           declinedCount: deptAgg.declinedAssignments,
           activeMembersCount: deptMembers.length,
           withoutAvailabilityCount: deptWithoutAvail,
@@ -855,9 +666,7 @@ export function createReportsService({
         const ratio = scheduleFillRatio(s, active.length);
         if (ratio < 1) {
           const missingSlots =
-            s.selfSignup && s.volunteersNeeded > 0
-              ? Math.max(1, s.volunteersNeeded - active.length)
-              : 1;
+            s.selfSignup && s.volunteersNeeded > 0 ? Math.max(1, s.volunteersNeeded - active.length) : 1;
           unfilledSchedulesAll.push({
             scheduleId: s.id,
             scheduleName: s.name,
@@ -907,9 +716,7 @@ export function createReportsService({
       const overdueDemandsMapped = demandAlertsEnabled
         ? [...overdueDemandsAll].sort(byDueAtAsc).map(mapDemandAlert)
         : [];
-      const dueSoonDemandsMapped = demandAlertsEnabled
-        ? [...dueSoonDemands].sort(byDueAtAsc).map(mapDemandAlert)
-        : [];
+      const dueSoonDemandsMapped = demandAlertsEnabled ? [...dueSoonDemands].sort(byDueAtAsc).map(mapDemandAlert) : [];
 
       const alertTotals = {
         declined: declinedAssignmentsAll.length,
@@ -953,20 +760,14 @@ export function createReportsService({
         },
         summary: {
           attendance: {
-            rate: roundPercent(
-              aggregate.checkedIn,
-              aggregate.attendanceEligible,
-            ),
+            rate: roundPercent(aggregate.checkedIn, aggregate.attendanceEligible),
             checkedIn: aggregate.checkedIn,
             eligible: aggregate.attendanceEligible,
             confirmedNoShow: aggregate.confirmedNoShow,
             unconfirmedMissed: aggregate.unconfirmedMissed,
           },
           confirmation: {
-            rate: roundPercent(
-              aggregate.confirmedAssignments,
-              aggregate.publishedActiveAssignments,
-            ),
+            rate: roundPercent(aggregate.confirmedAssignments, aggregate.publishedActiveAssignments),
             confirmed: aggregate.confirmedAssignments,
             pending: aggregate.pendingConfirmations,
             totalActive: aggregate.publishedActiveAssignments,
@@ -974,10 +775,7 @@ export function createReportsService({
             pendingChanges: aggregate.pendingChanges,
           },
           coverage: {
-            rate: roundPercent(
-              aggregate.fillRatioSum,
-              aggregate.publishedSchedules,
-            ),
+            rate: roundPercent(aggregate.fillRatioSum, aggregate.publishedSchedules),
             totalSchedules: aggregate.totalSchedules,
             filledSchedules: aggregate.filledSchedules,
             unfilledSchedules: aggregate.unfilledSchedules,
@@ -1012,10 +810,7 @@ export function createReportsService({
           declinedAssignments: declinedAssignmentsAll.slice(0, ALERTS_LIMIT),
           unfilledSchedules: unfilledSchedulesAll.slice(0, ALERTS_LIMIT),
           unconfirmedSoon: unconfirmedSoonAll.slice(0, ALERTS_LIMIT),
-          membersWithoutAvailability: membersWithoutAvailabilityAll.slice(
-            0,
-            ALERTS_LIMIT,
-          ),
+          membersWithoutAvailability: membersWithoutAvailabilityAll.slice(0, ALERTS_LIMIT),
           overdueDemands: overdueDemandsMapped.slice(0, ALERTS_LIMIT),
           dueSoonDemands: dueSoonDemandsMapped.slice(0, ALERTS_LIMIT),
           totals: alertTotals,

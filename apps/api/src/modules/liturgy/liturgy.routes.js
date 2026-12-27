@@ -253,7 +253,11 @@ r.get(
   "/:id/history",
   {
     summary: "Histórico das programações feitas neste culto",
-    description: markdown("Da mais recente para a mais antiga, com o atraso ou adiantamento de cada bloco.", "", manageRule),
+    description: markdown(
+      "Da mais recente para a mais antiga, com o atraso ou adiantamento de cada bloco.",
+      "",
+      manageRule,
+    ),
     params: programIdParams,
     responses: { 200: res.programHistoryResponse },
   },

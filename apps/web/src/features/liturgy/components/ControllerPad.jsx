@@ -67,10 +67,7 @@ export function ControllerPad({
 
   useEffect(() => {
     if (!isPrevArmed) return undefined;
-    const timeout = window.setTimeout(
-      () => setPrevArmed(false),
-      PREV_ARMED_MS,
-    );
+    const timeout = window.setTimeout(() => setPrevArmed(false), PREV_ARMED_MS);
     return () => window.clearTimeout(timeout);
   }, [isPrevArmed]);
 
