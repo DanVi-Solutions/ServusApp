@@ -87,7 +87,10 @@ export const updateProgramBody = z
     endsAt: endsAt.optional(),
     returnScreenId: returnScreenId.nullable().optional().meta({ description: "Envie `null` para liberar a tela" }),
     screenLeadMinutes: screenLeadMinutes.optional(),
-    displayFocus: z.enum(DISPLAY_FOCUS).optional().meta({ description: "Destaque das telas de retorno: timer ou relógio" }),
+    displayFocus: z
+      .enum(DISPLAY_FOCUS)
+      .optional()
+      .meta({ description: "Destaque das telas de retorno: timer ou relógio" }),
   })
   .refine(
     (data) => Object.values(data).some((value) => value !== undefined),
@@ -177,12 +180,9 @@ export const timerActionBody = z
       .optional()
       .meta({ description: "Ajuste em segundos para ADJUST (ex.: 60 ou -60)" }),
     enabled: z.boolean().optional().meta({ description: "Obrigatório para AUTO_ADVANCE: liga ou desliga" }),
-    expectedRevision: z
-      .number()
-      .int()
-      .min(0)
-      .optional()
-      .meta({ description: "controlRevision que o controlador estava vendo; se outra pessoa agiu antes, a ação é recusada" }),
+    expectedRevision: z.number().int().min(0).optional().meta({
+      description: "controlRevision que o controlador estava vendo; se outra pessoa agiu antes, a ação é recusada",
+    }),
   })
   .refine((data) => data.action !== "SELECT" || Boolean(data.blockId), {
     message: "Informe blockId para selecionar um bloco",

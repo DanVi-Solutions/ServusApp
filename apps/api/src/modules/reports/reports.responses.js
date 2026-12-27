@@ -8,13 +8,7 @@ const departmentRef = z.object({
 });
 
 const periodInfo = z.object({
-  id: z.enum([
-    "cycle",
-    "current_month",
-    "last_30_days",
-    "last_90_days",
-    "last_6_months",
-  ]),
+  id: z.enum(["cycle", "current_month", "last_30_days", "last_90_days", "last_6_months"]),
   label: z.string(),
   from: z.iso.datetime(),
   to: z.iso.datetime(),

@@ -44,8 +44,26 @@ function setupFixture() {
     ],
   ]);
   const screens = new Map([
-    ["screen-templo", { id: "screen-templo", name: "Retorno Templo", token: "token-templo-0000000", createdAt: currentTime, updatedAt: currentTime }],
-    ["screen-anexo", { id: "screen-anexo", name: "Retorno Anexo", token: "token-anexo-00000000", createdAt: currentTime, updatedAt: currentTime }],
+    [
+      "screen-templo",
+      {
+        id: "screen-templo",
+        name: "Retorno Templo",
+        token: "token-templo-0000000",
+        createdAt: currentTime,
+        updatedAt: currentTime,
+      },
+    ],
+    [
+      "screen-anexo",
+      {
+        id: "screen-anexo",
+        name: "Retorno Anexo",
+        token: "token-anexo-00000000",
+        createdAt: currentTime,
+        updatedAt: currentTime,
+      },
+    ],
   ]);
   const credentials = new Map([
     ["vol", { id: "vol", name: "Voluntário", username: "vol", role: ROLES.VOLUNTEER, departments: [] }],
@@ -296,7 +314,14 @@ function setupFixture() {
     };
   };
   const createService = () =>
-    createLiturgyService({ repository: liturgyRepository, now, publish, countDisplays: () => 1, notifier, scheduleOnce });
+    createLiturgyService({
+      repository: liturgyRepository,
+      now,
+      publish,
+      countDisplays: () => 1,
+      notifier,
+      scheduleOnce,
+    });
 
   return {
     events,
@@ -369,8 +394,12 @@ describe("liturgy.policy", () => {
 
     expect(canViewReturnScreens(programmer, accessDepartments)).toBe(true);
     expect(canViewReturnScreens(makeActor(ROLES.VOLUNTEER, "vol-telao", [telao.id]), accessDepartments)).toBe(true);
-    expect(canViewReturnScreens(makeActor(ROLES.VOLUNTEER, "vol-louvor", ["dept-louvor"]), accessDepartments)).toBe(false);
-    expect(canViewReturnScreens(makeActor(ROLES.GENERAL_MANAGER, "gm-telao", [telao.id]), accessDepartments)).toBe(true);
+    expect(canViewReturnScreens(makeActor(ROLES.VOLUNTEER, "vol-louvor", ["dept-louvor"]), accessDepartments)).toBe(
+      false,
+    );
+    expect(canViewReturnScreens(makeActor(ROLES.GENERAL_MANAGER, "gm-telao", [telao.id]), accessDepartments)).toBe(
+      true,
+    );
     expect(canViewReturnScreens(makeActor(ROLES.GENERAL_MANAGER, "gm-fora", ["dept-louvor"]), accessDepartments)).toBe(
       false,
     );
@@ -383,19 +412,24 @@ describe("liturgy.policy", () => {
     expect(canViewReturnScreens(makeActor(ROLES.DEVELOPER, "dev"), withoutLiturgy)).toBe(true);
 
     expect(canManageReturnScreens(programmer, accessDepartments)).toBe(false);
-    expect(canManageReturnScreens(makeActor(ROLES.SCHEDULER_MANAGER, "esc-prod", [producao.id]), accessDepartments)).toBe(
+    expect(
+      canManageReturnScreens(makeActor(ROLES.SCHEDULER_MANAGER, "esc-prod", [producao.id]), accessDepartments),
+    ).toBe(false);
+    expect(
+      canManageReturnScreens(makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-prod", [producao.id]), accessDepartments),
+    ).toBe(true);
+    expect(
+      canManageReturnScreens(
+        makeActor(ROLES.GENERAL_MANAGER, "gm-prod", ["dept-louvor", producao.id]),
+        accessDepartments,
+      ),
+    ).toBe(true);
+    expect(canManageReturnScreens(makeActor(ROLES.GENERAL_MANAGER, "gm-telao", [telao.id]), accessDepartments)).toBe(
       false,
-    );
-    expect(canManageReturnScreens(makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-prod", [producao.id]), accessDepartments)).toBe(
-      true,
     );
     expect(
-      canManageReturnScreens(makeActor(ROLES.GENERAL_MANAGER, "gm-prod", ["dept-louvor", producao.id]), accessDepartments),
-    ).toBe(true);
-    expect(canManageReturnScreens(makeActor(ROLES.GENERAL_MANAGER, "gm-telao", [telao.id]), accessDepartments)).toBe(false);
-    expect(canManageReturnScreens(makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-telao", [telao.id]), accessDepartments)).toBe(
-      false,
-    );
+      canManageReturnScreens(makeActor(ROLES.DEPARTMENT_MANAGER, "mgr-telao", [telao.id]), accessDepartments),
+    ).toBe(false);
   });
 });
 
@@ -426,7 +460,9 @@ describe("programação", () => {
     await expect(
       service.create(
         programmer,
-        standalone("Jovens", "2026-12-13T22:00:00.000Z", "2026-12-13T23:30:00.000Z", { returnScreenId: "screen-templo" }),
+        standalone("Jovens", "2026-12-13T22:00:00.000Z", "2026-12-13T23:30:00.000Z", {
+          returnScreenId: "screen-templo",
+        }),
       ),
     ).rejects.toMatchObject({ statusCode: 409 });
     await expect(
@@ -449,7 +485,11 @@ describe("programação", () => {
     const templo = items.find((s) => s.id === "screen-templo");
     expect(templo).toMatchObject({ status: "IN_USE", program: { id: program.id }, connectedDisplays: 2 });
     expect(templo.reservations.map((r) => r.name)).toEqual(["Culto de Domingo", "Jovens"]);
-    expect(items.find((s) => s.id === "screen-anexo")).toMatchObject({ status: "FREE", program: null, reservations: [] });
+    expect(items.find((s) => s.id === "screen-anexo")).toMatchObject({
+      status: "FREE",
+      program: null,
+      reservations: [],
+    });
   });
 
   test("a tela só passa a exibir a programação quando o período reservado começa", async () => {
@@ -467,7 +507,10 @@ describe("programação", () => {
       nextReservation: { name: "Vigília", from: new Date("2026-12-14T01:30:00.000Z") },
     });
     let { items } = await screensService.list(programmer);
-    expect(items.find((s) => s.id === "screen-anexo")).toMatchObject({ status: "FREE", reservations: [{ name: "Vigília" }] });
+    expect(items.find((s) => s.id === "screen-anexo")).toMatchObject({
+      status: "FREE",
+      reservations: [{ name: "Vigília" }],
+    });
 
     await service.refreshScreenFeeds();
     advanceTo("2026-12-14T01:31:00.000Z");
@@ -493,7 +536,10 @@ describe("programação", () => {
     );
     expect(lastScreenFeed("screen-templo").program).toMatchObject({ name: "Vigília" });
 
-    const moved = await service.update(programmer, program.id, { name: "Vigília de Natal", returnScreenId: "screen-anexo" });
+    const moved = await service.update(programmer, program.id, {
+      name: "Vigília de Natal",
+      returnScreenId: "screen-anexo",
+    });
     expect(moved.program).toMatchObject({ name: "Vigília de Natal", returnScreen: { id: "screen-anexo" } });
     expect(lastScreenFeed("screen-templo").program).toBeNull();
     expect(lastScreenFeed("screen-anexo").program).toMatchObject({ name: "Vigília de Natal" });
@@ -509,7 +555,10 @@ describe("programação", () => {
 
   test("controle ao vivo: inicia, ajusta, reinicia o bloco, avança e encerra", async () => {
     const { service, advanceSeconds } = setupFixture();
-    const { program } = await service.create(programmer, { agendaEventId: "agenda-1", returnScreenId: "screen-templo" });
+    const { program } = await service.create(programmer, {
+      agendaEventId: "agenda-1",
+      returnScreenId: "screen-templo",
+    });
     await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 1200 });
     const withBlocks = await service.createBlock(programmer, program.id, { title: "Palavra", durationSeconds: 2400 });
     const [louvor, palavra] = withBlocks.program.blocks;
@@ -549,7 +598,10 @@ describe("programação", () => {
 
   test("dois controladores na mesma revisão: só a primeira ação vale", async () => {
     const { service, repository } = setupFixture();
-    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    const { program } = await service.create(
+      programmer,
+      standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"),
+    );
     await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 600 });
     await service.createBlock(programmer, program.id, { title: "Palavra", durationSeconds: 600 });
     const withThird = await service.createBlock(programmer, program.id, { title: "Ceia", durationSeconds: 600 });
@@ -584,7 +636,10 @@ describe("programação", () => {
 
   test("registra atraso e adiantamento de cada bloco concluído", async () => {
     const { service, advanceSeconds } = setupFixture();
-    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    const { program } = await service.create(
+      programmer,
+      standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"),
+    );
     await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 600 });
     await service.createBlock(programmer, program.id, { title: "Palavra", durationSeconds: 1200 });
     const variances = (res) => res.program.blocks.map((block) => block.varianceSeconds);
@@ -614,7 +669,10 @@ describe("programação", () => {
 
   test("voltar ao bloco anterior soma o tempo passado no bloco da frente e só zera com RESTART_BLOCK", async () => {
     const { service, advanceSeconds } = setupFixture();
-    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    const { program } = await service.create(
+      programmer,
+      standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"),
+    );
     await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 900 });
     await service.createBlock(programmer, program.id, { title: "Oferta", durationSeconds: 600 });
     const [louvor, oferta] = (await service.getById(programmer, program.id)).program.blocks;
@@ -648,7 +706,10 @@ describe("programação", () => {
 
   test("missclick de volta (< 15s) restaura bloco anterior e retoma o atual sem perder tempo", async () => {
     const { service, advanceSeconds } = setupFixture();
-    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    const { program } = await service.create(
+      programmer,
+      standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"),
+    );
     await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 900 });
     await service.createBlock(programmer, program.id, { title: "Oferta", durationSeconds: 600 });
     const [louvor, oferta] = (await service.getById(programmer, program.id)).program.blocks;
@@ -680,7 +741,10 @@ describe("programação", () => {
 
   test("interagir com o bloco (PAUSE/ADJUST) limpa o snapshot de missclick", async () => {
     const { service, advanceSeconds } = setupFixture();
-    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    const { program } = await service.create(
+      programmer,
+      standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"),
+    );
     await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 900 });
     await service.createBlock(programmer, program.id, { title: "Oferta", durationSeconds: 600 });
     const [louvor, oferta] = (await service.getById(programmer, program.id)).program.blocks;
@@ -696,12 +760,18 @@ describe("programação", () => {
     await service.controlTimer(programmer, program.id, { action: "RESUME" });
     const res = await service.controlTimer(programmer, program.id, { action: "NEXT" });
     expect(res.program).toMatchObject({ activeBlockId: oferta.id, blockElapsedSeconds: 0 });
-    expect(res.program.blocks.find((b) => b.id === louvor.id)).toMatchObject({ elapsedSeconds: 1020, varianceSeconds: 120 });
+    expect(res.program.blocks.find((b) => b.id === louvor.id)).toMatchObject({
+      elapsedSeconds: 1020,
+      varianceSeconds: 120,
+    });
   });
 
   test("editar a duração de um bloco concluído atualiza variância sem distorcer elapsedSeconds ao voltar", async () => {
     const { service, advanceSeconds } = setupFixture();
-    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    const { program } = await service.create(
+      programmer,
+      standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"),
+    );
     await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 900 });
     await service.createBlock(programmer, program.id, { title: "Oferta", durationSeconds: 600 });
     const [louvor] = (await service.getById(programmer, program.id)).program.blocks;
@@ -721,7 +791,10 @@ describe("programação", () => {
 
   test("ir e voltar rapidamente entre blocos preserva os milissegundos e continua contando o tempo", async () => {
     const { service, advanceMs } = setupFixture();
-    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    const { program } = await service.create(
+      programmer,
+      standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"),
+    );
     await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 900 });
     await service.createBlock(programmer, program.id, { title: "Oferta", durationSeconds: 600 });
     const [louvor] = (await service.getById(programmer, program.id)).program.blocks;
@@ -743,7 +816,10 @@ describe("programação", () => {
 
   test("não inicia uma programação enquanto outra está ao vivo na mesma tela", async () => {
     const { service } = setupFixture();
-    const { program } = await service.create(programmer, { agendaEventId: "agenda-1", returnScreenId: "screen-templo" });
+    const { program } = await service.create(programmer, {
+      agendaEventId: "agenda-1",
+      returnScreenId: "screen-templo",
+    });
     await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 600 });
     await service.controlTimer(programmer, program.id, { action: "START" });
 
@@ -759,7 +835,10 @@ describe("programação", () => {
 
   test("aviso e foco no relógio chegam à tela de retorno", async () => {
     const { service, lastScreenFeed } = setupFixture();
-    const { program } = await service.create(programmer, { agendaEventId: "agenda-1", returnScreenId: "screen-templo" });
+    const { program } = await service.create(programmer, {
+      agendaEventId: "agenda-1",
+      returnScreenId: "screen-templo",
+    });
 
     await service.sendNotice(programmer, program.id, { text: "Encerrar em 2 minutos" });
     expect(lastScreenFeed("screen-templo").program.notice).toMatchObject({ text: "Encerrar em 2 minutos" });
@@ -773,18 +852,25 @@ describe("programação", () => {
 
   test("encerrada antes do fim previsto, a tela fica reservada até o horário final, sem liberação manual", async () => {
     const { service, advanceTo, lastScreenFeed } = setupFixture();
-    const { program } = await service.create(programmer, { agendaEventId: "agenda-1", returnScreenId: "screen-templo" });
+    const { program } = await service.create(programmer, {
+      agendaEventId: "agenda-1",
+      returnScreenId: "screen-templo",
+    });
     await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 600 });
     await service.controlTimer(programmer, program.id, { action: "START" });
     const finished = await service.controlTimer(programmer, program.id, { action: "FINISH" });
     expect(finished.program.screenReleaseAt).toEqual(new Date("2026-12-13T23:00:00.000Z"));
 
     advanceTo("2026-12-13T22:59:00.000Z");
-    await expect(service.update(programmer, program.id, { returnScreenId: null })).rejects.toMatchObject({ statusCode: 409 });
+    await expect(service.update(programmer, program.id, { returnScreenId: null })).rejects.toMatchObject({
+      statusCode: 409,
+    });
     await expect(
       service.create(
         programmer,
-        standalone("Culto extra", "2026-12-13T22:00:00.000Z", "2026-12-13T23:30:00.000Z", { returnScreenId: "screen-templo" }),
+        standalone("Culto extra", "2026-12-13T22:00:00.000Z", "2026-12-13T23:30:00.000Z", {
+          returnScreenId: "screen-templo",
+        }),
       ),
     ).rejects.toMatchObject({ statusCode: 409 });
 
@@ -840,7 +926,10 @@ describe("programação", () => {
 
   test("ao vivo, só os blocos que ainda não aconteceram podem ser reordenados", async () => {
     const { service } = setupFixture();
-    const { program } = await service.create(programmer, standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"));
+    const { program } = await service.create(
+      programmer,
+      standalone("Culto", "2026-12-13T21:00:00.000Z", "2026-12-13T23:00:00.000Z"),
+    );
     let res;
     for (const title of ["A", "B", "C", "D"]) {
       res = await service.createBlock(programmer, program.id, { title, durationSeconds: 600 });
@@ -867,7 +956,10 @@ describe("programação", () => {
       programmer,
       standalone("Ensaio", "2026-12-13T21:00:00.000Z", "2026-12-13T21:30:00.000Z", { returnScreenId: "screen-anexo" }),
     );
-    const { program } = await service.create(programmer, { agendaEventId: "agenda-1", returnScreenId: "screen-templo" });
+    const { program } = await service.create(programmer, {
+      agendaEventId: "agenda-1",
+      returnScreenId: "screen-templo",
+    });
     await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 600 });
     await service.controlTimer(programmer, program.id, { action: "START" });
     await service.controlTimer(programmer, program.id, { action: "FINISH" });
@@ -877,16 +969,23 @@ describe("programação", () => {
     advanceTo("2026-12-13T21:40:00.000Z");
     expect((await moveToAnexo()).program.returnScreen).toMatchObject({ id: "screen-anexo", inUse: true });
     expect(lastScreenFeed("screen-templo").program).toBeNull();
-    await expect(service.update(programmer, program.id, { returnScreenId: null })).rejects.toMatchObject({ statusCode: 409 });
+    await expect(service.update(programmer, program.id, { returnScreenId: null })).rejects.toMatchObject({
+      statusCode: 409,
+    });
   });
 
   test("ao encerrar, os blocos vão para o histórico e podem ser copiados de volta para o planejamento", async () => {
     const { service, advanceSeconds } = setupFixture();
-    const { program } = await service.create(programmer, { agendaEventId: "agenda-1", returnScreenId: "screen-templo" });
+    const { program } = await service.create(programmer, {
+      agendaEventId: "agenda-1",
+      returnScreenId: "screen-templo",
+    });
     await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 600, responsible: "Banda" });
     await service.createBlock(programmer, program.id, { title: "Palavra", durationSeconds: 1200 });
     await service.createBlock(programmer, program.id, { title: "Avisos", durationSeconds: 300 });
-    await expect(service.controlTimer(programmer, program.id, { action: "FINISH" })).rejects.toMatchObject({ statusCode: 409 });
+    await expect(service.controlTimer(programmer, program.id, { action: "FINISH" })).rejects.toMatchObject({
+      statusCode: 409,
+    });
 
     await service.controlTimer(programmer, program.id, { action: "START" });
     await service.controlTimer(programmer, program.id, { action: "RESUME" });
@@ -926,7 +1025,10 @@ describe("programação", () => {
 
   test("apaga a programação e avisa quem acompanha 30 minutos depois do fim do culto", async () => {
     const { service, events, advanceTo } = setupFixture();
-    const { program } = await service.create(programmer, { agendaEventId: "agenda-1", returnScreenId: "screen-templo" });
+    const { program } = await service.create(programmer, {
+      agendaEventId: "agenda-1",
+      returnScreenId: "screen-templo",
+    });
     expect(program.expiresAt).toEqual(new Date("2026-12-13T23:30:00.000Z"));
 
     advanceTo("2026-12-13T23:29:00.000Z");
@@ -958,7 +1060,9 @@ describe("programação", () => {
     const earlier = await service.create(programmer, { agendaEventId: "agenda-1", returnScreenId: "screen-templo" });
     const live = await service.create(
       programmer,
-      standalone("Conferência", "2026-12-13T20:30:00.000Z", "2026-12-14T01:00:00.000Z", { returnScreenId: "screen-anexo" }),
+      standalone("Conferência", "2026-12-13T20:30:00.000Z", "2026-12-14T01:00:00.000Z", {
+        returnScreenId: "screen-anexo",
+      }),
     );
     for (const { program } of [earlier, live]) {
       await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 600 });
@@ -979,12 +1083,17 @@ describe("programação", () => {
   test("espectadores são definidos por programação", async () => {
     const { service } = setupFixture();
     const { program } = await service.create(programmer, { agendaEventId: "agenda-1" });
-    const other = await service.create(programmer, standalone("Ensaio", "2026-12-14T12:00:00.000Z", "2026-12-14T13:00:00.000Z"));
+    const other = await service.create(
+      programmer,
+      standalone("Ensaio", "2026-12-14T12:00:00.000Z", "2026-12-14T13:00:00.000Z"),
+    );
 
     await expect(service.getById(outsider, program.id)).rejects.toMatchObject({ statusCode: 403 });
     await expect(service.listViewers(outsider, program.id)).rejects.toMatchObject({ statusCode: 403 });
 
-    expect(await service.setViewerAccess(programmer, program.id, "vol", { canView: true })).toMatchObject({ isViewer: true });
+    expect(await service.setViewerAccess(programmer, program.id, "vol", { canView: true })).toMatchObject({
+      isViewer: true,
+    });
     const viewers = await service.listViewers(programmer, program.id);
     expect(viewers.find((v) => v.id === "vol")).toMatchObject({ isViewer: true, managesByDepartment: false });
 
@@ -992,7 +1101,9 @@ describe("programação", () => {
     expect(seen.canManage).toBe(false);
     expect((await service.list(outsider)).items.map((p) => p.id)).toEqual([program.id]);
     await expect(service.getById(outsider, other.program.id)).rejects.toMatchObject({ statusCode: 403 });
-    await expect(service.controlTimer(outsider, program.id, { action: "PAUSE" })).rejects.toMatchObject({ statusCode: 403 });
+    await expect(service.controlTimer(outsider, program.id, { action: "PAUSE" })).rejects.toMatchObject({
+      statusCode: 403,
+    });
 
     await service.setViewerAccess(programmer, program.id, "vol", { canView: false });
     await expect(service.getById(outsider, program.id)).rejects.toMatchObject({ statusCode: 403 });
@@ -1007,7 +1118,10 @@ describe("programação", () => {
         screenLeadMinutes: 30,
       }),
     );
-    const free = await service.create(programmer, standalone("Ensaio", "2026-12-14T02:00:00.000Z", "2026-12-14T04:00:00.000Z"));
+    const free = await service.create(
+      programmer,
+      standalone("Ensaio", "2026-12-14T02:00:00.000Z", "2026-12-14T04:00:00.000Z"),
+    );
     for (const { program } of [reserved, free]) {
       await service.createBlock(programmer, program.id, { title: "Louvor", durationSeconds: 600 });
     }
@@ -1018,7 +1132,9 @@ describe("programação", () => {
     expect((await service.controlTimer(programmer, free.program.id, { action: "START" })).program.status).toBe("LIVE");
 
     advanceTo("2026-12-14T01:30:00.000Z");
-    expect((await service.controlTimer(programmer, reserved.program.id, { action: "START" })).program.status).toBe("LIVE");
+    expect((await service.controlTimer(programmer, reserved.program.id, { action: "START" })).program.status).toBe(
+      "LIVE",
+    );
   });
 
   test("não exclui programação ao vivo", async () => {
@@ -1053,23 +1169,33 @@ describe("programação", () => {
     // Após o horário previsto de fim (endsAt <= now), entra em modo somente visualização
     advanceTo("2026-12-13T23:00:00.000Z");
 
-    await expect(service.createBlock(programmer, program.id, { title: "Extra", durationSeconds: 120 })).rejects.toMatchObject({
+    await expect(
+      service.createBlock(programmer, program.id, { title: "Extra", durationSeconds: 120 }),
+    ).rejects.toMatchObject({
       statusCode: 409,
     });
     await expect(service.updateBlock(programmer, program.id, louvor.id, { title: "Abertura" })).rejects.toMatchObject({
       statusCode: 409,
     });
     await expect(service.deleteBlock(programmer, program.id, louvor.id)).rejects.toMatchObject({ statusCode: 409 });
-    await expect(service.reorderBlocks(programmer, program.id, { blockIds: [palavra.id, louvor.id] })).rejects.toMatchObject({
+    await expect(
+      service.reorderBlocks(programmer, program.id, { blockIds: [palavra.id, louvor.id] }),
+    ).rejects.toMatchObject({
       statusCode: 409,
     });
     await expect(service.copyRun(programmer, program.id, run.id)).rejects.toMatchObject({ statusCode: 409 });
     await expect(service.setViewerAccess(programmer, program.id, "vol", { canView: true })).rejects.toMatchObject({
       statusCode: 409,
     });
-    await expect(service.update(programmer, program.id, { name: "Outro nome" })).rejects.toMatchObject({ statusCode: 409 });
-    await expect(service.update(programmer, program.id, { displayFocus: "CLOCK" })).rejects.toMatchObject({ statusCode: 409 });
-    await expect(service.controlTimer(programmer, program.id, { action: "START" })).rejects.toMatchObject({ statusCode: 409 });
+    await expect(service.update(programmer, program.id, { name: "Outro nome" })).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    await expect(service.update(programmer, program.id, { displayFocus: "CLOCK" })).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    await expect(service.controlTimer(programmer, program.id, { action: "START" })).rejects.toMatchObject({
+      statusCode: 409,
+    });
 
     await expect(service.getById(programmer, program.id)).resolves.toMatchObject({
       program: { id: program.id, blocks: expect.arrayContaining([expect.objectContaining({ id: louvor.id })]) },
@@ -1084,7 +1210,9 @@ describe("programação", () => {
     await service.controlTimer(programmer, lateId, { action: "FINISH" });
     const [run] = (await service.listHistory(programmer, lateId)).items;
 
-    await expect(service.createBlock(programmer, lateId, { title: "Extra", durationSeconds: 120 })).rejects.toMatchObject({
+    await expect(
+      service.createBlock(programmer, lateId, { title: "Extra", durationSeconds: 120 }),
+    ).rejects.toMatchObject({
       statusCode: 409,
     });
     await expect(service.copyRun(programmer, lateId, run.id)).rejects.toMatchObject({ statusCode: 409 });
@@ -1094,10 +1222,16 @@ describe("programação", () => {
     await expect(service.update(programmer, lateId, { returnScreenId: "screen-anexo" })).rejects.toMatchObject({
       statusCode: 409,
     });
-    await expect(service.controlTimer(programmer, lateId, { action: "START" })).rejects.toMatchObject({ statusCode: 409 });
+    await expect(service.controlTimer(programmer, lateId, { action: "START" })).rejects.toMatchObject({
+      statusCode: 409,
+    });
 
-    await expect(service.getById(programmer, lateId)).resolves.toMatchObject({ program: { id: lateId, status: "FINISHED" } });
-    await expect(service.listHistory(programmer, lateId)).resolves.toMatchObject({ items: [expect.objectContaining({ id: run.id })] });
+    await expect(service.getById(programmer, lateId)).resolves.toMatchObject({
+      program: { id: lateId, status: "FINISHED" },
+    });
+    await expect(service.listHistory(programmer, lateId)).resolves.toMatchObject({
+      items: [expect.objectContaining({ id: run.id })],
+    });
 
     const released = await service.update(programmer, lateId, { returnScreenId: null });
     expect(released.program.returnScreen).toBeNull();
@@ -1418,7 +1552,10 @@ describe("avanço automático", () => {
   async function setupLive({ durations = [60, 120, 90] } = {}) {
     const fixture = setupFixture();
     const { service } = fixture;
-    const { program } = await service.create(programmer, { agendaEventId: "agenda-1", returnScreenId: "screen-templo" });
+    const { program } = await service.create(programmer, {
+      agendaEventId: "agenda-1",
+      returnScreenId: "screen-templo",
+    });
     for (const [index, durationSeconds] of durations.entries()) {
       await service.createBlock(programmer, program.id, { title: `Bloco ${index + 1}`, durationSeconds });
     }
@@ -1570,9 +1707,9 @@ describe("avanço automático", () => {
 
   test("quem não organiza a programação não pode ligar", async () => {
     const { service, id } = await setupLive();
-    await expect(
-      service.controlTimer(outsider, id, { action: "AUTO_ADVANCE", enabled: true }),
-    ).rejects.toMatchObject({ statusCode: 403 });
+    await expect(service.controlTimer(outsider, id, { action: "AUTO_ADVANCE", enabled: true })).rejects.toMatchObject({
+      statusCode: 403,
+    });
   });
 });
 
@@ -1597,7 +1734,10 @@ describe("notificações de espectador", () => {
     await service.setViewerAccess(programmer, program.id, "vol", { canView: false });
     await service.setViewerAccess(programmer, program.id, "vol", { canView: false });
     expect(notifications).toHaveLength(2);
-    expect(notifications[1]).toMatchObject({ credentialIds: ["vol"], message: { type: "PROGRAM_VIEW_REVOKED", link: "/schedule" } });
+    expect(notifications[1]).toMatchObject({
+      credentialIds: ["vol"],
+      message: { type: "PROGRAM_VIEW_REVOKED", link: "/schedule" },
+    });
   });
 });
 
@@ -1626,7 +1766,10 @@ describe("espectadores ao vivo", () => {
     expect(managed.program.displayFocus).toBe("CLOCK");
     expect(managed.program.blocks.map((block) => block.varianceSeconds)).toEqual([60, null]);
 
-    for (const program of [(await service.getById(outsider, programId)).program, (await service.list(outsider)).items[0]]) {
+    for (const program of [
+      (await service.getById(outsider, programId)).program,
+      (await service.list(outsider)).items[0],
+    ]) {
       expect(program.notice).toBeNull();
       expect(program.displayFocus).toBe("TIMER");
       expect(program.blocks.map((block) => block.varianceSeconds)).toEqual([null, null]);
@@ -1639,7 +1782,10 @@ describe("espectadores ao vivo", () => {
 
   test("lista ao vivo traz ao espectador só as programações em que foi incluído e a quem organiza todas", async () => {
     const { service, programId } = await setupWatchedProgram();
-    const other = await service.create(programmer, standalone("Ensaio", "2026-12-13T21:00:00.000Z", "2026-12-13T22:00:00.000Z"));
+    const other = await service.create(
+      programmer,
+      standalone("Ensaio", "2026-12-13T21:00:00.000Z", "2026-12-13T22:00:00.000Z"),
+    );
     await service.setViewerAccess(programmer, other.program.id, "vol", { canView: true });
 
     const watching = await service.listWatching(outsider);
@@ -1673,7 +1819,10 @@ describe("espectadores ao vivo", () => {
     expect(watchEvents().at(-1)).toMatchObject({ event: "update", payload: { viewerIds: [] } });
 
     await service.controlTimer(programmer, programId, { action: "PAUSE" });
-    expect(watchEvents().at(-1)).toMatchObject({ event: "update", payload: { viewerIds: [], program: { timerStatus: "PAUSED" } } });
+    expect(watchEvents().at(-1)).toMatchObject({
+      event: "update",
+      payload: { viewerIds: [], program: { timerStatus: "PAUSED" } },
+    });
   });
 
   test("fluxo de acompanhamento filtra o espectador e entrega tudo ao vivo para quem organiza", async () => {
@@ -1690,7 +1839,8 @@ describe("espectadores ao vivo", () => {
     await controller.watch(viewer.req, viewer.res);
     await controller.watch(manager.req, manager.res);
 
-    const publishWatch = (event, payload) => publishLive(WATCH_CHANNEL, event, { serverNow: "2026-12-13T21:01:00.000Z", ...payload });
+    const publishWatch = (event, payload) =>
+      publishLive(WATCH_CHANNEL, event, { serverNow: "2026-12-13T21:01:00.000Z", ...payload });
     publishWatch("update", { program: { id: "prog-other", status: "LIVE" }, viewerIds: ["someone"] });
     const newProgram = {
       id: "prog-new",
@@ -1712,7 +1862,11 @@ describe("espectadores ao vivo", () => {
     ]);
     const viewerNew = viewer.received()[1].data;
     expect(viewerNew).not.toHaveProperty("viewerIds");
-    expect(viewerNew.program).toMatchObject({ notice: null, displayFocus: "TIMER", blocks: [{ varianceSeconds: null }] });
+    expect(viewerNew.program).toMatchObject({
+      notice: null,
+      displayFocus: "TIMER",
+      blocks: [{ varianceSeconds: null }],
+    });
 
     const managerEvents = manager.received();
     expect(managerEvents.map(({ event, data }) => `${event}:${data.program?.id ?? data.id ?? ""}`)).toEqual([
@@ -1740,8 +1894,16 @@ describe("espectadores ao vivo", () => {
     await controller.stream(viewer.req, viewer.res);
     await controller.stream(manager.req, manager.res);
 
-    publishLive(programChannel(program.id), "update", { program, viewerIds: ["vol"], serverNow: "2026-12-13T21:01:00.000Z" });
-    publishLive(programChannel(program.id), "update", { program, viewerIds: [], serverNow: "2026-12-13T21:02:00.000Z" });
+    publishLive(programChannel(program.id), "update", {
+      program,
+      viewerIds: ["vol"],
+      serverNow: "2026-12-13T21:01:00.000Z",
+    });
+    publishLive(programChannel(program.id), "update", {
+      program,
+      viewerIds: [],
+      serverNow: "2026-12-13T21:02:00.000Z",
+    });
 
     const [, viewerUpdate, forbidden] = viewer.received();
     expect(viewerUpdate.data.program).toMatchObject({ notice: null, blocks: [{ id: "b1", varianceSeconds: null }] });

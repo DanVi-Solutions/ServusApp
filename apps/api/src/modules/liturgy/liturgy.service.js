@@ -371,11 +371,8 @@ export function createLiturgyService({
       const snapshot = program.lastTransition;
       if (currentBlock && isMissclickReversal(snapshot, currentBlock.id, target.id)) {
         const extraMs =
-          keepRunning && snapshot.wasRunning
-            ? Math.max(0, nowDate.getTime() - Date.parse(snapshot.at))
-            : 0;
-        const totalMs =
-          (snapshot.fromElapsedSeconds ?? 0) * 1000 + (snapshot.fromRemainderMs ?? 0) + extraMs;
+          keepRunning && snapshot.wasRunning ? Math.max(0, nowDate.getTime() - Date.parse(snapshot.at)) : 0;
+        const totalMs = (snapshot.fromElapsedSeconds ?? 0) * 1000 + (snapshot.fromRemainderMs ?? 0) + extraMs;
         const validIds = new Set(blocks.map((block) => block.id));
         return {
           patch: {
@@ -390,8 +387,7 @@ export function createLiturgyService({
         };
       }
 
-      const changes =
-        targetIndex > currentIndex ? recordCurrent() : clearBlockProgress(targetIndex, currentIndex);
+      const changes = targetIndex > currentIndex ? recordCurrent() : clearBlockProgress(targetIndex, currentIndex);
       const byId = new Map(blocks.map((block) => [block.id, block]));
       const previousBlocks = changes.map(({ blockId: changedId }) => {
         const prev = byId.get(changedId);

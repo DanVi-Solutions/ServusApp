@@ -4,10 +4,10 @@ Esta lista é mantida conforme o [GOVERNANCE.md](GOVERNANCE.md). Alterações aq
 
 ## Titulares
 
-| Nome | GitHub |
-| --- | --- |
+| Nome                      | GitHub      |
+| ------------------------- | ----------- |
 | Daniel Rodrigues da Rocha | @DanielRogs |
-| Davi Rodrigues da Rocha | @DaviRogs |
+| Davi Rodrigues da Rocha   | @DaviRogs   |
 
 ## Mantenedores
 

@@ -1,21 +1,14 @@
 import { describe, expect, jest, test } from "@jest/globals";
 
 process.env.NODE_ENV ??= "test";
-process.env.DATABASE_URL ??=
-  "postgresql://postgres:postgres@localhost:5432/midiasbn_test";
+process.env.DATABASE_URL ??= "postgresql://postgres:postgres@localhost:5432/midiasbn_test";
 process.env.JWT_SECRET ??= "test-jwt-secret-with-more-than-32-characters";
-process.env.CREDENTIAL_NUMBER_SECRET ??=
-  "test-credential-secret-with-more-than-32-characters";
+process.env.CREDENTIAL_NUMBER_SECRET ??= "test-credential-secret-with-more-than-32-characters";
 
 const { ROLES } = require("../../../shared/auth/roles.js");
 const { createReportsService } = require("../reports.service.js");
-const {
-  captureSnapshotsBefore,
-  pruneOldSnapshots,
-} = require("../reports.snapshots.js");
-const {
-  purgeSchedulesFromPreviousCycles,
-} = require("../../schedules/schedules.cleanup.js");
+const { captureSnapshotsBefore, pruneOldSnapshots } = require("../reports.snapshots.js");
+const { purgeSchedulesFromPreviousCycles } = require("../../schedules/schedules.cleanup.js");
 
 const DEPT_1 = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -56,31 +49,19 @@ function createRepoMock({
   snapshots = [],
 } = {}) {
   return {
-    listDepartments: jest.fn(async (ids) =>
-      ids ? departments.filter((d) => ids.includes(d.id)) : departments,
-    ),
+    listDepartments: jest.fn(async (ids) => (ids ? departments.filter((d) => ids.includes(d.id)) : departments)),
     listSchedulesWithAssignments: jest.fn(async ({ departmentIds }) =>
-      schedules.filter(
-        (s) => !departmentIds || departmentIds.includes(s.departmentId),
-      ),
+      schedules.filter((s) => !departmentIds || departmentIds.includes(s.departmentId)),
     ),
     listActiveMembers: jest.fn(async ({ departmentIds }) =>
-      members.filter(
-        (m) =>
-          !departmentIds ||
-          m.departments.some((d) => departmentIds.includes(d.departmentId)),
-      ),
+      members.filter((m) => !departmentIds || m.departments.some((d) => departmentIds.includes(d.departmentId))),
     ),
     listDemands: jest.fn(async ({ departmentIds }) =>
-      demands.filter(
-        (d) => !departmentIds || departmentIds.includes(d.departmentId),
-      ),
+      demands.filter((d) => !departmentIds || departmentIds.includes(d.departmentId)),
     ),
     listMonthlySnapshots: jest.fn(async ({ departmentIds, yearMonths }) =>
       snapshots.filter(
-        (snap) =>
-          (!departmentIds || departmentIds.includes(snap.departmentId)) &&
-          yearMonths.includes(snap.yearMonth),
+        (snap) => (!departmentIds || departmentIds.includes(snap.departmentId)) && yearMonths.includes(snap.yearMonth),
       ),
     ),
   };
@@ -93,9 +74,7 @@ describe("reportsService.overview — permissões", () => {
       now: () => FIXED_NOW,
       getWindow: FIXED_WINDOW,
     });
-    await expect(
-      service.overview(makeActor(ROLES.VOLUNTEER), {}),
-    ).rejects.toMatchObject({ statusCode: 403 });
+    await expect(service.overview(makeActor(ROLES.VOLUNTEER), {})).rejects.toMatchObject({ statusCode: 403 });
   });
 
   test("SCHEDULER_MANAGER acessa seus ministérios mas recebe 403 ao pedir outro ministério", async () => {
@@ -106,10 +85,7 @@ describe("reportsService.overview — permissões", () => {
       getWindow: FIXED_WINDOW,
     });
 
-    const okResult = await service.overview(
-      makeActor(ROLES.SCHEDULER_MANAGER, [DEPT_1.id]),
-      {},
-    );
+    const okResult = await service.overview(makeActor(ROLES.SCHEDULER_MANAGER, [DEPT_1.id]), {});
     expect(okResult.scope.departmentsCount).toBe(1);
     expect(okResult.scope.departmentName).toBe(DEPT_1.name);
 
@@ -132,10 +108,7 @@ describe("reportsService.overview — permissões", () => {
     expect(all.scope.departmentsCount).toBe(2);
     expect(all.scope.departmentName).toBe("Todos os ministérios");
 
-    const filtered = await service.overview(
-      makeActor(ROLES.ADMINISTRATOR, []),
-      { departmentId: DEPT_2.id },
-    );
+    const filtered = await service.overview(makeActor(ROLES.ADMINISTRATOR, []), { departmentId: DEPT_2.id });
     expect(filtered.scope.departmentsCount).toBe(1);
     expect(filtered.scope.departmentName).toBe(DEPT_2.name);
   });
@@ -179,9 +152,7 @@ describe("reportsService.overview — permissões", () => {
       departmentsCount: 1,
     });
 
-    await expect(
-      service.overview(gmActor, { departmentId: DEPT_3.id }),
-    ).rejects.toMatchObject({ statusCode: 403 });
+    await expect(service.overview(gmActor, { departmentId: DEPT_3.id })).rejects.toMatchObject({ statusCode: 403 });
   });
 });
 
@@ -195,9 +166,7 @@ describe("reportsService.overview — métricas reais de confirmação, check-in
         role: ROLES.VOLUNTEER,
         status: "ACTIVE",
         departments: [{ departmentId: DEPT_1.id, department: DEPT_1 }],
-        availabilities: [
-          { weekday: "SUNDAY", morning: true, afternoon: false, night: true },
-        ],
+        availabilities: [{ weekday: "SUNDAY", morning: true, afternoon: false, night: true }],
         unavailabilities: [],
       },
       {
@@ -207,9 +176,7 @@ describe("reportsService.overview — métricas reais de confirmação, check-in
         role: ROLES.VOLUNTEER,
         status: "ACTIVE",
         departments: [{ departmentId: DEPT_1.id, department: DEPT_1 }],
-        availabilities: [
-          { weekday: "SUNDAY", morning: true, afternoon: false, night: false },
-        ],
+        availabilities: [{ weekday: "SUNDAY", morning: true, afternoon: false, night: false }],
         unavailabilities: [],
       },
       {
@@ -324,10 +291,7 @@ describe("reportsService.overview — métricas reais de confirmação, check-in
       getWindow: FIXED_WINDOW,
     });
 
-    const report = await service.overview(
-      makeActor(ROLES.DEPARTMENT_MANAGER, [DEPT_1.id]),
-      {},
-    );
+    const report = await service.overview(makeActor(ROLES.DEPARTMENT_MANAGER, [DEPT_1.id]), {});
 
     // Confirmação: 3 ativas publicadas (a1, a2, a3). Confirmadas = 2 (a1, a2). Recusada = 1 (a4).
     expect(report.summary.confirmation).toMatchObject({
@@ -360,12 +324,8 @@ describe("reportsService.overview — métricas reais de confirmação, check-in
     expect(report.alerts.declinedAssignments).toHaveLength(1);
     expect(report.alerts.declinedAssignments[0].memberName).toBe("Bruno Lima");
     expect(report.alerts.unfilledSchedules).toHaveLength(1);
-    expect(report.alerts.unfilledSchedules[0].scheduleId).toBe(
-      "s-future-declined",
-    );
-    expect(report.alerts.membersWithoutAvailability.map((m) => m.id)).toEqual([
-      "m3",
-    ]);
+    expect(report.alerts.unfilledSchedules[0].scheduleId).toBe("s-future-declined");
+    expect(report.alerts.membersWithoutAvailability.map((m) => m.id)).toEqual(["m3"]);
   });
 });
 
@@ -379,9 +339,7 @@ describe("reportsService.overview — gargalos, carga da equipe e demandas", () 
         role: ROLES.VOLUNTEER,
         status: "ACTIVE",
         departments: [{ departmentId: DEPT_1.id, department: DEPT_1 }],
-        availabilities: [
-          { weekday: "SUNDAY", morning: false, afternoon: false, night: false },
-        ],
+        availabilities: [{ weekday: "SUNDAY", morning: false, afternoon: false, night: false }],
         unavailabilities: [],
       },
       {
@@ -459,10 +417,7 @@ describe("reportsService.overview — gargalos, carga da equipe e demandas", () 
       getWindow: FIXED_WINDOW,
     });
 
-    const report = await service.overview(
-      makeActor(ROLES.DEPARTMENT_MANAGER, [DEPT_1.id]),
-      {},
-    );
+    const report = await service.overview(makeActor(ROLES.DEPARTMENT_MANAGER, [DEPT_1.id]), {});
 
     expect(report.summary.team).toMatchObject({
       activeMembers: 2,
@@ -478,10 +433,7 @@ describe("reportsService.overview — gargalos, carga da equipe e demandas", () 
 
     expect(
       report.availabilityBottlenecks.some(
-        (b) =>
-          b.weekday === "SUNDAY" &&
-          b.period === "night" &&
-          b.severity === "critical",
+        (b) => b.weekday === "SUNDAY" && b.period === "night" && b.severity === "critical",
       ),
     ).toBe(true);
 
@@ -525,22 +477,17 @@ describe("snapshots mensais e integração com cleanup", () => {
           ],
         },
       ]),
-      countActiveMembersByDepartment: jest.fn(
-        async () => new Map([[DEPT_1.id, 14]]),
-      ),
+      countActiveMembersByDepartment: jest.fn(async () => new Map([[DEPT_1.id, 14]])),
       upsertMonthlySnapshot: jest.fn(async (data) => {
         upserted.push(data);
         return data;
       }),
     };
 
-    const count = await captureSnapshotsBefore(
-      new Date("2026-11-01T03:00:00.000Z"),
-      {
-        repository: repo,
-        now: () => FIXED_NOW,
-      },
-    );
+    const count = await captureSnapshotsBefore(new Date("2026-11-01T03:00:00.000Z"), {
+      repository: repo,
+      now: () => FIXED_NOW,
+    });
 
     expect(count).toBe(1);
     expect(upserted[0]).toMatchObject({
@@ -755,10 +702,7 @@ describe("snapshots mensais e integração com cleanup", () => {
       totalSchedules: 3,
     });
     expect(report.departmentBreakdown[0].coverageRate).toBe(100);
-    expect(
-      report.monthlyHistory.find((m) => m.yearMonth === "2026-12")
-        ?.coverageRate,
-    ).toBe(100);
+    expect(report.monthlyHistory.find((m) => m.yearMonth === "2026-12")?.coverageRate).toBe(100);
   });
 
   test("alerts ignora escalas em rascunho em substituições, vagas e pendências próximas", async () => {
@@ -883,13 +827,9 @@ describe("snapshots mensais e integração com cleanup", () => {
     });
 
     expect(report.alerts.declinedAssignments).toHaveLength(1);
-    expect(report.alerts.declinedAssignments[0].scheduleId).toBe(
-      "pub-alert-soon",
-    );
+    expect(report.alerts.declinedAssignments[0].scheduleId).toBe("pub-alert-soon");
     expect(report.alerts.unfilledSchedules).toHaveLength(1);
-    expect(report.alerts.unfilledSchedules[0].scheduleId).toBe(
-      "pub-alert-soon",
-    );
+    expect(report.alerts.unfilledSchedules[0].scheduleId).toBe("pub-alert-soon");
     expect(report.alerts.unconfirmedSoon).toHaveLength(1);
     expect(report.alerts.unconfirmedSoon[0].scheduleId).toBe("pub-alert-soon");
     expect(report.alerts.totals).toEqual({
@@ -970,17 +910,10 @@ describe("snapshots mensais e integração com cleanup", () => {
       getWindow: FIXED_WINDOW,
     });
 
-    const dmWithDemands = await serviceWithDemands.overview(
-      makeActor(ROLES.DEPARTMENT_MANAGER, [DEPT_1.id]),
-      {},
-    );
+    const dmWithDemands = await serviceWithDemands.overview(makeActor(ROLES.DEPARTMENT_MANAGER, [DEPT_1.id]), {});
     expect(dmWithDemands.alerts.demandsEnabled).toBe(true);
-    expect(dmWithDemands.alerts.overdueDemands.map((d) => d.id)).toEqual([
-      "d-overdue",
-    ]);
-    expect(dmWithDemands.alerts.dueSoonDemands.map((d) => d.id)).toEqual([
-      "d-soon",
-    ]);
+    expect(dmWithDemands.alerts.overdueDemands.map((d) => d.id)).toEqual(["d-overdue"]);
+    expect(dmWithDemands.alerts.dueSoonDemands.map((d) => d.id)).toEqual(["d-soon"]);
     expect(dmWithDemands.alerts.totals).toMatchObject({
       withoutAvailability: 1,
       overdueDemands: 1,
@@ -988,19 +921,13 @@ describe("snapshots mensais e integração com cleanup", () => {
       total: 2,
     });
 
-    const dmWithoutDemands = await serviceWithDemands.overview(
-      makeActor(ROLES.DEPARTMENT_MANAGER, [DEPT_2.id]),
-      {},
-    );
+    const dmWithoutDemands = await serviceWithDemands.overview(makeActor(ROLES.DEPARTMENT_MANAGER, [DEPT_2.id]), {});
     expect(dmWithoutDemands.alerts.demandsEnabled).toBe(false);
     expect(dmWithoutDemands.alerts.overdueDemands).toEqual([]);
     expect(dmWithoutDemands.alerts.dueSoonDemands).toEqual([]);
     expect(dmWithoutDemands.alerts.totals.total).toBe(0);
 
-    const scheduler = await serviceWithDemands.overview(
-      makeActor(ROLES.SCHEDULER_MANAGER, [DEPT_1.id]),
-      {},
-    );
+    const scheduler = await serviceWithDemands.overview(makeActor(ROLES.SCHEDULER_MANAGER, [DEPT_1.id]), {});
     expect(scheduler.alerts.demandsEnabled).toBe(false);
     expect(scheduler.alerts.overdueDemands).toEqual([]);
     expect(scheduler.alerts.dueSoonDemands).toEqual([]);
@@ -1010,20 +937,14 @@ describe("snapshots mensais e integração com cleanup", () => {
       total: 0,
     });
 
-    const adminAll = await serviceWithDemands.overview(
-      makeActor(ROLES.ADMINISTRATOR, []),
-      {},
-    );
+    const adminAll = await serviceWithDemands.overview(makeActor(ROLES.ADMINISTRATOR, []), {});
     expect(adminAll.alerts.demandsEnabled).toBe(true);
-    expect(adminAll.alerts.overdueDemands.map((d) => d.id)).toEqual([
-      "d-overdue",
-    ]);
+    expect(adminAll.alerts.overdueDemands.map((d) => d.id)).toEqual(["d-overdue"]);
     expect(adminAll.alerts.dueSoonDemands.map((d) => d.id)).toEqual(["d-soon"]);
 
-    const devFilteredNoDemands = await serviceWithDemands.overview(
-      makeActor(ROLES.DEVELOPER, []),
-      { departmentId: DEPT_2.id },
-    );
+    const devFilteredNoDemands = await serviceWithDemands.overview(makeActor(ROLES.DEVELOPER, []), {
+      departmentId: DEPT_2.id,
+    });
     expect(devFilteredNoDemands.alerts.demandsEnabled).toBe(false);
     expect(devFilteredNoDemands.alerts.overdueDemands).toEqual([]);
     expect(devFilteredNoDemands.alerts.dueSoonDemands).toEqual([]);
@@ -1039,10 +960,7 @@ describe("snapshots mensais e integração com cleanup", () => {
       getWindow: FIXED_WINDOW,
     });
 
-    const adminNoneEnabled = await serviceNoDeptHasDemands.overview(
-      makeActor(ROLES.ADMINISTRATOR, []),
-      {},
-    );
+    const adminNoneEnabled = await serviceNoDeptHasDemands.overview(makeActor(ROLES.ADMINISTRATOR, []), {});
     expect(adminNoneEnabled.alerts.demandsEnabled).toBe(false);
     expect(adminNoneEnabled.alerts.overdueDemands).toEqual([]);
     expect(adminNoneEnabled.alerts.dueSoonDemands).toEqual([]);

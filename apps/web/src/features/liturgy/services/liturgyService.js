@@ -54,7 +54,10 @@ export function deleteProgram(id) {
   return apiRequest(programPath(id), { method: "DELETE" });
 }
 
-export function createProgramBlock(id, { title, durationSeconds, responsible, notes }) {
+export function createProgramBlock(
+  id,
+  { title, durationSeconds, responsible, notes },
+) {
   return apiRequest(programPath(id, "/blocks"), {
     method: "POST",
     body: {
