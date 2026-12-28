@@ -20,6 +20,7 @@ import {
   SettingsIcon,
   SquareIcon,
   TrashIcon,
+  UsersIcon,
   EyePlusIcon,
   HistoryIcon,
 } from "@/components/ui/icons";
@@ -95,6 +96,11 @@ function describeHistory(runCount) {
   return `Histórico de programações: ${runCount === 1 ? "1 feita" : `${runCount} feitas`}`;
 }
 
+function describeActiveControllers(count) {
+  if (!count) return "Pessoas no controle";
+  return `Pessoas no controle: ${count === 1 ? "1 pessoa agora" : `${count} pessoas agora`}`;
+}
+
 function withPendingAdjust(program, pendingAdjust) {
   if (!program || !pendingAdjust) return program;
   const isAlreadyApplied =
@@ -120,6 +126,8 @@ export function ProgramView({ programId }) {
     phase,
     program,
     canManage,
+    activeControllers,
+    presenceStore,
     serverOffsetMs,
     connection,
     apply,
@@ -322,6 +330,12 @@ export function ProgramView({ programId }) {
       program,
       onChanged: (viewerCount) =>
         applyLocal((current) => ({ ...current, viewerCount })),
+    });
+
+  const openActiveControllers = () =>
+    openWorkspaceDrawer("program-controllers", {
+      program,
+      presenceStore,
     });
 
   const openSettings = () =>
@@ -585,10 +599,26 @@ export function ProgramView({ programId }) {
               )}
             </button>
           )}
+          {canManage && isLive && (
+            <button
+              type="button"
+              className={`${styles.iconButton} ${styles.controllersHeaderButton}`}
+              aria-label={describeActiveControllers(activeControllers.length)}
+              title={describeActiveControllers(activeControllers.length)}
+              onClick={openActiveControllers}
+            >
+              <UsersIcon />
+              {activeControllers.length > 0 && (
+                <span className={styles.iconButtonCount} aria-hidden="true">
+                  {activeControllers.length}
+                </span>
+              )}
+            </button>
+          )}
           {canEdit && (
             <button
               type="button"
-              className={styles.iconButton}
+              className={`${styles.iconButton} ${styles.settingsHeaderButton}`}
               aria-label="Configurar programação"
               title="Configurar programação"
               onClick={openSettings}

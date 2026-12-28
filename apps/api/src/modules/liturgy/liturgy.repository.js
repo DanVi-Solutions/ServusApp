@@ -262,6 +262,30 @@ export const liturgyRepository = {
     });
   },
 
+  async findPresenceProfile(credentialId) {
+    const row = await prisma.credential.findFirst({
+      where: { id: credentialId, status: "ACTIVE" },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        role: true,
+        departments: {
+          where: { pending: false },
+          select: { department: { select: { id: true, name: true } } },
+        },
+      },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      name: row.name,
+      username: row.username,
+      role: row.role,
+      departments: row.departments.map((item) => item.department),
+    };
+  },
+
   async addViewer(liturgyId, credentialId) {
     await prisma.liturgyViewer.upsert({
       where: { liturgyId_credentialId: { liturgyId, credentialId } },

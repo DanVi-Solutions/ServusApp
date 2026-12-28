@@ -24,7 +24,11 @@ const isUnreadIn = (items, id) =>
 const markedRead = (item) =>
   item.readAt ? item : { ...item, readAt: new Date().toISOString() };
 
-export function useNotificationCenter({ enabled, refreshKey = 0 }) {
+export function useNotificationCenter({
+  enabled,
+  urgentEnabled = enabled,
+  refreshKey = 0,
+}) {
   const [items, setItems] = useState([]);
   const [urgent, setUrgent] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -57,9 +61,11 @@ export function useNotificationCenter({ enabled, refreshKey = 0 }) {
   }, [applyItems, applyUnread]);
 
   const refreshUrgent = useCallback(async () => {
+    if (!urgentEnabled) return;
     const result = await getUrgentNotifications();
-    if (result.ok && Array.isArray(result.data?.items)) setUrgent(result.data.items);
-  }, []);
+    if (result.ok && Array.isArray(result.data?.items))
+      setUrgent(result.data.items);
+  }, [urgentEnabled]);
 
   const loadMore = useCallback(async () => {
     if (!nextCursor) return;
@@ -81,12 +87,14 @@ export function useNotificationCenter({ enabled, refreshKey = 0 }) {
     async (id) => {
       if (!isUnreadIn(itemsRef.current, id)) return;
       applyItems(
-        itemsRef.current.map((item) => (item.id === id ? markedRead(item) : item))
+        itemsRef.current.map((item) =>
+          item.id === id ? markedRead(item) : item,
+        ),
       );
       applyUnread(Math.max(0, unreadRef.current - 1));
       await markNotificationAsRead(id);
     },
-    [applyItems, applyUnread]
+    [applyItems, applyUnread],
   );
 
   const markAllRead = useCallback(async () => {
@@ -97,11 +105,12 @@ export function useNotificationCenter({ enabled, refreshKey = 0 }) {
 
   const remove = useCallback(
     async (id) => {
-      if (isUnreadIn(itemsRef.current, id)) applyUnread(Math.max(0, unreadRef.current - 1));
+      if (isUnreadIn(itemsRef.current, id))
+        applyUnread(Math.max(0, unreadRef.current - 1));
       applyItems(itemsRef.current.filter((item) => item.id !== id));
       await deleteNotification(id);
     },
-    [applyItems, applyUnread]
+    [applyItems, applyUnread],
   );
 
   const clearAll = useCallback(async () => {
@@ -116,12 +125,12 @@ export function useNotificationCenter({ enabled, refreshKey = 0 }) {
 
     const initialLoad = window.setTimeout(() => {
       refresh();
-      refreshUrgent();
+      if (urgentEnabled) refreshUrgent();
     }, 0);
 
     const checkForNews = async () => {
       if (document.visibilityState !== "visible") return;
-      refreshUrgent();
+      if (urgentEnabled) refreshUrgent();
       const result = await getUnreadNotificationCount();
       if (result.ok && result.data?.unreadCount !== unreadRef.current) {
         refresh();
@@ -131,13 +140,13 @@ export function useNotificationCenter({ enabled, refreshKey = 0 }) {
     const handleVisibility = () => {
       if (document.visibilityState !== "visible") return;
       refresh();
-      refreshUrgent();
+      if (urgentEnabled) refreshUrgent();
     };
 
     const handleWorkerMessage = (event) => {
       if (event.data?.type === NOTIFICATION_RECEIVED_MESSAGE) {
         refresh();
-        refreshUrgent();
+        if (urgentEnabled) refreshUrgent();
       }
       if (event.data?.type === NOTIFICATION_OPENED_MESSAGE && event.data.id) {
         markRead(event.data.id);
@@ -154,20 +163,20 @@ export function useNotificationCenter({ enabled, refreshKey = 0 }) {
       document.removeEventListener("visibilitychange", handleVisibility);
       navigator.serviceWorker?.removeEventListener(
         "message",
-        handleWorkerMessage
+        handleWorkerMessage,
       );
     };
-  }, [enabled, markRead, refresh, refreshUrgent]);
+  }, [enabled, markRead, refresh, refreshUrgent, urgentEnabled]);
 
   useEffect(() => {
-    if (!enabled || refreshKey === 0) return undefined;
+    if (!enabled || !urgentEnabled || refreshKey === 0) return undefined;
     const timer = window.setTimeout(refreshUrgent, 0);
     return () => window.clearTimeout(timer);
-  }, [enabled, refreshKey, refreshUrgent]);
+  }, [enabled, refreshKey, refreshUrgent, urgentEnabled]);
 
   return {
     items,
-    urgent,
+    urgent: urgentEnabled ? urgent : [],
     refreshUrgent,
     unreadCount,
     hasMore: Boolean(nextCursor),

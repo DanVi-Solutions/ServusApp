@@ -171,41 +171,25 @@ describe("conflitos entre Agenda Anual e escalas criadas fora dela", () => {
     });
     expect(gmBeforeRelease.items.some((item) => item.type === URGENT.AGENDA_NEXT_YEAR_PLANNING)).toBe(false);
 
+    repository.countChangeRequestsReceived.mockClear();
+    repository.countPendingConfirmations.mockClear();
+    repository.countPendingAgendaScheduleConflicts.mockClear();
+    repository.countDeclinedAssignmentsToResolve.mockClear();
+    repository.countChangeRequestsRejected.mockClear();
+    repository.countAgendaEventsInRange.mockClear();
+
     const adminResult = await service.urgent(makeActor(ROLES.ADMINISTRATOR, "adm", []), { now: novemberReleaseNow });
-    expect(adminResult.items).toEqual([
-      {
-        type: URGENT.AGENDA_SCHEDULE_CONFLICTS,
-        count: 2,
-        link: "/schedule?urgent=conflicts",
-      },
-      {
-        type: URGENT.DECLINED_ASSIGNMENTS,
-        count: 1,
-        link: "/schedule?urgent=declined",
-      },
-      {
-        type: URGENT.AGENDA_NEXT_YEAR_PLANNING,
-        count: 1,
-        link: "/agenda",
-        year: 2027,
-      },
-    ]);
-    expect(repository.countPendingAgendaScheduleConflicts).toHaveBeenLastCalledWith(null, novemberReleaseNow);
+    expect(adminResult.items).toEqual([]);
 
     const devResult = await service.urgent(makeActor(ROLES.DEVELOPER, "dev", []), { now: novemberReleaseNow });
-    expect(devResult.items).toEqual([
-      {
-        type: URGENT.AGENDA_SCHEDULE_CONFLICTS,
-        count: 2,
-        link: "/schedule?urgent=conflicts",
-      },
-      {
-        type: URGENT.DECLINED_ASSIGNMENTS,
-        count: 1,
-        link: "/schedule?urgent=declined",
-      },
-    ]);
-    expect(repository.countPendingAgendaScheduleConflicts).toHaveBeenLastCalledWith(null, novemberReleaseNow);
+    expect(devResult.items).toEqual([]);
+
+    expect(repository.countChangeRequestsReceived).not.toHaveBeenCalled();
+    expect(repository.countPendingConfirmations).not.toHaveBeenCalled();
+    expect(repository.countPendingAgendaScheduleConflicts).not.toHaveBeenCalled();
+    expect(repository.countDeclinedAssignmentsToResolve).not.toHaveBeenCalled();
+    expect(repository.countChangeRequestsRejected).not.toHaveBeenCalled();
+    expect(repository.countAgendaEventsInRange).not.toHaveBeenCalled();
 
     repository.countPendingAgendaScheduleConflicts.mockResolvedValueOnce(0);
     repository.countDeclinedAssignmentsToResolve.mockResolvedValueOnce(0);

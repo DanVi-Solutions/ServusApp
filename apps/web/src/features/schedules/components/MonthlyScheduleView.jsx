@@ -660,8 +660,8 @@ export function MonthlyScheduleView() {
     notifySongsChanged,
     broadcastWorkspaceSync,
   } = usePrivateWorkspace();
-  const canManageAgendaConflicts =
-    isAdmin(currentUser) || hasScheduleManagementRole(currentUser);
+  const showUrgentScheduleActions =
+    !isAdmin(currentUser) && hasScheduleManagementRole(currentUser);
   const toast = useToast();
 
   const roleCode = resolveRoleCode(currentUser);
@@ -749,7 +749,7 @@ export function MonthlyScheduleView() {
   const [expandedSongsScheduleId, setExpandedSongsScheduleId] = useState("");
 
   const loadAgendaConflicts = useCallback(async () => {
-    if (!canManageAgendaConflicts) {
+    if (!showUrgentScheduleActions) {
       setPendingAgendaConflicts([]);
       return [];
     }
@@ -757,7 +757,7 @@ export function MonthlyScheduleView() {
     if (!res.ok || !Array.isArray(res.data)) return [];
     setPendingAgendaConflicts(res.data);
     return res.data;
-  }, [canManageAgendaConflicts]);
+  }, [showUrgentScheduleActions]);
 
   const openAgendaConflictsDrawer = useCallback(
     (conflictsToOpen) => {
@@ -1318,19 +1318,21 @@ export function MonthlyScheduleView() {
     );
   };
 
-  const declinesToResolve = events.flatMap((eventItem) =>
-    eventItem.published &&
-    Date.parse(eventItem.scheduleAt) > nowMs &&
-    canResolveDeclinesOf(eventItem.ministryId)
-      ? eventItem.assignments
-          .filter(
-            (person) =>
-              person.changeStatus === "DECLINED" &&
-              person.memberId !== currentUser?.id,
-          )
-          .map((person) => ({ event: eventItem, person }))
-      : [],
-  );
+  const declinesToResolve = userIsAdmin
+    ? []
+    : events.flatMap((eventItem) =>
+        eventItem.published &&
+        Date.parse(eventItem.scheduleAt) > nowMs &&
+        canResolveDeclinesOf(eventItem.ministryId)
+          ? eventItem.assignments
+              .filter(
+                (person) =>
+                  person.changeStatus === "DECLINED" &&
+                  person.memberId !== currentUser?.id,
+              )
+              .map((person) => ({ event: eventItem, person }))
+          : [],
+      );
   const nextDeclineToResolve = declinesToResolve[0] ?? null;
 
   const handleOpenSubstitutionDrawer = () => {
@@ -1373,6 +1375,7 @@ export function MonthlyScheduleView() {
 
   const triggerUrgentAction = useCallback(
     async (actionType) => {
+      if (userIsAdmin) return false;
       if (
         actionType === "AGENDA_SCHEDULE_CONFLICTS" ||
         actionType === "conflicts"

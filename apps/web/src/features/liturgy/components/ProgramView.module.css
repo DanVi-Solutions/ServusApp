@@ -261,6 +261,16 @@
   background-color: var(--surface-card);
   color: var(--ink-secondary);
   cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iconButton:hover {
+    background-color: var(--surface-hover);
+    color: var(--ink-primary);
+  }
 }
 
 .iconButtonCount {
@@ -2315,6 +2325,14 @@ div.finishCard {
     display: none;
   }
 
+  .settingsHeaderButton {
+    order: 2;
+  }
+
+  .controllersHeaderButton {
+    order: 3;
+  }
+
   .viewersFab {
     position: relative;
     display: inline-flex;
@@ -2421,6 +2439,10 @@ div.finishCard {
 
   .page[data-live] .headingRow > .iconButton {
     order: 2;
+  }
+
+  .page[data-live] .headingRow > .controllersHeaderButton {
+    order: 3;
   }
 
   .page[data-live] .controlPanel:has(.padArea) {
@@ -2608,6 +2630,11 @@ div.finishCard {
   }
 
   .viewersFab {
+    width: 44px;
+    height: 44px;
+  }
+
+  .iconButton {
     width: 44px;
     height: 44px;
   }

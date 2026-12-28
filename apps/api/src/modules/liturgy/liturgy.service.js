@@ -616,6 +616,10 @@ export function createLiturgyService({
       };
     },
 
+    async getPresenceProfile(auth) {
+      return repository.findPresenceProfile(auth.id);
+    },
+
     async create(auth, { agendaEventId, name, startsAt, endsAt, returnScreenId, screenLeadMinutes = 0 }) {
       await assertManage(auth);
 
