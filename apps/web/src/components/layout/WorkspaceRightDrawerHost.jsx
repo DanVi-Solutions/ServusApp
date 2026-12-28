@@ -9,6 +9,7 @@ import { DemandDetailDrawer } from "@/features/demands/components/DemandDetailDr
 import { DemandFormDrawer } from "@/features/demands/components/DemandFormDrawer";
 import { LiturgyViewersDrawer } from "@/features/liturgy/components/LiturgyViewersDrawer";
 import { ProgramBlockFormDrawer } from "@/features/liturgy/components/ProgramBlockFormDrawer";
+import { ProgramControllersDrawer } from "@/features/liturgy/components/ProgramControllersDrawer";
 import { ProgramCreateDrawer } from "@/features/liturgy/components/ProgramCreateDrawer";
 import { ProgramNoticeDrawer } from "@/features/liturgy/components/ProgramNoticeDrawer";
 import { ProgramSettingsDrawer } from "@/features/liturgy/components/ProgramSettingsDrawer";
@@ -298,6 +299,15 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
           key={key}
           program={payload.program}
           onChanged={payload.onChanged}
+          onClose={handleClose}
+        />
+      );
+    case "program-controllers":
+      return (
+        <ProgramControllersDrawer
+          key={key}
+          program={payload.program}
+          presenceStore={payload.presenceStore}
           onClose={handleClose}
         />
       );

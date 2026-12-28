@@ -12,6 +12,7 @@ import {
 } from "react";
 import { usePrivateWorkspace } from "@/components/layout/PrivateWorkspaceContext";
 import { useToast } from "@/components/ui/ToastProvider";
+import { isAdmin } from "@/lib/roles";
 import {
   BellIcon,
   CalendarDaysIcon,
@@ -349,6 +350,7 @@ function AgendaEventCard({
 
 export function AgendaView() {
   const {
+    currentUser,
     openWorkspaceDrawer,
     notifySchedulesChanged,
     broadcastWorkspaceSync,
@@ -356,10 +358,11 @@ export function AgendaView() {
     urgentNotifications = [],
   } = usePrivateWorkspace();
   const toast = useToast();
-  const nextYearPlanningUrgent =
-    urgentNotifications.find(
-      (item) => item.type === "AGENDA_NEXT_YEAR_PLANNING",
-    ) ?? null;
+  const nextYearPlanningUrgent = isAdmin(currentUser)
+    ? null
+    : (urgentNotifications.find(
+        (item) => item.type === "AGENDA_NEXT_YEAR_PLANNING",
+      ) ?? null);
 
   const searchInputId = useId();
   const timeScopeId = useId();

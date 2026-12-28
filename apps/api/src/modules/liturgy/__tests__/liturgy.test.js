@@ -11,6 +11,7 @@ process.env.CREDENTIAL_NUMBER_SECRET ??= "test-credential-secret-with-more-than-
 
 const { createDepartmentsService } = require("../../departments/departments.service.js");
 const { createReturnScreensService } = require("../../return-screens/return-screens.service.js");
+const { createControlPresenceRegistry } = require("../liturgy.presence.js");
 const { createLiturgyController } = require("../liturgy.controller.js");
 const { createLiturgyService } = require("../liturgy.service.js");
 
@@ -260,6 +261,9 @@ function setupFixture() {
       return [...credentials.values()];
     },
     async findActiveCredential(id) {
+      return credentials.get(id) ?? null;
+    },
+    async findPresenceProfile(id) {
       return credentials.get(id) ?? null;
     },
     async addViewer(liturgyId, credentialId) {
@@ -1916,5 +1920,143 @@ describe("espectadores ao vivo", () => {
     expect(managerUpdates[0].data.program.notice).toMatchObject({ text: "Aviso" });
     expect(managerUpdates[0].data).not.toHaveProperty("viewerIds");
     manager.close();
+  });
+});
+
+describe("presença no modo de controle", () => {
+  const makeProfile = (id, name, role, departments = []) => ({
+    id,
+    name,
+    username: id,
+    role,
+    departments,
+  });
+
+  function setupPresenceTest(profiles = {}) {
+    const presence = createControlPresenceRegistry();
+    const program = { id: "prog-presence", status: "LIVE", notice: null, blocks: [] };
+    const controller = createLiturgyController(
+      {
+        getById: async (auth) => ({
+          canManage: auth.id !== "vol",
+          program,
+          serverNow: "2026-12-13T21:00:00.000Z",
+        }),
+        getPresenceProfile: async (auth) => profiles[auth.id] ?? makeProfile(auth.id, auth.id, auth.role),
+      },
+      { presence, now: () => new Date("2026-12-13T21:01:00.000Z") },
+    );
+    return { controller, presence, programId: program.id };
+  }
+
+  test("operadores recebem activeControllers no snapshot e eventos presence em tempo real", async () => {
+    const { controller, programId } = setupPresenceTest({
+      "op-ana": makeProfile("op-ana", "Ana Souza", ROLES.VOLUNTEER, [producao]),
+      "op-bruno": makeProfile("op-bruno", "Bruno Lima", ROLES.DEPARTMENT_MANAGER, [producao]),
+    });
+    const ana = openFakeStream(makeActor(ROLES.VOLUNTEER, "op-ana", [producao.id]), { id: programId });
+    const bruno = openFakeStream(makeActor(ROLES.DEPARTMENT_MANAGER, "op-bruno", [producao.id]), { id: programId });
+
+    await controller.stream(ana.req, ana.res);
+    expect(ana.received()[0].event).toBe("snapshot");
+    expect(ana.received()[0].data.activeControllers.map((m) => m.id)).toEqual(["op-ana"]);
+
+    await controller.stream(bruno.req, bruno.res);
+    expect(bruno.received()[0].data.activeControllers.map((m) => m.id)).toEqual(["op-ana", "op-bruno"]);
+    expect(ana.received().at(-1)).toMatchObject({
+      event: "presence",
+      data: { controllers: [{ id: "op-ana" }, { id: "op-bruno" }] },
+    });
+
+    bruno.close();
+    expect(ana.received().at(-1)).toMatchObject({
+      event: "presence",
+      data: { controllers: [{ id: "op-ana" }] },
+    });
+    ana.close();
+  });
+
+  test("deduplica múltiplas conexões simultâneas do mesmo operador", async () => {
+    const { controller, programId } = setupPresenceTest({
+      "op-ana": makeProfile("op-ana", "Ana Souza", ROLES.VOLUNTEER, [producao]),
+      "op-bruno": makeProfile("op-bruno", "Bruno Lima", ROLES.DEPARTMENT_MANAGER, [producao]),
+    });
+    const anaTab1 = openFakeStream(makeActor(ROLES.VOLUNTEER, "op-ana", [producao.id]), { id: programId });
+    const anaTab2 = openFakeStream(makeActor(ROLES.VOLUNTEER, "op-ana", [producao.id]), { id: programId });
+    const bruno = openFakeStream(makeActor(ROLES.DEPARTMENT_MANAGER, "op-bruno", [producao.id]), { id: programId });
+
+    await controller.stream(bruno.req, bruno.res);
+    await controller.stream(anaTab1.req, anaTab1.res);
+    await controller.stream(anaTab2.req, anaTab2.res);
+
+    const presenceEventsAfterJoin = bruno.received().filter((e) => e.event === "presence");
+    expect(presenceEventsAfterJoin).toHaveLength(1);
+    expect(anaTab2.received()[0].data.activeControllers).toHaveLength(2);
+
+    anaTab1.close();
+    expect(bruno.received().filter((e) => e.event === "presence")).toHaveLength(1);
+
+    anaTab2.close();
+    const presenceEventsAfterLeave = bruno.received().filter((e) => e.event === "presence");
+    expect(presenceEventsAfterLeave).toHaveLength(2);
+    expect(presenceEventsAfterLeave.at(-1).data.controllers.map((m) => m.id)).toEqual(["op-bruno"]);
+    bruno.close();
+  });
+
+  test("espectadores não entram na lista nem recebem eventos de presença", async () => {
+    const { controller, programId } = setupPresenceTest({
+      "op-ana": makeProfile("op-ana", "Ana Souza", ROLES.VOLUNTEER, [producao]),
+      vol: makeProfile("vol", "Voluntário Espectador", ROLES.VOLUNTEER, []),
+    });
+    const viewer = openFakeStream(outsider, { id: programId });
+    const ana = openFakeStream(makeActor(ROLES.VOLUNTEER, "op-ana", [producao.id]), { id: programId });
+
+    await controller.stream(viewer.req, viewer.res);
+    expect(viewer.received()[0].data).not.toHaveProperty("activeControllers");
+
+    await controller.stream(ana.req, ana.res);
+    expect(ana.received()[0].data.activeControllers.map((m) => m.id)).toEqual(["op-ana"]);
+    expect(viewer.received().filter((e) => e.event === "presence")).toEqual([]);
+
+    ana.close();
+    expect(viewer.received().filter((e) => e.event === "presence")).toEqual([]);
+    viewer.close();
+  });
+
+  test("DEVELOPER nunca aparece na lista nem dispara eventos de presença, mas vê os demais inclusive ADMINISTRATOR", async () => {
+    const { controller, programId } = setupPresenceTest({
+      admin: makeProfile("admin", "Admin Igreja", ROLES.ADMINISTRATOR, []),
+      "op-ana": makeProfile("op-ana", "Ana Souza", ROLES.VOLUNTEER, [producao]),
+      dev: makeProfile("dev", "Dev Oculto", ROLES.DEVELOPER, []),
+    });
+    const dev = openFakeStream(makeActor(ROLES.DEVELOPER, "dev"), { id: programId });
+    const admin = openFakeStream(makeActor(ROLES.ADMINISTRATOR, "admin"), { id: programId });
+    const ana = openFakeStream(makeActor(ROLES.VOLUNTEER, "op-ana", [producao.id]), { id: programId });
+
+    await controller.stream(dev.req, dev.res);
+    expect(dev.received()[0].data.activeControllers).toEqual([]);
+
+    await controller.stream(admin.req, admin.res);
+    expect(admin.received()[0].data.activeControllers.map((m) => m.id)).toEqual(["admin"]);
+
+    await controller.stream(ana.req, ana.res);
+    expect(ana.received()[0].data.activeControllers.map((m) => m.id)).toEqual(["admin", "op-ana"]);
+    expect(
+      dev
+        .received()
+        .filter((e) => e.event === "presence")
+        .at(-1)
+        .data.controllers.map((m) => m.id),
+    ).toEqual(["admin", "op-ana"]);
+
+    const adminPresenceBeforeDevClose = admin.received().filter((e) => e.event === "presence").length;
+    const anaPresenceBeforeDevClose = ana.received().filter((e) => e.event === "presence").length;
+
+    dev.close();
+    expect(admin.received().filter((e) => e.event === "presence")).toHaveLength(adminPresenceBeforeDevClose);
+    expect(ana.received().filter((e) => e.event === "presence")).toHaveLength(anaPresenceBeforeDevClose);
+
+    admin.close();
+    ana.close();
   });
 });

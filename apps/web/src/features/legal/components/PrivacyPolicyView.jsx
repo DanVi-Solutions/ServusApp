@@ -79,7 +79,9 @@ export function PrivacyPolicyView() {
           <li>
             <strong>Programação dos cultos:</strong> os blocos de cada culto,
             com o nome do responsável e as observações que a equipe escrever, e
-            quem recebeu acesso para acompanhar a programação.
+            quem recebeu acesso para acompanhar a programação. Durante o
+            controle ao vivo, a equipe também vê em tempo real quem está com a
+            tela de controle aberta; essa presença não fica gravada.
           </li>
           <li>
             <strong>Relatórios da liderança:</strong> números de participação

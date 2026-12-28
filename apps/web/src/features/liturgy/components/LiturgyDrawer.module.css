@@ -709,18 +709,91 @@
   font-weight: 550;
 }
 
-.viewerRow {
+.viewerRow,
+.controllerRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.75rem;
   padding: 0.7rem 0.85rem;
   border: 1px solid var(--border-row);
   border-radius: 12px;
 }
 
+.viewerRow {
+  justify-content: space-between;
+}
+
+.controllerAvatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background-color: var(--surface-chip);
+  color: var(--ink-secondary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.controllerAvatar[data-self] {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.selfTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.71rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.controllerRow[data-invisible] {
+  border-style: dashed;
+  border-color: var(--border-dashed);
+  background-color: var(--surface-muted);
+  opacity: 0.72;
+}
+
+.controllerRow[data-invisible] .viewerName {
+  color: var(--ink-secondary);
+}
+
+.invisibleTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24rem 0.62rem;
+  border: 1px solid var(--border-chip);
+  border-radius: 999px;
+  background-color: var(--surface-chip);
+  color: var(--ink-chip);
+  font-size: 0.71rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.presenceStatusNote {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--status-amber-border);
+  border-radius: 12px;
+  background-color: var(--status-amber-bg);
+  color: var(--status-amber-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .viewerInfo {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 0.12rem;
   min-width: 0;

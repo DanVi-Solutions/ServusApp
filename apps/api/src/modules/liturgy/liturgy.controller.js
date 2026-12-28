@@ -1,9 +1,25 @@
+import { isDeveloper } from "../../shared/auth/roles.js";
 import { openEventStream } from "../../shared/http/eventStream.js";
-import { WATCH_CHANNEL, programChannel, subscribe } from "./liturgy.events.js";
+import { WATCH_CHANNEL, programChannel, publish as publishEvent, subscribe } from "./liturgy.events.js";
+import { controlPresence } from "./liturgy.presence.js";
 import { liturgyService } from "./liturgy.service.js";
 import { toViewerProgram } from "./liturgy.state.js";
 
-export function createLiturgyController(service = liturgyService) {
+const isStreamClosed = (req, res) =>
+  Boolean(req.destroyed || req.socket?.destroyed || res.destroyed || res.writableEnded);
+
+const fallbackProfile = (auth) => ({
+  id: auth.id,
+  name: auth.name ?? "",
+  username: auth.username ?? null,
+  role: auth.role,
+  departments: [],
+});
+
+export function createLiturgyController(
+  service = liturgyService,
+  { presence = controlPresence, publish = publishEvent, now = () => new Date() } = {},
+) {
   return {
     async list(req, res) {
       res.json(await service.list(req.auth));
@@ -23,22 +39,79 @@ export function createLiturgyController(service = liturgyService) {
 
     async stream(req, res) {
       const snapshot = await service.getById(req.auth, req.params.id);
+      const programId = req.params.id;
+      const channel = programChannel(programId);
+
+      if (snapshot.canManage) {
+        const isDev = isDeveloper(req.auth);
+        const profile = isDev ? null : ((await service.getPresenceProfile?.(req.auth)) ?? fallbackProfile(req.auth));
+        const stream = openEventStream(req, res);
+        if (isStreamClosed(req, res)) {
+          stream.end();
+          return;
+        }
+
+        const joined = isDev ? null : presence.join(programId, profile);
+        const activeControllers = joined ? joined.controllers : presence.list(programId);
+        stream.send("snapshot", {
+          ...snapshot,
+          activeControllers,
+        });
+
+        if (joined?.changed) {
+          publish(channel, "presence", {
+            controllers: joined.controllers,
+            serverNow: now().toISOString(),
+          });
+        }
+
+        const unsubscribe = subscribe(channel, (event, payload) => {
+          if (event === "presence") {
+            stream.send("presence", {
+              controllers: payload.controllers,
+              serverNow: payload.serverNow,
+            });
+            return;
+          }
+          if (event !== "update") {
+            stream.send(event, payload);
+            if (event === "removed") stream.end();
+            return;
+          }
+          const update = { ...payload };
+          delete update.viewerIds;
+          stream.send(event, update);
+        });
+
+        stream.onClose(() => {
+          unsubscribe();
+          if (!joined) return;
+          const left = joined.leave();
+          if (left.changed) {
+            publish(channel, "presence", {
+              controllers: left.controllers,
+              serverNow: now().toISOString(),
+            });
+          }
+        });
+        return;
+      }
+
       const stream = openEventStream(req, res);
       stream.send("snapshot", snapshot);
 
-      const unsubscribe = subscribe(programChannel(req.params.id), (event, payload) => {
+      const unsubscribe = subscribe(channel, (event, payload) => {
+        if (event === "presence") return;
         if (event !== "update") {
           stream.send(event, payload);
           if (event === "removed") stream.end();
           return;
         }
         const { viewerIds = [], ...update } = payload;
-        if (snapshot.canManage) {
-          stream.send(event, update);
-        } else if (viewerIds.includes(req.auth.id)) {
+        if (viewerIds.includes(req.auth.id)) {
           stream.send(event, { ...update, program: toViewerProgram(update.program) });
         } else {
-          stream.send("forbidden", { id: req.params.id, serverNow: update.serverNow });
+          stream.send("forbidden", { id: programId, serverNow: update.serverNow });
           stream.end();
         }
       });

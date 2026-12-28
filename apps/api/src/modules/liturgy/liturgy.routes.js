@@ -120,7 +120,9 @@ r.get(
     summary: "Acompanhar a programação em tempo real (SSE)",
     description: markdown(
       "Fluxo Server-Sent Events (`text/event-stream`) autenticado pelo cabeçalho `Authorization`.",
-      "Eventos: `snapshot` ao conectar, `update` a cada alteração e `removed` se a programação for excluída.",
+      "Eventos: `snapshot` ao conectar (com `activeControllers` para quem organiza a programação), `update` a cada " +
+        "alteração, `presence` quando entra ou sai alguém da equipe de controle (enviado apenas para quem organiza) " +
+        "e `removed` se a programação for excluída.",
       "",
       viewRule,
     ),

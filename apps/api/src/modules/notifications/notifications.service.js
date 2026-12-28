@@ -1,5 +1,5 @@
 import { managedScheduleDepartmentIds } from "../../shared/auth/departmentAccess.js";
-import { hasScheduleManagementRole, isAdmin, isDeveloper } from "../../shared/auth/roles.js";
+import { hasScheduleManagementRole, isAdmin } from "../../shared/auth/roles.js";
 import { AppError } from "../../shared/errors/AppError.js";
 import { agendaCycleRange, agendaWindow } from "../../shared/time/agendaWindow.js";
 import { canEditAgenda } from "../agenda/agenda.policy.js";
@@ -59,16 +59,19 @@ export function createNotificationsService({
     },
 
     async urgent(auth, { now = new Date() } = {}) {
-      const canReviewScheduleIssues = isAdmin(auth) || hasScheduleManagementRole(auth.role);
-      const managedDeptIds = isAdmin(auth) ? null : managedScheduleDepartmentIds(auth);
+      if (isAdmin(auth)) {
+        return { items: [] };
+      }
+
+      const canReviewScheduleIssues = hasScheduleManagementRole(auth.role);
+      const managedDeptIds = managedScheduleDepartmentIds(auth);
 
       const window = agendaWindow(now);
       const nextCycle = window.cycles.find((cycle) => cycle.year > window.cycleYear) ?? null;
       const shouldCheckNextYear =
         Boolean(nextCycle) &&
-        !isDeveloper(auth) &&
         canEditAgenda(auth) &&
-        (isAdmin(auth) || (auth.departmentIds?.length ?? 0) > 0) &&
+        (auth.departmentIds?.length ?? 0) > 0 &&
         typeof repository.countAgendaEventsInRange === "function";
 
       const countConflicts =
@@ -86,7 +89,7 @@ export function createNotificationsService({
       const countNextYearEvents = shouldCheckNextYear
         ? repository.countAgendaEventsInRange({
             ...agendaCycleRange(nextCycle.year),
-            departmentIds: isAdmin(auth) ? null : auth.departmentIds,
+            departmentIds: auth.departmentIds,
           })
         : null;
 

@@ -467,6 +467,7 @@ export function PrivateShell({ children }) {
   const isAuthenticated = authStatus === "authenticated";
   const notificationCenter = useNotificationCenter({
     enabled: isAuthenticated,
+    urgentEnabled: isAuthenticated && !isAdmin(currentUser),
     refreshKey: schedulesVersion + syncVersion,
   });
 
