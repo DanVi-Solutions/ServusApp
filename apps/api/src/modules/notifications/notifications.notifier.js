@@ -1,3 +1,4 @@
+import { whatsappService } from "../whatsapp/whatsapp.service.js";
 import { DELIVERY, sendPush } from "./notifications.push.js";
 import { notificationsRepository } from "./notifications.repository.js";
 import { pushSubscriptionsRepository } from "./push-subscriptions.repository.js";
@@ -18,6 +19,7 @@ export function createNotifier({
   repository = notificationsRepository,
   subscriptions = pushSubscriptionsRepository,
   push = sendPush,
+  whatsapp = whatsappService,
 } = {}) {
   async function deliver(pairs) {
     const results = await Promise.all(
@@ -42,22 +44,37 @@ export function createNotifier({
 
   return {
     async send(entries, { except } = {}) {
-      const rows = entries
-        .filter(({ credentialId }) => credentialId && credentialId !== except)
-        .map(({ credentialId, message }) => ({
-          credentialId,
-          type: message.type,
-          title: message.title,
-          body: fitBody(message.body),
-          link: message.link ?? null,
-          scheduleId: message.scheduleId ?? null,
-          ...(message.scheduleIds && { scheduleIds: message.scheduleIds }),
-        }));
+      const filtered = entries.filter(({ credentialId }) => credentialId && credentialId !== except);
+      const rows = filtered.map(({ credentialId, message }) => ({
+        credentialId,
+        type: message.type,
+        title: message.title,
+        body: fitBody(message.body),
+        link: message.link ?? null,
+        scheduleId: message.scheduleId ?? null,
+        ...(message.scheduleIds && { scheduleIds: message.scheduleIds }),
+      }));
       if (rows.length === 0) return [];
 
       try {
         const created = await repository.createMany(rows);
         pushToDevices(created).catch((error) => console.error("Falha ao distribuir notificações push", error));
+        const whatsappEntries = filtered
+          .map((entry, idx) =>
+            entry.message?.whatsapp
+              ? {
+                  credentialId: entry.credentialId,
+                  message: entry.message,
+                  notificationId: created?.[idx]?.id ?? null,
+                }
+              : null,
+          )
+          .filter(Boolean);
+        if (whatsappEntries.length > 0 && whatsapp?.dispatchNotifications) {
+          whatsapp
+            .dispatchNotifications(whatsappEntries)
+            .catch((error) => console.error("Falha ao distribuir avisos de WhatsApp", error));
+        }
         return created;
       } catch (error) {
         console.error("Falha ao registrar notificações", error);

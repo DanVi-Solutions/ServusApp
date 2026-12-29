@@ -1,0 +1,472 @@
+.card {
+  composes: card from "../../profile/components/ProfileView.module.css";
+}
+
+.cardHeader {
+  composes: cardHeader from "../../profile/components/ProfileView.module.css";
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.cardHeaderLead {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.headerBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.cardTitle {
+  composes: cardTitle from "../../profile/components/ProfileView.module.css";
+}
+
+.cardSubtitle {
+  composes: cardSubtitle from "../../profile/components/ProfileView.module.css";
+}
+
+.errorBanner {
+  composes: formBannerError from "../../recurring-events/components/RecurringEventsView.module.css";
+}
+
+.errorIcon {
+  flex-shrink: 0;
+}
+
+.switchInput {
+  composes: switchInput from "../../schedules/components/MonthlyScheduleView.module.css";
+  flex-shrink: 0;
+}
+
+.switchInput:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.switchInput:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: normal;
+  background-color: var(--surface-chip);
+  color: var(--ink-chip);
+}
+
+.tag svg {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+}
+
+.tagSuccess {
+  background-color: var(--status-success-bg);
+  color: var(--status-success-ink);
+}
+
+.tagWarning {
+  background-color: var(--status-amber-bg);
+  color: var(--status-amber-ink-deep);
+}
+
+.tagDanger {
+  background-color: var(--status-danger-bg-pill);
+  color: var(--status-danger-ink);
+}
+
+.tagAccent {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.8rem 0.95rem;
+  border-radius: 14px;
+  background-color: var(--surface-callout);
+  color: var(--ink-secondary);
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+
+.noticeWarning {
+  background-color: var(--status-amber-bg);
+  color: var(--status-amber-ink-deep);
+}
+
+.noticeIcon {
+  flex-shrink: 0;
+  margin-block-start: 0.1rem;
+}
+
+.noticeIcon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.subBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem 1.05rem;
+  border-radius: 14px;
+  background-color: var(--surface-muted);
+}
+
+.subBlockHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.subBlockHeader > div:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.subBlockTitle {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.subBlockDesc {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
+.optionRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.78rem 0.85rem;
+  border: 1px solid var(--border-chip);
+  border-radius: 14px;
+  background-color: var(--surface-card);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.optionMain {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.optionFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding-block-start: 0.6rem;
+  border-block-start: 1px solid var(--border-divider);
+}
+
+.optionRowLocked {
+  background-color: var(--surface-callout);
+  border-color: var(--border-divider);
+}
+
+.optionIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background-color: var(--accent-tint);
+  color: var(--accent);
+}
+
+.optionIcon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.optionText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.optionTitle {
+  font-size: 0.89rem;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--ink-primary);
+}
+
+label.optionTitle {
+  cursor: pointer;
+}
+
+.optionDesc {
+  font-size: 0.79rem;
+  line-height: 1.38;
+  color: var(--ink-secondary);
+}
+
+.fieldRow {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.fieldLabel {
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+
+.input,
+.select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--border-input);
+  border-radius: 11px;
+  background-color: var(--surface-card);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: max(var(--field-font-min), 0.92rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.input:focus-visible,
+.select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.input:disabled,
+.select:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.select,
+.select::picker(select) {
+  appearance: base-select;
+}
+
+.select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.select::picker(select) {
+  margin-block-start: 0.35rem;
+  padding: 0.35rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-picker);
+}
+
+.select::picker-icon {
+  color: var(--ink-secondary);
+}
+
+.select option {
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  color: var(--ink-primary);
+  font-size: 0.9rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.select option:checked {
+  background-color: var(--accent-tint);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+
+.select option::checkmark {
+  color: var(--accent-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .select option:hover {
+    background-color: var(--surface-hover);
+  }
+}
+
+.fieldHint {
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: var(--ink-secondary);
+}
+
+.fieldError {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--status-error);
+}
+
+.eventGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.eventGroupTitle {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.eventList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.metaLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+
+.inlineActionLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0.3rem 0.7rem;
+  border: none;
+  border-radius: 999px;
+  background-color: var(--accent-tint);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: var(--accent-ink);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.inlineActionLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .metaLink:hover {
+    text-decoration: underline;
+  }
+
+  .inlineActionLink:hover {
+    background-color: var(--accent-soft);
+  }
+}
+
+.skeletonList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.skeletonBar {
+  height: 58px;
+  border-radius: 14px;
+  background-color: var(--surface-muted);
+}
+
+.retryButton {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background-color: var(--surface-card);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 639px) {
+  .cardHeader {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+
+  .cardHeaderLead {
+    flex: 0 1 auto;
+  }
+
+  .subBlockHeader {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .subBlockHeader > div:first-child {
+    flex: 0 1 auto;
+  }
+
+  .subBlockHeader > .tag {
+    align-self: flex-start;
+  }
+
+  .optionRow {
+    gap: 0.6rem;
+    padding: 0.72rem 0.75rem;
+  }
+
+  .optionMain {
+    gap: 0.65rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .optionRow,
+  .inlineActionLink {
+    transition: none;
+  }
+}

@@ -5,7 +5,7 @@ process.env.DATABASE_URL ??= "postgresql://postgres:postgres@localhost:5432/midi
 process.env.JWT_SECRET ??= "test-jwt-secret-with-more-than-32-characters";
 process.env.CREDENTIAL_NUMBER_SECRET ??= "test-credential-secret-with-more-than-32-characters";
 
-const { sendCheckInReminders, warnUnconfirmedPresence } = require("../notifications.jobs.js");
+const { sendCheckInReminders, sendDueReminders, warnUnconfirmedPresence } = require("../notifications.jobs.js");
 
 const MINUTE = 60 * 1000;
 const department = { id: "dept-1", name: "Mídia" };
@@ -16,6 +16,59 @@ const scheduleStartingIn = (now, minutes) => ({
   department,
 });
 const fakeNotifier = () => ({ send: jest.fn(async () => []) });
+
+describe("24h schedule reminder", () => {
+  test("includes WhatsApp template with clock time when the schedule is tomorrow", async () => {
+    const now = new Date("2026-12-19T21:00:00.000Z");
+    const schedule = {
+      id: "s-tomorrow",
+      name: "Culto de Domingo",
+      scheduleAt: new Date("2026-12-20T21:00:00.000Z"),
+      department,
+    };
+    const repository = {
+      findDueReminders: jest.fn(async () => [
+        { id: "asg-1", credentialId: "ana", confirmedAt: new Date("2026-12-18T12:00:00.000Z"), schedule },
+        { id: "asg-2", credentialId: "lucas", confirmedAt: null, schedule },
+      ]),
+      markRemindersSent: jest.fn(async () => {}),
+    };
+    const notifier = fakeNotifier();
+
+    await expect(sendDueReminders({ repository, notifier, now })).resolves.toBe(2);
+
+    const [[entries]] = notifier.send.mock.calls;
+    expect(entries[0].message.whatsapp).toMatchObject({
+      templateName: "servus_lembrete_escala_confirmada",
+      params: { escala: "Culto de Domingo", ministerio: "Mídia", hora: "18:00" },
+    });
+    expect(entries[1].message.whatsapp).toMatchObject({
+      templateName: "servus_lembrete_escala_pendente",
+      params: { escala: "Culto de Domingo", ministerio: "Mídia", hora: "18:00" },
+    });
+  });
+
+  test("keeps bell/push reminder but omits WhatsApp when the schedule is today", async () => {
+    const now = new Date("2026-12-20T13:00:00.000Z");
+    const schedule = {
+      id: "s-today",
+      name: "Culto de Domingo",
+      scheduleAt: new Date("2026-12-20T21:00:00.000Z"),
+      department,
+    };
+    const repository = {
+      findDueReminders: jest.fn(async () => [{ id: "asg-3", credentialId: "lucas", confirmedAt: null, schedule }]),
+      markRemindersSent: jest.fn(async () => {}),
+    };
+    const notifier = fakeNotifier();
+
+    await expect(sendDueReminders({ repository, notifier, now })).resolves.toBe(1);
+
+    const [[entries]] = notifier.send.mock.calls;
+    expect(entries[0].message.type).toBe("SCHEDULE_REMINDER");
+    expect(entries[0].message.whatsapp).toBeUndefined();
+  });
+});
 
 describe("check-in reminder", () => {
   test("looks for schedules whose check-in opens now and reminds each person once", async () => {
@@ -73,7 +126,11 @@ describe("presence not confirmed", () => {
 
     expect(repository.scheduleManagersOf).toHaveBeenCalledWith("dept-1");
     const [[entries]] = notifier.send.mock.calls;
-    expect(entries.map(({ credentialId }) => credentialId)).toEqual(["scheduler-1", "dept-manager-1", "general-manager-1"]);
+    expect(entries.map(({ credentialId }) => credentialId)).toEqual([
+      "scheduler-1",
+      "dept-manager-1",
+      "general-manager-1",
+    ]);
     expect(entries[0].message.type).toBe("PRESENCE_NOT_CONFIRMED");
   });
 });

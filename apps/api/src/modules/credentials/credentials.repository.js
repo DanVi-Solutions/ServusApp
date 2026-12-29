@@ -6,13 +6,16 @@ import {
   temporaryCredentialExpiresAt,
 } from "../../shared/auth/credentialNumberHash.js";
 
-const departmentRef = { select: { id: true, name: true, hasDemands: true, hasSongs: true, hasLiturgy: true, hasReturnScreens: true } };
+const departmentRef = {
+  select: { id: true, name: true, hasDemands: true, hasSongs: true, hasLiturgy: true, hasReturnScreens: true },
+};
 
 const credentialSelect = {
   id: true,
   name: true,
   username: true,
   phone: true,
+  whatsappNotificationsEnabled: true,
   status: true,
   role: true,
   _count: { select: { liturgyViews: true } },
@@ -32,11 +35,7 @@ const credentialSelect = {
 
 function resolveTemporaryCredentialNumber(row) {
   const isTemporary = row.status === "PENDING" || row.status === "RECOVERING";
-  if (
-    isTemporary &&
-    row.credentialNumberExpiresAt &&
-    new Date(row.credentialNumberExpiresAt).getTime() <= Date.now()
-  ) {
+  if (isTemporary && row.credentialNumberExpiresAt && new Date(row.credentialNumberExpiresAt).getTime() <= Date.now()) {
     return null;
   }
   if (row.credentialNumberEncrypted) {
@@ -98,8 +97,7 @@ const cancelPendingTransfers = (credentialId) =>
 
 const endAllSessions = (credentialId) => prisma.refreshToken.deleteMany({ where: { credentialId } });
 
-const updateCredential = (id, data) =>
-  prisma.credential.update({ where: { id }, data, select: credentialSelect });
+const updateCredential = (id, data) => prisma.credential.update({ where: { id }, data, select: credentialSelect });
 
 export const credentialsRepository = {
   async findAuthById(id) {

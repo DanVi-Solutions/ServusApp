@@ -10,7 +10,7 @@ Este Acordo de Licença de Contribuidor ("Acordo") define os termos em que você
 
 - **"Mantenedores"**: Daniel Rodrigues da Rocha e Davi Rodrigues da Rocha, e quem vier a sucedê-los nos direitos deste Acordo, conforme a cláusula 8.
 - **"Você"**: a pessoa que aceita este Acordo.
-- **"Projeto"**: o software Servus e sua documentação, publicados no repositório [DanVi-Solutions/ServusApp](https://github.com/DanVi-Solutions/ServusApp) e em qualquer repositório que o substitua.
+- **"Projeto"**: o software Servus e sua documentação, publicados no repositório [DunoTech/ServusApp](https://github.com/DunoTech/ServusApp) e em qualquer repositório que o substitua.
 - **"Contribuição"**: qualquer obra (código, documentação, imagens, traduções ou outro material) que Você envie ao Projeto por Pull Request, patch, issue, comentário ou qualquer outro meio, com a intenção de que seja incluída no Projeto.
 
 ## 2. Licença de direitos autorais

@@ -1,4 +1,6 @@
 import { formatClock, formatDay, formatMoment, formatMonthName } from "../../shared/time/formatting.js";
+import { localDateOf } from "../../shared/time/zonedTime.js";
+import { formatWhatsAppClock, formatWhatsAppMoment } from "../whatsapp/whatsapp.catalog.js";
 
 const ROLE_LABELS = {
   DEVELOPER: "Desenvolvedor",
@@ -61,50 +63,141 @@ function aboutDemand(type, title, body) {
   return { type, title, body, link: DEMANDS_PAGE, scheduleId: null };
 }
 
+function isTomorrowInAppTimeZone(scheduleAt, referenceNow) {
+  const targetDay = localDateOf(scheduleAt instanceof Date ? scheduleAt : new Date(scheduleAt));
+  const tomorrow = Temporal.PlainDate.from(
+    localDateOf(referenceNow instanceof Date ? referenceNow : new Date(referenceNow)),
+  )
+    .add({ days: 1 })
+    .toString();
+  return targetDay === tomorrow;
+}
+
 export const messages = {
-  scheduleAssigned: (schedule) =>
-    aboutSchedule(
+  scheduleAssigned: (schedule) => ({
+    ...aboutSchedule(
       "SCHEDULE_ASSIGNED",
       schedule,
       "Você está em uma nova escala",
       `${scheduleLabel(schedule)} — ${when(schedule)}. ${CONFIRM_PRESENCE}`,
     ),
+    whatsapp: {
+      eventKey: "SCHEDULE_ASSIGNED",
+      templateName: "servus_nova_escala",
+      departmentId: schedule.department.id,
+      params: {
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+      },
+    },
+  }),
 
-  schedulesAssigned: (schedules) =>
-    aboutSchedules("SCHEDULE_ASSIGNED", schedules, `Você está em ${schedules.length} novas escalas`, CONFIRM_PRESENCE),
+  schedulesAssigned: (schedules) => {
+    const ordered = [...schedules].sort((a, b) => new Date(a.scheduleAt) - new Date(b.scheduleAt));
+    const next = ordered[0];
+    return {
+      ...aboutSchedules(
+        "SCHEDULE_ASSIGNED",
+        schedules,
+        `Você está em ${schedules.length} novas escalas`,
+        CONFIRM_PRESENCE,
+      ),
+      ...(next && {
+        whatsapp: {
+          eventKey: "SCHEDULE_ASSIGNED",
+          templateName: "servus_novas_escalas",
+          departmentId: next.department.id,
+          params: {
+            quantidade: String(schedules.length),
+            escala: next.name,
+            ministerio: next.department.name,
+            data_hora: formatWhatsAppMoment(next.scheduleAt),
+          },
+        },
+      }),
+    };
+  },
 
-  scheduleUnassigned: (schedule) =>
-    aboutSchedule(
+  scheduleUnassigned: (schedule) => ({
+    ...aboutSchedule(
       "SCHEDULE_UNASSIGNED",
       schedule,
       "Você não está mais em uma escala",
       `Os líderes tiraram você de ${scheduleLabel(schedule)} — ${when(schedule)}.`,
     ),
+    whatsapp: {
+      eventKey: "SCHEDULE_UNASSIGNED",
+      templateName: "servus_saida_escala",
+      departmentId: schedule.department.id,
+      params: {
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+        motivo: "remoção pela liderança",
+      },
+    },
+  }),
 
-  scheduleReplaced: (schedule) =>
-    aboutSchedule(
+  scheduleReplaced: (schedule) => ({
+    ...aboutSchedule(
       "SCHEDULE_UNASSIGNED",
       schedule,
       "Sua vaga foi preenchida",
       `Os líderes escolheram outra pessoa para o seu lugar em ${scheduleLabel(schedule)} — ${when(schedule)}.`,
     ),
+    whatsapp: {
+      eventKey: "SCHEDULE_UNASSIGNED",
+      templateName: "servus_saida_escala",
+      departmentId: schedule.department.id,
+      params: {
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+        motivo: "sua vaga foi preenchida por outra pessoa",
+      },
+    },
+  }),
 
-  scheduleLeftAfterReschedule: (schedule, conflict) =>
-    aboutSchedule(
+  scheduleLeftAfterReschedule: (schedule, conflict) => ({
+    ...aboutSchedule(
       "SCHEDULE_UNASSIGNED",
       schedule,
       "Você saiu de uma escala",
       `${scheduleLabel(schedule)} mudou para ${when(schedule)} e ficou perto de outra escala sua: ` +
         `${scheduleLabel(conflict)} — ${when(conflict)}. Os líderes vão escolher outra pessoa.`,
     ),
+    whatsapp: {
+      eventKey: "SCHEDULE_UNASSIGNED",
+      templateName: "servus_saida_escala",
+      departmentId: schedule.department.id,
+      params: {
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+        motivo: "novo horário coincidiu com outra escala sua",
+      },
+    },
+  }),
 
-  scheduleMoved: (schedule) =>
-    aboutSchedule(
+  scheduleMoved: (schedule) => ({
+    ...aboutSchedule(
       "SCHEDULE_CHANGED",
       schedule,
       "Escala com novo horário",
       `${scheduleLabel(schedule)} agora será ${when(schedule)}. ${CONFIRM_PRESENCE}`,
     ),
+    whatsapp: {
+      eventKey: "SCHEDULE_RESCHEDULED",
+      templateName: "servus_escala_novo_horario",
+      departmentId: schedule.department.id,
+      params: {
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+      },
+    },
+  }),
 
   scheduleRenamed: (schedule, previousName) =>
     aboutSchedule(
@@ -120,6 +213,16 @@ export const messages = {
     body: `${scheduleLabel(schedule)} — ${when(schedule)} foi cancelada.`,
     link: SCHEDULE_PAGE,
     scheduleId: null,
+    whatsapp: {
+      eventKey: "SCHEDULE_CANCELLED",
+      templateName: "servus_escala_cancelada",
+      departmentId: schedule.department.id,
+      params: {
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+      },
+    },
   }),
 
   agendaEventCancelled: (schedule) => ({
@@ -128,6 +231,16 @@ export const messages = {
     body: `O evento de ${scheduleLabel(schedule)} — ${when(schedule)} foi cancelado na Agenda Anual e você saiu da escala.`,
     link: SCHEDULE_PAGE,
     scheduleId: null,
+    whatsapp: {
+      eventKey: "SCHEDULE_CANCELLED",
+      templateName: "servus_escala_cancelada",
+      departmentId: schedule.department.id,
+      params: {
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+      },
+    },
   }),
 
   agendaEventMoved: (schedule, startsAt) => ({
@@ -136,15 +249,42 @@ export const messages = {
     body: `O evento de ${scheduleLabel(schedule)} foi remarcado para ${formatMoment(startsAt)}. Você saiu da escala, que será montada de novo.`,
     link: SCHEDULE_PAGE,
     scheduleId: null,
+    whatsapp: {
+      eventKey: "SCHEDULE_UNASSIGNED",
+      templateName: "servus_saida_escala",
+      departmentId: schedule.department.id,
+      params: {
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+        motivo: "o evento foi remarcado e a escala será montada novamente",
+      },
+    },
   }),
 
-  scheduleReminder: (schedule, { confirmed }) =>
-    aboutSchedule(
-      "SCHEDULE_REMINDER",
-      schedule,
-      "Sua escala está chegando",
-      `${scheduleLabel(schedule)} — ${when(schedule)}.${confirmed ? "" : ` ${CONFIRM_PRESENCE}`}`,
-    ),
+  scheduleReminder: (schedule, { confirmed, now } = {}) => {
+    const canSendWhatsApp = !now || isTomorrowInAppTimeZone(schedule.scheduleAt, now);
+    return {
+      ...aboutSchedule(
+        "SCHEDULE_REMINDER",
+        schedule,
+        "Sua escala está chegando",
+        `${scheduleLabel(schedule)} — ${when(schedule)}.${confirmed ? "" : ` ${CONFIRM_PRESENCE}`}`,
+      ),
+      ...(canSendWhatsApp && {
+        whatsapp: {
+          eventKey: "SCHEDULE_REMINDER",
+          templateName: confirmed ? "servus_lembrete_escala_confirmada" : "servus_lembrete_escala_pendente",
+          departmentId: schedule.department.id,
+          params: {
+            escala: schedule.name,
+            ministerio: schedule.department.name,
+            hora: formatWhatsAppClock(schedule.scheduleAt),
+          },
+        },
+      }),
+    };
+  },
 
   checkInOpened: (schedule, { confirmed }) =>
     aboutSchedule(
@@ -171,29 +311,65 @@ export const messages = {
       "Inscreva-se no app e garanta sua vaga!",
     ),
 
-  changeRequestReceived: (requesterName, schedule) =>
-    aboutSchedule(
+  changeRequestReceived: (requesterName, schedule) => ({
+    ...aboutSchedule(
       "CHANGE_REQUEST_RECEIVED",
       schedule,
       "Pedido de substituição",
       `${requesterName} pediu para você assumir a vaga em ${scheduleLabel(schedule)} — ${when(schedule)}.`,
     ),
+    whatsapp: {
+      eventKey: "CHANGE_REQUEST_RECEIVED",
+      templateName: "servus_pedido_substituicao",
+      departmentId: schedule.department.id,
+      params: {
+        solicitante: requesterName,
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+      },
+    },
+  }),
 
-  changeRequestAccepted: (substituteName, schedule) =>
-    aboutSchedule(
+  changeRequestAccepted: (substituteName, schedule) => ({
+    ...aboutSchedule(
       "CHANGE_REQUEST_ACCEPTED",
       schedule,
       "Substituição aceita",
       `${substituteName} assumiu o seu lugar em ${scheduleLabel(schedule)} — ${when(schedule)}.`,
     ),
+    whatsapp: {
+      eventKey: "CHANGE_REQUEST_ACCEPTED",
+      templateName: "servus_substituicao_aceita",
+      departmentId: schedule.department.id,
+      params: {
+        substituto: substituteName,
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+      },
+    },
+  }),
 
-  changeRequestRejected: (substituteName, schedule) =>
-    aboutSchedule(
+  changeRequestRejected: (substituteName, schedule) => ({
+    ...aboutSchedule(
       "CHANGE_REQUEST_REJECTED",
       schedule,
       "Substituição recusada",
       `${substituteName} não pode assumir ${scheduleLabel(schedule)} — ${when(schedule)}. Escolha outra pessoa.`,
     ),
+    whatsapp: {
+      eventKey: "CHANGE_REQUEST_REJECTED",
+      templateName: "servus_substituicao_recusada",
+      departmentId: schedule.department.id,
+      params: {
+        substituto: substituteName,
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+      },
+    },
+  }),
 
   changeRequestClosedByLeaders: (requesterName, schedule) =>
     aboutSchedule(
@@ -246,29 +422,65 @@ export const messages = {
     scheduleId: null,
   }),
 
-  unavailabilityConflict: (personName, schedule) =>
-    aboutSchedule(
+  unavailabilityConflict: (personName, schedule) => ({
+    ...aboutSchedule(
       "UNAVAILABILITY_CONFLICT",
       schedule,
       "Ausência em uma escala",
       `${personName} informou que estará ausente em ${scheduleLabel(schedule)} — ${when(schedule)}.`,
     ),
+    whatsapp: {
+      eventKey: "UNAVAILABILITY_CONFLICT",
+      templateName: "servus_ausencia_escala_lider",
+      departmentId: schedule.department.id,
+      params: {
+        voluntario: personName,
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+      },
+    },
+  }),
 
-  assignmentDeclined: (personName, schedule) =>
-    aboutSchedule(
+  assignmentDeclined: (personName, schedule) => ({
+    ...aboutSchedule(
       "ASSIGNMENT_DECLINED",
       schedule,
       "Escala precisa de outra pessoa",
       `${personName} não poderá participar de ${scheduleLabel(schedule)} — ${when(schedule)} e não indicou substituto. Escolha alguém para a vaga.`,
     ),
+    whatsapp: {
+      eventKey: "ASSIGNMENT_DECLINED",
+      templateName: "servus_vaga_aberta_lider",
+      departmentId: schedule.department.id,
+      params: {
+        voluntario: personName,
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+      },
+    },
+  }),
 
-  memberAccountDeleted: (personName, schedule) =>
-    aboutSchedule(
+  memberAccountDeleted: (personName, schedule) => ({
+    ...aboutSchedule(
       "ASSIGNMENT_DECLINED",
       schedule,
       "Escala precisa de outra pessoa",
       `A conta de ${personName} foi excluída e a vaga em ${scheduleLabel(schedule)} — ${when(schedule)} ficou aberta. Escolha alguém para a vaga.`,
     ),
+    whatsapp: {
+      eventKey: "ASSIGNMENT_DECLINED",
+      templateName: "servus_vaga_aberta_lider",
+      departmentId: schedule.department.id,
+      params: {
+        voluntario: personName,
+        escala: schedule.name,
+        ministerio: schedule.department.name,
+        data_hora: formatWhatsAppMoment(schedule.scheduleAt),
+      },
+    },
+  }),
 
   presenceNotConfirmed: (names, schedule) =>
     aboutSchedule(

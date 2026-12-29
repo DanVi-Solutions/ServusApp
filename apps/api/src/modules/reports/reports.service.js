@@ -6,6 +6,7 @@ import {
   hasScheduleManagementRole,
   isAdmin,
   isAtLeast,
+  isDeveloper,
 } from "../../shared/auth/roles.js";
 import { AppError } from "../../shared/errors/AppError.js";
 import { monthsOfWindow, scheduleWindow } from "../../shared/time/scheduleWindow.js";
@@ -333,6 +334,12 @@ export function createReportsService({
 } = {}) {
   return {
     async overview(auth, { departmentId, period = "cycle", historyMonths = 6 } = {}) {
+      if (isDeveloper(auth)) {
+        throw AppError.forbidden(
+          "A conta de desenvolvedor acompanha apenas o relatório de custos e envios do WhatsApp",
+        );
+      }
+
       const actorIsAdmin = isAdmin(auth);
 
       if (!actorIsAdmin && !hasScheduleManagementRole(auth.role)) {

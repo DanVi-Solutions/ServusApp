@@ -8,6 +8,6 @@ export const DATA_CONTROLLERS =
 
 export const CONTACT_EMAIL = "servus.suporte@gmail.com";
 
-export const SOURCE_CODE_URL = "https://github.com/DanVi-Solutions/ServusApp";
+export const SOURCE_CODE_URL = "https://github.com/DunoTech/ServusApp";
 
 export const SOURCE_CODE_LICENSE_URL = `${SOURCE_CODE_URL}/blob/main/LICENSE.md`;

@@ -33,10 +33,15 @@ import {
   exportServusCheckInPoster,
 } from "@/features/settings/utils/exportCheckInQrPoster";
 import {
+  ROLES,
   canAccessSettings,
+  canManageWhatsAppSettings,
   canRotateCheckInQr,
+  canViewCheckInQr,
   isDeveloper,
+  resolveRoleCode,
 } from "@/lib/roles";
+import { WhatsAppSettingsCard } from "./WhatsAppSettingsCard";
 import styles from "./SettingsView.module.css";
 
 const ROTATE_CONFIRM_WORD = "REDEFINIR";
@@ -154,6 +159,8 @@ export function SettingsView() {
   const maintenanceSwitchId = useId();
   const maintenanceHintId = useId();
   const qrHeadingId = useId();
+  const generalGroupHeadingId = useId();
+  const ministryGroupHeadingId = useId();
   const dangerHeadingId = useId();
 
   const announceTimerRef = useRef(null);
@@ -161,10 +168,15 @@ export function SettingsView() {
   const rotateInputRef = useRef(null);
   const endSessionsDialogRef = useRef(null);
   const endSessionsInputRef = useRef(null);
+  const whatsappCardRef = useRef(null);
 
   const userCanAccessSettings = canAccessSettings(currentUser);
+  const userCanViewQr = canViewCheckInQr(currentUser);
+  const userCanManageWhatsApp = canManageWhatsAppSettings(currentUser);
   const userCanRotateQr = canRotateCheckInQr(currentUser);
   const userIsDeveloper = isDeveloper(currentUser);
+  const userIsGeneralManager =
+    resolveRoleCode(currentUser) === ROLES.GENERAL_MANAGER;
 
   const [draftMaintenanceMode, setDraftMaintenanceMode] =
     useState(maintenanceMode);
@@ -173,6 +185,7 @@ export function SettingsView() {
   const [isSaving, setIsSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const [whatsappDirty, setWhatsappDirty] = useState(false);
 
   const [qrCode, setQrCode] = useState("");
   const [qrUpdatedAt, setQrUpdatedAt] = useState(null);
@@ -187,8 +200,9 @@ export function SettingsView() {
   const [endSessionsError, setEndSessionsError] = useState("");
   const [isEndingSessions, setIsEndingSessions] = useState(false);
 
-  const hasUnsavedChanges =
+  const maintenanceDirty =
     userIsDeveloper && !isLoading && draftMaintenanceMode !== maintenanceMode;
+  const hasUnsavedChanges = maintenanceDirty || whatsappDirty;
 
   useEffect(() => {
     if (currentUser?.id && !userCanAccessSettings) {
@@ -247,7 +261,7 @@ export function SettingsView() {
   }, [setMaintenanceMode, userIsDeveloper]);
 
   useEffect(() => {
-    if (!userCanAccessSettings) return undefined;
+    if (!userCanViewQr) return undefined;
     let active = true;
 
     fetchCheckInQr().then((result) => {
@@ -268,7 +282,7 @@ export function SettingsView() {
     return () => {
       active = false;
     };
-  }, [userCanAccessSettings]);
+  }, [userCanViewQr]);
 
   const qrMatrix = useMemo(() => {
     if (!qrCode) return null;
@@ -298,35 +312,53 @@ export function SettingsView() {
   };
 
   const handleSave = async () => {
-    if (!userIsDeveloper || isLoading || isSaving || !hasUnsavedChanges) return;
+    if (isSaving || !hasUnsavedChanges) return;
 
-    const targetValue = draftMaintenanceMode;
     setIsSaving(true);
     setLoadError("");
 
-    const result = await updateSystemConfig({ maintenanceMode: targetValue });
-    setIsSaving(false);
+    let maintenanceSavedMessage = "";
+    if (maintenanceDirty) {
+      const targetValue = draftMaintenanceMode;
+      const result = await updateSystemConfig({ maintenanceMode: targetValue });
 
-    if (!result.ok || !result.data) {
-      const errMsg =
-        result.error || "Não foi possível atualizar o modo de manutenção.";
-      setLoadError(errMsg);
-      toast.error(errMsg);
-      announce(errMsg);
+      if (!result.ok || !result.data) {
+        setIsSaving(false);
+        const errMsg =
+          result.error || "Não foi possível atualizar o modo de manutenção.";
+        setLoadError(errMsg);
+        toast.error(errMsg);
+        announce(errMsg);
+        return;
+      }
+
+      const savedValue = Boolean(result.data.maintenanceMode);
+      setMaintenanceMode(savedValue);
+      setDraftMaintenanceMode(savedValue);
+      setUpdatedAt(result.data.updatedAt ?? null);
+      broadcastWorkspaceSync();
+
+      maintenanceSavedMessage = savedValue
+        ? "Modo de manutenção ativado. Novos logins foram bloqueados."
+        : "Modo de manutenção desativado. O acesso ao sistema foi liberado.";
+    }
+
+    if (whatsappDirty && whatsappCardRef.current) {
+      const waResult = await whatsappCardRef.current.save();
+      setIsSaving(false);
+      if (!waResult?.ok) return;
+      if (maintenanceSavedMessage) {
+        announce(maintenanceSavedMessage);
+        toast.success(maintenanceSavedMessage);
+      }
       return;
     }
 
-    const savedValue = Boolean(result.data.maintenanceMode);
-    setMaintenanceMode(savedValue);
-    setDraftMaintenanceMode(savedValue);
-    setUpdatedAt(result.data.updatedAt ?? null);
-    broadcastWorkspaceSync();
-
-    const successMsg = savedValue
-      ? "Modo de manutenção ativado. Novos logins foram bloqueados."
-      : "Modo de manutenção desativado. O acesso ao sistema foi liberado.";
-    announce(successMsg);
-    toast.success(successMsg);
+    setIsSaving(false);
+    if (maintenanceSavedMessage) {
+      announce(maintenanceSavedMessage);
+      toast.success(maintenanceSavedMessage);
+    }
   };
 
   const handleExportServus = async () => {
@@ -446,13 +478,177 @@ export function SettingsView() {
   const formattedQrUpdatedAt = formatUpdatedAt(qrUpdatedAt);
   const canDownloadQr = !isLoadingQr && Boolean(qrMatrix) && !exportingKind;
   const headerSubtitle = userIsDeveloper
-    ? "Acesso ao sistema e QR Code oficial de check-in."
-    : "QR Code oficial que os voluntários usam para confirmar presença.";
+    ? "Acesso ao sistema, travas técnicas de WhatsApp e QR Code oficial de check-in."
+    : "Envios pelo WhatsApp e QR Code oficial que os voluntários usam para confirmar presença.";
   const systemStatus = isLoading
     ? { tone: "muted", label: "Verificando..." }
     : maintenanceMode
       ? { tone: "warning", label: "Em manutenção" }
       : { tone: "success", label: "Sistema online" };
+
+  const whatsappCard = userCanManageWhatsApp ? (
+    <WhatsAppSettingsCard
+      ref={whatsappCardRef}
+      headingAs={userIsGeneralManager ? "h3" : "h2"}
+      scopeTag={userIsGeneralManager ? "Por ministério" : ""}
+      onDirtyChange={setWhatsappDirty}
+      onSaveSuccess={(msg) => {
+        broadcastWorkspaceSync();
+        announce(msg);
+        toast.success(msg);
+      }}
+      onSaveError={(msg) => {
+        announce(msg);
+        toast.error(msg);
+      }}
+    />
+  ) : null;
+
+  const QrHeadingTag = userIsGeneralManager ? "h3" : "h2";
+
+  const qrCard = userCanViewQr ? (
+    <section className={styles.card} aria-labelledby={qrHeadingId}>
+      <div className={styles.cardHeader}>
+        <div>
+          <QrHeadingTag id={qrHeadingId} className={styles.cardTitle}>
+            QR Code de check-in
+          </QrHeadingTag>
+          <p className={styles.cardSubtitle}>
+            Imprima e fixe em um lugar visível da igreja. No dia, o voluntário
+            lê o código para confirmar presença.
+          </p>
+        </div>
+        {userIsGeneralManager && (
+          <span className={styles.scopeTag}>Geral da igreja</span>
+        )}
+      </div>
+
+      {qrLoadError && (
+        <div className={styles.errorBanner} role="alert">
+          <AlertCircleIcon className={styles.errorIcon} />
+          <span>{qrLoadError}</span>
+        </div>
+      )}
+
+      <div className={styles.qrLayout}>
+        <div className={styles.qrStage}>
+          {isLoadingQr ? (
+            <div
+              className={styles.qrSkeleton}
+              role="status"
+              aria-label="Carregando QR Code de check-in"
+            />
+          ) : qrMatrix ? (
+            <div className={styles.qrFrame}>
+              <svg
+                role="img"
+                aria-label="QR Code oficial de check-in da igreja"
+                viewBox={`0 0 ${qrMatrix.size + 8} ${qrMatrix.size + 8}`}
+                className={styles.qrSvg}
+                shapeRendering="crispEdges"
+              >
+                <rect
+                  width={qrMatrix.size + 8}
+                  height={qrMatrix.size + 8}
+                  fill="#ffffff"
+                />
+                {qrMatrix.modules.map((row, rIdx) =>
+                  row.map((isDark, cIdx) =>
+                    isDark ? (
+                      <rect
+                        key={`${rIdx}-${cIdx}`}
+                        x={cIdx + 4}
+                        y={rIdx + 4}
+                        width={1}
+                        height={1}
+                        fill="#0f172a"
+                      />
+                    ) : null,
+                  ),
+                )}
+              </svg>
+            </div>
+          ) : (
+            <div className={styles.qrUnavailable}>
+              <QrCodeIcon />
+              <span>QR Code indisponível</span>
+            </div>
+          )}
+
+          {formattedQrUpdatedAt && (
+            <p className={styles.metaText}>
+              <ClockIcon />
+              <span>Gerado em {formattedQrUpdatedAt}</span>
+            </p>
+          )}
+        </div>
+
+        <div className={styles.qrSide}>
+          <ul className={styles.guideList} aria-label="Como funciona">
+            {CHECK_IN_GUIDE.map((item) => (
+              <li key={item.text} className={styles.guideItem}>
+                <span className={styles.guideIcon} aria-hidden="true">
+                  {item.icon}
+                </span>
+                <span>{item.text}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div className={styles.downloadList}>
+            <div className={styles.downloadRow}>
+              <span className={styles.optionIcon} aria-hidden="true">
+                <DownloadIcon />
+              </span>
+              <span className={styles.optionText}>
+                <span className={styles.optionTitle}>Banner do Servus</span>
+                <span className={styles.optionDesc}>
+                  Cartaz pronto para imprimir.
+                </span>
+              </span>
+              <button
+                type="button"
+                className={styles.primaryPill}
+                disabled={!canDownloadQr}
+                aria-busy={exportingKind === "servus"}
+                onClick={handleExportServus}
+              >
+                {exportingKind === "servus" ? "Gerando..." : "Baixar"}
+              </button>
+            </div>
+
+            <div className={styles.downloadRow}>
+              <span className={styles.optionIcon} aria-hidden="true">
+                <QrCodeIcon />
+              </span>
+              <span className={styles.optionText}>
+                <span className={styles.optionTitle}>Só o QR Code</span>
+                <span className={styles.optionDesc}>
+                  Em alta resolução, para usar em artes próprias.
+                </span>
+              </span>
+              <button
+                type="button"
+                className={styles.pillButton}
+                disabled={!canDownloadQr}
+                aria-busy={exportingKind === "raw"}
+                onClick={handleExportRaw}
+              >
+                {exportingKind === "raw" ? "Baixando..." : "Baixar"}
+              </button>
+            </div>
+          </div>
+
+          {!userCanRotateQr && (
+            <p className={styles.metaText}>
+              <ShieldCheckIcon />
+              <span>Só administradores podem redefinir o QR Code.</span>
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  ) : null;
 
   return (
     <div className={styles.page}>
@@ -462,10 +658,13 @@ export function SettingsView() {
           <p className={styles.pageSubtitle}>{headerSubtitle}</p>
         </div>
 
-        {userIsDeveloper && (
+        {userCanAccessSettings && (
           <FloatingSaveButton
             isSaving={isSaving}
-            disabled={isLoading || !hasUnsavedChanges}
+            disabled={
+              (userIsDeveloper && isLoading && !whatsappDirty) ||
+              !hasUnsavedChanges
+            }
             onClick={handleSave}
           />
         )}
@@ -549,144 +748,44 @@ export function SettingsView() {
         </section>
       )}
 
-      <section className={styles.card} aria-labelledby={qrHeadingId}>
-        <div className={styles.cardHeader}>
-          <div>
-            <h2 id={qrHeadingId} className={styles.cardTitle}>
-              QR Code de check-in
-            </h2>
-            <p className={styles.cardSubtitle}>
-              Imprima e fixe em um lugar visível da igreja. No dia, o voluntário
-              lê o código para confirmar presença.
-            </p>
-          </div>
-        </div>
-
-        {qrLoadError && (
-          <div className={styles.errorBanner} role="alert">
-            <AlertCircleIcon className={styles.errorIcon} />
-            <span>{qrLoadError}</span>
-          </div>
-        )}
-
-        <div className={styles.qrLayout}>
-          <div className={styles.qrStage}>
-            {isLoadingQr ? (
-              <div
-                className={styles.qrSkeleton}
-                role="status"
-                aria-label="Carregando QR Code de check-in"
-              />
-            ) : qrMatrix ? (
-              <div className={styles.qrFrame}>
-                <svg
-                  role="img"
-                  aria-label="QR Code oficial de check-in da igreja"
-                  viewBox={`0 0 ${qrMatrix.size + 8} ${qrMatrix.size + 8}`}
-                  className={styles.qrSvg}
-                  shapeRendering="crispEdges"
-                >
-                  <rect
-                    width={qrMatrix.size + 8}
-                    height={qrMatrix.size + 8}
-                    fill="#ffffff"
-                  />
-                  {qrMatrix.modules.map((row, rIdx) =>
-                    row.map((isDark, cIdx) =>
-                      isDark ? (
-                        <rect
-                          key={`${rIdx}-${cIdx}`}
-                          x={cIdx + 4}
-                          y={rIdx + 4}
-                          width={1}
-                          height={1}
-                          fill="#0f172a"
-                        />
-                      ) : null,
-                    ),
-                  )}
-                </svg>
-              </div>
-            ) : (
-              <div className={styles.qrUnavailable}>
-                <QrCodeIcon />
-                <span>QR Code indisponível</span>
-              </div>
-            )}
-
-            {formattedQrUpdatedAt && (
-              <p className={styles.metaText}>
-                <ClockIcon />
-                <span>Gerado em {formattedQrUpdatedAt}</span>
+      {userIsGeneralManager ? (
+        <>
+          <section
+            className={styles.settingsGroup}
+            aria-labelledby={generalGroupHeadingId}
+          >
+            <div className={styles.groupHeader}>
+              <h2 id={generalGroupHeadingId} className={styles.groupTitle}>
+                Geral da igreja
+              </h2>
+              <p className={styles.groupSubtitle}>
+                Configurações válidas para toda a igreja.
               </p>
-            )}
-          </div>
-
-          <div className={styles.qrSide}>
-            <ul className={styles.guideList} aria-label="Como funciona">
-              {CHECK_IN_GUIDE.map((item) => (
-                <li key={item.text} className={styles.guideItem}>
-                  <span className={styles.guideIcon} aria-hidden="true">
-                    {item.icon}
-                  </span>
-                  <span>{item.text}</span>
-                </li>
-              ))}
-            </ul>
-
-            <div className={styles.downloadList}>
-              <div className={styles.downloadRow}>
-                <span className={styles.optionIcon} aria-hidden="true">
-                  <DownloadIcon />
-                </span>
-                <span className={styles.optionText}>
-                  <span className={styles.optionTitle}>Banner do Servus</span>
-                  <span className={styles.optionDesc}>
-                    Cartaz pronto para imprimir.
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  className={styles.primaryPill}
-                  disabled={!canDownloadQr}
-                  aria-busy={exportingKind === "servus"}
-                  onClick={handleExportServus}
-                >
-                  {exportingKind === "servus" ? "Gerando..." : "Baixar"}
-                </button>
-              </div>
-
-              <div className={styles.downloadRow}>
-                <span className={styles.optionIcon} aria-hidden="true">
-                  <QrCodeIcon />
-                </span>
-                <span className={styles.optionText}>
-                  <span className={styles.optionTitle}>Só o QR Code</span>
-                  <span className={styles.optionDesc}>
-                    Em alta resolução, para usar em artes próprias.
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  className={styles.pillButton}
-                  disabled={!canDownloadQr}
-                  aria-busy={exportingKind === "raw"}
-                  onClick={handleExportRaw}
-                >
-                  {exportingKind === "raw" ? "Baixando..." : "Baixar"}
-                </button>
-              </div>
             </div>
+            {qrCard}
+          </section>
 
-            {!userCanRotateQr && (
-              <p className={styles.metaText}>
-                <ShieldCheckIcon />
-                <span>Só administradores podem redefinir o QR Code.</span>
+          <section
+            className={`${styles.settingsGroup} ${styles.settingsGroupSeparated}`}
+            aria-labelledby={ministryGroupHeadingId}
+          >
+            <div className={styles.groupHeader}>
+              <h2 id={ministryGroupHeadingId} className={styles.groupTitle}>
+                Por ministério
+              </h2>
+              <p className={styles.groupSubtitle}>
+                Preferências individuais para cada ministério que você lidera.
               </p>
-            )}
-          </div>
-        </div>
-      </section>
+            </div>
+            {whatsappCard}
+          </section>
+        </>
+      ) : (
+        <>
+          {whatsappCard}
+          {qrCard}
+        </>
+      )}
 
       {(userCanRotateQr || userIsDeveloper) && (
         <section

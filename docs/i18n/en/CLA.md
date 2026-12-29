@@ -13,7 +13,7 @@ This Contributor License Agreement ("Agreement") defines the terms under which y
 
 - **"Maintainers"**: Daniel Rodrigues da Rocha and Davi Rodrigues da Rocha, and anyone who succeeds them in the rights of this Agreement under Section 8.
 - **"You"**: the person accepting this Agreement.
-- **"Project"**: the Servus software and its documentation, published in the [DanVi-Solutions/ServusApp](https://github.com/DanVi-Solutions/ServusApp) repository and any replacement repository.
+- **"Project"**: the Servus software and its documentation, published in the [DunoTech/ServusApp](https://github.com/DunoTech/ServusApp) repository and any replacement repository.
 - **"Contribution"**: any work (code, documentation, images, translations, or other material) that You submit to the Project via Pull Request, patch, issue, comment, or any other means, intending it to be included in the Project.
 
 ## 2. Copyright License

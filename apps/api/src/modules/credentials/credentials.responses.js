@@ -60,9 +60,20 @@ const ownPhone = z.string().nullable().meta({
   example: "+5561999998888",
 });
 
-export const ownCredential = credential.extend({ phone: ownPhone });
+const ownWhatsappPreference = z.boolean().meta({
+  description: "Se a própria pessoa deseja receber avisos pelo WhatsApp.",
+  example: true,
+});
 
-export const ownCredentialWithNumber = credentialWithNumber.extend({ phone: ownPhone });
+export const ownCredential = credential.extend({
+  phone: ownPhone,
+  whatsappNotificationsEnabled: ownWhatsappPreference,
+});
+
+export const ownCredentialWithNumber = credentialWithNumber.extend({
+  phone: ownPhone,
+  whatsappNotificationsEnabled: ownWhatsappPreference,
+});
 
 export const credentialWithOptionalNumber = credential.extend({
   credentialNumber: credentialNumber.nullable().meta({
@@ -97,4 +108,7 @@ export const transferReviewed = z.object({
   credential: credential.optional().meta({ description: "Presente quando aprovada: a pessoa já no ministério novo." }),
 });
 
-export const ownCredentialWithOptionalNumber = credentialWithOptionalNumber.extend({ phone: ownPhone });
+export const ownCredentialWithOptionalNumber = credentialWithOptionalNumber.extend({
+  phone: ownPhone,
+  whatsappNotificationsEnabled: ownWhatsappPreference,
+});

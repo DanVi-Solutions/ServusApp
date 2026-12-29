@@ -36,4 +36,4 @@ export const asksForPhone = (credential) => !isAdmin(credential);
 export const samePhone = (a, b) => nationalDigitsOf(a) === nationalDigitsOf(b);
 
 export const PHONE_USAGE_HELP =
-  "Seu telefone é necessário para funções da plataforma, como os avisos pelo WhatsApp, que serão lançados em breve. Ele não é exibido para outros membros.";
+  "Seu telefone é usado para avisos importantes das suas escalas pelo WhatsApp, quando ativo na igreja e no seu perfil. Ele não é exibido para outros membros.";
