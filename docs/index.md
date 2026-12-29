@@ -30,7 +30,7 @@ hide:
       <div class="svs-actions">
         <a class="svs-btn svs-btn--primary" href="guia-de-uso/primeiros-passos/">Começar pelo Guia de Uso</a>
         <a class="svs-btn svs-btn--secondary" href="implantacao/docker-compose/">Como implantar o projeto</a>
-        <a class="svs-btn svs-btn--secondary" href="https://github.com/DanVi-Solutions/ServusApp" target="_blank" rel="noopener">Ver no GitHub</a>
+        <a class="svs-btn svs-btn--secondary" href="https://github.com/DunoTech/ServusApp" target="_blank" rel="noopener">Ver no GitHub</a>
       </div>
     </div>
 

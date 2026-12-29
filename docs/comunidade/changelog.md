@@ -4,7 +4,7 @@ Histórico de versões estáveis do **Servus**, gerado a partir das releases ofi
 
 ---
 
-## [1.3.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.2.0...v1.3.0) — 2026-12-14
+## [1.3.0](https://github.com/DunoTech/ServusApp/compare/v1.2.0...v1.3.0) — 2026-12-14
 
 ### Funcionalidades
 
@@ -52,7 +52,7 @@ Histórico de versões estáveis do **Servus**, gerado a partir das releases ofi
 
 ---
 
-## [1.2.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.1.0...v1.2.0) — 2026-12-11
+## [1.2.0](https://github.com/DunoTech/ServusApp/compare/v1.1.0...v1.2.0) — 2026-12-11
 
 ### Funcionalidades
 
@@ -92,7 +92,7 @@ Histórico de versões estáveis do **Servus**, gerado a partir das releases ofi
 
 ---
 
-## [1.1.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.0.0...v1.1.0) — 2026-12-09
+## [1.1.0](https://github.com/DunoTech/ServusApp/compare/v1.0.0...v1.1.0) — 2026-12-09
 
 ### Funcionalidades
 

@@ -17,7 +17,7 @@ Servus is packaged to run in Docker containers with PostgreSQL 16, the REST API 
 ### 1. Clone the repository and prepare environment files
 
 ```sh
-git clone https://github.com/DanVi-Solutions/ServusApp.git
+git clone https://github.com/DunoTech/ServusApp.git
 cd ServusApp
 make setup
 ```

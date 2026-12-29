@@ -14,7 +14,7 @@ This guide covers everything needed to run the Servus monorepo locally for devel
 1. Clone the repository and enter the project directory:
 
    ```bash
-   git clone https://github.com/DanVi-Solutions/ServusApp.git
+   git clone https://github.com/DunoTech/ServusApp.git
    cd ServusApp
    ```
 

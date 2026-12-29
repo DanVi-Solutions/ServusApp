@@ -1,8 +1,8 @@
 site_name: Servus
-site_url: https://danvi-solutions.github.io/ServusApp/
+site_url: https://dunotech.github.io/ServusApp/
 site_description: Escalas, agenda e ministérios da sua igreja em um só lugar.
-repo_name: DanVi-Solutions/ServusApp
-repo_url: https://github.com/DanVi-Solutions/ServusApp
+repo_name: DunoTech/ServusApp
+repo_url: https://github.com/DunoTech/ServusApp
 copyright: Copyright &copy; 2026 Servus · Daniel Rodrigues da Rocha &amp; Davi Rodrigues da Rocha
 
 theme:
@@ -49,7 +49,7 @@ extra:
   generator: false
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/DanVi-Solutions/ServusApp
+      link: https://github.com/DunoTech/ServusApp
       name: Repositório no GitHub
 
 plugins:

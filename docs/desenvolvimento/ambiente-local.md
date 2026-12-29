@@ -18,7 +18,7 @@ Este guia mostra como configurar o ambiente de desenvolvimento completo do **Ser
 ## Setup inicial
 
 ```sh
-git clone https://github.com/DanVi-Solutions/ServusApp.git
+git clone https://github.com/DunoTech/ServusApp.git
 cd ServusApp
 make setup
 ```
