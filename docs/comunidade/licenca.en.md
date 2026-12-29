@@ -6,7 +6,7 @@
 
 ## Plain-Language Summary
 
-*(This summary is provided for convenience; in case of any discrepancy, the official text in [`LICENSE.md`](https://github.com/DanVi-Solutions/ServusApp/blob/main/LICENSE.md) in the repository prevails.)*
+*(This summary is provided for convenience; in case of any discrepancy, the official text in [`LICENSE.md`](https://github.com/DunoTech/ServusApp/blob/main/LICENSE.md) in the repository prevails.)*
 
 ### What is permitted
 - **Use free of charge** for noncommercial purposes — including personal use and use by **churches**, ministries, educational institutions, and nonprofit organizations;

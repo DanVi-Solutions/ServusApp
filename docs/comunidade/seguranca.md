@@ -17,7 +17,7 @@ Corrigimos vulnerabilidades de segurança exclusivamente na versão atual da bra
 
 Envie seu relato em privado por um dos canais oficiais:
 
-1. **GitHub Security Advisories (recomendado):** na aba **Security** do repositório `DanVi-Solutions/ServusApp`, clique em **Report a vulnerability**.
+1. **GitHub Security Advisories (recomendado):** na aba **Security** do repositório `DunoTech/ServusApp`, clique em **Report a vulnerability**.
 2. **E-mail:** `servus.suporte@gmail.com` com o assunto `[SEGURANÇA]`.
 
 ### O que incluir no relato

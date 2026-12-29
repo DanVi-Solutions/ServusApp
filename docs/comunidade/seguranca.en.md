@@ -17,7 +17,7 @@ We fix security vulnerabilities exclusively on the current version of the **`mai
 
 Send your report privately through one of our official channels:
 
-1. **GitHub Security Advisories (recommended):** on the **Security** tab of `DanVi-Solutions/ServusApp`, click **Report a vulnerability**.
+1. **GitHub Security Advisories (recommended):** on the **Security** tab of `DunoTech/ServusApp`, click **Report a vulnerability**.
 2. **Email:** `servus.suporte@gmail.com` with the subject `[SECURITY]`.
 
 ### What to include in your report
