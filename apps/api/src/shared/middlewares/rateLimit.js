@@ -68,10 +68,7 @@ export const pushSubscriptionRateLimit = createLimiter(
   "Muitas alterações de inscrição de notificação. Tente novamente em alguns minutos.",
 );
 
-export const checkInRateLimit = createLimiter(
-  30,
-  "Muitas tentativas de check-in. Tente novamente em alguns minutos.",
-);
+export const checkInRateLimit = createLimiter(30, "Muitas tentativas de check-in. Tente novamente em alguns minutos.");
 
 export const checkInQrRotateRateLimit = createLimiter(
   10,
@@ -83,4 +80,14 @@ export const tooManyAttemptsResponse = { description: "Muitas tentativas; aguard
 export const returnScreenStreamRateLimit = createLimiter(
   120,
   "Muitas conexões da tela de retorno. Tente novamente em alguns minutos.",
+);
+
+export const whatsappWebhookRateLimit = createLimiter(
+  600,
+  "Muitas notificações de webhook recebidas. Tente novamente em alguns minutos.",
+);
+
+export const whatsappSettingsRateLimit = createLimiter(
+  60,
+  "Muitas alterações de configuração do WhatsApp. Tente novamente em alguns minutos.",
 );

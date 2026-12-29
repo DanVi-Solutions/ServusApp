@@ -58,10 +58,10 @@ export function PrivacyPolicyView() {
             <strong>Telefone:</strong> o seu número de telefone, pedido no
             primeiro acesso e que você pode alterar em{" "}
             <strong>Meu perfil</strong>. Administradores não informam telefone.
-            Ele será usado em funções da plataforma, como os avisos pelo
-            WhatsApp, que ainda não estão disponíveis. Quando esses avisos forem
-            lançados, esta Política será atualizada para informar o serviço
-            usado no envio.
+            Ele pode ser usado para enviar avisos importantes das suas escalas
+            pelo WhatsApp, quando esse recurso estiver ativo na igreja e no seu
+            ministério. Você pode silenciar ou reativar esses avisos quando
+            quiser em <strong>Meu perfil</strong>.
           </li>
           <li>
             <strong>Disponibilidade e ausências:</strong> os dias e períodos em
@@ -196,6 +196,14 @@ export function PrivacyPolicyView() {
             (como Google, Apple ou Mozilla).
           </li>
           <li>
+            <strong>WhatsApp (Meta):</strong> quando os avisos pelo WhatsApp
+            estiverem ativos, o seu telefone, o seu nome e os dados básicos da
+            escala (nome, ministério, data e horário) são enviados à{" "}
+            <strong>WhatsApp Business Platform (Meta)</strong> apenas para
+            entregar o aviso. Nos registros internos de envio e custo, o número
+            de telefone não fica salvo em texto aberto.
+          </li>
+          <li>
             <strong>Músicas e letras:</strong> ao buscar uma música, só o nome
             da música ou do artista é enviado a catálogos públicos de músicas e
             letras. As capas e as prévias de áudio são carregadas direto desses
@@ -234,7 +242,9 @@ export function PrivacyPolicyView() {
           <li>
             <strong>Notificações:</strong> as lidas são apagadas depois de 15
             dias, e as demais depois de 60 dias. Avisos sobre uma escala são
-            apagados um dia depois dela.
+            apagados um dia depois dela. Registros técnicos de entrega pelo
+            WhatsApp são apagados depois de 90 dias, ficando apenas os totais
+            mensais sem nomes ou telefones por 12 meses.
           </li>
           <li>
             <strong>Demandas concluídas:</strong> são apagadas 15 dias depois de

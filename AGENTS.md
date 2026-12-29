@@ -134,6 +134,8 @@ O hook `.husky/pre-commit` roda o lint-staged **só nos arquivos preparados** (`
 
 Módulo novo: exporte o router e registre-o em `src/routes.js`.
 
+- **WhatsApp (`src/modules/whatsapp/`):** usa a Meta Cloud API com 12 templates nomeados (`servus_*`, 10 chaves em `WhatsAppEventKey`; o lembrete 24h usa a chave única `SCHEDULE_REMINDER` com template próprio para presença pendente ou confirmada). Hierarquia estrita: `DEVELOPER` controla apenas travas técnicas e tarifa unitária de referência (`unitCostCents`), sem permissão para alterar o limite mensal ou a política da igreja; `ADMINISTRATOR` (checagem estrita, sem `DEVELOPER`) altera o limite mensal em R$ (`monthlyBudgetCents`), aplica toggles globais em `"Todos os ministérios"` (sincronizando todos) e também pode configurar cada ministério individualmente; `GENERAL_MANAGER` acessa `/settings` para configurar os próprios ministérios (`DEPARTMENT_MANAGER` recebe `403`); membros podem silenciar seus próprios avisos em **Meu perfil** (`whatsappNotificationsEnabled`). Relatórios: `ADMINISTRATOR` vê as sub-abas `WhatsApp e gastos` (padrão, com atalho para ajustar o limite em `/settings`) e `Ministérios e escalas`; `DEVELOPER` vê apenas `WhatsApp e gastos` (somente leitura) e recebe `403` em `GET /reports`.
+
 ### Convenções
 
 - **Fábricas com injeção.** Serviços e controllers são `createXService({ repository, notifier, now, audit } = {})`, com uma instância padrão exportada. Relógio, repositório e efeitos externos entram por parâmetro.

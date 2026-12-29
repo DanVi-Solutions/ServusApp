@@ -29,14 +29,10 @@ export function createCredential({ name, role, departmentIds = [] }) {
 export async function regenerateCredentialNumber(id) {
   const result = await apiRequest(
     `/credentials/${encodeURIComponent(id)}/credential-number`,
-    { method: "POST" }
+    { method: "POST" },
   );
 
-  if (
-    result.ok &&
-    result.data?.accessToken &&
-    result.data?.refreshToken
-  ) {
+  if (result.ok && result.data?.accessToken && result.data?.refreshToken) {
     const current = getStoredSession();
     const {
       accessToken,
@@ -87,7 +83,7 @@ export function setCredentialDepartments(id, departmentIds) {
 
 export function transferCredentialDepartment(
   id,
-  { fromDepartmentId, toDepartmentId }
+  { fromDepartmentId, toDepartmentId },
 ) {
   return apiRequest(`/credentials/${encodeURIComponent(id)}/transfer`, {
     method: "POST",
@@ -101,7 +97,12 @@ export function deleteCredential(id) {
   });
 }
 
-export async function updateMyCredential({ name, username, phone }) {
+export async function updateMyCredential({
+  name,
+  username,
+  phone,
+  whatsappNotificationsEnabled,
+}) {
   const body = {};
   if (typeof phone === "string" && phone.trim()) {
     body.phone = phone.trim();
@@ -111,6 +112,9 @@ export async function updateMyCredential({ name, username, phone }) {
   }
   if (typeof username === "string" && normalizeUsername(username)) {
     body.username = normalizeUsername(username);
+  }
+  if (typeof whatsappNotificationsEnabled === "boolean") {
+    body.whatsappNotificationsEnabled = whatsappNotificationsEnabled;
   }
 
   const result = await apiRequest("/credentials/me", {

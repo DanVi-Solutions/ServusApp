@@ -109,17 +109,10 @@ export function createCredentialsService({
 
   async function activateWithFixedNumber(id, credentialNumber, data = {}) {
     try {
-      const result = await repository.activateWithHashedNumber(
-        id,
-        hashCredentialNumber(credentialNumber),
-        data,
-      );
+      const result = await repository.activateWithHashedNumber(id, hashCredentialNumber(credentialNumber), data);
       return withOwnPhone(result, withCredentialNumber(result, credentialNumber));
     } catch (error) {
-      if (
-        isUniqueViolationOn(error, "credential_number") ||
-        isUniqueViolationOn(error, "credential_number_hash")
-      ) {
+      if (isUniqueViolationOn(error, "credential_number") || isUniqueViolationOn(error, "credential_number_hash")) {
         throw AppError.conflict("Não foi possível confirmar este código. Gere um novo código e tente novamente.");
       }
       throw error;
@@ -246,11 +239,19 @@ export function createCredentialsService({
       return activateWithNewHashedNumber(auth.id, {}, auth.role);
     },
 
-    async updateMe(auth, { name, username, phone }) {
+    async updateMe(auth, { name, username, phone, whatsappNotificationsEnabled }) {
       assertPhoneFitsRole(auth, phone, { required: false });
+      if (isAdmin(auth) && whatsappNotificationsEnabled !== undefined) {
+        throw AppError.unprocessable("Administradores e desenvolvedores não recebem avisos pelo WhatsApp");
+      }
       if (username) await ensureUsernameAvailable(username, auth.id);
       const updated = await translateUsernameConflict(() =>
-        repository.update(auth.id, { ...(name && { name }), ...(username && { username }), ...(phone && { phone }) }),
+        repository.update(auth.id, {
+          ...(name && { name }),
+          ...(username && { username }),
+          ...(phone && { phone }),
+          ...(whatsappNotificationsEnabled !== undefined && { whatsappNotificationsEnabled }),
+        }),
       );
       return withOwnPhone(updated, toPublicCredential(updated));
     },
