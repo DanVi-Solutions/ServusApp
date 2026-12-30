@@ -32,8 +32,8 @@ const schema = z.object({
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
   WHATSAPP_API_VERSION: z
     .string()
-    .regex(/^v\d+\.\d+$/, "WHATSAPP_API_VERSION precisa seguir o formato v22.0")
-    .default("v22.0"),
+    .regex(/^v\d+\.\d+$/, "WHATSAPP_API_VERSION precisa seguir o formato v27.0")
+    .default("v27.0"),
   WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
   WHATSAPP_APP_SECRET: z.string().optional(),
   WHATSAPP_DEFAULT_UNIT_COST_CENTS: z.coerce.number().int().min(0).max(10000).default(5),

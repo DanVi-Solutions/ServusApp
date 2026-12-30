@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import Link from "next/link";
+import { DunoLogo } from "@/components/brand/DunoLogo";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangleIcon,
@@ -519,6 +520,10 @@ export function LoginForm() {
             </Link>
           ))}
         </nav>
+        <p className={styles.producer}>
+          <span>Produzido por</span>
+          <DunoLogo className={styles.producerLogo} />
+        </p>
       </footer>
 
       <div className="visually-hidden" aria-live="polite" role="status">

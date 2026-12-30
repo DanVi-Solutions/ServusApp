@@ -201,12 +201,14 @@ Procure aqui antes de criar. Caminhos relativos a `apps/web/src/`.
 | Salvar em página longa       | `components/ui/FloatingSaveButton`                               |
 | Gaveta de formulário         | `components/ui/FormDrawer.module.css` e `lib/rightDrawer.js`     |
 | Sucesso ao salvar            | `closeDrawerAfterSave` ou `closeDialogWithSuccess`               |
+| Aviso que pede uma ação      | `components/ui/ActionNotice` (`warning` ou `danger`)             |
 | Aviso passageiro             | `useToast()`: `success` e `error`                                |
 | Carregamento                 | `components/ui/Skeleton`, no formato do conteúdo final           |
 | Explicação curta             | `components/ui/HelpHint`                                         |
 | Ícones                       | `components/ui/icons.jsx`                                        |
 | Barra de rolagem             | `components/ui/AutoHideScrollbar`, já ativo em todo o app        |
 | Marca                        | `components/brand/ServusLockup`                                  |
+| Marca do Duno, que produz    | `components/brand/DunoLogo`, com a cor `--duno-ink`              |
 | Exportação em PNG            | `features/exports/`                                              |
 
 ### Botões

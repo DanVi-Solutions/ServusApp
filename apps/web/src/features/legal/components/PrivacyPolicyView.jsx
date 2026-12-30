@@ -1,4 +1,7 @@
-import { DATA_CONTROLLERS } from "@/features/legal/legalDocuments";
+import {
+  DATA_CONTROLLERS,
+  PRODUCER_NAME,
+} from "@/features/legal/legalDocuments";
 import {
   ContactEmail,
   InternalLink,
@@ -35,9 +38,13 @@ export function PrivacyPolicyView() {
 
       <LegalSection title="2. Quem é responsável pelos seus dados">
         <LegalParagraph>
-          Os controladores dos dados tratados no Servus são{" "}
-          <strong>{DATA_CONTROLLERS}</strong>, responsáveis pelo aplicativo. A
-          liderança da igreja usa o Servus para organizar os ministérios e tem
+          O Servus é um produto do <strong>{PRODUCER_NAME}</strong>, iniciativa
+          fundada por <strong>{DATA_CONTROLLERS}</strong>, que são os
+          controladores dos dados tratados no Servus e respondem pelo
+          aplicativo.
+        </LegalParagraph>
+        <LegalParagraph>
+          A liderança da igreja usa o Servus para organizar os ministérios e tem
           acesso aos dados conforme a função de cada líder.
         </LegalParagraph>
         <LegalParagraph>
@@ -243,7 +250,7 @@ export function PrivacyPolicyView() {
             <strong>Notificações:</strong> as lidas são apagadas depois de 15
             dias, e as demais depois de 60 dias. Avisos sobre uma escala são
             apagados um dia depois dela. Registros técnicos de entrega pelo
-            WhatsApp são apagados depois de 90 dias, ficando apenas os totais
+            WhatsApp são apagados em até 90 dias, ficando apenas os totais
             mensais sem nomes ou telefones por 12 meses.
           </li>
           <li>
