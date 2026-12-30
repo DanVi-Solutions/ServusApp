@@ -320,6 +320,8 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
   gap: 10px;
   width: 100%;
   margin-block-start: 22px;
@@ -332,7 +334,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 50px;
+  min-block-size: 50px;
   padding-inline: 16px;
   border: 0;
   border-radius: 999px;
@@ -345,9 +347,37 @@
     transform 0.15s ease;
 }
 
+.actions > .cancelButton,
+.actions > .confirmButton {
+  flex: 1 0 auto;
+  max-inline-size: 100%;
+  padding: 10px 18px;
+  line-height: 1.25;
+}
+
 .cancelButton {
   background-color: var(--surface-chip);
   color: var(--ink-primary);
+}
+
+.actions > .cancelButton {
+  max-block-size: 80px;
+  transition:
+    background-color 0.15s ease,
+    transform 0.15s ease,
+    max-inline-size 380ms var(--ease-out-expo),
+    max-block-size 380ms var(--ease-out-expo),
+    min-block-size 380ms var(--ease-out-expo),
+    padding 380ms var(--ease-out-expo),
+    margin 380ms var(--ease-out-expo),
+    border-width 380ms var(--ease-out-expo),
+    opacity 200ms ease;
+}
+
+.actions:has([data-save-state="saving"], [data-save-done]) > .cancelButton {
+  max-block-size: 0;
+  min-block-size: 0;
+  padding-block: 0;
 }
 
 .cancelButton:active:not(:disabled) {
@@ -361,6 +391,7 @@
 }
 
 .confirmButton svg {
+  flex-shrink: 0;
   width: 18px;
   height: 18px;
 }
