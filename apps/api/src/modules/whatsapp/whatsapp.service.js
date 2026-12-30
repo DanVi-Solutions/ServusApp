@@ -852,9 +852,8 @@ export function createWhatsAppService({
         projectedMonthCents = Math.max(projectedMonthCents, spentCents + upcomingScheduledRemindersCostCents);
       }
 
-      const budgetCents = isCurrentMonth
-        ? config.monthlyBudgetCents
-        : (selectedSummary?.budgetCentsSnapshot ?? config.monthlyBudgetCents);
+      const closedMonthSummary = isCurrentMonth ? null : summaryMap.get(selectedYm);
+      const budgetCents = closedMonthSummary ? closedMonthSummary.budgetCentsSnapshot : config.monthlyBudgetCents;
       const hasBudget = budgetCents !== null && budgetCents !== undefined;
       const remainingCents = hasBudget ? Math.max(0, budgetCents - spentCents) : null;
       const percentUsed =

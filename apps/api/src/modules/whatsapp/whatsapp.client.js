@@ -39,7 +39,7 @@ export function verifyWebhookSignature(rawBody, signatureHeader, appSecret = env
 export function createWhatsAppClient({ fetchImpl = globalThis.fetch, envConfig = env } = {}) {
   const accessToken = envConfig.WHATSAPP_ACCESS_TOKEN || "";
   const phoneNumberId = envConfig.WHATSAPP_PHONE_NUMBER_ID || "";
-  const apiVersion = envConfig.WHATSAPP_API_VERSION || "v22.0";
+  const apiVersion = envConfig.WHATSAPP_API_VERSION || "v27.0";
   const webhookVerifyToken = envConfig.WHATSAPP_WEBHOOK_VERIFY_TOKEN || "";
   const appSecret = envConfig.WHATSAPP_APP_SECRET || "";
   const isConfigured = Boolean(accessToken && phoneNumberId);
@@ -80,7 +80,7 @@ export function createWhatsAppClient({ fetchImpl = globalThis.fetch, envConfig =
       const payload = {
         messaging_product: "whatsapp",
         recipient_type: "individual",
-        to: recipient,
+        to: `+${recipient}`,
         type: "template",
         template: {
           name: templateName,

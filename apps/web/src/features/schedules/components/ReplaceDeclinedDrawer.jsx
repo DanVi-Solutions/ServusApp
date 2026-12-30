@@ -171,23 +171,21 @@ export function ReplaceDeclinedDrawer({ event, person, onClose }) {
       }}
       onClose={handleDialogClose}
     >
-      <div className={styles.scheduleDrawerHeader}>
-        <div>
-          <h2 id={titleId} className={styles.scheduleDrawerTitle}>
-            Substituir {person.name}
-          </h2>
-        </div>
-
+      <div className={formStyles.header}>
         <button
           ref={closeBtnRef}
           type="button"
           aria-label="Fechar substituição"
           disabled={isSaving}
-          className={styles.drawerCloseButton}
+          className={actionStyles.closeButton}
           onClick={closeDrawer}
         >
           <CloseIcon />
         </button>
+
+        <h2 id={titleId} className={actionStyles.title}>
+          Substituir {person.name}
+        </h2>
       </div>
 
       <div className={styles.scheduleDrawerForm}>

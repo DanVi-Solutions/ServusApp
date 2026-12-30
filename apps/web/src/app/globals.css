@@ -4,6 +4,7 @@
   --surface-light: #eef2f8;
   --surface-workspace: #eef2f8;
   --brand-night: #05070c;
+  --duno-ink: #0b1030;
   --brand-ribbon-from: #021b30;
   --brand-ribbon-to: #08093a;
   --workspace-ribbon-from: #d6e6ff;
@@ -239,6 +240,7 @@
   --workspace-ribbon-from: #0a2440;
   --workspace-ribbon-to: #0b1d4d;
   --splash-bg: var(--brand-night);
+  --duno-ink: #f1ecff;
   --splash-ribbon-from: var(--brand-ribbon-from);
   --splash-ribbon-to: var(--brand-ribbon-to);
   --splash-word: #ffffff;

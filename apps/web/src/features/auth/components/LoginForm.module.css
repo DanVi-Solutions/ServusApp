@@ -350,6 +350,23 @@
   gap: 0.25rem 1rem;
 }
 
+.producer {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-block-start: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--ink-secondary);
+}
+
+.producerLogo {
+  width: auto;
+  height: 0.85rem;
+  color: var(--duno-ink);
+}
+
 .copyright,
 .privacyLink {
   font-size: 0.75rem;

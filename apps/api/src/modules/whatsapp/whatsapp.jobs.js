@@ -11,13 +11,18 @@ const SUMMARY_RETENTION_MONTHS = 12;
 export async function rollupAndPurgeWhatsAppDeliveries({ repository = whatsappRepository, now = new Date() } = {}) {
   const currentYm = toZoned(now).toPlainDate().toPlainYearMonth();
   const closedMonths = await repository.listDeliveryYearMonthsBefore(currentYm.toString());
-  const config = await repository.getConfig();
+  const [config, existingSummaries] = await Promise.all([
+    repository.getConfig(),
+    repository.getMonthlySummaries(closedMonths.map(({ yearMonth }) => yearMonth)),
+  ]);
+  const summaryByMonth = new Map(existingSummaries.map((summary) => [summary.yearMonth, summary]));
 
   let rolledUp = 0;
   for (const { yearMonth } of closedMonths) {
     const deliveries = await repository.getMonthDeliveries(yearMonth);
     if (deliveries.length === 0) continue;
     const agg = aggregateDeliveries(deliveries);
+    const existingSummary = summaryByMonth.get(yearMonth);
     await repository.upsertMonthlySummary(yearMonth, {
       totalAttempted: agg.totalAttempted,
       totalSent: agg.sent,
@@ -27,16 +32,19 @@ export async function rollupAndPurgeWhatsAppDeliveries({ repository = whatsappRe
       totalBlockedBudget: agg.blockedBudget,
       billableCount: agg.billableCount,
       estimatedCostCents: agg.estimatedCostCents,
-      budgetCentsSnapshot: config.monthlyBudgetCents,
+      budgetCentsSnapshot: existingSummary ? existingSummary.budgetCentsSnapshot : config.monthlyBudgetCents,
       byDepartment: agg.byDepartment,
       byEvent: agg.byEvent,
     });
     rolledUp += 1;
   }
 
-  const detailedBefore = new Date(now.getTime() - DETAILED_RETENTION_DAYS * DAY);
+  const detailedUntilYearMonth = toZoned(new Date(now.getTime() - DETAILED_RETENTION_DAYS * DAY))
+    .toPlainDate()
+    .toPlainYearMonth()
+    .toString();
   const summaryBeforeYearMonth = currentYm.subtract({ months: SUMMARY_RETENTION_MONTHS }).toString();
-  const purged = await repository.purgeOldRecords({ detailedBefore, summaryBeforeYearMonth });
+  const purged = await repository.purgeOldRecords({ detailedUntilYearMonth, summaryBeforeYearMonth });
 
   return { rolledUp, ...purged };
 }

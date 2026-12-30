@@ -279,7 +279,7 @@ function createInMemoryHarness({
   const client = {
     isConfigured: clientConfigured,
     webhookConfigured: true,
-    apiVersion: "v22.0",
+    apiVersion: "v27.0",
     maxMonthlyLimitCents,
     webhookVerifyToken,
     appSecret,

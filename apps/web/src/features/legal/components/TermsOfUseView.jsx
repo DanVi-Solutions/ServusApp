@@ -1,5 +1,6 @@
 import {
   DATA_CONTROLLERS,
+  PRODUCER_NAME,
   SOURCE_CODE_LICENSE_URL,
   SOURCE_CODE_URL,
 } from "@/features/legal/legalDocuments";
@@ -186,7 +187,8 @@ export function TermsOfUseView() {
       <LegalSection title="8. Autoria e código-fonte">
         <LegalParagraph>
           O Servus, incluindo o nome, o logotipo, o visual e o código, foi
-          criado por <strong>{DATA_CONTROLLERS}</strong>.
+          criado por <strong>{DATA_CONTROLLERS}</strong>, fundadores do{" "}
+          <strong>{PRODUCER_NAME}</strong>, que produz o aplicativo.
         </LegalParagraph>
         <LegalList>
           <li>
@@ -274,7 +276,8 @@ export function TermsOfUseView() {
 
       <LegalSection title="13. Lei aplicável e contato">
         <LegalParagraph>
-          Estes Termos seguem as leis brasileiras. O Servus é mantido por{" "}
+          Estes Termos seguem as leis brasileiras. O Servus é mantido pelo{" "}
+          <strong>{PRODUCER_NAME}</strong>, iniciativa de{" "}
           <strong>{DATA_CONTROLLERS}</strong>. Dúvidas, pedidos ou problemas
           podem ser enviados para <ContactEmail />.
         </LegalParagraph>

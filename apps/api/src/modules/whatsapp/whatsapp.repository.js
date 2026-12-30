@@ -438,9 +438,9 @@ export const whatsappRepository = {
     });
   },
 
-  async purgeOldRecords({ detailedBefore, summaryBeforeYearMonth }) {
+  async purgeOldRecords({ detailedUntilYearMonth, summaryBeforeYearMonth }) {
     const [deliveries, summaries] = await prisma.$transaction([
-      prisma.whatsAppDelivery.deleteMany({ where: { createdAt: { lt: detailedBefore } } }),
+      prisma.whatsAppDelivery.deleteMany({ where: { yearMonth: { lte: detailedUntilYearMonth } } }),
       prisma.whatsAppMonthlySummary.deleteMany({ where: { yearMonth: { lt: summaryBeforeYearMonth } } }),
     ]);
     return { deliveries: deliveries.count, summaries: summaries.count };

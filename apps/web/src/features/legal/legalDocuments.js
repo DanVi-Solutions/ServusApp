@@ -3,6 +3,8 @@ export const LEGAL_DOCUMENTS = [
   { href: "/termos", label: "Termos de Uso" },
 ];
 
+export const PRODUCER_NAME = "Duno";
+
 export const DATA_CONTROLLERS =
   "Daniel Rodrigues da Rocha e Davi Rodrigues da Rocha";
 

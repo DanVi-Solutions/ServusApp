@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionNotice } from "@/components/ui/ActionNotice";
 import { ActionDialog } from "@/components/ui/ActionDialog";
 import { QuickActions } from "@/components/ui/QuickActions";
 import {
@@ -789,27 +790,16 @@ export function AgendaView() {
       </header>
 
       {nextYearPlanningUrgent && canEdit && (
-        <section
-          className={styles.planningBanner}
-          aria-label="Planejamento da Agenda Anual liberado"
-        >
-          <div className={styles.planningBannerMain}>
-            <span className={styles.planningBannerIconWrap} aria-hidden="true">
-              <CalendarDaysIcon />
-            </span>
-
-            <div className={styles.planningBannerBody}>
-              <h2 className={styles.planningBannerTitle}>
-                {nextYearPlanningUrgent.year
-                  ? `Agenda Anual de ${nextYearPlanningUrgent.year} liberada`
-                  : "Próximo ciclo da Agenda Anual liberado"}
-              </h2>
-              <p className={styles.planningBannerNote}>
-                Os novos meses já estão liberados para planejar o ano.
-              </p>
-            </div>
-          </div>
-        </section>
+        <ActionNotice
+          label="Planejamento da Agenda Anual liberado"
+          icon={<CalendarDaysIcon />}
+          title={
+            nextYearPlanningUrgent.year
+              ? `Agenda Anual de ${nextYearPlanningUrgent.year} liberada`
+              : "Próximo ciclo da Agenda Anual liberado"
+          }
+          detail="Os novos meses já estão liberados para planejar o ano."
+        />
       )}
 
       {isLoading && !agendaWindow ? (

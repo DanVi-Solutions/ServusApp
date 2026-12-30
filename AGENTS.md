@@ -234,7 +234,8 @@ Assinantes de SSE (`liturgy.events.js`), avanço automático, jobs e rate limit 
 - **Gaveta nova:** registre em `WorkspaceRightDrawerHost.jsx` e abra com `openWorkspaceDrawer`. Os detalhes estão no DESIGN.md.
 - **Origem externa nova** (imagem, áudio, API): ajuste a CSP em `next.config.mjs` e cite o serviço na Política de Privacidade.
 - **Política de Privacidade e Termos de Uso** (`features/legal/`): descrevem o comportamento real do app. Atualize-os, com o `updatedAt`, quando mudar dado pessoal coletado, quem o vê, prazo de retenção, uso da câmera, serviço externo, página pública ou regra de exclusão de conta.
-- `NEXT_PUBLIC_API_HOST` é embutida no build. Mudar o valor exige novo build.
+- `NEXT_PUBLIC_API_HOST` e `NEXT_PUBLIC_SITE_URL` são embutidas no build. Mudar o valor exige novo build.
+- **Endereço do site:** use sempre `SITE_URL` (`lib/siteUrl.js`), nunca um domínio escrito na tela. Sem `NEXT_PUBLIC_SITE_URL`, vale o domínio de produção.
 - O service worker cuida apenas de notificações: **não há modo offline**.
 - `features/*/data/mock*.js` são restos do protótipo. Não use em código novo. Só `mockScheduleData.js` ainda é importado, como valor inicial do contexto.
 - Há dois `useSortableList` diferentes: o de `lib/` atende às escalas, e o de `features/liturgy/hooks/`, à programação.
