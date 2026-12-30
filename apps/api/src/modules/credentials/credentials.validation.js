@@ -13,11 +13,7 @@ export const username = z
   .trim()
   .toLowerCase()
   .transform((value) => value.replace(/^@/, ""))
-  .pipe(
-    z
-      .string()
-      .regex(/^[a-z0-9_.]{3,15}$/, "Use de 3 a 15 caracteres: letras, números, _ ou ."),
-  )
+  .pipe(z.string().regex(/^[a-z0-9_.]{3,15}$/, "Use de 3 a 15 caracteres: letras, números, _ ou ."))
   .meta({
     description:
       "Apelido único (3 a 15 caracteres: letras, números, `_` ou `.`). O `@` inicial é opcional; " +
@@ -89,8 +85,20 @@ export const completeRecoveryBody = z.object({
 });
 
 export const updateMeBody = z
-  .object({ name: name.optional(), username: username.optional(), phone: phone.optional() })
-  .refine((data) => data.name || data.username || data.phone, "Informe name, username e/ou phone");
+  .object({
+    name: name.optional(),
+    username: username.optional(),
+    phone: phone.optional(),
+    whatsappNotificationsEnabled: z.boolean().optional(),
+  })
+  .refine(
+    (data) =>
+      data.name !== undefined ||
+      data.username !== undefined ||
+      data.phone !== undefined ||
+      data.whatsappNotificationsEnabled !== undefined,
+    "Informe name, username, phone e/ou whatsappNotificationsEnabled",
+  );
 
 export const usernameQuery = z.object({ username });
 

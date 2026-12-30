@@ -42,6 +42,7 @@ import {
   UsersIcon,
 } from "@/components/ui/icons";
 import { usePrivateWorkspace } from "@/components/layout/PrivateShell";
+import { ActionNotice } from "@/components/ui/ActionNotice";
 import { ActionDialog } from "@/components/ui/ActionDialog";
 import { QuickActions } from "@/components/ui/QuickActions";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -646,6 +647,9 @@ function EventSongsSection({
   );
 }
 
+const describeEventMoment = (event) =>
+  `${event.title} · ${event.fullDateLabel}, ${event.time}`;
+
 export function MonthlyScheduleView() {
   const {
     activeMinistry,
@@ -660,8 +664,8 @@ export function MonthlyScheduleView() {
     notifySongsChanged,
     broadcastWorkspaceSync,
   } = usePrivateWorkspace();
-  const canManageAgendaConflicts =
-    isAdmin(currentUser) || hasScheduleManagementRole(currentUser);
+  const showUrgentScheduleActions =
+    !isAdmin(currentUser) && hasScheduleManagementRole(currentUser);
   const toast = useToast();
 
   const roleCode = resolveRoleCode(currentUser);
@@ -749,7 +753,7 @@ export function MonthlyScheduleView() {
   const [expandedSongsScheduleId, setExpandedSongsScheduleId] = useState("");
 
   const loadAgendaConflicts = useCallback(async () => {
-    if (!canManageAgendaConflicts) {
+    if (!showUrgentScheduleActions) {
       setPendingAgendaConflicts([]);
       return [];
     }
@@ -757,7 +761,7 @@ export function MonthlyScheduleView() {
     if (!res.ok || !Array.isArray(res.data)) return [];
     setPendingAgendaConflicts(res.data);
     return res.data;
-  }, [canManageAgendaConflicts]);
+  }, [showUrgentScheduleActions]);
 
   const openAgendaConflictsDrawer = useCallback(
     (conflictsToOpen) => {
@@ -1318,19 +1322,21 @@ export function MonthlyScheduleView() {
     );
   };
 
-  const declinesToResolve = events.flatMap((eventItem) =>
-    eventItem.published &&
-    Date.parse(eventItem.scheduleAt) > nowMs &&
-    canResolveDeclinesOf(eventItem.ministryId)
-      ? eventItem.assignments
-          .filter(
-            (person) =>
-              person.changeStatus === "DECLINED" &&
-              person.memberId !== currentUser?.id,
-          )
-          .map((person) => ({ event: eventItem, person }))
-      : [],
-  );
+  const declinesToResolve = userIsAdmin
+    ? []
+    : events.flatMap((eventItem) =>
+        eventItem.published &&
+        Date.parse(eventItem.scheduleAt) > nowMs &&
+        canResolveDeclinesOf(eventItem.ministryId)
+          ? eventItem.assignments
+              .filter(
+                (person) =>
+                  person.changeStatus === "DECLINED" &&
+                  person.memberId !== currentUser?.id,
+              )
+              .map((person) => ({ event: eventItem, person }))
+          : [],
+      );
   const nextDeclineToResolve = declinesToResolve[0] ?? null;
 
   const handleOpenSubstitutionDrawer = () => {
@@ -1373,6 +1379,7 @@ export function MonthlyScheduleView() {
 
   const triggerUrgentAction = useCallback(
     async (actionType) => {
+      if (userIsAdmin) return false;
       if (
         actionType === "AGENDA_SCHEDULE_CONFLICTS" ||
         actionType === "conflicts"
@@ -2713,30 +2720,17 @@ export function MonthlyScheduleView() {
       </header>
 
       {pendingAgendaConflicts.length > 0 && (
-        <section
-          className={`${styles.substitutionBanner} ${styles.conflictBanner}`}
-          aria-label="Conflito entre escalas"
+        <ActionNotice
+          tone="danger"
+          label="Conflito entre escalas"
+          icon={<CalendarConflictIcon />}
+          title={
+            pendingAgendaConflicts.length === 1
+              ? "Há 1 conflito entre escalas"
+              : `Há ${pendingAgendaConflicts.length} conflitos entre escalas`
+          }
+          detail="Defina se são o mesmo evento ou eventos diferentes."
         >
-          <div className={styles.substitutionMain}>
-            <span
-              className={`${styles.substitutionIconWrap} ${styles.conflictIconWrap}`}
-              aria-hidden="true"
-            >
-              <CalendarConflictIcon />
-            </span>
-
-            <div className={styles.substitutionBody}>
-              <h2 className={styles.substitutionTitle}>
-                {pendingAgendaConflicts.length === 1
-                  ? "Há 1 conflito entre escalas"
-                  : `Há ${pendingAgendaConflicts.length} conflitos entre escalas`}
-              </h2>
-              <p className={styles.bannerNote}>
-                Defina se são o mesmo evento ou eventos diferentes.
-              </p>
-            </div>
-          </div>
-
           <button
             type="button"
             className={styles.detailsButton}
@@ -2745,27 +2739,16 @@ export function MonthlyScheduleView() {
             <span>Resolver conflitos</span>
             <ArrowRightIcon />
           </button>
-        </section>
+        </ActionNotice>
       )}
 
       {pendingReceivedRequest && (
-        <section
-          className={styles.substitutionBanner}
-          aria-label="Solicitação de substituição"
+        <ActionNotice
+          label="Solicitação de substituição"
+          icon={<SwapIcon />}
+          title={`${pendingReceivedRequest.credential?.name} indicou você para uma substituição`}
+          detail="Veja a escala e responda se pode assumir a vaga."
         >
-          <div className={styles.substitutionMain}>
-            <span className={styles.substitutionIconWrap} aria-hidden="true">
-              <SwapIcon />
-            </span>
-
-            <div className={styles.substitutionBody}>
-              <h2 className={styles.substitutionTitle}>
-                {pendingReceivedRequest.credential?.name} indicou você para uma
-                substituição
-              </h2>
-            </div>
-          </div>
-
           <button
             type="button"
             className={styles.detailsButton}
@@ -2774,38 +2757,23 @@ export function MonthlyScheduleView() {
             <span>Mais detalhes</span>
             <ArrowRightIcon />
           </button>
-        </section>
+        </ActionNotice>
       )}
 
       {nextDeclineToResolve && (
-        <section
-          className={styles.substitutionBanner}
-          aria-label="Voluntário precisa ser substituído"
+        <ActionNotice
+          label="Voluntário precisa ser substituído"
+          icon={<SwapIcon />}
+          title={`${nextDeclineToResolve.person.name} não pode participar`}
+          tag={
+            declinesToResolve.length > 1
+              ? `Mais ${declinesToResolve.length - 1} ${
+                  declinesToResolve.length === 2 ? "pendente" : "pendentes"
+                }`
+              : null
+          }
+          detail={`${describeEventMoment(nextDeclineToResolve.event)}. Ninguém foi indicado para a vaga.`}
         >
-          <div className={styles.substitutionMain}>
-            <span className={styles.substitutionIconWrap} aria-hidden="true">
-              <SwapIcon />
-            </span>
-
-            <div className={styles.substitutionBody}>
-              <h2 className={styles.substitutionTitle}>
-                {nextDeclineToResolve.person.name} não pode participar de{" "}
-                {nextDeclineToResolve.event.title} (
-                {nextDeclineToResolve.event.fullDateLabel},{" "}
-                {nextDeclineToResolve.event.time}) e não indicou ninguém
-              </h2>
-              {declinesToResolve.length > 1 && (
-                <p className={styles.bannerNote}>
-                  Mais {declinesToResolve.length - 1}{" "}
-                  {declinesToResolve.length === 2
-                    ? "pessoa aguarda"
-                    : "pessoas aguardam"}{" "}
-                  substituição.
-                </p>
-              )}
-            </div>
-          </div>
-
           <button
             type="button"
             className={styles.detailsButton}
@@ -2816,52 +2784,37 @@ export function MonthlyScheduleView() {
             <SwapIcon />
             <span>Substituir</span>
           </button>
-        </section>
+        </ActionNotice>
       )}
 
       {rejectedRequest && (
-        <section
-          className={styles.substitutionBanner}
-          aria-label="Substituição recusada"
+        <ActionNotice
+          label="Substituição recusada"
+          icon={<SwapIcon />}
+          title={`${rejectedRequest.substituteName} recusou assumir sua vaga`}
+          detail={describeEventMoment(rejectedRequest.target)}
         >
-          <div className={styles.substitutionMain}>
-            <span className={styles.substitutionIconWrap} aria-hidden="true">
-              <SwapIcon />
-            </span>
-
-            <div className={styles.substitutionBody}>
-              <h2 className={styles.substitutionTitle}>
-                {rejectedRequest.substituteName} recusou assumir sua vaga em{" "}
-                {rejectedRequest.target.title} (
-                {rejectedRequest.target.fullDateLabel},{" "}
-                {rejectedRequest.target.time})
-              </h2>
-            </div>
-          </div>
-
-          <div className={styles.bannerActions}>
-            <button
-              type="button"
-              className={`${styles.cardActionButton} ${styles.cardWithdrawButton} ${styles.heroActionButton}`}
-              onClick={() => handleOpenAbsenceModal(rejectedRequest.target)}
-            >
-              Indicar outra pessoa
-            </button>
-            <button
-              type="button"
-              className={styles.detailsButton}
-              onClick={() =>
-                openConfirmModal({
-                  type: "confirm-presence",
-                  attendance: rejectedRequest.target,
-                })
-              }
-            >
-              <CheckCircleIcon />
-              <span>Vou participar</span>
-            </button>
-          </div>
-        </section>
+          <button
+            type="button"
+            className={`${styles.cardActionButton} ${styles.cardWithdrawButton} ${styles.heroActionButton}`}
+            onClick={() => handleOpenAbsenceModal(rejectedRequest.target)}
+          >
+            Indicar outra pessoa
+          </button>
+          <button
+            type="button"
+            className={styles.detailsButton}
+            onClick={() =>
+              openConfirmModal({
+                type: "confirm-presence",
+                attendance: rejectedRequest.target,
+              })
+            }
+          >
+            <CheckCircleIcon />
+            <span>Vou participar</span>
+          </button>
+        </ActionNotice>
       )}
 
       {nextUserSchedule && (

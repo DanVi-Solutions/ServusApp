@@ -77,6 +77,15 @@ describe("reportsService.overview — permissões", () => {
     await expect(service.overview(makeActor(ROLES.VOLUNTEER), {})).rejects.toMatchObject({ statusCode: 403 });
   });
 
+  test("bloqueia DEVELOPER com 403 pois acompanha apenas gastos de WhatsApp", async () => {
+    const service = createReportsService({
+      repository: createRepoMock(),
+      now: () => FIXED_NOW,
+      getWindow: FIXED_WINDOW,
+    });
+    await expect(service.overview(makeActor(ROLES.DEVELOPER, []), {})).rejects.toMatchObject({ statusCode: 403 });
+  });
+
   test("SCHEDULER_MANAGER acessa seus ministérios mas recebe 403 ao pedir outro ministério", async () => {
     const repo = createRepoMock();
     const service = createReportsService({
@@ -942,12 +951,12 @@ describe("snapshots mensais e integração com cleanup", () => {
     expect(adminAll.alerts.overdueDemands.map((d) => d.id)).toEqual(["d-overdue"]);
     expect(adminAll.alerts.dueSoonDemands.map((d) => d.id)).toEqual(["d-soon"]);
 
-    const devFilteredNoDemands = await serviceWithDemands.overview(makeActor(ROLES.DEVELOPER, []), {
+    const adminFilteredNoDemands = await serviceWithDemands.overview(makeActor(ROLES.ADMINISTRATOR, []), {
       departmentId: DEPT_2.id,
     });
-    expect(devFilteredNoDemands.alerts.demandsEnabled).toBe(false);
-    expect(devFilteredNoDemands.alerts.overdueDemands).toEqual([]);
-    expect(devFilteredNoDemands.alerts.dueSoonDemands).toEqual([]);
+    expect(adminFilteredNoDemands.alerts.demandsEnabled).toBe(false);
+    expect(adminFilteredNoDemands.alerts.overdueDemands).toEqual([]);
+    expect(adminFilteredNoDemands.alerts.dueSoonDemands).toEqual([]);
 
     const serviceNoDeptHasDemands = createReportsService({
       repository: createRepoMock({

@@ -101,6 +101,28 @@ enum AgendaScheduleConflictStatus {
   KEPT_BOTH
 }
 
+enum WhatsAppEventKey {
+  SCHEDULE_ASSIGNED
+  SCHEDULE_REMINDER
+  SCHEDULE_RESCHEDULED
+  SCHEDULE_CANCELLED
+  SCHEDULE_UNASSIGNED
+  CHANGE_REQUEST_RECEIVED
+  CHANGE_REQUEST_ACCEPTED
+  CHANGE_REQUEST_REJECTED
+  ASSIGNMENT_DECLINED
+  UNAVAILABILITY_CONFLICT
+}
+
+enum WhatsAppDeliveryStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  BLOCKED_BUDGET
+}
+
 // SCHEMAS:
 model Credential {
   id                   String           @id @default(uuid(7)) @db.Uuid
@@ -114,6 +136,7 @@ model Credential {
   credentialNumberEncrypted String?          @map("credential_number_encrypted") @db.Text
   credentialNumberExpiresAt DateTime?        @map("credential_number_expires_at") @db.Timestamptz(6)
   worshipService            WorshipService?  @map("worship_service")
+  whatsappNotificationsEnabled Boolean       @default(true) @map("whatsapp_notifications_enabled")
 
   availabilities         Availability[]
   departments            CredentialDepartment[] @relation("CredentialDepartments")
@@ -132,6 +155,7 @@ model Credential {
   addedScheduleSongs       ScheduleSong[]            @relation("ScheduleSongAddedBy")
   liturgyViews             LiturgyViewer[]
   resolvedAgendaConflicts  AgendaScheduleConflict[]  @relation("AgendaConflictResolver")
+  whatsappDeliveries       WhatsAppDelivery[]
 
   @@map("credential")
 }
@@ -187,6 +211,8 @@ model Department {
   agendaEvents    AgendaEventDepartment[]
   reportSnapshots MonthlyReportSnapshot[]
   agendaScheduleConflicts AgendaScheduleConflict[]
+  whatsappPolicy          DepartmentWhatsAppPolicy?
+  whatsappDeliveries      WhatsAppDelivery[]
 
   @@map("department")
 }
@@ -643,4 +669,85 @@ model MonthlyReportSnapshot {
   @@unique([departmentId, yearMonth])
   @@index([yearMonth])
   @@map("monthly_report_snapshot")
+}
+
+model WhatsAppConfig {
+  id                      String    @id @default("default") @db.VarChar(32)
+  developerMasterEnabled  Boolean   @default(true) @map("developer_master_enabled")
+  adminMasterEnabled      Boolean   @default(true) @map("admin_master_enabled")
+  unitCostCents           Int       @default(5) @map("unit_cost_cents")
+  monthlyBudgetCents      Int?      @map("monthly_budget_cents")
+  developerDisabledEvents String[]  @default([]) @map("developer_disabled_events") @db.VarChar(40)
+  adminDisabledEvents     String[]  @default([]) @map("admin_disabled_events") @db.VarChar(40)
+  developerUpdatedAt      DateTime? @map("developer_updated_at") @db.Timestamptz(6)
+  adminUpdatedAt          DateTime? @map("admin_updated_at") @db.Timestamptz(6)
+  updatedAt               DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("whatsapp_config")
+}
+
+model DepartmentWhatsAppPolicy {
+  departmentId        String   @id @map("department_id") @db.Uuid
+  enabled             Boolean  @default(true)
+  disabledEvents      String[] @default([]) @map("disabled_events") @db.VarChar(40)
+  adminEnabled        Boolean  @default(true) @map("admin_enabled")
+  adminDisabledEvents String[] @default([]) @map("admin_disabled_events") @db.VarChar(40)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@map("department_whatsapp_policy")
+}
+
+model WhatsAppDelivery {
+  id                 String                 @id @default(uuid(7)) @db.Uuid
+  yearMonth          String                 @map("year_month") @db.Char(7)
+  eventKey           WhatsAppEventKey       @map("event_key")
+  templateName       String                 @map("template_name") @db.VarChar(80)
+  departmentId       String?                @map("department_id") @db.Uuid
+  credentialId       String?                @map("credential_id") @db.Uuid
+  recipientPhoneHash String                 @map("recipient_phone_hash") @db.Char(64)
+  idempotencyKey     String?                @unique @map("idempotency_key") @db.VarChar(128)
+  providerMessageId  String?                @unique @map("provider_message_id") @db.VarChar(160)
+  status             WhatsAppDeliveryStatus @default(QUEUED)
+  billable           Boolean                @default(true)
+  pricingCategory    String?                @map("pricing_category") @db.VarChar(32)
+  estimatedCostCents Int                    @default(0) @map("estimated_cost_cents")
+  errorCode          String?                @map("error_code") @db.VarChar(40)
+  errorMessage       String?                @map("error_message") @db.VarChar(255)
+  sentAt             DateTime?              @map("sent_at") @db.Timestamptz(6)
+  deliveredAt        DateTime?              @map("delivered_at") @db.Timestamptz(6)
+  readAt             DateTime?              @map("read_at") @db.Timestamptz(6)
+  failedAt           DateTime?              @map("failed_at") @db.Timestamptz(6)
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  credential Credential? @relation(fields: [credentialId], references: [id], onDelete: SetNull)
+
+  @@index([yearMonth, status])
+  @@index([yearMonth, departmentId])
+  @@index([yearMonth, eventKey])
+  @@index([createdAt])
+  @@map("whatsapp_delivery")
+}
+
+model WhatsAppMonthlySummary {
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  yearMonth           String   @unique @map("year_month") @db.Char(7)
+  totalAttempted      Int      @default(0) @map("total_attempted")
+  totalSent           Int      @default(0) @map("total_sent")
+  totalDelivered      Int      @default(0) @map("total_delivered")
+  totalRead           Int      @default(0) @map("total_read")
+  totalFailed         Int      @default(0) @map("total_failed")
+  totalBlockedBudget  Int      @default(0) @map("total_blocked_budget")
+  billableCount       Int      @default(0) @map("billable_count")
+  estimatedCostCents  Int      @default(0) @map("estimated_cost_cents")
+  budgetCentsSnapshot Int?     @map("budget_cents_snapshot")
+  byDepartment        Json     @default("[]") @map("by_department")
+  byEvent             Json     @default("[]") @map("by_event")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("whatsapp_monthly_summary")
 }

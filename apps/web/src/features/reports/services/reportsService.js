@@ -85,6 +85,16 @@ export function formatRateDisplay(rate) {
   return typeof rate === "number" ? `${rate}%` : "—";
 }
 
+const BRL_FORMATTER = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
+
+export function formatCurrencyCentsPt(cents) {
+  const value = Number(cents ?? 0) / 100;
+  return BRL_FORMATTER.format(Number.isFinite(value) ? value : 0);
+}
+
 export function fetchLeadershipReport({
   departmentId = "",
   period = "cycle",
@@ -96,4 +106,15 @@ export function fetchLeadershipReport({
   if (historyMonths) params.set("historyMonths", String(historyMonths));
   const query = params.toString();
   return apiRequest(`/reports${query ? `?${query}` : ""}`);
+}
+
+export function fetchWhatsAppReport({
+  yearMonth = "",
+  historyMonths = 6,
+} = {}) {
+  const params = new URLSearchParams();
+  if (yearMonth) params.set("yearMonth", yearMonth);
+  if (historyMonths) params.set("historyMonths", String(historyMonths));
+  const query = params.toString();
+  return apiRequest(`/whatsapp/report${query ? `?${query}` : ""}`);
 }

@@ -14,9 +14,7 @@ const schema = z.object({
   PORT: z.coerce.number().int().positive().default(3333),
   DATABASE_URL: z.string().min(1, "DATABASE_URL é obrigatória"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET precisa ter pelo menos 32 caracteres"),
-  CREDENTIAL_NUMBER_SECRET: z
-    .string()
-    .min(32, "CREDENTIAL_NUMBER_SECRET precisa ter pelo menos 32 caracteres"),
+  CREDENTIAL_NUMBER_SECRET: z.string().min(32, "CREDENTIAL_NUMBER_SECRET precisa ter pelo menos 32 caracteres"),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
   APP_TIME_ZONE: z
     .string()
@@ -30,6 +28,16 @@ const schema = z.object({
     .string()
     .regex(/^(mailto:|https:\/\/)/, "VAPID_SUBJECT precisa começar com mailto: ou https://")
     .optional(),
+  WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_API_VERSION: z
+    .string()
+    .regex(/^v\d+\.\d+$/, "WHATSAPP_API_VERSION precisa seguir o formato v27.0")
+    .default("v27.0"),
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
+  WHATSAPP_APP_SECRET: z.string().optional(),
+  WHATSAPP_DEFAULT_UNIT_COST_CENTS: z.coerce.number().int().min(0).max(10000).default(5),
+  WHATSAPP_MAX_MONTHLY_LIMIT_CENTS: z.coerce.number().int().positive().default(1000000),
 });
 
 const parsed = schema.safeParse(process.env);

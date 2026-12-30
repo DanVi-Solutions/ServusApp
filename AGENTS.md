@@ -134,6 +134,8 @@ O hook `.husky/pre-commit` roda o lint-staged **só nos arquivos preparados** (`
 
 Módulo novo: exporte o router e registre-o em `src/routes.js`.
 
+- **WhatsApp (`src/modules/whatsapp/`):** usa a Meta Cloud API com 12 templates nomeados (`servus_*`, 10 chaves em `WhatsAppEventKey`; o lembrete 24h usa a chave única `SCHEDULE_REMINDER` com template próprio para presença pendente ou confirmada). Hierarquia estrita: `DEVELOPER` controla apenas travas técnicas e tarifa unitária de referência (`unitCostCents`), sem permissão para alterar o limite mensal ou a política da igreja; `ADMINISTRATOR` (checagem estrita, sem `DEVELOPER`) altera o limite mensal em R$ (`monthlyBudgetCents`), aplica toggles globais em `"Todos os ministérios"` (sincronizando todos) e também pode configurar cada ministério individualmente; `GENERAL_MANAGER` acessa `/settings` para configurar os próprios ministérios (`DEPARTMENT_MANAGER` recebe `403`); membros podem silenciar seus próprios avisos em **Meu perfil** (`whatsappNotificationsEnabled`). Relatórios: `ADMINISTRATOR` vê as sub-abas `WhatsApp e gastos` (padrão, com atalho para ajustar o limite em `/settings`) e `Ministérios e escalas`; `DEVELOPER` vê apenas `WhatsApp e gastos` (somente leitura) e recebe `403` em `GET /reports`.
+
 ### Convenções
 
 - **Fábricas com injeção.** Serviços e controllers são `createXService({ repository, notifier, now, audit } = {})`, com uma instância padrão exportada. Relógio, repositório e efeitos externos entram por parâmetro.
@@ -232,7 +234,8 @@ Assinantes de SSE (`liturgy.events.js`), avanço automático, jobs e rate limit 
 - **Gaveta nova:** registre em `WorkspaceRightDrawerHost.jsx` e abra com `openWorkspaceDrawer`. Os detalhes estão no DESIGN.md.
 - **Origem externa nova** (imagem, áudio, API): ajuste a CSP em `next.config.mjs` e cite o serviço na Política de Privacidade.
 - **Política de Privacidade e Termos de Uso** (`features/legal/`): descrevem o comportamento real do app. Atualize-os, com o `updatedAt`, quando mudar dado pessoal coletado, quem o vê, prazo de retenção, uso da câmera, serviço externo, página pública ou regra de exclusão de conta.
-- `NEXT_PUBLIC_API_HOST` é embutida no build. Mudar o valor exige novo build.
+- `NEXT_PUBLIC_API_HOST` e `NEXT_PUBLIC_SITE_URL` são embutidas no build. Mudar o valor exige novo build.
+- **Endereço do site:** use sempre `SITE_URL` (`lib/siteUrl.js`), nunca um domínio escrito na tela. Sem `NEXT_PUBLIC_SITE_URL`, vale o domínio de produção.
 - O service worker cuida apenas de notificações: **não há modo offline**.
 - `features/*/data/mock*.js` são restos do protótipo. Não use em código novo. Só `mockScheduleData.js` ainda é importado, como valor inicial do contexto.
 - Há dois `useSortableList` diferentes: o de `lib/` atende às escalas, e o de `features/liturgy/hooks/`, à programação.

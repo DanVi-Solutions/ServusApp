@@ -17,6 +17,7 @@ import { sessionsRouter } from "./modules/sessions/sessions.routes.js";
 import { songsRouter } from "./modules/songs/songs.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
 import { unavailabilitiesRouter } from "./modules/unavailabilities/unavailabilities.routes.js";
+import { whatsappRouter } from "./modules/whatsapp/whatsapp.routes.js";
 import { docsRoutes } from "./shared/docs/docs.routes.js";
 import { registerMountedTag } from "./shared/docs/openapi.js";
 
@@ -41,6 +42,7 @@ const modules = [
   changeRequestsRouter,
   notificationsRouter,
   reportsRouter,
+  whatsappRouter,
   systemRouter,
 ];
 

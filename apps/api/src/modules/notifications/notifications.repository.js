@@ -223,16 +223,7 @@ export const notificationsRepository = {
   scheduleConflictReviewersOf(departmentId) {
     return ids(
       prisma.credential.findMany({
-        where: {
-          status: { in: RECIPIENT_STATUSES },
-          OR: [
-            { role: { in: ["ADMINISTRATOR", "DEVELOPER"] } },
-            {
-              role: { in: SCHEDULE_MANAGER_ROLES },
-              departments: { some: { departmentId, pending: false } },
-            },
-          ],
-        },
+        where: { ...activeMemberOf(departmentId), role: { in: SCHEDULE_MANAGER_ROLES } },
         select: { id: true },
       }),
     );
@@ -288,10 +279,8 @@ export const notificationsRepository = {
       prisma.credential.findMany({
         where: {
           status: { in: RECIPIENT_STATUSES },
-          OR: [
-            { role: "ADMINISTRATOR" },
-            { role: { in: SCHEDULE_MANAGER_ROLES }, departments: { some: { pending: false } } },
-          ],
+          role: { in: SCHEDULE_MANAGER_ROLES },
+          departments: { some: { pending: false } },
         },
         select: { id: true },
       }),

@@ -97,12 +97,36 @@ export function isAdmin(entityOrRole) {
   return code === ROLES.ADMINISTRATOR || code === ROLES.DEVELOPER;
 }
 
+export function isStrictAdmin(entityOrRole) {
+  return resolveRoleCode(entityOrRole) === ROLES.ADMINISTRATOR;
+}
+
 export function canAccessSettings(entityOrRole) {
   return isAtLeast(entityOrRole, ROLES.GENERAL_MANAGER);
 }
 
+export function canViewCheckInQr(entityOrRole) {
+  return isAtLeast(entityOrRole, ROLES.GENERAL_MANAGER);
+}
+
+export function canManageWhatsAppSettings(entityOrRole) {
+  return isAtLeast(entityOrRole, ROLES.GENERAL_MANAGER);
+}
+
+export function canViewWhatsAppReport(entityOrRole) {
+  return isAdmin(entityOrRole);
+}
+
+export function canEditWhatsAppBudget(entityOrRole) {
+  return isStrictAdmin(entityOrRole);
+}
+
 export function canAccessReports(actor) {
   return hasScheduleManagementRole(actor);
+}
+
+export function canViewLeadershipReports(actor) {
+  return !isDeveloper(actor) && hasScheduleManagementRole(actor);
 }
 
 export function canRotateCheckInQr(entityOrRole) {
@@ -607,6 +631,10 @@ export function formatCredentialForUi(apiCredential) {
     username,
     handle: username ? `@${username}` : "",
     phone: apiCredential.phone ?? null,
+    whatsappNotificationsEnabled:
+      typeof apiCredential.whatsappNotificationsEnabled === "boolean"
+        ? apiCredential.whatsappNotificationsEnabled
+        : true,
     role: roleLabel,
     roleCode,
     roleLabel,

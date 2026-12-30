@@ -24,6 +24,13 @@
 
 .cardHeader {
   composes: cardHeader from "../../profile/components/ProfileView.module.css";
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.cardHeader > div:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .cardTitle {
@@ -404,6 +411,21 @@ label.optionTitle {
 }
 
 @media (max-width: 639px) {
+  .cardHeader {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+
+  .cardHeader > div:first-child {
+    flex: 0 1 auto;
+  }
+
+  .scopeTag,
+  .statusChip {
+    align-self: flex-start;
+  }
+
   .dangerButton {
     width: 100%;
   }
@@ -422,4 +444,47 @@ label.optionTitle {
   .downloadRow {
     transition: none;
   }
+}
+
+.settingsGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.settingsGroupSeparated {
+  padding-block-start: 1.35rem;
+  border-block-start: 1px solid var(--border-divider);
+}
+
+.groupHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.groupTitle {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+
+.groupSubtitle {
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.scopeTag {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.71rem;
+  font-weight: 700;
+  white-space: nowrap;
 }

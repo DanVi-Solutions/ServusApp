@@ -1,4 +1,7 @@
-import { DATA_CONTROLLERS } from "@/features/legal/legalDocuments";
+import {
+  DATA_CONTROLLERS,
+  PRODUCER_NAME,
+} from "@/features/legal/legalDocuments";
 import {
   ContactEmail,
   InternalLink,
@@ -35,9 +38,13 @@ export function PrivacyPolicyView() {
 
       <LegalSection title="2. Quem é responsável pelos seus dados">
         <LegalParagraph>
-          Os controladores dos dados tratados no Servus são{" "}
-          <strong>{DATA_CONTROLLERS}</strong>, responsáveis pelo aplicativo. A
-          liderança da igreja usa o Servus para organizar os ministérios e tem
+          O Servus é um produto do <strong>{PRODUCER_NAME}</strong>, iniciativa
+          fundada por <strong>{DATA_CONTROLLERS}</strong>, que são os
+          controladores dos dados tratados no Servus e respondem pelo
+          aplicativo.
+        </LegalParagraph>
+        <LegalParagraph>
+          A liderança da igreja usa o Servus para organizar os ministérios e tem
           acesso aos dados conforme a função de cada líder.
         </LegalParagraph>
         <LegalParagraph>
@@ -58,10 +65,10 @@ export function PrivacyPolicyView() {
             <strong>Telefone:</strong> o seu número de telefone, pedido no
             primeiro acesso e que você pode alterar em{" "}
             <strong>Meu perfil</strong>. Administradores não informam telefone.
-            Ele será usado em funções da plataforma, como os avisos pelo
-            WhatsApp, que ainda não estão disponíveis. Quando esses avisos forem
-            lançados, esta Política será atualizada para informar o serviço
-            usado no envio.
+            Ele pode ser usado para enviar avisos importantes das suas escalas
+            pelo WhatsApp, quando esse recurso estiver ativo na igreja e no seu
+            ministério. Você pode silenciar ou reativar esses avisos quando
+            quiser em <strong>Meu perfil</strong>.
           </li>
           <li>
             <strong>Disponibilidade e ausências:</strong> os dias e períodos em
@@ -79,7 +86,9 @@ export function PrivacyPolicyView() {
           <li>
             <strong>Programação dos cultos:</strong> os blocos de cada culto,
             com o nome do responsável e as observações que a equipe escrever, e
-            quem recebeu acesso para acompanhar a programação.
+            quem recebeu acesso para acompanhar a programação. Durante o
+            controle ao vivo, a equipe também vê em tempo real quem está com a
+            tela de controle aberta; essa presença não fica gravada.
           </li>
           <li>
             <strong>Relatórios da liderança:</strong> números de participação
@@ -194,6 +203,14 @@ export function PrivacyPolicyView() {
             (como Google, Apple ou Mozilla).
           </li>
           <li>
+            <strong>WhatsApp (Meta):</strong> quando os avisos pelo WhatsApp
+            estiverem ativos, o seu telefone, o seu nome e os dados básicos da
+            escala (nome, ministério, data e horário) são enviados à{" "}
+            <strong>WhatsApp Business Platform (Meta)</strong> apenas para
+            entregar o aviso. Nos registros internos de envio e custo, o número
+            de telefone não fica salvo em texto aberto.
+          </li>
+          <li>
             <strong>Músicas e letras:</strong> ao buscar uma música, só o nome
             da música ou do artista é enviado a catálogos públicos de músicas e
             letras. As capas e as prévias de áudio são carregadas direto desses
@@ -232,7 +249,9 @@ export function PrivacyPolicyView() {
           <li>
             <strong>Notificações:</strong> as lidas são apagadas depois de 15
             dias, e as demais depois de 60 dias. Avisos sobre uma escala são
-            apagados um dia depois dela.
+            apagados um dia depois dela. Registros técnicos de entrega pelo
+            WhatsApp são apagados em até 90 dias, ficando apenas os totais
+            mensais sem nomes ou telefones por 12 meses.
           </li>
           <li>
             <strong>Demandas concluídas:</strong> são apagadas 15 dias depois de

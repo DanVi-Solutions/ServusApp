@@ -12,6 +12,7 @@ import { startCheckInReminderJob, startNotificationJobs } from "./modules/notifi
 import { pushConfig } from "./modules/notifications/notifications.push.js";
 import { startScheduleCleanupJob } from "./modules/schedules/schedules.cleanup.js";
 import { startSessionCleanupJob } from "./modules/sessions/sessions.cleanup.js";
+import { startWhatsAppCleanupJob } from "./modules/whatsapp/whatsapp.jobs.js";
 
 const server = app.listen(env.PORT, () => {
   console.log(`API rodando em http://localhost:${env.PORT}`);
@@ -27,6 +28,7 @@ const backgroundJobs = [
   startReturnScreenFeedJob(),
   startAutoAdvanceJob(),
   startProgramCleanupJob(),
+  startWhatsAppCleanupJob(),
 ];
 
 if (!pushConfig.enabled) {

@@ -35,7 +35,10 @@ export async function sendDueReminders({
   await notifier.send(
     due.map((assignment) => ({
       credentialId: assignment.credentialId,
-      message: messages.scheduleReminder(assignment.schedule, { confirmed: Boolean(assignment.confirmedAt) }),
+      message: messages.scheduleReminder(assignment.schedule, {
+        confirmed: Boolean(assignment.confirmedAt),
+        now,
+      }),
     })),
   );
   return due.length;
@@ -70,7 +73,10 @@ export async function warnUnconfirmedPresence({
   notifier = defaultNotifier,
   now = new Date(),
 } = {}) {
-  const started = await repository.findStartedWithoutAttendanceNotice({ from: new Date(now.getTime() - DAY), until: now });
+  const started = await repository.findStartedWithoutAttendanceNotice({
+    from: new Date(now.getTime() - DAY),
+    until: now,
+  });
   if (started.length === 0) return 0;
 
   await repository.markAttendanceNoticeSent(
@@ -110,7 +116,10 @@ export async function announceNewScheduleCycle({
 
   const releasedMonth = Temporal.PlainYearMonth.from(window.cycleMonth).add({ months: 1 }).toString();
   const recipients = await repository.everyoneWhoBuildsSchedules();
-  const sent = await notifier.to(recipients, messages.cycleOpened({ releasedMonth, lastEditableDay: window.lastEditableDay }));
+  const sent = await notifier.to(
+    recipients,
+    messages.cycleOpened({ releasedMonth, lastEditableDay: window.lastEditableDay }),
+  );
   return sent.length;
 }
 

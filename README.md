@@ -11,13 +11,13 @@
 <p>🇧🇷 <strong>Português</strong> · <a href="./README.en.md">🇺🇸 English</a></p>
 
 <p>
-  <a href="https://github.com/DanVi-Solutions/ServusApp/releases/latest"><img src="https://img.shields.io/github/v/release/DanVi-Solutions/ServusApp?label=vers%C3%A3o" alt="Versão"></a>
-  <a href="https://github.com/DanVi-Solutions/ServusApp/actions/workflows/build.yml"><img src="https://github.com/DanVi-Solutions/ServusApp/actions/workflows/build.yml/badge.svg" alt="Build"></a>
-  <a href="https://github.com/DanVi-Solutions/ServusApp/actions/workflows/lint.yml"><img src="https://github.com/DanVi-Solutions/ServusApp/actions/workflows/lint.yml/badge.svg" alt="Lint"></a>
+  <a href="https://github.com/DunoTech/ServusApp/releases/latest"><img src="https://img.shields.io/github/v/release/DunoTech/ServusApp?label=vers%C3%A3o" alt="Versão"></a>
+  <a href="https://github.com/DunoTech/ServusApp/actions/workflows/build.yml"><img src="https://github.com/DunoTech/ServusApp/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/DunoTech/ServusApp/actions/workflows/lint.yml"><img src="https://github.com/DunoTech/ServusApp/actions/workflows/lint.yml/badge.svg" alt="Lint"></a>
   <a href="./LICENSE.md"><img src="https://img.shields.io/badge/licen%C3%A7a-PolyForm%20Noncommercial-1570F2" alt="Licença PolyForm Noncommercial 1.0.0"></a>
   <img src="https://img.shields.io/badge/node-%3E%3D24.21-339933?logo=nodedotjs&logoColor=white" alt="Node.js >= 24.21">
   <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-bem--vindos-brightgreen" alt="PRs bem-vindos"></a>
-  <a href="https://cla-assistant.io/DanVi-Solutions/ServusApp"><img src="https://cla-assistant.io/readme/badge/DanVi-Solutions/ServusApp" alt="CLA assistant"></a>
+  <a href="https://cla-assistant.io/DunoTech/ServusApp"><img src="https://cla-assistant.io/readme/badge/DunoTech/ServusApp" alt="CLA assistant"></a>
 </p>
 
 <p>
@@ -87,7 +87,7 @@ O acesso se adapta ao papel de cada pessoa: administração, liderança geral, g
 **Pré-requisitos:** [Node.js](https://nodejs.org/) `>= 24.21`, npm `>= 11.19`, [Docker](https://www.docker.com/) e Make.
 
 ```sh
-git clone https://github.com/DanVi-Solutions/ServusApp.git
+git clone https://github.com/DunoTech/ServusApp.git
 cd ServusApp
 make setup
 ```

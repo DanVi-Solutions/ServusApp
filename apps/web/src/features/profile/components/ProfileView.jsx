@@ -35,6 +35,7 @@ import {
   updateProfileRequest,
 } from "@/features/profile/services/profileService";
 import { DevicePushCard } from "@/features/notifications/components/DevicePushCard";
+import { WhatsAppPreferenceCard } from "@/features/notifications/components/WhatsAppPreferenceCard";
 import {
   computeInitials,
   CREDENTIAL_STATUS,
@@ -828,6 +829,13 @@ export function ProfileView() {
       </div>
 
       {!isAdmin(currentUser) && <DevicePushCard />}
+
+      {!isAdmin(currentUser) && (
+        <WhatsAppPreferenceCard
+          currentUser={currentUser}
+          onUpdated={updateCurrentUser}
+        />
+      )}
 
       {!isAdmin(currentUser) && (
         <section

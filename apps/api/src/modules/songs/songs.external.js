@@ -5,7 +5,7 @@ const DEEZER_TRACK_URL = "https://api.deezer.com/track";
 const RECCOBEATS_AUDIO_FEATURES_URL = "https://api.reccobeats.com/v1/audio-features";
 const LRCLIB_GET_URL = "https://lrclib.net/api/get";
 const LRCLIB_SEARCH_URL = "https://lrclib.net/api/search";
-const LRCLIB_USER_AGENT = "ServusApp/1.0 (https://servus.app)";
+const LRCLIB_USER_AGENT = "ServusApp/1.0 (https://servus.dunotech.com.br)";
 
 const PITCH_CLASSES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 
@@ -26,7 +26,10 @@ function formatPitchClassKey(key, mode) {
 
 export function cleanTrackTitle(rawTitle) {
   return String(rawTitle ?? "")
-    .replace(/\s*\((?:ao vivo|live|feat\.?|ft\.?|part\.?|acústico|acoustic|deluxe|remaster(?:ed)?|versão[^)]*|version[^)]*)[^)]*\)/gi, "")
+    .replace(
+      /\s*\((?:ao vivo|live|feat\.?|ft\.?|part\.?|acústico|acoustic|deluxe|remaster(?:ed)?|versão[^)]*|version[^)]*)[^)]*\)/gi,
+      "",
+    )
     .replace(/\s*\[(?:ao vivo|live|feat\.?|ft\.?|part\.?|acústico|acoustic)[^\]]*\]/gi, "")
     .replace(/\s*[-–—]\s*(?:ao vivo|live|acústico|acoustic).*$/i, "")
     .replace(/\s+/g, " ")
@@ -79,7 +82,9 @@ export function createMusicCatalogClient({ fetchImpl = globalThis.fetch } = {}) 
         track_name: title,
         artist_name: artist,
         ...(album ? { album_name: album } : {}),
-        ...(Number.isFinite(Number(duration)) && Number(duration) > 0 ? { duration: String(Math.round(Number(duration))) } : {}),
+        ...(Number.isFinite(Number(duration)) && Number(duration) > 0
+          ? { duration: String(Math.round(Number(duration))) }
+          : {}),
       });
       const exactRecord = await fetchJsonSafe(fetchImpl, `${LRCLIB_GET_URL}?${exactParams.toString()}`, {
         headers,
@@ -186,16 +191,11 @@ export function createMusicCatalogClient({ fetchImpl = globalThis.fetch } = {}) 
         return { previewUrl: null };
       }
 
-      const payload = await fetchJsonSafe(
-        fetchImpl,
-        `${DEEZER_TRACK_URL}/${encodeURIComponent(cleanId)}`,
-        { timeoutMs: 6000 },
-      );
+      const payload = await fetchJsonSafe(fetchImpl, `${DEEZER_TRACK_URL}/${encodeURIComponent(cleanId)}`, {
+        timeoutMs: 6000,
+      });
 
-      const previewUrl =
-        typeof payload?.preview === "string" && payload.preview.trim()
-          ? payload.preview.trim()
-          : null;
+      const previewUrl = typeof payload?.preview === "string" && payload.preview.trim() ? payload.preview.trim() : null;
 
       return { previewUrl };
     },
@@ -206,11 +206,9 @@ export function createMusicCatalogClient({ fetchImpl = globalThis.fetch } = {}) 
         return { bpm: null, musicalKey: null };
       }
 
-      const payload = await fetchJsonSafe(
-        fetchImpl,
-        `${DEEZER_TRACK_URL}/${encodeURIComponent(cleanId)}`,
-        { timeoutMs: 6000 },
-      );
+      const payload = await fetchJsonSafe(fetchImpl, `${DEEZER_TRACK_URL}/${encodeURIComponent(cleanId)}`, {
+        timeoutMs: 6000,
+      });
 
       const deezerBpm = normalizeBpm(payload?.bpm);
       const isrc = typeof payload?.isrc === "string" ? payload.isrc.trim() : "";
@@ -219,19 +217,11 @@ export function createMusicCatalogClient({ fetchImpl = globalThis.fetch } = {}) 
       let musicalKey = null;
 
       if (isrc) {
-        const rb = await fetchJsonSafe(
-          fetchImpl,
-          `${RECCOBEATS_AUDIO_FEATURES_URL}?ids=${encodeURIComponent(isrc)}`,
-          {
-            headers: { Accept: "application/json" },
-            timeoutMs: 5000,
-          },
-        );
-        const feature = Array.isArray(rb)
-          ? rb[0]
-          : Array.isArray(rb?.content)
-            ? rb.content[0]
-            : null;
+        const rb = await fetchJsonSafe(fetchImpl, `${RECCOBEATS_AUDIO_FEATURES_URL}?ids=${encodeURIComponent(isrc)}`, {
+          headers: { Accept: "application/json" },
+          timeoutMs: 5000,
+        });
+        const feature = Array.isArray(rb) ? rb[0] : Array.isArray(rb?.content) ? rb.content[0] : null;
         if (feature) {
           reccobeatsBpm = normalizeBpm(feature.tempo);
           musicalKey = formatPitchClassKey(feature.key, feature.mode);
