@@ -125,7 +125,7 @@
 }
 
 .saveFooter > :not([data-save-button]) {
-  max-inline-size: 20rem;
+  max-inline-size: 100%;
   transition:
     max-inline-size 380ms var(--ease-out-expo),
     opacity 200ms ease,

@@ -40,24 +40,24 @@ O **Servus** é um aplicativo web (PWA) para igrejas organizarem seus ministéri
 
 - **Entrada sem senha e login por QR Code:** cada pessoa acessa com o próprio código de credencial ou aprova o login no computador pelo celular principal, com controle de dispositivos conectados.
 - **Respeita a rotina de cada voluntário:** disponibilidade semanal, ausências, culto de domingo preferido e bloqueio automático de conflitos de horário (`1h40`).
-- **Instalável no celular:** funciona no navegador e pode ser adicionado à tela inicial (PWA), com notificações Web Push e check-in presencial por QR Code.
+- **Instalável no celular:** funciona no navegador e pode ser adicionado à tela inicial (PWA), com notificações Web Push, avisos pelo WhatsApp e check-in presencial por QR Code.
 - **Programação ao vivo e telas de retorno:** conduza a ordem do culto em tempo real com cronômetro, avisos no palco, acompanhamento para espectadores autorizados e telas de retorno com link fixo sem login.
 
 ## Recursos
 
-| Recurso                   | O que oferece                                                                                                                                                                                                                                                                     |
-| :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Escalas**               | Rascunho e publicação, início e término, eventos de vários dias com subescalas diárias, preenchimento manual, automático ou voluntário, conflitos (`1h40`), confirmação e check-in QR até as `23:59` e PNG.                                                                       |
-| **Trocas**                | O voluntário indica um substituto do próprio ministério (respeitando o horário de término) e a escala é atualizada quando o colega aceita.                                                                                                                                        |
-| **Agenda anual**          | Calendário público sem login, eventos de vários dias, criação a partir de cultos modelo, antecedência configurável por ministério, indicação de eventos ao vivo, avisos de publicação e geração automática de escalas.                                                            |
-| **Disponibilidade**       | Rotina por turno (manhã, tarde, noite), culto de domingo preferido e períodos de ausência.                                                                                                                                                                                        |
-| **Músicas**               | Repertório de cada culto agrupado por dia, com busca de faixas, prévia de áudio, tom, BPM e letras.                                                                                                                                                                               |
-| **Programação**           | Ordem do culto em blocos com duração, reordenação por arraste, controle ao vivo em tempo real (SSE) com ajuste rápido de tempo, avanço automático, avisos em tela, histórico de execuções com variação e acompanhamento ao vivo em janela dedicada para espectadores autorizados. |
-| **Telas de retorno**      | Telas públicas com link fixo sem login, reservas com antecedência configurável (inclusive eventos de vários dias), prevenção de conflitos, contador de telas conectadas, modo descanso com relógio e próxima reserva, avisos destacados e Wake Lock.                              |
-| **Demandas**              | Tarefas internas por ministério, com prazo, múltiplos responsáveis e filtros por andamento.                                                                                                                                                                                       |
-| **Relatórios**            | Indicadores reais para a liderança (cobertura, confirmação, check-in, recusas, trocas, faltas e saúde da equipe) com snapshots mensais de 12 meses, além da visão individual.                                                                                                     |
-| **Acesso e dispositivos** | Entrada por código de credencial ou login por QR Code no computador, limite de 4 dispositivos e gestão pelo celular principal.                                                                                                                                                    |
-| **Notificações**          | Avisos no aplicativo, urgências e notificações no dispositivo (Web Push).                                                                                                                                                                                                         |
+| Recurso                   | O que oferece                                                                                                                                                                                                                                                                                                                      |
+| :------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Escalas**               | Rascunho e publicação, início e término, eventos de vários dias com subescalas diárias, preenchimento manual, automático ou voluntário, conflitos (`1h40`), confirmação e check-in QR até as `23:59` e PNG.                                                                                                                        |
+| **Trocas**                | O voluntário indica um substituto do próprio ministério (respeitando o horário de término) e a escala é atualizada quando o colega aceita.                                                                                                                                                                                         |
+| **Agenda anual**          | Calendário público sem login, eventos de vários dias, criação a partir de cultos modelo, antecedência configurável por ministério, indicação de eventos ao vivo, avisos de publicação e geração automática de escalas.                                                                                                             |
+| **Disponibilidade**       | Rotina por turno (manhã, tarde, noite), culto de domingo preferido e períodos de ausência.                                                                                                                                                                                                                                         |
+| **Músicas**               | Repertório de cada culto agrupado por dia, com busca de faixas, prévia de áudio, tom, BPM e letras.                                                                                                                                                                                                                                |
+| **Programação**           | Ordem do culto em blocos com duração, reordenação por arraste, controle ao vivo em tempo real (SSE) com ajuste rápido de tempo, presença em tempo real de quem está no controle, avanço automático, avisos em tela, histórico de execuções com variação e acompanhamento ao vivo em janela dedicada para espectadores autorizados. |
+| **Telas de retorno**      | Telas públicas com link fixo sem login, reservas com antecedência configurável (inclusive eventos de vários dias), prevenção de conflitos, contador de telas conectadas, modo descanso com relógio e próxima reserva, avisos destacados e Wake Lock.                                                                               |
+| **Demandas**              | Tarefas internas por ministério, com prazo, múltiplos responsáveis e filtros por andamento.                                                                                                                                                                                                                                        |
+| **Relatórios**            | Indicadores reais para a liderança (cobertura, confirmação, check-in, recusas, trocas, faltas e saúde da equipe) com snapshots mensais de 12 meses, visão individual, além do acompanhamento de envios e gastos do WhatsApp.                                                                                                       |
+| **Acesso e dispositivos** | Entrada por código de credencial ou login por QR Code no computador, limite de 4 dispositivos e gestão pelo celular principal.                                                                                                                                                                                                     |
+| **Notificações**          | Avisos no aplicativo, urgências, notificações no dispositivo (Web Push) e avisos pelo WhatsApp com controle por ministério, limite mensal de gastos e preferência individual no perfil.                                                                                                                                            |
 
 O acesso se adapta ao papel de cada pessoa: administração, liderança geral, gerentes de ministério, responsáveis de escala e voluntários.
 
@@ -156,6 +156,16 @@ Para licenciamento comercial, escreva para **servus.suporte@gmail.com**.
 
 ## Autores
 
-Criado e mantido por **[Daniel Rodrigues da Rocha](https://github.com/DanielRogs)** e **[Davi Rodrigues da Rocha](https://github.com/DaviRogs)**.
+Produzido pelo **[Duno](https://github.com/DunoTech)**, iniciativa fundada e mantida por **[Daniel Rodrigues da Rocha](https://github.com/DanielRogs)** e **[Davi Rodrigues da Rocha](https://github.com/DaviRogs)**.
+
+<p>
+  <a href="https://github.com/DunoTech">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./apps/web/public/brand/dunoLogo.svg">
+      <source media="(prefers-color-scheme: light)" srcset="./apps/web/public/brand/dunoLogo-dark.svg">
+      <img alt="Duno" src="./apps/web/public/brand/dunoLogo-dark.svg" width="96">
+    </picture>
+  </a>
+</p>
 
 <sub>Copyright © 2026 Daniel Rodrigues da Rocha e Davi Rodrigues da Rocha.</sub>
