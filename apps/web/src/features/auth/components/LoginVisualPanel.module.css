@@ -61,18 +61,19 @@
 
 @media (max-width: 959px) {
   .panel {
-    min-height: clamp(190px, 27dvh, 240px);
-    padding: 1.5rem 1.5rem 1.35rem;
+    flex: 1 1 auto;
+    min-height: 180px;
+    padding: 1.75rem 1.5rem 1.5rem;
   }
 
   .logoStage {
-    width: clamp(200px, 58vw, 300px);
+    width: clamp(210px, 62vw, 320px);
   }
 }
 
 @media (min-width: 600px) and (max-width: 959px) and (min-height: 501px) {
   .panel {
-    min-height: clamp(280px, 34dvh, 380px);
+    min-height: 240px;
     padding: 2.5rem 2rem;
   }
 
