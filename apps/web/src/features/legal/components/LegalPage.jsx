@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeftIcon } from "@/components/ui/icons";
 import {
   CONTACT_EMAIL,
   LEGAL_DOCUMENTS,
@@ -12,6 +11,10 @@ export function LegalPage({ href, title, intro, updatedAt, children }) {
     <div className={styles.page}>
       <header className={styles.topbar}>
         <div className={styles.topbarInner}>
+          <Link href="/" className={styles.backLink}>
+            Voltar
+          </Link>
+
           <Link
             href="/"
             className={styles.brandLink}
@@ -31,11 +34,6 @@ export function LegalPage({ href, title, intro, updatedAt, children }) {
               height={120}
               className={`${styles.brandLogo} ${styles.brandLogoDark}`}
             />
-          </Link>
-
-          <Link href="/" className={styles.backLink}>
-            <ChevronLeftIcon className={styles.backIcon} />
-            <span>Voltar ao início</span>
           </Link>
         </div>
       </header>

@@ -424,12 +424,15 @@
 
 @media (max-width: 959px) {
   .panel {
-    flex: 1;
-    padding: 2rem 1.5rem max(1.5rem, env(safe-area-inset-bottom, 0px));
+    flex: 0 0 auto;
+    min-height: 0;
+    padding: 2rem 1.5rem max(1.35rem, env(safe-area-inset-bottom, 0px));
   }
 
   .contentWrap {
-    padding-block: 0.5rem 1.25rem;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    padding-block: 0 2.25rem;
   }
 
   .header {
@@ -447,7 +450,11 @@
 
 @media (min-width: 600px) and (max-width: 959px) and (min-height: 501px) {
   .panel {
-    padding: 2.25rem 2rem 2rem;
+    padding: 2.5rem 2rem 2rem;
+  }
+
+  .contentWrap {
+    padding-block: 0 2.5rem;
   }
 
   .formCard,
@@ -476,10 +483,13 @@
 
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
   .panel {
+    min-height: 100%;
     padding: 1rem max(1.25rem, env(safe-area-inset-right, 0px)) 1rem 1.25rem;
   }
 
   .contentWrap {
+    flex: 1;
+    align-items: center;
     padding-block: 0.25rem 0.5rem;
   }
 
