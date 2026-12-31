@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -508,18 +509,24 @@ export function LoginForm() {
       </div>
 
       <footer className={styles.footer}>
-        <p className={styles.copyright}>© 2026 Servus</p>
-        <nav aria-label="Documentos legais" className={styles.legalLinks}>
-          {LEGAL_DOCUMENTS.map((document) => (
-            <Link
-              key={document.href}
-              href={document.href}
-              className={styles.privacyLink}
-            >
-              {document.label}
-            </Link>
-          ))}
-        </nav>
+        <div className={styles.legalGroup}>
+          <nav aria-label="Documentos legais" className={styles.legalLinks}>
+            {LEGAL_DOCUMENTS.map((document, index) => (
+              <Fragment key={document.href}>
+                {index > 0 && (
+                  <span className={styles.legalSeparator} aria-hidden="true">
+                    ·
+                  </span>
+                )}
+                <Link href={document.href} className={styles.privacyLink}>
+                  {document.label}
+                </Link>
+              </Fragment>
+            ))}
+          </nav>
+          <p className={styles.copyright}>© 2026 Servus</p>
+        </div>
+
         <p className={styles.producer}>
           <span>Produzido por</span>
           <DunoLogo className={styles.producerLogo} />
