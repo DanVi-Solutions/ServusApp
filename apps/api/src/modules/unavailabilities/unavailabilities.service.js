@@ -34,14 +34,20 @@ export function createUnavailabilitiesService({
   function warnScheduleManagers(auth, conflictingAssignments) {
     return notifier.safely(async () => {
       const person = await credentials.findById(auth.id);
-      const entries = await Promise.all(
+      const built = await Promise.all(
         conflictingAssignments.map(async ({ schedule }) => {
           const managers = await recipients.scheduleManagersOf(schedule.department.id);
           const message = messages.unavailabilityConflict(person.name, schedule);
-          return managers.map((credentialId) => ({ credentialId, message }));
+          return {
+            message,
+            entries: managers.map((credentialId) => ({ credentialId, message })),
+          };
         }),
       );
-      await notifier.send(entries.flat(), { except: auth.id });
+      await notifier.send(
+        built.flatMap((item) => item.entries),
+        { except: auth.id, leadershipMessages: built.map((item) => item.message) },
+      );
     });
   }
 

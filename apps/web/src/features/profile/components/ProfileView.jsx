@@ -46,7 +46,7 @@ import {
   validateUsername,
 } from "@/lib/roles";
 import {
-  asksForPhone,
+  canHavePhone,
   formatPhone,
   PHONE_USAGE_HELP,
   samePhone,
@@ -688,7 +688,7 @@ export function ProfileView() {
               </span>
             </div>
 
-            {asksForPhone(currentUser) && (
+            {canHavePhone(currentUser) && (
               <div className={styles.fieldGroup}>
                 <span className={styles.fieldLabelWithHelp}>
                   <label htmlFor={phoneId} className={styles.fieldLabel}>
@@ -830,7 +830,7 @@ export function ProfileView() {
 
       {!isAdmin(currentUser) && <DevicePushCard />}
 
-      {!isAdmin(currentUser) && (
+      {!isDeveloper(currentUser) && (
         <WhatsAppPreferenceCard
           currentUser={currentUser}
           onUpdated={updateCurrentUser}

@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/roles";
+import { isAdmin, isDeveloper } from "@/lib/roles";
 
 const BRAZILIAN_PHONE = /^[1-9]{2}(?:9\d{8}|[2-8]\d{7})$/;
 
@@ -32,6 +32,8 @@ export function validatePhone(value) {
 }
 
 export const asksForPhone = (credential) => !isAdmin(credential);
+
+export const canHavePhone = (credential) => !isDeveloper(credential);
 
 export const samePhone = (a, b) => nationalDigitsOf(a) === nationalDigitsOf(b);
 

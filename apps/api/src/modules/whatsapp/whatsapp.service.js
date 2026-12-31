@@ -7,6 +7,8 @@ import {
   WHATSAPP_EVENTS,
   WHATSAPP_EVENT_KEYS,
   WHATSAPP_EVENT_META,
+  WHATSAPP_LEADERSHIP_EVENT_KEYS,
+  WHATSAPP_LEADERSHIP_ROLE_PRIORITY,
   buildTemplateBodyParameters,
 } from "./whatsapp.catalog.js";
 import { hashRecipientPhone, verifyWebhookSignature, whatsappClient as defaultClient } from "./whatsapp.client.js";
@@ -21,6 +23,61 @@ import {
   isStrictAdmin,
 } from "./whatsapp.policy.js";
 import { whatsappRepository as defaultRepository } from "./whatsapp.repository.js";
+
+const LEADERSHIP_EVENT_KEY_SET = new Set(WHATSAPP_LEADERSHIP_EVENT_KEYS);
+const DEPARTMENT_LEADERSHIP_ROLES = WHATSAPP_LEADERSHIP_ROLE_PRIORITY.filter((role) => role !== "ADMINISTRATOR");
+
+function leadershipEventSignature(meta) {
+  return JSON.stringify([meta.eventKey, meta.templateName, meta.departmentId ?? null, meta.params ?? {}]);
+}
+
+export function selectPriorityLeadershipRecipients({
+  departmentId,
+  departmentLeaders = [],
+  administrators = [],
+  except = null,
+}) {
+  const eligibleDepartmentLeaders = departmentLeaders.filter(
+    (person) =>
+      person.id !== except && Array.isArray(person.departmentIds) && person.departmentIds.includes(departmentId),
+  );
+
+  for (const role of DEPARTMENT_LEADERSHIP_ROLES) {
+    const matches = eligibleDepartmentLeaders.filter((person) => person.role === role);
+    if (matches.length > 0) return matches;
+  }
+
+  return administrators.filter((person) => person.role === "ADMINISTRATOR" && person.id !== except);
+}
+
+function consolidateLeadershipEvents(leadershipEntries, explicitLeadershipEvents) {
+  const consolidated = [];
+  const seenSignatures = new Set();
+
+  for (const item of explicitLeadershipEvents) {
+    if (!item?.message?.whatsapp) continue;
+    const signature = leadershipEventSignature(item.message.whatsapp);
+    seenSignatures.add(signature);
+    consolidated.push({
+      message: item.message,
+      notificationIdsByCredential: item.notificationIdsByCredential ?? {},
+    });
+  }
+
+  const groupedLoose = new Map();
+  for (const entry of leadershipEntries) {
+    const signature = leadershipEventSignature(entry.message.whatsapp);
+    if (seenSignatures.has(signature)) continue;
+    if (!groupedLoose.has(signature)) {
+      groupedLoose.set(signature, { message: entry.message, notificationIdsByCredential: {} });
+    }
+    if (entry.notificationId) {
+      groupedLoose.get(signature).notificationIdsByCredential[entry.credentialId] = entry.notificationId;
+    }
+  }
+
+  return [...consolidated, ...groupedLoose.values()];
+}
 
 const ACTIVE_BUDGET_STATUSES = new Set(["QUEUED", "SENT", "DELIVERED", "READ"]);
 const ALLOWED_UTILITY_CATEGORIES = new Set(["utility", "service"]);
@@ -579,37 +636,86 @@ export function createWhatsAppService({
       return loadSettingsView(auth, departmentId);
     },
 
-    async dispatchNotifications(entries) {
-      if (!client.isConfigured || !Array.isArray(entries) || entries.length === 0) {
-        return { attempted: 0, sent: 0, failed: 0, blockedBudget: 0, skipped: entries?.length ?? 0 };
+    async dispatchNotifications(entries = [], { except = null, leadershipEvents = [] } = {}) {
+      const incomingEntries = Array.isArray(entries) ? entries : [];
+      const incomingLeadershipEvents = Array.isArray(leadershipEvents) ? leadershipEvents : [];
+
+      if (!client.isConfigured || (incomingEntries.length === 0 && incomingLeadershipEvents.length === 0)) {
+        return { attempted: 0, sent: 0, failed: 0, blockedBudget: 0, skipped: incomingEntries.length };
       }
 
-      const eligibleEntries = entries.filter((entry) => entry?.credentialId && entry?.message?.whatsapp);
-      if (eligibleEntries.length === 0) {
-        return { attempted: 0, sent: 0, failed: 0, blockedBudget: 0, skipped: entries.length };
+      const eligibleEntries = incomingEntries.filter((entry) => entry?.credentialId && entry?.message?.whatsapp);
+      const regularEntries = eligibleEntries.filter(
+        (entry) => !LEADERSHIP_EVENT_KEY_SET.has(entry.message.whatsapp.eventKey),
+      );
+      const looseLeadershipEntries = eligibleEntries.filter((entry) =>
+        LEADERSHIP_EVENT_KEY_SET.has(entry.message.whatsapp.eventKey),
+      );
+      const consolidatedLeadershipEvents = consolidateLeadershipEvents(
+        looseLeadershipEntries,
+        incomingLeadershipEvents,
+      );
+
+      if (regularEntries.length === 0 && consolidatedLeadershipEvents.length === 0) {
+        return { attempted: 0, sent: 0, failed: 0, blockedBudget: 0, skipped: incomingEntries.length };
       }
 
-      const credentialIds = [...new Set(eligibleEntries.map((entry) => entry.credentialId))];
+      const regularCredentialIds = [...new Set(regularEntries.map((entry) => entry.credentialId))];
+      const leadershipDepartmentIds = [
+        ...new Set(consolidatedLeadershipEvents.map((item) => item.message.whatsapp.departmentId).filter(Boolean)),
+      ];
       const departmentIds = [
-        ...new Set(eligibleEntries.map((entry) => entry.message.whatsapp.departmentId).filter(Boolean)),
+        ...new Set([
+          ...regularEntries.map((entry) => entry.message.whatsapp.departmentId).filter(Boolean),
+          ...leadershipDepartmentIds,
+        ]),
       ];
 
-      const [config, policies, recipients] = await Promise.all([
+      const [config, policies, recipients, leadershipCandidates] = await Promise.all([
         repository.getConfig(),
         departmentIds.length > 0 ? repository.findDepartmentPolicies(departmentIds) : [],
-        repository.findRecipientsByIds(credentialIds),
+        regularCredentialIds.length > 0 ? repository.findRecipientsByIds(regularCredentialIds) : [],
+        consolidatedLeadershipEvents.length > 0
+          ? repository.findLeadershipCandidatesByDepartments(leadershipDepartmentIds)
+          : { departmentLeaders: [], administrators: [] },
       ]);
 
       const policyMap = new Map(policies.map((policy) => [policy.departmentId, policy]));
       const recipientMap = new Map(recipients.map((person) => [person.id, person]));
+
+      const deliveriesToSend = regularEntries.map((entry) => ({
+        credentialId: entry.credentialId,
+        message: entry.message,
+        notificationId: entry.notificationId ?? null,
+        resolvedRecipient: recipientMap.get(entry.credentialId) ?? null,
+      }));
+
+      for (const item of consolidatedLeadershipEvents) {
+        const meta = item.message.whatsapp;
+        const winners = selectPriorityLeadershipRecipients({
+          departmentId: meta.departmentId,
+          departmentLeaders: leadershipCandidates.departmentLeaders,
+          administrators: leadershipCandidates.administrators,
+          except,
+        });
+        for (const winner of winners) {
+          deliveriesToSend.push({
+            credentialId: winner.id,
+            message: item.message,
+            notificationId: item.notificationIdsByCredential?.[winner.id] ?? null,
+            resolvedRecipient: winner,
+          });
+        }
+      }
+
       const currentTime = now();
       const yearMonth = currentYearMonth(currentTime);
 
       const stats = { attempted: 0, sent: 0, failed: 0, blockedBudget: 0, skipped: 0 };
 
-      for (const entry of eligibleEntries) {
+      for (const entry of deliveriesToSend) {
         const meta = entry.message.whatsapp;
-        const recipient = recipientMap.get(entry.credentialId);
+        const recipient = entry.resolvedRecipient;
 
         if (!recipient || !recipient.phone || recipient.whatsappNotificationsEnabled === false) {
           stats.skipped += 1;
