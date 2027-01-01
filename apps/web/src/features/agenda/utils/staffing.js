@@ -7,10 +7,10 @@ export const STAFFING = Object.freeze({
 });
 
 export const STAFFING_LABEL = Object.freeze({
-  [STAFFING.DRAFT]: "Escala em rascunho",
-  [STAFFING.EMPTY]: "Publicada, sem voluntários",
-  [STAFFING.AWAITING_CONFIRMATION]: "Aguardando confirmação",
-  [STAFFING.AWAITING_SUBSTITUTION]: "Aguardando substituição",
+  [STAFFING.DRAFT]: "Rascunho",
+  [STAFFING.EMPTY]: "Sem voluntários",
+  [STAFFING.AWAITING_CONFIRMATION]: "A confirmar",
+  [STAFFING.AWAITING_SUBSTITUTION]: "Substituição",
   [STAFFING.CONFIRMED]: "Confirmada",
 });
 
