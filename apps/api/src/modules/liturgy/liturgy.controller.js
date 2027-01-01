@@ -172,6 +172,10 @@ export function createLiturgyController(
       res.json(await service.reorderBlocks(req.auth, req.params.id, req.body));
     },
 
+    async copyBlocks(req, res) {
+      res.json(await service.copyBlocks(req.auth, req.params.id, req.body));
+    },
+
     async controlTimer(req, res) {
       res.json(await service.controlTimer(req.auth, req.params.id, req.body));
     },

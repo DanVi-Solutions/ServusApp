@@ -16,7 +16,7 @@ export function PrivacyPolicyView() {
     <LegalPage
       href="/privacidade"
       title="Política de Privacidade"
-      updatedAt="dezembro de 2026"
+      updatedAt="janeiro de 2027"
       intro={
         <>
           Esta Política explica quais dados o <strong>Servus</strong> guarda,
@@ -240,7 +240,7 @@ export function PrivacyPolicyView() {
           </li>
           <li>
             <strong>Programação dos cultos:</strong> é apagada automaticamente,
-            com o histórico, cerca de 30 minutos depois do horário de término ou
+            com o histórico, cerca de 24 horas depois do horário de término ou
             do encerramento, o que acontecer por último.
           </li>
           <li>

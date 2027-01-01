@@ -146,6 +146,7 @@ export function ProgramSettingsDrawer({ program, onSaved, onClose }) {
       isBusy={isSaving}
       submitLabel="Salvar alterações"
       submitDisabled={!hasChanges || !isValid}
+      allowCollapse={false}
       onSubmit={handleSubmit}
       onClose={onClose}
     >

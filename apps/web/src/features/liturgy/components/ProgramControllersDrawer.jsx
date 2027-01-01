@@ -68,6 +68,7 @@ export function ProgramControllersDrawer({ program, presenceStore, onClose }) {
       dialogRef={dialogRef}
       title="No controle agora"
       cancelLabel="Fechar"
+      allowCollapse={false}
       onSubmit={(event) => event.preventDefault()}
       onClose={onClose}
     >

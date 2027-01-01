@@ -191,6 +191,25 @@ export const liturgyRepository = {
     });
   },
 
+  async appendBlocks(liturgyId, blocks, { expectedRevision }) {
+    return prisma.$transaction(async (tx) => {
+      const { count } = await tx.liturgy.updateMany({
+        where: { id: liturgyId, controlRevision: expectedRevision },
+        data: { controlRevision: { increment: 1 } },
+      });
+      if (count === 0) return null;
+      const agg = await tx.liturgyBlock.aggregate({
+        where: { liturgyId },
+        _max: { position: true },
+      });
+      const startPosition = (agg._max.position ?? -1) + 1;
+      await tx.liturgyBlock.createMany({
+        data: blocks.map((block, index) => ({ liturgyId, ...block, position: startPosition + index })),
+      });
+      return findProgram(liturgyId, tx);
+    });
+  },
+
   async createBlock(liturgyId, data) {
     const agg = await prisma.liturgyBlock.aggregate({
       where: { liturgyId },

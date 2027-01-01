@@ -206,7 +206,7 @@ Módulo novo: exporte o router e registre-o em `src/routes.js`.
 - O tempo é calculado a partir de `blockStartedAt` e `blockElapsedSeconds`; não se grava o cronômetro a cada segundo. O cliente corrige o relógio com `serverNow`.
 - Comandos ao vivo usam `expectedRevision` para detectar dois controladores ao mesmo tempo. Preserve essa checagem.
 - Reservar uma tela passa por `withScreenLock`, para não haver duas programações no mesmo horário.
-- A programação e o histórico dela são apagados cerca de 30 minutos após o término.
+- A programação e o histórico dela são apagados cerca de 24 horas após o término.
 - A tela pública não recebe o responsável nem as observações dos blocos (`toScreenFeed`). Mantenha assim.
 - O token da tela pública é o próprio acesso. Não o exponha em logs.
 
