@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.4.0](https://github.com/DunoTech/ServusApp/compare/v1.3.0...v1.4.0) (2027-01-02)
+
+
+### Funcionalidades
+
+* adiciona telas de retorno no servus ([26ba0aa](https://github.com/DunoTech/ServusApp/commit/26ba0aa33d460a0c8d61981e95fdd80ad626b625))
+* adicionando a possibilidade de copiar de outras programações e correções de bugs ([f4ccb45](https://github.com/DunoTech/ServusApp/commit/f4ccb45402d45f0f0cdff151830cffaf2af4ecab))
+* adicionando os operadores do modo de controle ([3fae7f6](https://github.com/DunoTech/ServusApp/commit/3fae7f60f1f748594977b91ef1a37497e5bb3a58))
+* exibe janela personalizada para usuarios autorizados a espectarem ([0595265](https://github.com/DunoTech/ServusApp/commit/059526574a14fc5607236ff33ae10efbc2f31439))
+* **whatsapp:** adiciona avisos pelo WhatsApp, controle por ministério e limite de gastos ([f4af6b8](https://github.com/DunoTech/ServusApp/commit/f4af6b8467c9072c009638a4473635e2b60fb91c))
+
+
+### Correções
+
+* adiciona lint, adiciona arquivos md para IAs e adiciona barra de scroll do servus ([0a4700b](https://github.com/DunoTech/ServusApp/commit/0a4700b5222e9a42b250c64dab1fd699b36db5a2))
+* ajusta escala manual, conflitos de agenda, relatórios e urgências ([144ee75](https://github.com/DunoTech/ServusApp/commit/144ee754bce38b3f2f7be86369507c0cf9ffbba9))
+* Ajuste de Lint ([dc9dc9d](https://github.com/DunoTech/ServusApp/commit/dc9dc9d6f90de18b48da84f33778f6cb30050055))
+* ajustes gerais na aba de programação ([95c0ab6](https://github.com/DunoTech/ServusApp/commit/95c0ab6ea640b61f4368a47a05b54934f90db32a))
+* ajustes na tela de controle ([59976df](https://github.com/DunoTech/ServusApp/commit/59976df13663e5ef989c5dd36c67030937a60cdd))
+* correção de bugs da tela de programação e melhoria na tela de retorno ([88d166b](https://github.com/DunoTech/ServusApp/commit/88d166bae79ef4e412c49bdcd4a6b636fe41d88e))
+* corrige erros de layout e adiciona botão de auto avançar ([ac4de40](https://github.com/DunoTech/ServusApp/commit/ac4de4056ef11b5d2194b452bb19631de79bbf10))
+* corrige layout no iPhone e o ±1 min, e adiciona Auto Avanço e novas notificações ([568d056](https://github.com/DunoTech/ServusApp/commit/568d0568a536bdaa6eae7978ea998378e971cb25))
+* corrige layout, altera modo de distribuição e publicação em lote ([08f73af](https://github.com/DunoTech/ServusApp/commit/08f73af33a7738ab705c9418f29fb2dfcdbcb2e9))
+* corrige problemas ([1d48c97](https://github.com/DunoTech/ServusApp/commit/1d48c9760baa9b3d60c8f6401057dc94d7a37d76))
+* corrige versao do whatsapp e design de telas ([a87fc5e](https://github.com/DunoTech/ServusApp/commit/a87fc5e573a0b53d76b50568caad3abc32028b0e))
+* **web:** corrige altura do login no PWA e alinha Voltar nas páginas legais ([fc20db5](https://github.com/DunoTech/ServusApp/commit/fc20db5620df7a7bec5807f1b1984a68ff38bb15))
+* **whatsapp:** define prioridade de envio do whatsapp para as lideranças ([d0566de](https://github.com/DunoTech/ServusApp/commit/d0566de2fdcde89874d716298ecbe9ab2b429e2c))
+
 ## [1.3.0](https://github.com/DanVi-Solutions/ServusApp/compare/v1.2.0...v1.3.0) (2026-12-14)
 
 
