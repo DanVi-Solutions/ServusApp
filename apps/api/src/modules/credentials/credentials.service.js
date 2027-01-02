@@ -1,6 +1,6 @@
 import { auditLog } from "../../shared/audit/auditLog.js";
 import { hashCredentialNumber } from "../../shared/auth/credentialNumberHash.js";
-import { ROLES, isAdmin, isAtLeast } from "../../shared/auth/roles.js";
+import { ROLES, isAdmin, isAtLeast, isDeveloper } from "../../shared/auth/roles.js";
 import {
   generateRefreshToken,
   signAccessToken,
@@ -27,10 +27,11 @@ const maskStatusForMemberView = (credential) =>
 const departmentNamesOf = (credential) => (credential.departments ?? []).map((department) => department.name);
 
 function assertPhoneFitsRole(auth, phone, { required }) {
-  if (isAdmin(auth)) {
-    if (phone) throw AppError.unprocessable("Administradores e desenvolvedores não informam telefone");
+  if (isDeveloper(auth)) {
+    if (phone) throw AppError.unprocessable("Desenvolvedores não informam telefone");
     return;
   }
+  if (auth.role === ROLES.ADMINISTRATOR) return;
   if (required && !phone) throw AppError.unprocessable("Informe o número de telefone");
 }
 
@@ -241,8 +242,8 @@ export function createCredentialsService({
 
     async updateMe(auth, { name, username, phone, whatsappNotificationsEnabled }) {
       assertPhoneFitsRole(auth, phone, { required: false });
-      if (isAdmin(auth) && whatsappNotificationsEnabled !== undefined) {
-        throw AppError.unprocessable("Administradores e desenvolvedores não recebem avisos pelo WhatsApp");
+      if (isDeveloper(auth) && whatsappNotificationsEnabled !== undefined) {
+        throw AppError.unprocessable("Desenvolvedores não recebem avisos pelo WhatsApp");
       }
       if (username) await ensureUsernameAvailable(username, auth.id);
       const updated = await translateUsernameConflict(() =>

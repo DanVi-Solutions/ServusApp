@@ -61,20 +61,33 @@ export const WHATSAPP_EVENTS = Object.freeze([
   {
     key: "ASSIGNMENT_DECLINED",
     label: "Vaga aberta na escala",
-    description: "Avisa líderes de escala quando alguém recusa sem substituto ou exclui a conta.",
+    description:
+      "Avisa por prioridade (Responsável das Escalas → Gerente → Líder Geral → Administrador) quando alguém recusa sem substituto ou exclui a conta.",
     audience: "LEADERSHIP",
     templates: ["servus_vaga_aberta_lider"],
   },
   {
     key: "UNAVAILABILITY_CONFLICT",
     label: "Ausência em escala publicada",
-    description: "Avisa líderes de escala quando um voluntário registra ausência sobre uma escala.",
+    description:
+      "Avisa por prioridade (Responsável das Escalas → Gerente → Líder Geral → Administrador) quando um voluntário registra ausência sobre uma escala.",
     audience: "LEADERSHIP",
     templates: ["servus_ausencia_escala_lider"],
   },
 ]);
 
 export const WHATSAPP_EVENT_KEYS = Object.freeze(WHATSAPP_EVENTS.map((event) => event.key));
+
+export const WHATSAPP_LEADERSHIP_EVENT_KEYS = Object.freeze(
+  WHATSAPP_EVENTS.filter((event) => event.audience === "LEADERSHIP").map((event) => event.key),
+);
+
+export const WHATSAPP_LEADERSHIP_ROLE_PRIORITY = Object.freeze([
+  "SCHEDULER_MANAGER",
+  "DEPARTMENT_MANAGER",
+  "GENERAL_MANAGER",
+  "ADMINISTRATOR",
+]);
 
 export const WHATSAPP_EVENT_META = Object.freeze(
   Object.fromEntries(WHATSAPP_EVENTS.map((event) => [event.key, event])),

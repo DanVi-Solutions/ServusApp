@@ -44,7 +44,7 @@ import {
 } from "./liturgy.state.js";
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-const PROGRAM_LIST_LOOKBACK_MS = 12 * 60 * 60 * 1000;
+const PROGRAM_LIST_LOOKBACK_MS = PROGRAM_EXPIRY_AFTER_END_MS;
 const AGENDA_OPTIONS_LOOKBACK_MS = 3 * 60 * 60 * 1000;
 const AGENDA_OPTIONS_LIMIT = 20;
 const MISSCLICK_WINDOW_MS = 15 * 1000;
@@ -877,6 +877,54 @@ export function createLiturgyService({
       });
       if (!updated) throw controlledByOtherConflict();
       return commit(program, updated);
+    },
+
+    async copyBlocks(auth, id, { sourceProgramId, sourceRunId, blockIds, mode = "APPEND" }) {
+      await assertManage(auth);
+      const target = await findProgramOrThrow(id);
+      assertProgramEditable(target);
+      if (mode === "REPLACE" && programStatusOf(target) === PROGRAM_STATUS.LIVE) {
+        throw AppError.conflict("Encerre a programação ao vivo antes de substituir os blocos");
+      }
+
+      const source = sourceProgramId === target.id ? target : await findProgramOrThrow(sourceProgramId);
+      let sourceBlocks = source.blocks;
+      if (sourceRunId) {
+        const run = await repository.findRun(source.id, sourceRunId);
+        if (!run) {
+          throw AppError.notFound("Programação não encontrada no histórico");
+        }
+        sourceBlocks = run.blocks;
+      }
+
+      let selected = sourceBlocks;
+      if (blockIds) {
+        const byId = new Map(sourceBlocks.map((block) => [block.id, block]));
+        const seen = new Set();
+        selected = [];
+        for (const blockId of blockIds) {
+          if (seen.has(blockId)) continue;
+          const found = byId.get(blockId);
+          if (!found) {
+            throw AppError.notFound("Bloco não encontrado na programação de origem");
+          }
+          seen.add(blockId);
+          selected.push(found);
+        }
+      }
+
+      if (selected.length === 0) {
+        throw AppError.badRequest("A programação de origem não possui blocos para copiar");
+      }
+
+      const payload = selected.map(plannedBlockOf);
+      const expectedRevision = target.controlRevision ?? 0;
+      const updated =
+        mode === "REPLACE"
+          ? await repository.replaceBlocks(target.id, payload, { expectedRevision })
+          : await repository.appendBlocks(target.id, payload, { expectedRevision });
+      if (!updated) throw controlledByOtherConflict();
+      return commit(target, updated);
     },
 
     async purgeEndedPrograms() {

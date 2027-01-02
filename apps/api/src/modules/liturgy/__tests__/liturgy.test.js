@@ -214,6 +214,23 @@ function setupFixture() {
       }));
       return hydrate(row);
     },
+    async appendBlocks(id, blocks, { expectedRevision }) {
+      const row = programs.get(id);
+      if (row.controlRevision !== expectedRevision) return null;
+      row.controlRevision += 1;
+      const startPosition = row.blocks.reduce((acc, b) => Math.max(acc, b.position), -1) + 1;
+      row.blocks.push(
+        ...blocks.map((b, index) => ({
+          id: `block-${nextId++}`,
+          liturgyId: id,
+          elapsedSeconds: null,
+          varianceSeconds: null,
+          ...b,
+          position: startPosition + index,
+        })),
+      );
+      return hydrate(row);
+    },
     async createBlock(liturgyId, data) {
       const row = programs.get(liturgyId);
       const maxPos = row.blocks.reduce((acc, b) => Math.max(acc, b.position), -1);
@@ -1027,36 +1044,151 @@ describe("programação", () => {
     expect((await service.listHistory(programmer, program.id)).items.map((item) => item.id)).toHaveLength(2);
   });
 
-  test("apaga a programação e avisa quem acompanha 30 minutos depois do fim do culto", async () => {
+  test("apaga a programação e avisa quem acompanha 24 horas depois do fim do culto", async () => {
     const { service, events, advanceTo } = setupFixture();
     const { program } = await service.create(programmer, {
       agendaEventId: "agenda-1",
       returnScreenId: "screen-templo",
     });
-    expect(program.expiresAt).toEqual(new Date("2026-12-13T23:30:00.000Z"));
+    expect(program.expiresAt).toEqual(new Date("2026-12-14T23:00:00.000Z"));
 
-    advanceTo("2026-12-13T23:29:00.000Z");
+    advanceTo("2026-12-14T22:59:00.000Z");
     expect(await service.purgeEndedPrograms()).toBe(0);
-    advanceTo("2026-12-13T23:30:00.000Z");
+    expect((await service.list(programmer)).items.map((item) => item.id)).toContain(program.id);
+
+    advanceTo("2026-12-14T23:00:00.000Z");
     expect(await service.purgeEndedPrograms()).toBe(1);
     expect(events).toContainEqual(expect.objectContaining({ channel: `program:${program.id}`, event: "removed" }));
     await expect(service.getById(programmer, program.id)).rejects.toMatchObject({ statusCode: 404 });
     await expect(service.create(programmer, { agendaEventId: "agenda-1" })).rejects.toMatchObject({ statusCode: 400 });
   });
 
-  test("culto que passou do horário não é apagado ao vivo nem antes de liberar a tela", async () => {
+  test("culto que passou do horário libera a tela em 30 min e só apaga 24 horas após o encerramento", async () => {
     const { service, advanceTo, lateId } = await setupOverrun();
     advanceTo("2026-12-13T23:50:00.000Z");
     expect(await service.purgeEndedPrograms()).toBe(0);
 
     const finished = await service.controlTimer(programmer, lateId, { action: "FINISH" });
     expect(finished.program).toMatchObject({ status: "FINISHED", blocks: [], runCount: 1 });
-    expect(finished.program.expiresAt).toEqual(finished.program.screenReleaseAt);
+    expect(finished.program.screenReleaseAt).toEqual(new Date("2026-12-14T00:20:00.000Z"));
+    expect(finished.program.expiresAt).toEqual(new Date("2026-12-14T23:50:00.000Z"));
 
-    advanceTo("2026-12-14T00:19:00.000Z");
-    expect(await service.purgeEndedPrograms()).toBe(0);
     advanceTo("2026-12-14T00:20:00.000Z");
+    expect(await service.purgeEndedPrograms()).toBe(0);
+    advanceTo("2026-12-14T23:49:00.000Z");
+    expect(await service.purgeEndedPrograms()).toBe(0);
+    advanceTo("2026-12-14T23:50:00.000Z");
     expect(await service.purgeEndedPrograms()).toBe(1);
+  });
+
+  test("copia blocos específicos ou todos de outra programação e do histórico", async () => {
+    const { service, advanceTo } = setupFixture();
+    const { program: source } = await service.create(
+      programmer,
+      standalone("Culto Base", "2026-12-13T20:00:00.000Z", "2026-12-13T22:00:00.000Z"),
+    );
+    const { program: target } = await service.create(
+      programmer,
+      standalone("Culto Jovens", "2026-12-14T20:00:00.000Z", "2026-12-14T22:00:00.000Z"),
+    );
+
+    await service.createBlock(programmer, source.id, {
+      title: "Abertura",
+      durationSeconds: 300,
+      responsible: "Equipe",
+      notes: "Subir luz",
+    });
+    const sourceAfter = await service.createBlock(programmer, source.id, {
+      title: "Palavra",
+      durationSeconds: 1800,
+    });
+    const [opening, sermon] = sourceAfter.program.blocks;
+    await service.createBlock(programmer, target.id, { title: "Louvor", durationSeconds: 900 });
+
+    const appended = await service.copyBlocks(programmer, target.id, {
+      sourceProgramId: source.id,
+      blockIds: [opening.id],
+      mode: "APPEND",
+    });
+    expect(appended.program.blocks.map((block) => block.title)).toEqual(["Louvor", "Abertura"]);
+    expect(appended.program.blocks[1]).toMatchObject({
+      durationSeconds: 300,
+      responsible: "Equipe",
+      notes: "Subir luz",
+      position: 1,
+      varianceSeconds: null,
+    });
+
+    const replaced = await service.copyBlocks(programmer, target.id, {
+      sourceProgramId: source.id,
+      mode: "REPLACE",
+    });
+    expect(replaced.program.blocks.map((block) => block.title)).toEqual(["Abertura", "Palavra"]);
+
+    await service.controlTimer(programmer, source.id, { action: "START" });
+    advanceTo("2026-12-13T20:06:00.000Z");
+    await service.controlTimer(programmer, source.id, { action: "NEXT" });
+    await service.controlTimer(programmer, source.id, { action: "FINISH" });
+    const [run] = (await service.listHistory(programmer, source.id)).items;
+
+    advanceTo("2026-12-14T12:00:00.000Z");
+    const fromHistory = await service.copyBlocks(programmer, target.id, {
+      sourceProgramId: source.id,
+      sourceRunId: run.id,
+      blockIds: [run.blocks[0].id],
+      mode: "APPEND",
+    });
+    expect(fromHistory.program.blocks.map((block) => block.title)).toEqual(["Abertura", "Palavra", "Abertura"]);
+    expect(fromHistory.program.blocks[2].varianceSeconds).toBeNull();
+
+    await expect(
+      service.copyBlocks(programmer, target.id, {
+        sourceProgramId: source.id,
+        blockIds: [sermon.id],
+      }),
+    ).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  test("copyBlocks respeita permissões, destino ao vivo e destino encerrado", async () => {
+    const { service, advanceTo } = setupFixture();
+    const { program: source } = await service.create(
+      programmer,
+      standalone("Origem", "2026-12-13T20:00:00.000Z", "2026-12-13T22:00:00.000Z"),
+    );
+    const { program: target } = await service.create(
+      programmer,
+      standalone("Destino", "2026-12-14T20:00:00.000Z", "2026-12-14T22:00:00.000Z"),
+    );
+    const { program: empty } = await service.create(
+      programmer,
+      standalone("Vazia", "2026-12-15T20:00:00.000Z", "2026-12-15T22:00:00.000Z"),
+    );
+
+    await expect(service.copyBlocks(outsider, target.id, { sourceProgramId: source.id })).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    await expect(service.copyBlocks(programmer, target.id, { sourceProgramId: empty.id })).rejects.toMatchObject({
+      statusCode: 400,
+    });
+
+    await service.createBlock(programmer, source.id, { title: "Avisos", durationSeconds: 300 });
+    await service.createBlock(programmer, target.id, { title: "Louvor", durationSeconds: 600 });
+    await service.controlTimer(programmer, target.id, { action: "START" });
+
+    await expect(
+      service.copyBlocks(programmer, target.id, { sourceProgramId: source.id, mode: "REPLACE" }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    const liveAppend = await service.copyBlocks(programmer, target.id, {
+      sourceProgramId: source.id,
+      mode: "APPEND",
+    });
+    expect(liveAppend.program.blocks.map((block) => block.title)).toEqual(["Louvor", "Avisos"]);
+
+    advanceTo("2026-12-14T22:30:00.000Z");
+    await service.controlTimer(programmer, target.id, { action: "FINISH" });
+    await expect(service.copyBlocks(programmer, target.id, { sourceProgramId: source.id })).rejects.toMatchObject({
+      statusCode: 409,
+    });
   });
 
   test("ao vivo, a troca de tela considera o período a partir de agora", async () => {

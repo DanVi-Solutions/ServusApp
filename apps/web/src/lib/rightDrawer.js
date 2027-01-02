@@ -69,9 +69,9 @@ export function isRightDrawerCollapsed(dialog) {
 export function shouldIgnoreRightDrawerClose(dialog) {
   return Boolean(
     dialog &&
-      (dialog.open ||
-        dialog.hasAttribute(COLLAPSED_ATTR) ||
-        dialog.hasAttribute(TRANSITION_ATTR))
+    (dialog.open ||
+      dialog.hasAttribute(COLLAPSED_ATTR) ||
+      dialog.hasAttribute(TRANSITION_ATTR)),
   );
 }
 
@@ -173,7 +173,11 @@ export function expandRightDrawer(dialog) {
     if (dialog.getAttribute(TRANSITION_ATTR) === "expanding") {
       dialog.removeAttribute(TRANSITION_ATTR);
     }
-    if (prevFocused && prevFocused.isConnected && dialog.contains(prevFocused)) {
+    if (
+      prevFocused &&
+      prevFocused.isConnected &&
+      dialog.contains(prevFocused)
+    ) {
       prevFocused.focus({ preventScroll: true });
     }
   });
@@ -232,16 +236,19 @@ export function dismissHiddenModalDialogs() {
   });
 }
 
-const SHEET_QUERY = "(max-width: 559px), (max-width: 640px) and (min-height: 501px)";
+const SHEET_QUERY =
+  "(max-width: 559px), (max-width: 640px) and (min-height: 501px)";
 const SHEET_GRAB_AREA = 72;
 const SHEET_COLLAPSE_DISTANCE = 110;
 const SHEET_FLICK_DISTANCE = 32;
 const SHEET_FLICK_VELOCITY = 0.55;
 const SHEET_OVERSCROLL_LIMIT = 28;
 const sheetGestureReady = new WeakSet();
+const sheetSwipeConfigMap = new WeakMap();
 
 const rubberBand = (distance) =>
-  -SHEET_OVERSCROLL_LIMIT * (1 - Math.exp(distance / SHEET_OVERSCROLL_LIMIT / 2));
+  -SHEET_OVERSCROLL_LIMIT *
+  (1 - Math.exp(distance / SHEET_OVERSCROLL_LIMIT / 2));
 
 function enableSheetSwipeToCollapse(dialog) {
   if (sheetGestureReady.has(dialog) || typeof window === "undefined") return;
@@ -265,14 +272,15 @@ function enableSheetSwipeToCollapse(dialog) {
   dialog.addEventListener(
     "touchstart",
     (event) => {
-      if (!window.matchMedia(SHEET_QUERY).matches || event.touches.length !== 1) return;
+      if (!window.matchMedia(SHEET_QUERY).matches || event.touches.length !== 1)
+        return;
       const touchY = event.touches[0].clientY;
       if (touchY - dialog.getBoundingClientRect().top > SHEET_GRAB_AREA) return;
       startY = touchY;
       lastY = touchY;
       lastTime = event.timeStamp;
     },
-    { passive: true }
+    { passive: true },
   );
 
   dialog.addEventListener(
@@ -289,26 +297,39 @@ function enableSheetSwipeToCollapse(dialog) {
       offset = distance >= 0 ? distance : rubberBand(distance);
       dialog.setAttribute("data-sheet-dragging", "");
       dialog.style.transform = `translateY(${offset}px)`;
-      const progress = Math.max(0, offset) / dialog.getBoundingClientRect().height;
+      const progress =
+        Math.max(0, offset) / dialog.getBoundingClientRect().height;
       dialog.style.setProperty("--sheet-drag-progress", progress.toFixed(3));
     },
-    { passive: true }
+    { passive: true },
   );
 
   const finish = () => {
     if (startY === null) return;
-    const isFlick = offset > SHEET_FLICK_DISTANCE && velocity > SHEET_FLICK_VELOCITY;
+    const isFlick =
+      offset > SHEET_FLICK_DISTANCE && velocity > SHEET_FLICK_VELOCITY;
     const shouldCollapse = offset > SHEET_COLLAPSE_DISTANCE || isFlick;
     reset();
-    if (shouldCollapse) collapseRightDrawer(dialog);
+    if (!shouldCollapse) return;
+    const config = sheetSwipeConfigMap.get(dialog);
+    if (config?.canDismiss && !config.canDismiss()) return;
+    if (config?.allowCollapse === false) {
+      closeAnimatedRightDrawer(dialog);
+    } else {
+      collapseRightDrawer(dialog);
+    }
   };
 
   dialog.addEventListener("touchend", finish);
   dialog.addEventListener("touchcancel", reset);
 }
 
-export function openRightDrawer(dialog) {
+export function openRightDrawer(
+  dialog,
+  { allowCollapse = true, canDismiss = () => true } = {},
+) {
   if (!dialog || isDialogInHiddenSubtree(dialog)) return false;
+  sheetSwipeConfigMap.set(dialog, { allowCollapse, canDismiss });
   enableSheetSwipeToCollapse(dialog);
   const isCollapsed = dialog.hasAttribute(COLLAPSED_ATTR);
   if (dialog.open && !isCollapsed && !dialog.hasAttribute(CLOSING_ATTR)) {
@@ -337,7 +358,7 @@ export function openRightDrawer(dialog) {
 
 export function setupRightDrawerOutsideCollapse(
   dialog,
-  { canCollapse = () => true } = {}
+  { canCollapse = () => true, allowCollapse = true } = {},
 ) {
   if (!dialog) return undefined;
 
@@ -372,7 +393,11 @@ export function setupRightDrawerOutsideCollapse(
     pressedOutside = false;
 
     if (shouldCollapse) {
-      collapseRightDrawer(dialog);
+      if (allowCollapse === false) {
+        closeAnimatedRightDrawer(dialog);
+      } else {
+        collapseRightDrawer(dialog);
+      }
     }
   };
 

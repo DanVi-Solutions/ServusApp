@@ -18,8 +18,7 @@ import {
 
 const controller = createCredentialsController();
 
-const managesTarget =
-  "papel abaixo do seu e participa de ao menos um ministério (`department`) em comum com você";
+const managesTarget = "papel abaixo do seu e participa de ao menos um ministério (`department`) em comum com você";
 
 export const credentialsRouter = createDocumentedRouter({
   prefix: "/credentials",
@@ -328,7 +327,7 @@ r.patch(
     summary: "Editar meu nome, username e/ou telefone",
     description: markdown(
       "Envie apenas os campos que quer mudar. O telefone só aparece nas respostas sobre a própria conta; " +
-        "administradores e desenvolvedores não informam telefone.",
+        "desenvolvedores não informam telefone e, para administradores, o campo é opcional.",
       "",
       "**Quem pode:** a própria pessoa, com a conta `ACTIVE`.",
     ),

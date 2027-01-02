@@ -117,7 +117,8 @@ export function ReturnScreenView({ token }) {
   useScreenWakeLock();
 
   useEffect(() => {
-    return openEventStream(getReturnScreenStreamUrl(token), {
+    let close = null;
+    close = openEventStream(getReturnScreenStreamUrl(token), {
       onStatusChange: setConnection,
       onEvent: (event, data) => {
         if ((event === "snapshot" || event === "update") && data) {
@@ -130,9 +131,11 @@ export function ReturnScreenView({ token }) {
         ) {
           setFeed(null);
           setPhase("missing");
+          close?.();
         }
       },
     });
+    return () => close?.();
   }, [token]);
 
   const toggleFullscreen = useCallback(() => {

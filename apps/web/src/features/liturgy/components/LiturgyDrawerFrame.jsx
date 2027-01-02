@@ -22,6 +22,7 @@ export function LiturgyDrawerFrame({
   submitLabel,
   submitDisabled = false,
   cancelLabel = "Cancelar",
+  allowCollapse = true,
   initialFocusRef,
   onSubmit,
   onClose,
@@ -40,7 +41,10 @@ export function LiturgyDrawerFrame({
     if (!dialog) return undefined;
 
     isCleaningUpRef.current = false;
-    openRightDrawer(dialog);
+    openRightDrawer(dialog, {
+      allowCollapse,
+      canDismiss: () => !isBusyRef.current,
+    });
     const rafId = window.requestAnimationFrame(() => {
       initialFocusRef?.current?.focus({ preventScroll: true });
     });
@@ -52,13 +56,14 @@ export function LiturgyDrawerFrame({
       dialog.removeAttribute("data-closing");
       if (dialog.open) dialog.close();
     };
-  }, [dialogRef, initialFocusRef]);
+  }, [dialogRef, initialFocusRef, allowCollapse]);
 
   useEffect(() => {
     return setupRightDrawerOutsideCollapse(dialogRef.current, {
+      allowCollapse,
       canCollapse: () => !isBusyRef.current,
     });
-  }, [dialogRef]);
+  }, [dialogRef, allowCollapse]);
 
   const close = () => {
     if (!isBusy) closeAnimatedRightDrawer(dialogRef.current);

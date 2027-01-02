@@ -1,5 +1,5 @@
 export const SCREEN_RELEASE_AFTER_FINISH_MS = 30 * 60 * 1000;
-export const PROGRAM_EXPIRY_AFTER_END_MS = 30 * 60 * 1000;
+export const PROGRAM_EXPIRY_AFTER_END_MS = 24 * 60 * 60 * 1000;
 export const MAX_SCREEN_LEAD_MINUTES = 720;
 const ONE_MINUTE_MS = 60 * 1000;
 

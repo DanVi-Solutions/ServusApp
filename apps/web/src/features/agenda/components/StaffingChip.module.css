@@ -12,10 +12,9 @@
 
 .dot {
   flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background-color: currentColor;
+  display: block;
+  width: 8px;
+  height: 8px;
 }
 
 .draft {
@@ -23,11 +22,6 @@
   border-color: var(--ink-muted);
   background-color: var(--surface-subtle);
   color: var(--ink-muted);
-}
-
-.draft .dot {
-  background-color: transparent;
-  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
 .empty {
@@ -61,25 +55,94 @@
 
 .legend {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem 0.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding-inline: 0.15rem;
 }
 
 .legendTitle {
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--ink-secondary);
+  white-space: nowrap;
 }
 
 .legendList {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  align-items: center;
+  gap: 0.35rem 0.95rem;
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-.legendList .chip,
-.legendList .swap {
-  font-size: 0.7rem;
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  font-size: 0.76rem;
+  font-weight: 550;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.legendSwatch {
+  flex: none;
+  display: block;
+  width: 9px;
+  height: 9px;
+}
+
+.legendItem[data-status="draft"] .legendSwatch {
+  color: var(--ink-muted);
+}
+
+.legendItem[data-status="empty"] .legendSwatch {
+  color: var(--accent);
+}
+
+.legendItem[data-status="awaiting_confirmation"] .legendSwatch {
+  color: var(--status-amber-accent);
+}
+
+.legendItem[data-status="confirmed"] .legendSwatch {
+  color: var(--status-success-ink);
+}
+
+.legendIcon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--status-amber-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .legendIcon {
+    animation: spin 2.4s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (min-width: 720px) {
+  .legend {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.85rem;
+  }
+
+  .legendTitle {
+    padding-inline-end: 0.85rem;
+    border-inline-end: 1px solid var(--border-divider);
+  }
+
+  .legendList {
+    gap: 0.4rem 1.15rem;
+  }
 }

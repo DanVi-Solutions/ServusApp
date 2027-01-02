@@ -10,6 +10,7 @@ import { DemandFormDrawer } from "@/features/demands/components/DemandFormDrawer
 import { LiturgyViewersDrawer } from "@/features/liturgy/components/LiturgyViewersDrawer";
 import { ProgramBlockFormDrawer } from "@/features/liturgy/components/ProgramBlockFormDrawer";
 import { ProgramControllersDrawer } from "@/features/liturgy/components/ProgramControllersDrawer";
+import { ProgramCopyBlocksDrawer } from "@/features/liturgy/components/ProgramCopyBlocksDrawer";
 import { ProgramCreateDrawer } from "@/features/liturgy/components/ProgramCreateDrawer";
 import { ProgramNoticeDrawer } from "@/features/liturgy/components/ProgramNoticeDrawer";
 import { ProgramSettingsDrawer } from "@/features/liturgy/components/ProgramSettingsDrawer";
@@ -281,6 +282,15 @@ export function WorkspaceRightDrawerHost({ activeDrawer, onCloseDrawer }) {
           programId={payload.programId}
           block={payload.block}
           onSaved={payload.onSaved}
+          onClose={handleClose}
+        />
+      );
+    case "program-copy-blocks":
+      return (
+        <ProgramCopyBlocksDrawer
+          key={key}
+          targetProgram={payload.targetProgram}
+          onCopied={payload.onCopied}
           onClose={handleClose}
         />
       );

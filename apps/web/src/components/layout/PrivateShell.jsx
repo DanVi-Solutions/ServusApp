@@ -1278,14 +1278,16 @@ export function PrivateShell({ children }) {
 
   const openWorkspaceDrawer = useCallback(
     (type, payload = {}) => {
-      if (!type) return;
+      if (!type) return null;
       drawerKeyRef.current += 1;
+      const nextKey = drawerKeyRef.current;
       setActiveRightDrawer({
         type,
-        key: drawerKeyRef.current,
+        key: nextKey,
         payload,
       });
       syncWorkspaceData();
+      return nextKey;
     },
     [syncWorkspaceData],
   );
