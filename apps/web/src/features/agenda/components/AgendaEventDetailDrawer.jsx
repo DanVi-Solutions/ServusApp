@@ -94,7 +94,14 @@ function StaffingOverview({ event }) {
       <ul className={styles.staffingList}>
         {departments.map((department) => {
           const showTime =
-            Boolean(event.isMultiDay) || department.staffing.slots.length > 1;
+            department.staffing.slots.length > 1 ||
+            department.staffing.slots.some(
+              (slot) =>
+                Boolean(slot.time) &&
+                (slot.time.includes("·") ||
+                  (slot.status !== STAFFING.DRAFT &&
+                    slot.time !== event.startTime)),
+            );
           return (
             <li key={department.id} className={styles.staffingCard}>
               <div className={styles.staffingHeader}>

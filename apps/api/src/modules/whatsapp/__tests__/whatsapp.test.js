@@ -6,6 +6,7 @@ process.env.DATABASE_URL ??= "postgresql://postgres:postgres@localhost:5432/midi
 process.env.JWT_SECRET ??= "test-jwt-secret-with-more-than-32-characters";
 process.env.CREDENTIAL_NUMBER_SECRET ??= "test-credential-secret-with-more-than-32-characters";
 
+const { createNotifier } = require("../../notifications/notifications.notifier.js");
 const { ROLES } = require("../../../shared/auth/roles.js");
 const { messages } = require("../../notifications/notifications.messages.js");
 const {
@@ -124,7 +125,21 @@ function createInMemoryHarness({
       return saved;
     },
     async findRecipientsByIds(ids) {
-      return recipients.filter((r) => ids.includes(r.id) && !["ADMINISTRATOR", "DEVELOPER"].includes(r.role));
+      return recipients.filter((r) => ids.includes(r.id) && r.role !== "DEVELOPER");
+    },
+    async findLeadershipCandidatesByDepartments(departmentIds) {
+      const uniqueIds = [...new Set((departmentIds ?? []).filter(Boolean))];
+      const departmentLeaders = recipients.filter(
+        (r) =>
+          ["ACTIVE", "RECOVERING"].includes(r.status ?? "ACTIVE") &&
+          ["SCHEDULER_MANAGER", "DEPARTMENT_MANAGER", "GENERAL_MANAGER"].includes(r.role) &&
+          Array.isArray(r.departmentIds) &&
+          r.departmentIds.some((deptId) => uniqueIds.includes(deptId)),
+      );
+      const administrators = recipients.filter(
+        (r) => ["ACTIVE", "RECOVERING"].includes(r.status ?? "ACTIVE") && r.role === "ADMINISTRATOR",
+      );
+      return { departmentLeaders, administrators };
     },
     async reserveDelivery(payload) {
       if (payload.idempotencyKey && deliveries.some((d) => d.idempotencyKey === payload.idempotencyKey)) {
@@ -729,5 +744,304 @@ describe("WhatsApp dispatch, budget guard, webhook and report", () => {
     expect(report.budget.remainingCents).toBe(490);
     expect(report.projection.upcomingScheduledRemindersCount).toBe(6);
     expect(report.byDepartment[0].departmentName).toBe("Mídia");
+  });
+});
+
+describe("WhatsApp leadership priority cascade", () => {
+  const makePerson = ({
+    id,
+    name,
+    role,
+    phone = "+5561999990001",
+    whatsappNotificationsEnabled = true,
+    departmentIds = [],
+    status = "ACTIVE",
+  }) => ({
+    id,
+    name,
+    role,
+    phone,
+    whatsappNotificationsEnabled,
+    departmentIds,
+    status,
+  });
+
+  const sentToPhones = (client) => client.sendTemplateMessage.mock.calls.map(([payload]) => payload.to);
+
+  test("sends only to SCHEDULER_MANAGER(s) when present, ignoring lower priority roles", async () => {
+    const recipients = [
+      makePerson({
+        id: "sm-1",
+        name: "Sofia",
+        role: ROLES.SCHEDULER_MANAGER,
+        phone: "+5561900000001",
+        departmentIds: [DEPT_1],
+      }),
+      makePerson({
+        id: "sm-2",
+        name: "Sérgio",
+        role: ROLES.SCHEDULER_MANAGER,
+        phone: "+5561900000002",
+        departmentIds: [DEPT_1],
+      }),
+      makePerson({
+        id: "dm-1",
+        name: "Davi",
+        role: ROLES.DEPARTMENT_MANAGER,
+        phone: "+5561900000003",
+        departmentIds: [DEPT_1],
+      }),
+      makePerson({
+        id: "gm-1",
+        name: "Gabi",
+        role: ROLES.GENERAL_MANAGER,
+        phone: "+5561900000004",
+        departmentIds: [DEPT_1],
+      }),
+      makePerson({ id: "admin-1", name: "Adm", role: ROLES.ADMINISTRATOR, phone: "+5561900000005" }),
+      makePerson({ id: "dev-1", name: "Dev", role: ROLES.DEVELOPER, phone: "+5561900000006" }),
+    ];
+    const { service, client } = createInMemoryHarness({ recipients });
+
+    const stats = await service.dispatchNotifications([
+      {
+        credentialId: "sm-1",
+        message: messages.assignmentDeclined("Lucas", sampleSchedule()),
+        notificationId: "prio-1",
+      },
+      {
+        credentialId: "dm-1",
+        message: messages.assignmentDeclined("Lucas", sampleSchedule()),
+        notificationId: "prio-2",
+      },
+      {
+        credentialId: "gm-1",
+        message: messages.assignmentDeclined("Lucas", sampleSchedule()),
+        notificationId: "prio-3",
+      },
+    ]);
+
+    expect(stats).toEqual({ attempted: 2, sent: 2, failed: 0, blockedBudget: 0, skipped: 0 });
+    expect(sentToPhones(client)).toEqual(["+5561900000001", "+5561900000002"]);
+  });
+
+  test("does NOT escalate when priority role exists with WhatsApp disabled or missing phone", async () => {
+    const scenarios = [
+      {
+        name: "SCHEDULER_MANAGER opt-out",
+        recipients: [
+          makePerson({
+            id: "sm-1",
+            name: "Sofia",
+            role: ROLES.SCHEDULER_MANAGER,
+            phone: "+5561900000001",
+            whatsappNotificationsEnabled: false,
+            departmentIds: [DEPT_1],
+          }),
+          makePerson({
+            id: "dm-1",
+            name: "Davi",
+            role: ROLES.DEPARTMENT_MANAGER,
+            phone: "+5561900000002",
+            departmentIds: [DEPT_1],
+          }),
+          makePerson({
+            id: "gm-1",
+            name: "Gabi",
+            role: ROLES.GENERAL_MANAGER,
+            phone: "+5561900000003",
+            departmentIds: [DEPT_1],
+          }),
+          makePerson({ id: "admin-1", name: "Adm", role: ROLES.ADMINISTRATOR, phone: "+5561900000004" }),
+        ],
+      },
+      {
+        name: "SCHEDULER_MANAGER without phone",
+        recipients: [
+          makePerson({
+            id: "sm-1",
+            name: "Sofia",
+            role: ROLES.SCHEDULER_MANAGER,
+            phone: null,
+            whatsappNotificationsEnabled: true,
+            departmentIds: [DEPT_1],
+          }),
+          makePerson({
+            id: "dm-1",
+            name: "Davi",
+            role: ROLES.DEPARTMENT_MANAGER,
+            phone: "+5561900000002",
+            departmentIds: [DEPT_1],
+          }),
+        ],
+      },
+      {
+        name: "DEPARTMENT_MANAGER opt-out",
+        recipients: [
+          makePerson({
+            id: "dm-1",
+            name: "Davi",
+            role: ROLES.DEPARTMENT_MANAGER,
+            phone: "+5561900000002",
+            whatsappNotificationsEnabled: false,
+            departmentIds: [DEPT_1],
+          }),
+          makePerson({
+            id: "gm-1",
+            name: "Gabi",
+            role: ROLES.GENERAL_MANAGER,
+            phone: "+5561900000003",
+            departmentIds: [DEPT_1],
+          }),
+          makePerson({ id: "admin-1", name: "Adm", role: ROLES.ADMINISTRATOR, phone: "+5561900000004" }),
+        ],
+      },
+      {
+        name: "GENERAL_MANAGER opt-out",
+        recipients: [
+          makePerson({
+            id: "gm-1",
+            name: "Gabi",
+            role: ROLES.GENERAL_MANAGER,
+            phone: "+5561900000003",
+            whatsappNotificationsEnabled: false,
+            departmentIds: [DEPT_1],
+          }),
+          makePerson({ id: "admin-1", name: "Adm", role: ROLES.ADMINISTRATOR, phone: "+5561900000004" }),
+        ],
+      },
+    ];
+
+    for (const scenario of scenarios) {
+      const { service, client } = createInMemoryHarness({ recipients: scenario.recipients });
+      const stats = await service.dispatchNotifications([], {
+        leadershipEvents: [{ message: messages.unavailabilityConflict("Lucas", sampleSchedule()) }],
+      });
+
+      expect(stats).toEqual({ attempted: 0, sent: 0, failed: 0, blockedBudget: 0, skipped: 1 });
+      expect(client.sendTemplateMessage).not.toHaveBeenCalled();
+    }
+  });
+
+  test("falls back cleanly from DEPARTMENT_MANAGER to GENERAL_MANAGER to ADMINISTRATOR and excludes DEVELOPER", async () => {
+    const dmOnly = createInMemoryHarness({
+      recipients: [
+        makePerson({
+          id: "dm-1",
+          name: "Davi",
+          role: ROLES.DEPARTMENT_MANAGER,
+          phone: "+5561900000010",
+          departmentIds: [DEPT_1],
+        }),
+        makePerson({
+          id: "gm-1",
+          name: "Gabi",
+          role: ROLES.GENERAL_MANAGER,
+          phone: "+5561900000011",
+          departmentIds: [DEPT_1],
+        }),
+        makePerson({ id: "admin-1", name: "Adm", role: ROLES.ADMINISTRATOR, phone: "+5561900000012" }),
+      ],
+    });
+    await dmOnly.service.dispatchNotifications([], {
+      leadershipEvents: [{ message: messages.assignmentDeclined("Lucas", sampleSchedule()) }],
+    });
+    expect(sentToPhones(dmOnly.client)).toEqual(["+5561900000010"]);
+
+    const gmOnly = createInMemoryHarness({
+      recipients: [
+        makePerson({
+          id: "gm-1",
+          name: "Gabi",
+          role: ROLES.GENERAL_MANAGER,
+          phone: "+5561900000021",
+          departmentIds: [DEPT_1],
+        }),
+        makePerson({
+          id: "gm-other",
+          name: "Outro",
+          role: ROLES.GENERAL_MANAGER,
+          phone: "+5561900000029",
+          departmentIds: [DEPT_2],
+        }),
+        makePerson({ id: "admin-1", name: "Adm", role: ROLES.ADMINISTRATOR, phone: "+5561900000022" }),
+      ],
+    });
+    await gmOnly.service.dispatchNotifications([], {
+      leadershipEvents: [{ message: messages.unavailabilityConflict("Lucas", sampleSchedule()) }],
+    });
+    expect(sentToPhones(gmOnly.client)).toEqual(["+5561900000021"]);
+
+    const adminFallback = createInMemoryHarness({
+      recipients: [
+        makePerson({ id: "admin-1", name: "Adm 1", role: ROLES.ADMINISTRATOR, phone: "+5561900000031" }),
+        makePerson({
+          id: "admin-2",
+          name: "Adm 2",
+          role: ROLES.ADMINISTRATOR,
+          phone: "+5561900000032",
+          whatsappNotificationsEnabled: false,
+        }),
+        makePerson({ id: "dev-1", name: "Dev", role: ROLES.DEVELOPER, phone: "+5561900000033" }),
+        makePerson({
+          id: "sm-other",
+          name: "Sofia",
+          role: ROLES.SCHEDULER_MANAGER,
+          phone: "+5561900000034",
+          departmentIds: [DEPT_2],
+        }),
+      ],
+    });
+    const notifier = createNotifier({
+      repository: { createMany: jest.fn(async () => []) },
+      subscriptions: { findDeliverable: jest.fn(async () => []), deleteMany: jest.fn(async () => {}) },
+      push: jest.fn(async () => "sent"),
+      whatsapp: adminFallback.service,
+    });
+    await notifier.to([], messages.assignmentDeclined("Lucas", sampleSchedule()));
+    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(sentToPhones(adminFallback.client)).toEqual(["+5561900000031"]);
+  });
+
+  test("excludes actor (except) and escalates to DEPARTMENT_MANAGER when actor is the sole SCHEDULER_MANAGER", async () => {
+    const recipients = [
+      makePerson({
+        id: "sm-1",
+        name: "Sofia",
+        role: ROLES.SCHEDULER_MANAGER,
+        phone: "+5561900000041",
+        departmentIds: [DEPT_1],
+      }),
+      makePerson({
+        id: "dm-1",
+        name: "Davi",
+        role: ROLES.DEPARTMENT_MANAGER,
+        phone: "+5561900000042",
+        departmentIds: [DEPT_1],
+      }),
+      makePerson({
+        id: "gm-1",
+        name: "Gabi",
+        role: ROLES.GENERAL_MANAGER,
+        phone: "+5561900000043",
+        departmentIds: [DEPT_1],
+      }),
+    ];
+
+    for (const message of [
+      messages.assignmentDeclined("Sofia", sampleSchedule()),
+      messages.unavailabilityConflict("Sofia", sampleSchedule()),
+    ]) {
+      const { service, client } = createInMemoryHarness({ recipients });
+      const stats = await service.dispatchNotifications([], {
+        except: "sm-1",
+        leadershipEvents: [{ message }],
+      });
+
+      expect(stats).toEqual({ attempted: 1, sent: 1, failed: 0, blockedBudget: 0, skipped: 0 });
+      expect(sentToPhones(client)).toEqual(["+5561900000042"]);
+    }
   });
 });

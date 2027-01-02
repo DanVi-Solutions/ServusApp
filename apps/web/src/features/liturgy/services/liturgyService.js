@@ -89,6 +89,21 @@ export function reorderProgramBlocks(id, blockIds) {
   });
 }
 
+export function copyProgramBlocks(
+  id,
+  { sourceProgramId, sourceRunId, blockIds, mode = "APPEND" },
+) {
+  return apiRequest(programPath(id, "/blocks/copy"), {
+    method: "POST",
+    body: {
+      sourceProgramId,
+      ...(sourceRunId ? { sourceRunId } : {}),
+      ...(Array.isArray(blockIds) && blockIds.length > 0 ? { blockIds } : {}),
+      mode,
+    },
+  });
+}
+
 export const CONTROL_REVISION_CHANGED = "CONTROL_REVISION_CHANGED";
 
 export function controlProgramTimer(

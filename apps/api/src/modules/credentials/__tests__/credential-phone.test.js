@@ -29,14 +29,57 @@ describe("phone number by role", () => {
     });
   });
 
-  test.each([ROLES.ADMINISTRATOR, ROLES.DEVELOPER])("%s does not give a phone", async (role) => {
+  test("DEVELOPER cannot give a phone or WhatsApp preference", async () => {
     const { service, repository } = serviceWithStoredCredential();
 
-    await expect(service.firstAccess(actor(role), { username: "admin", phone: "+5561999998888" })).rejects.toMatchObject({
+    await expect(
+      service.firstAccess(actor(ROLES.DEVELOPER), { username: "dev", phone: "+5561999998888" }),
+    ).rejects.toMatchObject({ statusCode: 422 });
+    await expect(service.updateMe(actor(ROLES.DEVELOPER), { phone: "+5561999998888" })).rejects.toMatchObject({
       statusCode: 422,
     });
-    await expect(service.updateMe(actor(role), { phone: "+5561999998888" })).rejects.toMatchObject({ statusCode: 422 });
+    await expect(
+      service.updateMe(actor(ROLES.DEVELOPER), { whatsappNotificationsEnabled: false }),
+    ).rejects.toMatchObject({ statusCode: 422 });
     expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  test("ADMINISTRATOR has optional phone and can manage WhatsApp preference", async () => {
+    const activateWithHashedNumber = jest.fn(async (id, _hash, data) => ({
+      id,
+      name: "Admin",
+      username: data.username,
+      role: ROLES.ADMINISTRATOR,
+      phone: data.phone ?? null,
+    }));
+    const repository = {
+      activateWithHashedNumber,
+      isUsernameTaken: jest.fn(async () => false),
+      update: jest.fn(async (id, data) => ({
+        id,
+        name: "Admin",
+        username: "admin",
+        role: ROLES.ADMINISTRATOR,
+        ...data,
+      })),
+    };
+    const service = createCredentialsService({ repository });
+
+    await expect(service.firstAccess(actor(ROLES.ADMINISTRATOR), { username: "admin" })).resolves.toMatchObject({
+      role: ROLES.ADMINISTRATOR,
+      phone: null,
+    });
+
+    const updated = await service.updateMe(actor(ROLES.ADMINISTRATOR), {
+      phone: "+5561999998888",
+      whatsappNotificationsEnabled: false,
+    });
+    expect(repository.update).toHaveBeenCalledWith(`${ROLES.ADMINISTRATOR}-1`, {
+      phone: "+5561999998888",
+      whatsappNotificationsEnabled: false,
+    });
+    expect(updated.phone).toBe("+5561999998888");
+    expect(updated.whatsappNotificationsEnabled).toBe(false);
   });
 
   test("members can change their phone in the profile", async () => {

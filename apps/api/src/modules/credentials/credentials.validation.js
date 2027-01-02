@@ -75,7 +75,8 @@ export const firstAccessBody = z.object({
   name: name.optional().meta({ description: "Opcional: corrige o nome cadastrado pelo gestor." }),
   username,
   phone: phone.optional().meta({
-    description: "Obrigatório para todos, menos administradores e desenvolvedores, que não informam telefone.",
+    description:
+      "Obrigatório para membros e gestores; opcional para administradores. Desenvolvedores não informam telefone.",
   }),
   activationToken: activationToken.optional(),
 });

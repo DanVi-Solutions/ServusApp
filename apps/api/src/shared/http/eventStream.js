@@ -15,11 +15,25 @@ export function openEventStream(req, res) {
     for (const handler of closeHandlers.splice(0)) handler();
   };
 
+  const safeWrite = (chunk) => {
+    if (closed) return false;
+    if (isConnectionGone(req, res)) {
+      close();
+      return false;
+    }
+    try {
+      res.write(chunk);
+      return true;
+    } catch {
+      close();
+      return false;
+    }
+  };
+
   const stream = {
     send: (event, data) => {
-      if (closed) return;
-      res.write(`event: ${event}\n`);
-      res.write(`data: ${JSON.stringify(data)}\n\n`);
+      if (!safeWrite(`event: ${event}\n`)) return;
+      safeWrite(`data: ${JSON.stringify(data)}\n\n`);
     },
     onClose: (handler) => {
       if (closed) handler();
@@ -27,8 +41,11 @@ export function openEventStream(req, res) {
     },
     end: () => {
       if (closed) return;
-      res.end();
-      close();
+      try {
+        res.end();
+      } finally {
+        close();
+      }
     },
   };
 
@@ -46,7 +63,7 @@ export function openEventStream(req, res) {
   }
 
   heartbeat = setInterval(() => {
-    if (!closed) res.write(": ping\n\n");
+    safeWrite(": ping\n\n");
   }, HEARTBEAT_INTERVAL_MS);
 
   req.on("close", close);

@@ -160,7 +160,7 @@ export const whatsappRepository = {
       where: {
         id: { in: credentialIds },
         status: { in: RECIPIENT_STATUSES },
-        role: { notIn: ["ADMINISTRATOR", "DEVELOPER"] },
+        role: { not: "DEVELOPER" },
       },
       select: {
         id: true,
@@ -171,6 +171,54 @@ export const whatsappRepository = {
         whatsappNotificationsEnabled: true,
       },
     });
+  },
+
+  async findLeadershipCandidatesByDepartments(departmentIds) {
+    const uniqueDepartmentIds = [...new Set((departmentIds ?? []).filter(Boolean))];
+    const [departmentLeaderRows, administrators] = await Promise.all([
+      uniqueDepartmentIds.length > 0
+        ? prisma.credential.findMany({
+            where: {
+              status: { in: RECIPIENT_STATUSES },
+              role: { in: ["SCHEDULER_MANAGER", "DEPARTMENT_MANAGER", "GENERAL_MANAGER"] },
+              departments: { some: { departmentId: { in: uniqueDepartmentIds }, pending: false } },
+            },
+            select: {
+              id: true,
+              name: true,
+              phone: true,
+              status: true,
+              role: true,
+              whatsappNotificationsEnabled: true,
+              departments: {
+                where: { departmentId: { in: uniqueDepartmentIds }, pending: false },
+                select: { departmentId: true },
+              },
+            },
+          })
+        : [],
+      prisma.credential.findMany({
+        where: {
+          status: { in: RECIPIENT_STATUSES },
+          role: "ADMINISTRATOR",
+        },
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          status: true,
+          role: true,
+          whatsappNotificationsEnabled: true,
+        },
+      }),
+    ]);
+
+    const departmentLeaders = departmentLeaderRows.map(({ departments, ...person }) => ({
+      ...person,
+      departmentIds: departments.map((dept) => dept.departmentId),
+    }));
+
+    return { departmentLeaders, administrators };
   },
 
   async reserveDelivery({

@@ -155,6 +155,24 @@ export const reorderBlocksBody = z.object({
   blockIds: z.array(uuid).min(1, "Informe a ordem dos blocos"),
 });
 
+export const COPY_BLOCKS_MODES = ["APPEND", "REPLACE"];
+
+export const copyBlocksBody = z.object({
+  sourceProgramId: uuid.meta({ description: "ID da programação de origem" }),
+  sourceRunId: uuid.optional().meta({
+    description: "ID de uma execução no histórico da origem (opcional; sem ele, copia os blocos planejados atuais)",
+  }),
+  blockIds: z
+    .array(uuid)
+    .min(1, "Selecione ao menos um bloco para copiar")
+    .optional()
+    .meta({ description: "IDs específicos dos blocos a copiar (opcional; sem eles, copia todos)" }),
+  mode: z
+    .enum(COPY_BLOCKS_MODES)
+    .default("APPEND")
+    .meta({ description: "APPEND adiciona os blocos ao final; REPLACE substitui os blocos atuais" }),
+});
+
 export const noticeBody = z.object({
   text: z
     .string()

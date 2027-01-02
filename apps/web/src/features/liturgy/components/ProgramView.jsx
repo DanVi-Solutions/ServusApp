@@ -11,6 +11,7 @@ import {
   ChevronLeftIcon,
   ClockIcon,
   CloseIcon,
+  CopyIcon,
   ListIcon,
   MegaphoneIcon,
   MonitorIcon,
@@ -31,6 +32,7 @@ import {
   useLiturgyTimer,
 } from "../hooks/useLiturgyTimer";
 import { useProgramLive } from "../hooks/useProgramLive";
+import { useTactilePress } from "../hooks/useTactilePress";
 import {
   CONTROL_REVISION_CHANGED,
   clearProgramNotice,
@@ -118,10 +120,20 @@ export function ProgramView({ programId }) {
   const toast = useToast();
   const {
     openWorkspaceDrawer,
+    closeWorkspaceDrawer,
     broadcastWorkspaceSync,
     mobileTopbarHidden,
     setMobileTopbarHidden,
   } = usePrivateWorkspace();
+  const ephemeralDrawerKeyRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (ephemeralDrawerKeyRef.current !== null) {
+        closeWorkspaceDrawer(ephemeralDrawerKeyRef.current);
+      }
+    };
+  }, [closeWorkspaceDrawer]);
   const {
     phase,
     program,
@@ -332,14 +344,25 @@ export function ProgramView({ programId }) {
         applyLocal((current) => ({ ...current, viewerCount })),
     });
 
-  const openActiveControllers = () =>
-    openWorkspaceDrawer("program-controllers", {
+  const openActiveControllers = () => {
+    ephemeralDrawerKeyRef.current = openWorkspaceDrawer("program-controllers", {
       program,
       presenceStore,
     });
+  };
 
-  const openSettings = () =>
-    openWorkspaceDrawer("program-settings", { program, onSaved: apply });
+  const openSettings = () => {
+    ephemeralDrawerKeyRef.current = openWorkspaceDrawer("program-settings", {
+      program,
+      onSaved: apply,
+    });
+  };
+
+  const openImportBlocks = () =>
+    openWorkspaceDrawer("program-copy-blocks", {
+      targetProgram: program,
+      onCopied: apply,
+    });
 
   const setSheetOpen = (open) => {
     if (open) setSheetHeight(measureExpandedSheet(displayRef.current));
@@ -543,6 +566,11 @@ export function ProgramView({ programId }) {
   const totalLabel = `${blocks.length === 1 ? "1 bloco" : `${blocks.length} blocos`} · ${formatDuration(
     timer.totalPlannedSeconds,
   )}`;
+  const projectedEndTime =
+    timer.projectedEndMs !== null ? formatTimeOfDay(timer.projectedEndMs) : "";
+  const projectedEndLabel = projectedEndTime
+    ? `Fim previsto · ${projectedEndTime}`
+    : "";
 
   return (
     <div
@@ -628,22 +656,20 @@ export function ProgramView({ programId }) {
           )}
         </div>
 
-        {(!isLive || Boolean(connectionLabel)) && (
+        {!isLive && (
           <div className={styles.chipRow}>
-            {!isLive && tag && (
+            {tag && (
               <span className={styles.statusPill} data-status={tag}>
                 {PROGRAM_STATUS_LABELS[tag]}
               </span>
             )}
-            {!isLive && (
-              <span
-                className={styles.screenChip}
-                data-empty={program.returnScreen ? undefined : true}
-              >
-                <MonitorIcon />
-                {describeScreen(program)}
-              </span>
-            )}
+            <span
+              className={styles.screenChip}
+              data-empty={program.returnScreen ? undefined : true}
+            >
+              <MonitorIcon />
+              {describeScreen(program)}
+            </span>
             {connectionLabel && (
               <span
                 className={styles.connection}
@@ -725,6 +751,8 @@ export function ProgramView({ programId }) {
               isPaused={isPaused}
               canManage={canManage}
               isBusy={isBusy}
+              connection={connection}
+              connectionLabel={connectionLabel}
               flashCooldownSec={flashCooldownSec}
               onFlashNotice={handleFlashNotice}
               onClearNotice={handleClearNotice}
@@ -839,7 +867,7 @@ export function ProgramView({ programId }) {
               </button>
               <div className={styles.sheetTitleRow}>
                 <h2 className={styles.sheetTitle}>Programação</h2>
-                <span className={styles.sheetCount}>{totalLabel}</span>
+                <span className={styles.sheetCount}>{projectedEndLabel}</span>
                 {canManage && (
                   <button
                     type="button"
@@ -949,6 +977,14 @@ export function ProgramView({ programId }) {
               >
                 <PlusIcon />
                 Criar bloco
+              </button>
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={openImportBlocks}
+              >
+                <CopyIcon />
+                Copiar de outra
               </button>
             </div>
           )}
@@ -1115,6 +1151,7 @@ function SheetSummary({
 }
 
 function FinishCard({ onFinish }) {
+  const { pressProps } = useTactilePress();
   if (!onFinish) {
     return (
       <div className={styles.finishCard}>
@@ -1127,7 +1164,7 @@ function FinishCard({ onFinish }) {
       type="button"
       className={styles.finishCard}
       aria-label="Encerrar a programação"
-      onClick={onFinish}
+      {...pressProps("finish", { onClick: onFinish })}
     >
       <span className={styles.finishCardLabel}>Finalizar</span>
     </button>
@@ -1184,6 +1221,8 @@ function TimerDisplay({
   isPaused,
   canManage,
   isBusy,
+  connection,
+  connectionLabel,
   flashCooldownSec,
   onFlashNotice,
   onClearNotice,
@@ -1234,6 +1273,16 @@ function TimerDisplay({
           className={styles.displayNoticeFlash}
           aria-hidden="true"
         />
+      )}
+      {connectionLabel && (
+        <span
+          className={`${styles.connection} ${styles.displayConnection}`}
+          data-state={connection}
+          role="status"
+        >
+          <span className={styles.connectionDot} aria-hidden="true" />
+          {connectionLabel}
+        </span>
       )}
       <p className={styles.displayLabel}>
         {activeBlock ? (

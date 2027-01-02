@@ -53,7 +53,9 @@ export function TermsOfUseView() {
           </li>
           <li>
             Informe um número de telefone seu e mantenha-o atualizado em{" "}
-            <strong>Meu perfil</strong>. Administradores não informam telefone.
+            <strong>Meu perfil</strong>. Desenvolvedores não informam telefone;
+            administradores podem informá-lo de forma opcional em{" "}
+            <strong>Meu perfil</strong>.
           </li>
           <li>
             Você pode ficar conectado em até 4 dispositivos ao mesmo tempo

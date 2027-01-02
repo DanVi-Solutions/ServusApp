@@ -16,19 +16,13 @@ const SEVERITY = [
   STAFFING.CONFIRMED,
 ];
 
-const mostUrgent = (statuses) =>
-  SEVERITY.find((status) => statuses.includes(status)) ?? STAFFING.CONFIRMED;
+const mostUrgent = (statuses) => SEVERITY.find((status) => statuses.includes(status)) ?? STAFFING.CONFIRMED;
 
 function personStatusOf(assignment) {
-  if (
-    assignment.changeStatus === "REQUESTED" ||
-    assignment.changeStatus === "DECLINED"
-  ) {
+  if (assignment.changeStatus === "REQUESTED" || assignment.changeStatus === "DECLINED") {
     return STAFFING.AWAITING_SUBSTITUTION;
   }
-  return assignment.confirmedAt
-    ? STAFFING.CONFIRMED
-    : STAFFING.AWAITING_CONFIRMATION;
+  return assignment.confirmedAt ? STAFFING.CONFIRMED : STAFFING.AWAITING_CONFIRMATION;
 }
 
 function presentPerson(assignment) {
@@ -36,10 +30,7 @@ function presentPerson(assignment) {
     id: assignment.credential.id,
     name: assignment.credential.name,
     status: personStatusOf(assignment),
-    indicated:
-      assignment.changeStatus === "REQUESTED"
-        ? assignment.credentialChange
-        : null,
+    indicated: assignment.changeStatus === "REQUESTED" ? assignment.credentialChange : null,
   };
 }
 
@@ -53,10 +44,7 @@ function slotStaffing(time, schedule) {
     };
   }
   const people = (schedule.assignments ?? []).map(presentPerson);
-  const status =
-    people.length === 0
-      ? STAFFING.EMPTY
-      : mostUrgent(people.map((person) => person.status));
+  const status = people.length === 0 ? STAFFING.EMPTY : mostUrgent(people.map((person) => person.status));
   return { time, scheduleId: schedule.id, status, people };
 }
 
@@ -65,32 +53,28 @@ const WEEKDAYS_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 function formatSubSlotLabel(schedule) {
   const dateIso = localDateOf(schedule.scheduleAt);
   const [, month, day] = dateIso.split("-");
-  const weekday =
-    WEEKDAYS_SHORT[new Date(`${dateIso}T12:00:00Z`).getUTCDay()] ?? "";
+  const weekday = WEEKDAYS_SHORT[new Date(`${dateIso}T12:00:00Z`).getUTCDay()] ?? "";
   const start = localTimeOf(schedule.scheduleAt);
-  return weekday
-    ? `${weekday}, ${day}/${month} · ${start}`
-    : `${day}/${month} · ${start}`;
+  return weekday ? `${weekday}, ${day}/${month} · ${start}` : `${day}/${month} · ${start}`;
 }
 
 export function staffingOf(event, departmentId) {
-  const deptSchedules = event.schedules.filter(
-    (schedule) => schedule.department.id === departmentId,
-  );
-  const isMultiDay =
-    localDateOf(event.endsAt ?? event.startsAt) > localDateOf(event.startsAt);
+  const deptSchedules = event.schedules.filter((schedule) => schedule.department.id === departmentId);
+  const byStartTime = (a, b) => new Date(a.scheduleAt) - new Date(b.scheduleAt);
+  const parents = deptSchedules.filter((schedule) => !schedule.parentScheduleId).sort(byStartTime);
+  const subs = deptSchedules.filter((schedule) => Boolean(schedule.parentScheduleId)).sort(byStartTime);
 
-  if (!isMultiDay) {
-    const startTime = localTimeOf(event.startsAt);
-    const schedule = deptSchedules.find((s) => !s.parentScheduleId);
-    const slots = [slotStaffing(startTime, schedule)];
-    return { status: slots[0].status, slots };
+  const parent = parents.find((schedule) => schedule.isMultiDay) ?? parents[0];
+  const usesSubSchedules = Boolean(parent?.isMultiDay) || subs.length > 0;
+
+  if (!usesSubSchedules) {
+    if (parents.length === 0) {
+      const slots = [slotStaffing(localTimeOf(event.startsAt), undefined)];
+      return { status: slots[0].status, slots };
+    }
+    const slots = parents.map((schedule) => slotStaffing(localTimeOf(schedule.scheduleAt), schedule));
+    return { status: mostUrgent(slots.map((slot) => slot.status)), slots };
   }
-
-  const parent = deptSchedules.find((s) => s.isMultiDay || !s.parentScheduleId);
-  const subs = deptSchedules
-    .filter((s) => Boolean(s.parentScheduleId))
-    .sort((a, b) => new Date(a.scheduleAt) - new Date(b.scheduleAt));
 
   if (subs.length === 0) {
     return {

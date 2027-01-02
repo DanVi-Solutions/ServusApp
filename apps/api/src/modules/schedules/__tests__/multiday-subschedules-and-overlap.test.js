@@ -274,4 +274,138 @@ describe("agenda multi-dia e subescalas dinâmicas", () => {
     );
     expect(draftMultiDay).toEqual({ status: STAFFING.DRAFT, slots: [] });
   });
+
+  test("staffingOf em evento que atravessa a madrugada com escala única e horário editado exibe voluntários reais", () => {
+    const event = {
+      startsAt: slotInstant("2026-12-31", "22:00"),
+      endsAt: slotInstant("2027-01-01", "00:10"),
+      schedules: [
+        {
+          id: "sch-virada",
+          isMultiDay: false,
+          parentScheduleId: null,
+          published: true,
+          scheduleAt: slotInstant("2026-12-31", "21:00"),
+          endsAt: slotInstant("2027-01-01", "00:10"),
+          department: { id: "dept-telao", name: "Telão" },
+          assignments: [
+            {
+              credential: { id: "v-1", name: "Kamylle vitoria" },
+              changeStatus: "NONE",
+              confirmedAt: new Date("2026-12-30T15:00:00.000Z"),
+            },
+          ],
+        },
+      ],
+    };
+
+    const result = staffingOf(event, "dept-telao");
+    expect(result.status).toBe(STAFFING.CONFIRMED);
+    expect(result.slots).toEqual([
+      {
+        time: "21:00",
+        scheduleId: "sch-virada",
+        status: STAFFING.CONFIRMED,
+        people: [
+          {
+            id: "v-1",
+            name: "Kamylle vitoria",
+            status: STAFFING.CONFIRMED,
+            indicated: null,
+          },
+        ],
+      },
+    ]);
+  });
+
+  test("staffingOf em evento multi-dia sem subescalas exibe status e voluntário reais da escala única", () => {
+    const event = {
+      startsAt: slotInstant("2026-12-18", "15:00"),
+      endsAt: slotInstant("2026-12-20", "18:00"),
+      schedules: [
+        {
+          id: "sch-single-multi",
+          isMultiDay: false,
+          parentScheduleId: null,
+          published: true,
+          scheduleAt: slotInstant("2026-12-18", "14:30"),
+          endsAt: slotInstant("2026-12-20", "18:00"),
+          department: { id: "dept-1", name: "Louvor" },
+          assignments: [
+            {
+              credential: { id: "v-1", name: "Ana" },
+              changeStatus: "NONE",
+              confirmedAt: null,
+            },
+          ],
+        },
+      ],
+    };
+
+    const result = staffingOf(event, "dept-1");
+    expect(result.status).toBe(STAFFING.AWAITING_CONFIRMATION);
+    expect(result.slots).toEqual([
+      {
+        time: "14:30",
+        scheduleId: "sch-single-multi",
+        status: STAFFING.AWAITING_CONFIRMATION,
+        people: [
+          {
+            id: "v-1",
+            name: "Ana",
+            status: STAFFING.AWAITING_CONFIRMATION,
+            indicated: null,
+          },
+        ],
+      },
+    ]);
+  });
+
+  test("staffingOf lista múltiplas escalas de nível superior em ordem cronológica usando o status mais urgente", () => {
+    const event = {
+      startsAt: slotInstant("2026-12-31", "22:00"),
+      endsAt: slotInstant("2027-01-01", "00:10"),
+      schedules: [
+        {
+          id: "sch-late",
+          isMultiDay: false,
+          parentScheduleId: null,
+          published: true,
+          scheduleAt: slotInstant("2026-12-31", "21:00"),
+          endsAt: slotInstant("2027-01-01", "00:10"),
+          department: { id: "dept-telao", name: "Telão" },
+          assignments: [
+            {
+              credential: { id: "v-1", name: "Kamylle vitoria" },
+              changeStatus: "NONE",
+              confirmedAt: new Date("2026-12-30T15:00:00.000Z"),
+            },
+          ],
+        },
+        {
+          id: "sch-early",
+          isMultiDay: false,
+          parentScheduleId: null,
+          published: true,
+          scheduleAt: slotInstant("2026-12-31", "18:30"),
+          endsAt: slotInstant("2026-12-31", "20:30"),
+          department: { id: "dept-telao", name: "Telão" },
+          assignments: [
+            {
+              credential: { id: "v-2", name: "André" },
+              changeStatus: "NONE",
+              confirmedAt: null,
+            },
+          ],
+        },
+      ],
+    };
+
+    const result = staffingOf(event, "dept-telao");
+    expect(result.status).toBe(STAFFING.AWAITING_CONFIRMATION);
+    expect(result.slots.map((slot) => [slot.scheduleId, slot.time, slot.status])).toEqual([
+      ["sch-early", "18:30", STAFFING.AWAITING_CONFIRMATION],
+      ["sch-late", "21:00", STAFFING.CONFIRMED],
+    ]);
+  });
 });

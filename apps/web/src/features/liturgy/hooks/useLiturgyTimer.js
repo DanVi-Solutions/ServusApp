@@ -73,21 +73,48 @@ export function useLiturgyTimer(liturgy, serverOffsetMs = 0) {
           ? null
           : (blocks[0] ?? null);
 
-    let elapsedSeconds = Number(liturgy?.blockElapsedSeconds) || 0;
-    if (isRunning && liturgy?.blockStartedAt) {
-      const startedMs = Date.parse(liturgy.blockStartedAt);
-      if (!Number.isNaN(startedMs)) {
-        elapsedSeconds += Math.max(
-          0,
-          Math.floor((serverNowMs - startedMs) / 1000),
-        );
-      }
+    const baseElapsedSeconds = Number(liturgy?.blockElapsedSeconds) || 0;
+    const startedMs =
+      isRunning && liturgy?.blockStartedAt
+        ? Date.parse(liturgy.blockStartedAt)
+        : Number.NaN;
+    const hasValidStart = !Number.isNaN(startedMs);
+
+    let elapsedSeconds = baseElapsedSeconds;
+    if (hasValidStart) {
+      elapsedSeconds += Math.max(
+        0,
+        Math.floor((serverNowMs - startedMs) / 1000),
+      );
     }
 
     const activeDuration = activeBlock
       ? Number(activeBlock.durationSeconds) || 0
       : 0;
     const remainingSeconds = activeBlock ? activeDuration - elapsedSeconds : 0;
+    const subsequentSeconds =
+      activeIndex >= 0
+        ? blocks
+            .slice(activeIndex + 1)
+            .reduce(
+              (sum, block) => sum + (Number(block.durationSeconds) || 0),
+              0,
+            )
+        : totalPlannedSeconds;
+
+    let projectedEndMs = null;
+    if (blocks.length > 0) {
+      const activeEndMs = activeBlock
+        ? hasValidStart
+          ? Math.max(
+              serverNowMs,
+              startedMs + (activeDuration - baseElapsedSeconds) * 1000,
+            )
+          : serverNowMs + Math.max(0, remainingSeconds) * 1000
+        : serverNowMs;
+      projectedEndMs = activeEndMs + subsequentSeconds * 1000;
+    }
+
     const isOvertime = Boolean(activeBlock) && remainingSeconds < 0;
     const isWarning =
       Boolean(activeBlock) &&
@@ -109,6 +136,7 @@ export function useLiturgyTimer(liturgy, serverOffsetMs = 0) {
       isWarning,
       progressPercent,
       totalPlannedSeconds,
+      projectedEndMs,
       serverNowMs,
     };
   }, [liturgy, isRunning, tick, serverOffsetMs]);

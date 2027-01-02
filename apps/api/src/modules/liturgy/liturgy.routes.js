@@ -4,6 +4,7 @@ import { createLiturgyController } from "./liturgy.controller.js";
 import * as res from "./liturgy.responses.js";
 import {
   blockParams,
+  copyBlocksBody,
   createBlockBody,
   createProgramBody,
   noticeBody,
@@ -40,7 +41,7 @@ export const liturgyRouter = createDocumentedRouter({
       "horário, a tela continua com ele e é liberada manualmente ou 30 minutos depois do encerramento.",
     "",
     "Ao encerrar, os blocos vão para o histórico e a programação volta vazia para o planejamento. A programação e o " +
-      "histórico são apagados 30 minutos depois do fim do culto, ou do encerramento, se ele passar do horário.",
+      "histórico são apagados 24 horas depois do fim do culto, ou do encerramento, se ele passar do horário.",
   ),
 });
 const r = liturgyRouter;
@@ -205,6 +206,24 @@ r.put(
     responses: { 200: res.programDetailResponse },
   },
   controller.reorderBlocks,
+);
+
+r.post(
+  "/:id/blocks/copy",
+  {
+    summary: "Copiar blocos de outra programação",
+    description: markdown(
+      "Copia um, vários ou todos os blocos de outra programação (do planejamento atual ou do histórico) para esta " +
+        "programação. `APPEND` adiciona ao final (permitido ao vivo) e `REPLACE` substitui os blocos atuais (recusado " +
+        "com 409 ao vivo).",
+      "",
+      manageRule,
+    ),
+    params: programIdParams,
+    body: copyBlocksBody,
+    responses: { 200: res.programDetailResponse },
+  },
+  controller.copyBlocks,
 );
 
 r.patch(
